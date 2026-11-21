@@ -1163,7 +1163,7 @@ def hold_alpha(prowlarr, settings, state, wanted):
         print(f"Cannot {'hold' if wanted else 'release'} ALPHA in Prowlarr: {error}")
         return
     state["held"] = wanted
-    print(f"ALPHA is {'held' if wanted else 'open again'} for Radarr, Sonarr and Lidarr")
+    print(f"ALPHA is {'held' if wanted else 'open again'} for Radarr and Sonarr")
 
 
 def use_prowlarr(state, now, step, always=False):
