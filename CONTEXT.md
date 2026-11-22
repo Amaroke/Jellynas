@@ -127,21 +127,21 @@ The same release, byte for byte, on a public tracker, downloaded there so that
 its ALPHA copy costs no download on ALPHA.
 _Avoid_: mirror, duplicate
 
-**Source**:
-How a ALPHA torrent came to the NAS: a fresh paid grab, a free grab, a Library
-download from ALPHA. A free grab costs no download on
-ALPHA: a Twin, a freeleech grab or a cross-seed of the Library. It never changes,
-even when a Library torrent later moves to the Farm.
-_Avoid_: origin, kind, pool
+**Origin**:
+What added a torrent to qBittorrent, radarr, sonarr or lazylibrarian for the
+Library, farm for the Farm, or cross-seed, with the tracker it seeds on, alpha,
+nyaa or other. It follows the category of the torrent, so a Library torrent
+moved to the Farm counts for the Farm.
+_Avoid_: source, kind, pool
 
 **Ledger**:
-What every ALPHA torrent of the NAS downloaded and uploaded, removed torrents
+What every torrent of the NAS downloaded and uploaded, removed torrents
 included.
 _Avoid_: history, stats
 
 **Deficit**:
-How much more the Ledger downloaded than it uploaded. Its opposite is the
-**Surplus**.
+How much more the ALPHA torrents of the Ledger downloaded than they uploaded.
+Its opposite is the **Surplus**.
 _Avoid_: debt, balance
 
 ### Hosting
