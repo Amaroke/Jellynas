@@ -46,7 +46,7 @@ fn private(account: &Account) -> Shelf {
         kind: BOOK,
         provider: HARDCOVER,
         folder: account.books(),
-        groups: vec![ARCHIVE, EPUB],
+        groups: vec![ARCHIVE, EPUB, PDF],
     }
 }
 
@@ -368,7 +368,7 @@ mod tests {
         let nora = fake.body(0);
         assert_eq!(json!("Nora"), nora["name"]);
         assert_eq!(json!(["/data/media/private/nora/books"]), nora["folders"]);
-        assert_eq!(json!([ARCHIVE, EPUB]), nora["fileGroupTypes"]);
+        assert_eq!(json!([ARCHIVE, EPUB, PDF]), nora["fileGroupTypes"]);
         assert_eq!(json!("Livres (otto)"), fake.body(1)["name"]);
     }
 
