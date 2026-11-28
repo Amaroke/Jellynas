@@ -42,6 +42,7 @@ pub fn origin_of(t: &Torrent) -> Option<&'static str> {
         "shows" => Some("sonarr"),
         "books" => Some("lazylibrarian"),
         FARM => Some(FARM),
+        "manual" => Some("manual"),
         _ => None,
     }
 }
@@ -264,7 +265,14 @@ pub fn clean_public(
 }
 
 pub fn tag(qbt: &dyn Qbt, torrents: &Torrents) -> Result<(), String> {
-    let origins = ["cross-seed", "radarr", "sonarr", "lazylibrarian", FARM];
+    let origins = [
+        "cross-seed",
+        "radarr",
+        "sonarr",
+        "lazylibrarian",
+        FARM,
+        "manual",
+    ];
     let mut wanted: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     let mut stale: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for t in torrents.values() {
@@ -776,9 +784,16 @@ mod tests {
         let mut cross = torrent("x", FARM);
         cross.save_path = "/data/torrents/cross-seed/C411".into();
         cross.tags = "cross-seed".into();
-        tag(&qbt, &by_hash(vec![movie, cross])).unwrap();
+        let by_hand = torrent("h", "manual");
+        let stray = torrent("s", "");
+        tag(&qbt, &by_hash(vec![movie, cross, by_hand, stray])).unwrap();
         assert_eq!(
-            vec!["tag m radarr", "untag m old", "deletetags old"],
+            vec![
+                "tag h manual",
+                "tag m radarr",
+                "untag m old",
+                "deletetags old"
+            ],
             qbt.calls()
         );
     }

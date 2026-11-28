@@ -136,7 +136,8 @@ _Avoid_: threshold, level
 
 **Origin**:
 What added a torrent to qBittorrent, radarr, sonarr or lazylibrarian for the
-Library, farm for the Farm, or cross-seed. A Library torrent also names the
+Library, farm for the Farm, cross-seed, or manual for a torrent added by hand
+in the manual category. A Library torrent also names the
 tracker it came from, c411, nyaa or other, read from its whole tracker list. It
 follows the category of the torrent, so a Library torrent moved to the Farm
 counts for the Farm.
