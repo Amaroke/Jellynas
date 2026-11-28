@@ -13,8 +13,9 @@ This skill changes those files through a pull request. Publishing is the
 ## 1. Start from main
 
 Follow the Git section of `CLAUDE.md`: fetch, fast-forward `main`, and cut a
-branch named after the change, such as `patch-note-2026-11-27`. Done when the
-branch holds the latest `main`.
+branch named after the change, such as `patch-note-2026-11-27`. A Discord
+message has no issue: its branch is named after the change and its pull request
+has no `Closes` line. Done when the branch holds the latest `main`.
 
 ## 2a. A Patch note
 
