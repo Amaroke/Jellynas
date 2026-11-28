@@ -54,8 +54,22 @@ ssh jellynas "sudo sh /mnt/tank/jellynas/scripts/check.sh \
   api radarr PUT /api/v3/indexer/1 '{\"id\":1}'"
 ```
 
+The body crosses two shells, the local one and the one of the NAS: keep it in
+single quotes inside the double quotes, with every double quote of the JSON
+escaped, and send the command as written rather than through a shell function
+that splits its arguments again. The reply mixes lines such as `HTTP 201` and
+`check Pulling` with the JSON, so drop them before parsing it:
+
+```sh
+ssh jellynas "sudo sh /mnt/tank/jellynas/scripts/check.sh \
+  api radarr POST /api/v3/command \
+  '{\"name\":\"MoviesSearch\",\"movieIds\":[1,2]}'" \
+  | grep -vE '^(HTTP [0-9]+| check )'
+```
+
 A long body, like a whole indexer, does not fit in the arguments of `sudo` on
-the NAS. Pass `-` instead and send the body on the standard input:
+the NAS. Pass `-` instead and send the body on the standard input, which needs
+no escaping:
 
 ```sh
 ssh jellynas "sudo sh /mnt/tank/jellynas/scripts/check.sh \
@@ -66,8 +80,14 @@ The apps are `radarr`, `sonarr`, `prowlarr`, `lazylibrarian`, `aurral` and
 `discord-posts`. Radarr and Sonarr answer under `/api/v3`, Prowlarr under
 `/api/v1`, Aurral under `/api`. For LazyLibrarian the path is the query after
 the key, starting with `cmd=`. `discord-posts` needs no key and answers under
-`/api`, as the `publish-discord` skill shows. A `GET` reads, anything else
-changes the NAS: send it only after the Admin said yes to that exact change.
+`/api`, as the `publish-discord` skill shows.
+
+A `GET` reads, with two exceptions that query the indexers and spend calls of
+C411: `/api/v3/release` in Radarr and Sonarr, and `/api/v1/search` in
+Prowlarr. Send them as searches, a few at a time. Anything but a `GET` changes
+the NAS: send it only after the Admin said yes to that exact change, unless the
+skill you follow lists that call as one it sends on its own, like the searches
+of [the automation check](automation-check.md).
 
 ## Reading further
 
