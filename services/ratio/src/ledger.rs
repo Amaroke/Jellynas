@@ -384,6 +384,8 @@ pub fn record_day(
         let sent = base_of(&mut state.sent, now, real_upload(account));
         entry.downloaded_day_gb = Some(gigabytes(down - received));
         entry.uploaded_day_gb = Some(gigabytes(real_upload(account) - sent));
+        let credited = base_of(&mut state.credited, now, up);
+        entry.credited_day_gb = Some(gigabytes(up - credited));
         entry.actual_gb = account.actual.map(|actual| gigabytes(actual as f64));
         entry.zen = Some(account.zen);
         entry.earned = account.earned;
@@ -409,15 +411,20 @@ fn tiers_of(account: Option<&Account>, settings: &Settings) -> Vec<Value> {
     ]
     .into_iter()
     .map(|(name, ratio)| {
-        let gap = account.map(|a| {
-            let (up, down) = (a.uploaded as f64, a.downloaded as f64);
+        let gap_of = |up: f64, down: f64| {
             if up < ratio * down {
                 gigabytes(ratio * down - up)
             } else {
                 -gigabytes(up / ratio - down)
             }
-        });
-        (ratio, json!({"name": name, "ratio": ratio, "gap_gb": gap}))
+        };
+        let gap = account.map(|a| gap_of(a.uploaded as f64, a.downloaded as f64));
+        let actual_gap = account
+            .and_then(|a| a.actual.map(|actual| gap_of(actual as f64, a.downloaded as f64)));
+        (
+            ratio,
+            json!({"name": name, "ratio": ratio, "gap_gb": gap, "actual_gap_gb": actual_gap}),
+        )
     })
     .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -437,6 +444,7 @@ fn account_board(account: Option<&Account>, state: &State, settings: &Settings) 
     let available = (gigabytes(up) + zen_gigabytes(a.zen)) / BLOCKED - gigabytes(down);
     json!({
         "ratio": share(up, down),
+        "actual_ratio": a.actual.and_then(|actual| share(actual as f64, down)),
         "floor": settings.floor,
         "paused": state.paused,
         "allowed": a.allowed,
@@ -603,11 +611,13 @@ mod tests {
         );
         let mut later = account(400 * GB as i64, 120 * GB as i64);
         later.earned = Some(160.0);
+        later.actual = Some(380 * GB as i64);
         record_day(&mut state, &settings(), 5, Some(&later), now);
         let today = state.daily.last().unwrap();
         assert_eq!(2, state.daily.len());
         assert_eq!(Some(3.33), today.ratio);
-        assert_eq!(Some(100.0), today.uploaded_day_gb);
+        assert_eq!(Some(80.0), today.uploaded_day_gb);
+        assert_eq!(Some(100.0), today.credited_day_gb);
         assert_eq!(Some(20.0), today.downloaded_day_gb);
         assert_eq!(Some(60.0), today.zen_paid);
         assert_eq!(Some(80.0), today.left_gb);
@@ -619,6 +629,20 @@ mod tests {
         let tiers = tiers_of(Some(&account(150, 100)), &settings());
         let names: Vec<&str> = tiers.iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert_eq!(vec!["blocked", "even", "floor", "goal"], names);
+    }
+
+    #[test]
+    fn the_tiers_and_the_account_tell_the_ratio_without_the_upload_credit() {
+        let mut held = account(300 * GB as i64, 100 * GB as i64);
+        held.actual = Some(80 * GB as i64);
+        let tiers = tiers_of(Some(&held), &settings());
+        let even = tiers.iter().find(|t| t["name"] == "even").unwrap();
+        assert_eq!(json!(-200.0), even["gap_gb"]);
+        assert_eq!(json!(20.0), even["actual_gap_gb"]);
+        let board = account_board(Some(&held), &State::default(), &settings());
+        assert_eq!(json!(3.0), board["ratio"]);
+        assert_eq!(json!(0.8), board["actual_ratio"]);
+        assert_eq!(Value::Null, tiers_of(Some(&account(1, 1)), &settings())[0]["actual_gap_gb"]);
     }
 
     #[test]
