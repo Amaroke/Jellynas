@@ -1,6 +1,6 @@
 ---
 name: check-sonarr
-description: Show the shows and anime of Sonarr on the NAS as tables, what is missing and why, and launch searches. Use when asked for the state, the library, a check or a search of Sonarr, the shows or the anime.
+description: Show the shows and anime of Sonarr on the NAS as tables, relaunch the missing episodes, and say why the rest is still missing. Use when asked for the state, the library, a check or a search of Sonarr, the shows or the anime.
 ---
 
 # Check Sonarr

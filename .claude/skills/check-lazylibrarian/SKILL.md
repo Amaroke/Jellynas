@@ -1,6 +1,6 @@
 ---
 name: check-lazylibrarian
-description: Show the books and manga of LazyLibrarian on the NAS as tables, what is missing and why, and launch searches. Use when asked for the state, the library, a check or a search of LazyLibrarian, the books or the manga.
+description: Show the books and manga of LazyLibrarian on the NAS as tables, relaunch the wanted books, and say why the rest is still missing. Use when asked for the state, the library, a check or a search of LazyLibrarian, the books or the manga.
 ---
 
 # Check LazyLibrarian

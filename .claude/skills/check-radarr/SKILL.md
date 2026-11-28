@@ -1,6 +1,6 @@
 ---
 name: check-radarr
-description: Show the movies of Radarr on the NAS as tables, what is missing and why, and launch searches. Use when asked for the state, the library, a check or a search of Radarr or of the movies.
+description: Show the movies of Radarr on the NAS as tables, relaunch the missing ones, and say why the rest is still missing. Use when asked for the state, the library, a check or a search of Radarr or of the movies.
 ---
 
 # Check Radarr
