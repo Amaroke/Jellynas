@@ -16,6 +16,12 @@ saisons qui t'intéressent.
 - **En attente** · je dois encore valider ta demande
 - **Traitement en cours** · validée, elle arrive bientôt
 
+## 💡 Ne pas gâcher de ratio
+
+Pas sûr de regarder toutes les saisons d'une série ? Ne demande que la
+première, tu pourras demander les suivantes plus tard. Ça évite de surcharger
+le serveur et de gaspiller du ratio.
+
 ## 🔔 Suivre tes demandes
 
 Le salon des requêtes annonce chaque demande validée, refusée ou disponible.

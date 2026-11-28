@@ -299,18 +299,23 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
             .map(|value| format!("{} en 24 h", size(Some(value), 1)))
             .unwrap_or_default()
     };
+    let actual = account["actual_gb"].as_f64();
+    let without_credit = account["actual_ratio"]
+        .as_f64()
+        .map(|ratio| format!("{} sans crédit", figure(Some(ratio), 2)))
+        .unwrap_or_default();
     let cards = [
         (
             "#a78bfa",
             "Ratio du compte",
             figure(account["ratio"].as_f64(), 2),
             "#a78bfa",
-            String::new(),
+            without_credit,
         ),
         (
             "#60a5fa",
             "Envoyé",
-            size(account["uploaded_gb"].as_f64(), 1),
+            size(actual.or(account["uploaded_gb"].as_f64()), 1),
             TEXT,
             day("uploaded_day_gb"),
         ),
@@ -367,12 +372,39 @@ fn tier_name(name: &str) -> &str {
     }
 }
 
-fn gauge(svg: &mut Svg, board: &Value, top: f64) -> f64 {
+fn gauges(svg: &mut Svg, board: &Value, top: f64) -> f64 {
     let tiers = board["tiers"].as_array().cloned().unwrap_or_default();
     if tiers.is_empty() {
         return top - GAP;
     }
-    let ratio = board["account"]["ratio"].as_f64();
+    let width = WIDTH - 2.0 * PAD;
+    let account = &board["account"];
+    let with = Gauge {
+        id: "with",
+        caption: "Paliers avec crédit",
+        ratio: account["ratio"].as_f64(),
+        gap: "gap_gb",
+    };
+    let without = Gauge {
+        id: "without",
+        caption: "Paliers sans crédit",
+        ratio: account["actual_ratio"].as_f64(),
+        gap: "actual_gap_gb",
+    };
+    let below = gauge(svg, &tiers, &with, (PAD, top, width)) + GAP;
+    gauge(svg, &tiers, &without, (PAD, below, width))
+}
+
+struct Gauge<'a> {
+    id: &'a str,
+    caption: &'a str,
+    ratio: Option<f64>,
+    gap: &'a str,
+}
+
+fn gauge(svg: &mut Svg, tiers: &[Value], shown: &Gauge, frame: (f64, f64, f64)) -> f64 {
+    let (x, top, width) = frame;
+    let ratio = shown.ratio;
     let last = tiers
         .last()
         .and_then(|tier| tier["ratio"].as_f64())
@@ -380,14 +412,14 @@ fn gauge(svg: &mut Svg, board: &Value, top: f64) -> f64 {
     let low = 0.6_f64.min(ratio.unwrap_or(1.0) * 0.9);
     let high = 2.2_f64.max(last * 1.1).max(ratio.unwrap_or(0.0) * 1.05);
     let height = 112.0 + 18.0 * tiers.len() as f64;
-    let width = WIDTH - 2.0 * PAD;
-    svg.card(PAD, top, width, height);
-    svg.label(PAD + 12.0, top + 22.0, "Paliers de ratio");
-    let (left, span, bar) = (PAD + 20.0, width - 40.0, top + 58.0);
+    svg.card(x, top, width, height);
+    svg.label(x + 12.0, top + 22.0, shown.caption);
+    let (left, span, bar) = (x + 20.0, width - 40.0, top + 58.0);
     let at = |value: f64| left + span * ((value - low) / (high - low)).clamp(0.0, 1.0);
+    let id = shown.id;
     let _ = write!(
         svg.0,
-        r#"<clipPath id="gauge"><rect x="{left:.2}" y="{bar:.2}" width="{span:.2}" height="12" rx="6"/></clipPath><g clip-path="url(#gauge)" opacity="0.8">"#
+        r#"<clipPath id="gauge-{id}"><rect x="{left:.2}" y="{bar:.2}" width="{span:.2}" height="12" rx="6"/></clipPath><g clip-path="url(#gauge-{id})" opacity="0.8">"#
     );
     let mut edges = vec![low];
     edges.extend(tiers.iter().filter_map(|tier| tier["ratio"].as_f64()));
@@ -404,7 +436,7 @@ fn gauge(svg: &mut Svg, board: &Value, top: f64) -> f64 {
         );
     }
     svg.0.push_str("</g>");
-    for tier in &tiers {
+    for tier in tiers {
         let Some(value) = tier["ratio"].as_f64() else {
             continue;
         };
@@ -448,7 +480,7 @@ fn gauge(svg: &mut Svg, board: &Value, top: f64) -> f64 {
     }
     let mut y = bar + 56.0;
     for (index, tier) in tiers.iter().enumerate().rev() {
-        let gap = tier["gap_gb"].as_f64();
+        let gap = tier[shown.gap].as_f64();
         let ahead = gap.is_some_and(|gap| gap > 0.0);
         let color = if ahead { TEXT } else { MUTED };
         let figure_text = match gap {
@@ -462,15 +494,15 @@ fn gauge(svg: &mut Svg, board: &Value, top: f64) -> f64 {
             tier_name(tier["name"].as_str().unwrap_or_default())
         );
         svg.rect(
-            PAD + 12.0,
+            x + 12.0,
             y - 8.0,
             8.0,
             8.0,
             2.0,
             TIER_COLORS[(index + 1) % 5],
         );
-        svg.text(PAD + 28.0, y, 12.0, 400, color, "start", &name);
-        svg.text(PAD + width - 12.0, y, 12.0, 600, color, "end", &figure_text);
+        svg.text(x + 28.0, y, 12.0, 400, color, "start", &name);
+        svg.text(x + width - 12.0, y, 12.0, 600, color, "end", &figure_text);
         y += 18.0;
     }
     top + height
@@ -621,64 +653,24 @@ fn trends(svg: &mut Svg, board: &Value, top: f64) -> f64 {
             .collect()
     };
     let values = |points: &[(i64, Option<f64>)]| points.iter().map(|(_, v)| *v).collect::<Vec<_>>();
-    let width = (WIDTH - 2.0 * PAD - GAP) / 2.0;
     let height = 210.0;
-    let paid = series("zen_paid");
-    let balance = series("zen");
-    let (paid_top, balance_top) = (top_of(&values(&paid)), top_of(&values(&balance)));
-    chart(
-        svg,
-        (PAD, top, width, height),
-        "Zen",
-        &[("#fbbf24", "payé chaque nuit"), ("#34d399", "solde")],
-        (start, end),
-        |svg, plot| {
-            let bar = plot.w / HISTORY_DAYS as f64 * 0.6;
-            for (at, value) in &paid {
-                if let Some(value) = value.filter(|value| *value > 0.0) {
-                    let y = plot.y_of(value, paid_top);
-                    svg.rect(
-                        plot.x_of(*at) - bar / 2.0,
-                        y,
-                        bar,
-                        plot.y + plot.h - y,
-                        0.0,
-                        "rgba(251,191,36,0.85)",
-                    );
-                }
-            }
-            lines(svg, plot, "#34d399", &balance, balance_top);
-            svg.text(
-                plot.x,
-                plot.y + 0.1 * plot.h - 3.0,
-                10.0,
-                400,
-                MUTED,
-                "start",
-                &figure(Some(paid_top), 0),
-            );
-            svg.text(
-                plot.x + plot.w,
-                plot.y + 0.1 * plot.h - 3.0,
-                10.0,
-                400,
-                MUTED,
-                "end",
-                &figure(Some(balance_top), 0),
-            );
-        },
-    );
     let up = series("uploaded_gb");
+    let actual = series("actual_gb");
     let down = series("downloaded_gb");
-    let both = top_of(&[values(&up), values(&down)].concat());
+    let both = top_of(&[values(&up), values(&actual), values(&down)].concat());
     chart(
         svg,
-        (PAD + width + GAP, top, width, height),
+        (PAD, top, WIDTH - 2.0 * PAD, height),
         "Envoi et réception",
-        &[("#60a5fa", "Envoyé"), ("#fb7185", "Reçu")],
+        &[
+            ("#60a5fa", "Envoyé avec crédit"),
+            ("#22d3ee", "Envoyé sans crédit"),
+            ("#fb7185", "Reçu"),
+        ],
         (start, end),
         |svg, plot| {
             lines(svg, plot, "#60a5fa", &up, both);
+            lines(svg, plot, "#22d3ee", &actual, both);
             lines(svg, plot, "#fb7185", &down, both);
             svg.text(
                 plot.x,
@@ -697,7 +689,7 @@ fn trends(svg: &mut Svg, board: &Value, top: f64) -> f64 {
 pub fn svg_of(board: &Value) -> String {
     let mut body = Svg(String::new());
     let mut y = kpis(&mut body, board, PAD) + GAP;
-    y = gauge(&mut body, board, y) + GAP;
+    y = gauges(&mut body, board, y) + GAP;
     y = trends(&mut body, board, y) + PAD;
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{y:.0}" viewBox="0 0 {WIDTH} {y:.0}" font-family="IBM Plex Sans"><defs><radialGradient id="glow" cx="0.2" cy="0" r="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#2e1065"/><stop offset="0.6" stop-color="#0f172a"/></radialGradient></defs><rect width="100%" height="100%" fill="#0f172a"/><rect width="100%" height="100%" fill="url(#glow)"/>{}</svg>"##,
@@ -713,17 +705,17 @@ mod tests {
     fn board() -> Value {
         json!({
             "updated_at": "2026-11-22T10:00:00+00:00",
-            "account": {"ratio": 1.53, "floor": 2.0, "uploaded_gb": 1530.2, "downloaded_gb": 1000.0, "zen": 12345, "available_gb": 220.4, "paused": false},
+            "account": {"ratio": 1.53, "actual_ratio": 0.93, "floor": 2.0, "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "available_gb": 220.4, "paused": false},
             "tiers": [
-                {"name": "blocked", "ratio": 0.6, "gap_gb": -800.0},
-                {"name": "even", "ratio": 1.0, "gap_gb": -530.0},
-                {"name": "floor", "ratio": 2.0, "gap_gb": 470.0},
-                {"name": "goal", "ratio": 2.0, "gap_gb": 470.0}
+                {"name": "blocked", "ratio": 0.6, "gap_gb": -800.0, "actual_gap_gb": -550.3},
+                {"name": "even", "ratio": 1.0, "gap_gb": -530.0, "actual_gap_gb": 69.8},
+                {"name": "floor", "ratio": 2.0, "gap_gb": 470.0, "actual_gap_gb": 1069.8},
+                {"name": "goal", "ratio": 2.0, "gap_gb": 470.0, "actual_gap_gb": 1069.8}
             ],
             "history": [
-                {"day": "2026-11-20", "uploaded_gb": 1500.0, "downloaded_gb": 990.0, "zen": 12000, "zen_paid": 300},
-                {"day": "2026-11-21", "uploaded_gb": 1520.0, "downloaded_gb": 995.0, "zen": 12200, "zen_paid": 200},
-                {"day": "2026-11-22", "uploaded_gb": 1530.2, "downloaded_gb": 1000.0, "zen": 12345, "uploaded_day_gb": 10.2, "downloaded_day_gb": 5.0}
+                {"day": "2026-11-20", "uploaded_gb": 1500.0, "actual_gb": 910.0, "downloaded_gb": 990.0, "zen": 12000, "zen_paid": 300},
+                {"day": "2026-11-21", "uploaded_gb": 1520.0, "actual_gb": 920.0, "downloaded_gb": 995.0, "zen": 12200, "zen_paid": 200},
+                {"day": "2026-11-22", "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "uploaded_day_gb": 10.2,"downloaded_day_gb": 5.0}
             ],
             "seeds": 117
         })
@@ -737,8 +729,11 @@ mod tests {
     fn the_board_renders_into_a_png_with_its_figures() {
         let svg = svg_of(&board());
         assert!(svg.contains(">1,53<"));
-        assert!(svg.contains(">1 530,2 Go<"));
+        assert!(svg.contains(">0,93 sans crédit<"));
+        assert!(svg.contains(">930,2 Go<"));
+        assert!(svg.contains(">10,2 Go en 24 h<"));
         assert!(svg.contains(">470,0 Go à envoyer<"));
+        assert!(svg.contains(">1 069,8 Go à envoyer<"));
         assert!(svg.contains(">24/10<"));
         assert!(svg.contains(">22/11<"));
         let png = png_of(&svg).unwrap();
