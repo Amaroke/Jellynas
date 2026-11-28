@@ -265,7 +265,14 @@ pub fn clean_public(
 }
 
 pub fn tag(qbt: &dyn Qbt, torrents: &Torrents) -> Result<(), String> {
-    let origins = ["cross-seed", "radarr", "sonarr", "lazylibrarian", FARM, "manual"];
+    let origins = [
+        "cross-seed",
+        "radarr",
+        "sonarr",
+        "lazylibrarian",
+        FARM,
+        "manual",
+    ];
     let mut wanted: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     let mut stale: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for t in torrents.values() {
@@ -781,7 +788,12 @@ mod tests {
         let stray = torrent("s", "");
         tag(&qbt, &by_hash(vec![movie, cross, by_hand, stray])).unwrap();
         assert_eq!(
-            vec!["tag h manual", "tag m radarr", "untag m old", "deletetags old"],
+            vec![
+                "tag h manual",
+                "tag m radarr",
+                "untag m old",
+                "deletetags old"
+            ],
             qbt.calls()
         );
     }

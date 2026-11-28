@@ -383,7 +383,8 @@ pub fn record_day(
         let received = base_of(&mut state.received, now, down);
         let sent = base_of(&mut state.sent, now, real_upload(account));
         entry.downloaded_day_gb = Some(gigabytes(down - received));
-        entry.uploaded_day_gb = Some(gigabytes(real_upload(account) - sent));        entry.actual_gb = account.actual.map(|actual| gigabytes(actual as f64));
+        entry.uploaded_day_gb = Some(gigabytes(real_upload(account) - sent));
+        entry.actual_gb = account.actual.map(|actual| gigabytes(actual as f64));
         entry.zen = Some(account.zen);
         entry.earned = account.earned;
         entry.zen_paid = match (earned, account.earned) {
@@ -416,8 +417,10 @@ fn tiers_of(account: Option<&Account>, settings: &Settings) -> Vec<Value> {
             }
         };
         let gap = account.map(|a| gap_of(a.uploaded as f64, a.downloaded as f64));
-        let actual_gap = account
-            .and_then(|a| a.actual.map(|actual| gap_of(actual as f64, a.downloaded as f64)));
+        let actual_gap = account.and_then(|a| {
+            a.actual
+                .map(|actual| gap_of(actual as f64, a.downloaded as f64))
+        });
         (
             ratio,
             json!({"name": name, "ratio": ratio, "gap_gb": gap, "actual_gap_gb": actual_gap}),
@@ -613,7 +616,8 @@ mod tests {
         let today = state.daily.last().unwrap();
         assert_eq!(2, state.daily.len());
         assert_eq!(Some(3.33), today.ratio);
-        assert_eq!(Some(80.0), today.uploaded_day_gb);        assert_eq!(Some(20.0), today.downloaded_day_gb);
+        assert_eq!(Some(80.0), today.uploaded_day_gb);
+        assert_eq!(Some(20.0), today.downloaded_day_gb);
         assert_eq!(Some(60.0), today.zen_paid);
         assert_eq!(Some(80.0), today.left_gb);
         assert_eq!(Some(5), today.seeds);
@@ -637,7 +641,10 @@ mod tests {
         let board = account_board(Some(&held), &State::default(), &settings());
         assert_eq!(json!(3.0), board["ratio"]);
         assert_eq!(json!(0.8), board["actual_ratio"]);
-        assert_eq!(Value::Null, tiers_of(Some(&account(1, 1)), &settings())[0]["actual_gap_gb"]);
+        assert_eq!(
+            Value::Null,
+            tiers_of(Some(&account(1, 1)), &settings())[0]["actual_gap_gb"]
+        );
     }
 
     #[test]
