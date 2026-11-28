@@ -103,10 +103,9 @@ function kpis(board) {
   const known = value => value !== undefined && value !== null;
   const day = value => known(value) ? `${size(value)} in 24 h` : "";
   const withoutCredit = known(account.actual_ratio) ? `${number(account.actual_ratio, 2)} without credit` : "";
-  const credited = known(account.actual_gb) ? `${size(account.uploaded_gb)} with credit` : "";
   return tag("div", { class: "kpis" },
     kpi("ratio", "Account ratio", number(account.ratio, 2), withoutCredit),
-    kpi("up", "Uploaded", size(account.actual_gb ?? account.uploaded_gb), [credited, day(today.uploaded_day_gb)].filter(Boolean).join(" · ")),
+    kpi("up", "Uploaded", size(account.actual_gb ?? account.uploaded_gb), day(today.uploaded_day_gb)),
     kpi("down", "Downloaded", size(account.downloaded_gb), day(today.downloaded_day_gb)),
     kpi("zen", "Zen", number(account.zen, 0)),
     kpi("seeds", "Seeds on C411", number(board.seeds, 0)),
@@ -117,7 +116,7 @@ function gauges(board) {
   const account = board.account || {};
   const tiers = board.tiers || [];
   if (!tiers.length) return null;
-  return tag("div", { class: "pair" },
+  return tag("div", { class: "stack" },
     gauge("Ratio tiers with credit", tiers, account.ratio, "gap_gb"),
     gauge("Ratio tiers without credit", tiers, account.actual_ratio, "actual_gap_gb"));
 }

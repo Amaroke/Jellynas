@@ -304,14 +304,6 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
         .as_f64()
         .map(|ratio| format!("{} sans crédit", figure(Some(ratio), 2)))
         .unwrap_or_default();
-    let with_credit = actual
-        .map(|_| format!("{} avec crédit", size(account["uploaded_gb"].as_f64(), 1)))
-        .unwrap_or_default();
-    let sent = [with_credit, day("uploaded_day_gb")]
-        .into_iter()
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
     let cards = [
         (
             "#a78bfa",
@@ -325,7 +317,7 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
             "Envoyé",
             size(actual.or(account["uploaded_gb"].as_f64()), 1),
             TEXT,
-            sent,
+            day("uploaded_day_gb"),
         ),
         (
             "#fb7185",
@@ -357,7 +349,7 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
         ),
     ];
     let width = (WIDTH - 2.0 * PAD - 2.0 * GAP) / 3.0;
-    let height = 94.0;
+    let height = 80.0;
     for (index, (accent, label, value, color, sub)) in cards.iter().enumerate() {
         let x = PAD + (index % 3) as f64 * (width + GAP);
         let y = top + (index / 3) as f64 * (height + GAP);
@@ -365,9 +357,7 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
         svg.rect(x, y + 10.0, 3.0, height - 20.0, 1.5, accent);
         svg.label(x + 14.0, y + 22.0, label);
         svg.text(x + 14.0, y + 52.0, 26.0, 700, color, "start", value);
-        for (row, line) in sub.lines().enumerate() {
-            svg.text(x + 14.0, y + 70.0 + 15.0 * row as f64, 12.0, 400, MUTED, "start", line);
-        }
+        svg.text(x + 14.0, y + 70.0, 12.0, 400, MUTED, "start", sub);
     }
     top + 2.0 * height + GAP
 }
@@ -387,7 +377,7 @@ fn gauges(svg: &mut Svg, board: &Value, top: f64) -> f64 {
     if tiers.is_empty() {
         return top - GAP;
     }
-    let width = (WIDTH - 2.0 * PAD - GAP) / 2.0;
+    let width = WIDTH - 2.0 * PAD;
     let account = &board["account"];
     let with = Gauge {
         id: "with",
@@ -401,8 +391,8 @@ fn gauges(svg: &mut Svg, board: &Value, top: f64) -> f64 {
         ratio: account["actual_ratio"].as_f64(),
         gap: "actual_gap_gb",
     };
-    gauge(svg, &tiers, &with, (PAD, top, width));
-    gauge(svg, &tiers, &without, (PAD + width + GAP, top, width))
+    let below = gauge(svg, &tiers, &with, (PAD, top, width)) + GAP;
+    gauge(svg, &tiers, &without, (PAD, below, width))
 }
 
 struct Gauge<'a> {
@@ -741,7 +731,6 @@ mod tests {
         assert!(svg.contains(">1,53<"));
         assert!(svg.contains(">0,93 sans crédit<"));
         assert!(svg.contains(">930,2 Go<"));
-        assert!(svg.contains(">1 530,2 Go avec crédit<"));
         assert!(svg.contains(">10,2 Go en 24 h<"));
         assert!(svg.contains(">470,0 Go à envoyer<"));
         assert!(svg.contains(">1 069,8 Go à envoyer<"));
