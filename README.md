@@ -2281,8 +2281,11 @@ approval, since a book weighs little.
    `qBittorrent C411` and set "Initial State" to "Stopped". Click "Test", then
    "Save". policy keeps its Initial State.
 2. In Settings > Indexers, edit "C411 (Prowlarr)", click "Show Advanced" and set
-   "Download Client" to `qBittorrent C411`. Prowlarr keeps that choice on each
-   sync, unless the indexer is removed from Radarr and added again.
+   "Download Client" to `qBittorrent C411`. Set "Multi Languages" to
+   "Original" and "French", so a `MULTi` release counts as French and original
+   audio: the MULTi 1080p profile wants the original language and refuses a
+   release read as French only. Prowlarr keeps both choices on each sync,
+   unless the indexer is removed from Radarr and added again.
 3. Do the same in Sonarr.
 
 The qBittorrent widget of the Dashboard counts the torrents to approve, the
