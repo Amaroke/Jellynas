@@ -3,7 +3,7 @@ const FADE = { nyaa: "99", other: "55" };
 const colorOf = item => (ORIGINS[item.origin] || ORIGINS.unknown) + (FADE[item.tracker] ?? "");
 const nameOf = item => item.tracker ? `${item.origin} · ${item.tracker}` : item.origin;
 const ORIGINS = {
-  radarr: "#fbbf24", sonarr: "#38bdf8", lazylibrarian: "#a78bfa", farm: "#34d399", "cross-seed": "#f472b6", unknown: "#94a3b8",
+  radarr: "#fbbf24", sonarr: "#38bdf8", lazylibrarian: "#a78bfa", farm: "#34d399", "cross-seed": "#f472b6", manual: "#cbd5e1", unknown: "#94a3b8",
 };
 const TIERS = ["#fb7185", "#fbbf24", "#facc15", "#34d399", "#a78bfa"];
 const BEHAVIOURS = ["free", "clean_public", "hold", "adopt"];
@@ -32,7 +32,7 @@ const WORDS = {
   },
   explainOrigins: {
     radarr: "Movie of the Library", sonarr: "Show of the Library", lazylibrarian: "Book of the Library",
-    farm: "Grabbed or moved into the Farm", "cross-seed": "Added by cross-seed", unknown: "Origin not recorded",
+    farm: "Grabbed or moved into the Farm", "cross-seed": "Added by cross-seed", manual: "Added by hand in qBittorrent", unknown: "Origin not recorded",
   },
 };
 const MERGE = {
@@ -100,20 +100,28 @@ function kpi(css, label, value, sub) {
 function kpis(board) {
   const account = board.account || {};
   const today = (board.history || []).at(-1) || {};
-  const day = value => value === undefined || value === null ? "" : `${size(value)} in 24 h`;
+  const known = value => value !== undefined && value !== null;
+  const day = value => known(value) ? `${size(value)} in 24 h` : "";
+  const withoutCredit = known(account.actual_ratio) ? `${number(account.actual_ratio, 2)} without credit` : "";
   return tag("div", { class: "kpis" },
-    kpi("ratio", "Account ratio", number(account.ratio, 2)),
-    kpi("up", "Uploaded", size(account.uploaded_gb), day(today.uploaded_day_gb)),
+    kpi("ratio", "Account ratio", number(account.ratio, 2), withoutCredit),
+    kpi("up", "Uploaded", size(account.actual_gb ?? account.uploaded_gb), day(today.uploaded_day_gb)),
     kpi("down", "Downloaded", size(account.downloaded_gb), day(today.downloaded_day_gb)),
     kpi("zen", "Zen", number(account.zen, 0)),
     kpi("seeds", "Seeds on C411", number(board.seeds, 0)),
     kpi("available", "Effective GB", size(account.available_gb, 0)));
 }
 
-function gauge(board) {
+function gauges(board) {
+  const account = board.account || {};
   const tiers = board.tiers || [];
-  const ratio = (board.account || {}).ratio;
   if (!tiers.length) return null;
+  return tag("div", { class: "stack" },
+    gauge("Ratio tiers with credit", tiers, account.ratio, "gap_gb"),
+    gauge("Ratio tiers without credit", tiers, account.actual_ratio, "actual_gap_gb"));
+}
+
+function gauge(caption, tiers, ratio, gapOf) {
   const low = Math.min(0.6, (ratio ?? 1) * 0.9);
   const top = Math.max(2.2, tiers.at(-1).ratio * 1.1, (ratio ?? 0) * 1.05);
   const at = value => Math.min(Math.max(100 * (value - low) / (top - low), 0), 100);
@@ -123,14 +131,14 @@ function gauge(board) {
   const ticks = tiers.map(tier => tag("span", { class: "tick", style: `left:${at(tier.ratio)}%` }, number(tier.ratio, 1)));
   const cursor = ratio === undefined || ratio === null ? null : tag("span", { class: "cursor", style: `left:${at(ratio)}%` }, number(ratio, 2));
   const rows = tiers.map((tier, index) => {
-    const gap = tier.gap_gb;
+    const gap = tier[gapOf];
     const text = gap === null || gap === undefined ? "" : gap > 0 ? `${size(Math.abs(gap))} to upload` : `${size(Math.abs(gap))} of margin`;
     return tag("li", { class: gap > 0 ? "ahead" : "behind" },
       tag("span", { class: "swatch", style: `background:${TIERS[(index + 1) % TIERS.length]}` }),
       tag("span", { class: "name" }, `${number(tier.ratio, 1)} ${WORDS.tierNames[tier.name] || tier.name}`),
       tag("span", { class: "amount" }, text));
   }).reverse();
-  return tag("figure", { class: "panel" }, tag("figcaption", {}, "Ratio tiers"),
+  return tag("figure", { class: "panel" }, tag("figcaption", {}, caption),
     tag("div", { class: "track" }, cursor, tag("div", { class: "gauge" }, ...bands), ...ticks),
     tag("ul", { class: "tierlist" }, ...rows));
 }
@@ -153,11 +161,10 @@ function color(name) {
 function trends(board, draws) {
   const entries = windowOf(board.history);
   const days = entries.map(entry => Date.parse(`${entry.day}T00:00:00Z`) / 1000);
-  const [zen, zenBox] = chartBox("Zen");
   const [transfer, transferBox] = chartBox("Upload and download");
   draws.push(keep => {
     if (typeof uPlot === "undefined") {
-      zenBox.textContent = transferBox.textContent = "Charts need uPlot, which did not load.";
+      transferBox.textContent = "Charts need uPlot, which did not load.";
       return;
     }
     const muted = color("--muted");
@@ -171,26 +178,18 @@ function trends(board, draws) {
       keep.push({ plot, observer });
     };
     const shown = (unit, digits) => (u, value) => value === null || value === undefined ? "-" : `${number(value, digits)}${unit}`;
-    make(zenBox, {
-      scales: { x: { time: false }, paid: {}, zen: {} },
-      axes: [axis({ values: day }), axis({ scale: "paid", size: 44 }), axis({ scale: "zen", side: 1, grid: { show: false }, size: 52 })],
-      series: [
-        { value: (u, value) => value === null ? "" : day(u, [value])[0] },
-        { label: "Paid each night", scale: "paid", stroke: "#fbbf24", fill: "#fbbf24aa", paths: uPlot.paths.bars({ size: [0.6, 14] }), points: { show: false }, value: shown("", 0) },
-        { label: "Balance", scale: "zen", stroke: "#34d399", width: 2, fill: "#34d39933", points: { show: false }, value: shown("", 0) },
-      ],
-    }, [days, entries.map(entry => entry.zen_paid ?? null), entries.map(entry => entry.zen ?? null)]);
     make(transferBox, {
       scales: { x: { time: false } },
       axes: [axis({ values: day }), axis({ size: 64, values: (u, values) => values.map(value => `${value} GB`) })],
       series: [
         { value: (u, value) => value === null ? "" : day(u, [value])[0] },
-        { label: "Uploaded", stroke: "#60a5fa", width: 2, fill: "#60a5fa33", points: { show: false }, value: shown(" GB", 1) },
+        { label: "Uploaded with credit", stroke: "#60a5fa", width: 2, fill: "#60a5fa22", points: { show: false }, value: shown(" GB", 1) },
+        { label: "Uploaded without credit", stroke: "#22d3ee", width: 2, dash: [6, 4], points: { show: false }, value: shown(" GB", 1) },
         { label: "Downloaded", stroke: "#fb7185", width: 2, fill: "#fb718522", points: { show: false }, value: shown(" GB", 1) },
       ],
-    }, [days, entries.map(entry => entry.uploaded_gb ?? null), entries.map(entry => entry.downloaded_gb ?? null)]);
+    }, [days, entries.map(entry => entry.uploaded_gb ?? null), entries.map(entry => entry.actual_gb ?? null), entries.map(entry => entry.downloaded_gb ?? null)]);
   });
-  return tag("div", { class: "charts" }, zen, transfer);
+  return transfer;
 }
 
 function setting(title, hint, control) {
@@ -282,7 +281,7 @@ function farmBlock(panel, draws) {
     return tag("div", { class: "native" }, note(panel), tag("p", { class: "empty" }, "No history yet, ratio records its first day after its first run."));
   }
   const failures = [...unsaved.values()].map(text => tag("p", { class: "note failed" }, text));
-  return tag("div", { class: "native farm" }, note(panel), ...failures, kpis(board), gauge(board), trends(board, draws), settings(board),
+  return tag("div", { class: "native farm" }, note(panel), ...failures, kpis(board), gauges(board), trends(board, draws), settings(board),
     tag("div", { class: "pair" }, donut(board.farm), earned(board.origins || [])));
 }
 
