@@ -2990,6 +2990,10 @@ group, since it makes much smaller files without a lossy re-encode. Change a
 rule in the config, never in Radarr or Sonarr, since each sync overwrites the
 profiles.
 
+The quality definitions cap every quality at 60 MB a minute, about 7 GB for a
+two-hour movie, with no minimum. That lets in H265 and most H264 WEB releases,
+and keeps out the heavy BluRay encodes and the remuxes.
+
 No profile allows upgrades: Radarr and Sonarr only fetch what has no file, and
 never replace a file they already have with a better release.
 
