@@ -104,10 +104,9 @@ function kpis(board) {
   const day = value => known(value) ? `${size(value)} in 24 h` : "";
   const withoutCredit = known(account.actual_ratio) ? `${number(account.actual_ratio, 2)} without credit` : "";
   const credited = known(account.actual_gb) ? `${size(account.uploaded_gb)} with credit` : "";
-  const dayUp = [day(today.uploaded_day_gb), known(today.credited_day_gb) ? `(${size(today.credited_day_gb)} with credit)` : ""].filter(Boolean).join(" ");
   return tag("div", { class: "kpis" },
     kpi("ratio", "Account ratio", number(account.ratio, 2), withoutCredit),
-    kpi("up", "Uploaded", size(account.actual_gb ?? account.uploaded_gb), [credited, dayUp].filter(Boolean).join(" · ")),
+    kpi("up", "Uploaded", size(account.actual_gb ?? account.uploaded_gb), [credited, day(today.uploaded_day_gb)].filter(Boolean).join(" · ")),
     kpi("down", "Downloaded", size(account.downloaded_gb), day(today.downloaded_day_gb)),
     kpi("zen", "Zen", number(account.zen, 0)),
     kpi("seeds", "Seeds on C411", number(board.seeds, 0)),

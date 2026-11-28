@@ -307,11 +307,7 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
     let with_credit = actual
         .map(|_| format!("{} avec crédit", size(account["uploaded_gb"].as_f64(), 1)))
         .unwrap_or_default();
-    let credited_day = today["credited_day_gb"]
-        .as_f64()
-        .map(|value| format!(" ({} avec crédit)", size(Some(value), 1)))
-        .unwrap_or_default();
-    let sent = [with_credit, day("uploaded_day_gb") + &credited_day]
+    let sent = [with_credit, day("uploaded_day_gb")]
         .into_iter()
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
@@ -729,7 +725,7 @@ mod tests {
             "history": [
                 {"day": "2026-11-20", "uploaded_gb": 1500.0, "actual_gb": 910.0, "downloaded_gb": 990.0, "zen": 12000, "zen_paid": 300},
                 {"day": "2026-11-21", "uploaded_gb": 1520.0, "actual_gb": 920.0, "downloaded_gb": 995.0, "zen": 12200, "zen_paid": 200},
-                {"day": "2026-11-22", "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "uploaded_day_gb": 10.2, "credited_day_gb": 310.2, "downloaded_day_gb": 5.0}
+                {"day": "2026-11-22", "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "uploaded_day_gb": 10.2,"downloaded_day_gb": 5.0}
             ],
             "seeds": 117
         })
@@ -746,7 +742,7 @@ mod tests {
         assert!(svg.contains(">0,93 sans crédit<"));
         assert!(svg.contains(">930,2 Go<"));
         assert!(svg.contains(">1 530,2 Go avec crédit<"));
-        assert!(svg.contains(">10,2 Go en 24 h (310,2 Go avec crédit)<"));
+        assert!(svg.contains(">10,2 Go en 24 h<"));
         assert!(svg.contains(">470,0 Go à envoyer<"));
         assert!(svg.contains(">1 069,8 Go à envoyer<"));
         assert!(svg.contains(">24/10<"));

@@ -2450,17 +2450,17 @@ Every other limit above is fixed in `services/ratio/src/farm.rs`.
 
 The Farm section of the Dashboard draws the board of the Farm from
 `http://ratio:8000/board`: the Account ratio with and without the upload credit
-C411 sells for Zen, the real upload with the upload credit included and both
-over the last 24 hours, the download with the last 24 hours, the Zen, the Seed
-count and the effective GB available, the download left before the block at 0.8
-once every Zen is traded for upload, 1 GB each or 1024 GB for 1000, then two
-gauges of the ratio tiers, one with the upload credit and one without, 0.8
-where C411 blocks downloads, 1, the floor and 2, each with how much upload
-reaches each tier above and how much download each tier under allows, a curve
-over 30 days of the upload with and without the credit and of the download,
-each switch and setting of the Farm with
-what it does, its disk split by Origin and what each Origin earned. A switch or
-a setting goes to ratio, which runs at once.
+C411 sells for Zen, the real upload with the upload credit included and the
+real upload of the last 24 hours, the download with the last 24 hours, the
+Zen, the Seed count and the effective GB available, the download left before
+the block at 0.8 once every Zen is traded for upload, 1 GB each or 1024 GB for
+1000, then two gauges of the ratio tiers, one with the upload credit and one
+without, 0.8 where C411 blocks downloads, 1, the floor and 2, each with how
+much upload reaches each tier above and how much download each tier under
+allows, a curve over 30 days of the upload with and without the credit and of
+the download, each switch and setting of the Farm with what it does, its disk
+split by Origin and what each Origin earned. A switch or a setting goes to
+ratio, which runs at once.
 
 The Dashboard also posts the account part of the board, in French, to a channel
 of the Discord server dedicated to the NAS, the one of the

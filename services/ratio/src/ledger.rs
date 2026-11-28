@@ -383,10 +383,7 @@ pub fn record_day(
         let received = base_of(&mut state.received, now, down);
         let sent = base_of(&mut state.sent, now, real_upload(account));
         entry.downloaded_day_gb = Some(gigabytes(down - received));
-        entry.uploaded_day_gb = Some(gigabytes(real_upload(account) - sent));
-        let credited = base_of(&mut state.credited, now, up);
-        entry.credited_day_gb = Some(gigabytes(up - credited));
-        entry.actual_gb = account.actual.map(|actual| gigabytes(actual as f64));
+        entry.uploaded_day_gb = Some(gigabytes(real_upload(account) - sent));        entry.actual_gb = account.actual.map(|actual| gigabytes(actual as f64));
         entry.zen = Some(account.zen);
         entry.earned = account.earned;
         entry.zen_paid = match (earned, account.earned) {
@@ -616,9 +613,7 @@ mod tests {
         let today = state.daily.last().unwrap();
         assert_eq!(2, state.daily.len());
         assert_eq!(Some(3.33), today.ratio);
-        assert_eq!(Some(80.0), today.uploaded_day_gb);
-        assert_eq!(Some(100.0), today.credited_day_gb);
-        assert_eq!(Some(20.0), today.downloaded_day_gb);
+        assert_eq!(Some(80.0), today.uploaded_day_gb);        assert_eq!(Some(20.0), today.downloaded_day_gb);
         assert_eq!(Some(60.0), today.zen_paid);
         assert_eq!(Some(80.0), today.left_gb);
         assert_eq!(Some(5), today.seeds);
