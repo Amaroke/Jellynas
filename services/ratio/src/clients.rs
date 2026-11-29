@@ -53,19 +53,6 @@ pub struct Torrent {
     pub tags: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Release {
-    pub infohash: String,
-    pub title: String,
-    pub page: String,
-    pub link: String,
-    pub size: i64,
-    pub seeders: i64,
-    pub leechers: i64,
-    pub age_hours: f64,
-    pub free: bool,
-}
-
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, serde::Serialize)]
 #[serde(default)]
 pub struct Account {
@@ -82,7 +69,6 @@ pub struct Account {
 
 pub trait Qbt {
     fn torrents(&self) -> Result<Vec<Torrent>, String>;
-    fn add(&self, torrent: &[u8], category: &str, save_path: Option<&str>) -> Result<(), String>;
     fn delete(&self, hashes: &[String], delete_files: bool) -> Result<(), String>;
     fn start(&self, hashes: &[String]) -> Result<(), String>;
     fn set_category(&self, hashes: &[String], category: &str) -> Result<(), String>;
@@ -93,6 +79,7 @@ pub trait Qbt {
     fn tags(&self) -> Result<Vec<String>, String>;
     fn delete_tags(&self, names: &[String]) -> Result<(), String>;
     fn trackers(&self, hash: &str) -> Result<Vec<String>, String>;
+    fn files(&self, hash: &str) -> Result<Vec<String>, String>;
     fn keep_in_place(&self, hashes: &[String]) -> Result<(), String>;
     fn reset_share_limits(&self, hashes: &[String]) -> Result<(), String>;
     fn preferences(&self) -> Result<Value, String>;
@@ -112,8 +99,6 @@ pub trait Indexers {
 pub trait Tracker {
     fn allow(&self, calls: u32);
     fn account(&self) -> Result<Account, Fail>;
-    fn catalog(&self, now: f64) -> Result<Vec<Release>, Fail>;
-    fn download(&self, infohash: &str) -> Result<Vec<u8>, Fail>;
 }
 
 pub struct QBittorrent {
@@ -214,43 +199,6 @@ impl Qbt for QBittorrent {
         self.json("/api/v2/torrents/info")
     }
 
-    fn add(&self, torrent: &[u8], category: &str, save_path: Option<&str>) -> Result<(), String> {
-        let boundary = format!(
-            "ratio{:x}",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos()
-        );
-        let mut fields = vec![("category", category.to_string())];
-        if let Some(path) = save_path {
-            fields.push(("savepath", path.into()));
-            fields.push(("autoTMM", "false".into()));
-            fields.push(("stopped", "true".into()));
-        }
-        let mut body = vec![];
-        for (name, value) in fields {
-            body.extend(
-                format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
-                    .into_bytes(),
-            );
-        }
-        body.extend(
-            format!(
-                "--{boundary}\r\nContent-Disposition: form-data; name=\"torrents\"; filename=\"grab.torrent\"\r\nContent-Type: application/x-bittorrent\r\n\r\n"
-            )
-            .into_bytes(),
-        );
-        body.extend_from_slice(torrent);
-        body.extend(format!("\r\n--{boundary}--\r\n").into_bytes());
-        let kind = format!("multipart/form-data; boundary={boundary}");
-        let answer = self.send("/api/v2/torrents/add", Some((&kind, body)))?;
-        if String::from_utf8_lossy(&answer).trim() == "Fails." {
-            return Err("qBittorrent refused the torrent file".into());
-        }
-        Ok(())
-    }
-
     fn delete(&self, hashes: &[String], delete_files: bool) -> Result<(), String> {
         self.post(
             "/api/v2/torrents/delete",
@@ -318,6 +266,14 @@ impl Qbt for QBittorrent {
         Ok(found
             .iter()
             .filter_map(|tracker| tracker["url"].as_str().map(str::to_string))
+            .collect())
+    }
+
+    fn files(&self, hash: &str) -> Result<Vec<String>, String> {
+        let found: Vec<Value> = self.json(&format!("/api/v2/torrents/files?hash={hash}"))?;
+        Ok(found
+            .iter()
+            .filter_map(|file| file["name"].as_str().map(str::to_string))
             .collect())
     }
 
@@ -492,7 +448,6 @@ impl Indexers for Prowlarr {
 pub struct C411 {
     url: String,
     profile_key: String,
-    torznab_key: String,
     spacing: Duration,
     last: Cell<Option<Instant>>,
     calls_left: Cell<Option<u32>>,
@@ -500,11 +455,10 @@ pub struct C411 {
 }
 
 impl C411 {
-    pub fn new(profile_key: &str, torznab_key: &str, proxy: Option<&str>) -> Result<Self, String> {
+    pub fn new(profile_key: &str, proxy: Option<&str>) -> Result<Self, String> {
         Ok(C411 {
             url: C411_URL.into(),
             profile_key: profile_key.into(),
-            torznab_key: torznab_key.into(),
             spacing: Duration::from_secs(6),
             last: Cell::new(None),
             calls_left: Cell::new(None),
@@ -568,33 +522,6 @@ impl Tracker for C411 {
     fn account(&self) -> Result<Account, Fail> {
         account_of(&self.json("/api/user/profile", &self.profile_key, "")?).map_err(Fail::Other)
     }
-
-    fn catalog(&self, now: f64) -> Result<Vec<Release>, Fail> {
-        let answer = self.json(
-            "/api/torrents",
-            &self.profile_key,
-            "sortBy=createdAt&sortOrder=desc&perPage=50&page=1",
-        )?;
-        Ok(answer["data"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|item| {
-                release_of(item, now)
-                    .inspect_err(|error| println!("Skipped {error}"))
-                    .ok()
-            })
-            .collect())
-    }
-
-    fn download(&self, infohash: &str) -> Result<Vec<u8>, Fail> {
-        let query = format!(
-            "t=get&id={}&apikey={}",
-            http::encode(infohash),
-            http::encode(&self.torznab_key)
-        );
-        self.get("/api", &self.torznab_key, &query)
-    }
 }
 
 pub fn account_of(profile: &Value) -> Result<Account, String> {
@@ -627,35 +554,6 @@ pub fn account_of(profile: &Value) -> Result<Account, String> {
             Value::Null
         },
         allowed: profile["download"]["allowed"].as_bool().unwrap_or(true),
-    })
-}
-
-fn number_of(value: &Value) -> i64 {
-    value
-        .as_i64()
-        .or_else(|| value.as_f64().map(|x| x as i64))
-        .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
-        .unwrap_or_default()
-}
-
-pub fn release_of(item: &Value, now: f64) -> Result<Release, String> {
-    let created = item["createdAt"]
-        .as_str()
-        .and_then(|text| text.parse::<jiff::Timestamp>().ok())
-        .ok_or("a release of C411 has no creation time")?;
-    Ok(Release {
-        infohash: item["infoHash"]
-            .as_str()
-            .ok_or("a release of C411 has no infohash")?
-            .to_lowercase(),
-        title: item["name"].as_str().unwrap_or_default().into(),
-        page: String::new(),
-        link: String::new(),
-        size: number_of(&item["size"]),
-        seeders: number_of(&item["seeders"]),
-        leechers: number_of(&item["leechers"]),
-        age_hours: (now - created.as_millisecond() as f64 / 1000.0) / 3600.0,
-        free: item["isFreeleech"].as_bool().unwrap_or(false),
     })
 }
 

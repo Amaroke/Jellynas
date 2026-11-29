@@ -2,11 +2,13 @@ mod clients;
 mod farm;
 mod http;
 mod ledger;
+mod links;
 mod state;
 mod unblock;
 
-use clients::{C411, Fail, Indexers, Prowlarr, QBittorrent, Qbt, Tracker};
+use clients::{C411, Indexers, Prowlarr, QBittorrent, Qbt, Tracker};
 use farm::{C411_CALLS, Torrents};
+use links::{Disk, Links, TORRENTS};
 use serde_json::{Value, json};
 use state::{Controls, GB, Settings, Snapshot, State};
 use std::env;
@@ -20,6 +22,7 @@ use unblock::{Apps, PROWLARR_URL, Servarr};
 const STATE: &str = "/state/state.json";
 const CONTROLS: &str = "/state/controls.json";
 const CYCLE: Duration = Duration::from_secs(60);
+const FILING: f64 = 3600.0;
 
 fn now() -> f64 {
     SystemTime::now()
@@ -67,7 +70,6 @@ fn settings_from_env() -> Settings {
         cross_seed_key: read("CROSS_SEED_API_KEY"),
         farm_size: positive("RATIO_MAX_SIZE_GB", 100.0) * GB,
         floor: positive("RATIO_FLOOR", 1.2),
-        free_max_size: 5.0 * GB,
     }
 }
 
@@ -82,28 +84,13 @@ fn listed(qbt: &dyn Qbt) -> Result<Torrents, String> {
         .collect())
 }
 
-fn spent(outcome: Result<(), Fail>) -> bool {
-    match outcome {
-        Ok(()) => true,
-        Err(Fail::OutOfCalls) => {
-            println!(
-                "ratio spent its {C411_CALLS} calls to C411 of the run, the rest waits for the next run"
-            );
-            false
-        }
-        Err(error) => {
-            println!("Cannot read C411: {error}");
-            true
-        }
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 fn run_once(
     qbt: &dyn Qbt,
     prowlarr: &dyn Indexers,
     apps: &[&dyn Apps],
     c411: &dyn Tracker,
+    disk: &dyn Disk,
     base: &Settings,
     controls: &Snapshot,
     state: &mut State,
@@ -127,16 +114,14 @@ fn run_once(
         println!("Cannot reach Prowlarr: {error}");
     }
     unblock::lift(apps, &settings.hold_indexers, account.is_some(), now);
-    if controls.on("adopt") {
-        farm::adopt(qbt, &settings, state, &mut torrents)?;
+    if now - state.filed_at >= FILING {
+        farm::file_library(qbt, disk, &settings, state, &mut torrents)?;
+        state.filed_at = now;
     }
     if controls.on("clean_public") {
         farm::clean_public(qbt, &settings, state, &mut torrents)?;
     }
     farm::tag(qbt, &torrents)?;
-    spent(farm::grab(
-        qbt, c411, &settings, controls, state, &torrents, now,
-    ));
     let torrents = listed(qbt)?;
     let seeds = ledger::seeded_on_c411(state, &settings, &torrents);
     ledger::record_day(state, &settings, seeds, account.as_ref(), now);
@@ -217,11 +202,7 @@ fn main() {
                 &read("QBITTORRENT_PASSWORD"),
             )?,
             Prowlarr::new(PROWLARR_URL, &read("PROWLARR_API_KEY"), proxy.as_deref())?,
-            C411::new(
-                &read("C411_PROFILE_API_KEY"),
-                &read("C411_TORZNAB_API_KEY"),
-                proxy.as_deref(),
-            )?,
+            C411::new(&read("C411_PROFILE_API_KEY"), proxy.as_deref())?,
         ))
     })();
     let (qbt, prowlarr, c411) = clients.unwrap_or_else(|error| {
@@ -275,6 +256,7 @@ fn main() {
             &prowlarr,
             &apps,
             &c411,
+            &Links::new(TORRENTS),
             &settings,
             &snapshot,
             &mut state,
@@ -321,7 +303,6 @@ mod tests {
                 allowed: true,
                 ..Default::default()
             }),
-            ..FakeC411::default()
         };
         let mut state = State::default();
         let controls =
@@ -331,6 +312,7 @@ mod tests {
             &FakeProwlarr::default(),
             &[],
             &c411,
+            &FakeDisk::default(),
             &settings(),
             &controls,
             &mut state,
@@ -354,7 +336,6 @@ mod tests {
                 allowed: true,
                 ..Default::default()
             }),
-            ..FakeC411::default()
         };
         let mut state = State::default();
         let controls =
@@ -365,6 +346,7 @@ mod tests {
                 &FakeProwlarr::default(),
                 &[],
                 c411,
+                &FakeDisk::default(),
                 &settings(),
                 &controls,
                 state,
