@@ -147,6 +147,7 @@ section.folded > .native { display: none; }
 .answer button.approve { border-color: color-mix(in srgb, var(--running) 60%, var(--line)); color: var(--running); }
 .answer button:disabled { opacity: 0.5; cursor: default; }
 .answer .failed { color: var(--unhealthy); font-size: 12px; }
+.throughputs { display: grid; gap: 10px; }
 .throughput { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .throughput svg { width: 100%; height: 70px; display: block; overflow: visible; border-bottom: 1px solid var(--line); }
 .throughput .keys { display: flex; flex-wrap: wrap; gap: 2px 12px; white-space: nowrap; }
@@ -296,12 +297,15 @@ function throughput(name) {
   const series = history(name);
   const down = series.download || [];
   const up = series.upload || [];
+  return element("div", { class: "throughputs" }, speed("Down", down, "var(--downloads)"), speed("Up", up, "var(--watch)"));
+}
+
+function speed(label, points, stroke) {
   return element("div", { class: "throughput" },
     element("div", { class: "keys" },
-      element("span", { style: "color: var(--downloads)" }, `Down ${bytes(down.at(-1) || 0)}/s`),
-      element("span", { style: "color: var(--watch)" }, `Up ${bytes(up.at(-1) || 0)}/s`),
-      element("span", {}, `peak ${bytes(Math.max(0, ...down, ...up))}/s`)),
-    plot([[down, "var(--downloads)"], [up, "var(--watch)"]]));
+      element("span", { style: `color: ${stroke}` }, `${label} ${bytes(points.at(-1) || 0)}/s`),
+      element("span", {}, `peak ${bytes(Math.max(0, ...points))}/s`)),
+    plot([[points, stroke]]));
 }
 
 function alerts(services) {
