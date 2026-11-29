@@ -36,6 +36,7 @@ pub struct Report {
 pub struct State {
     pub transfers: BTreeMap<String, (i64, i64)>,
     pub free: BTreeMap<String, f64>,
+    pub filed_at: f64,
     pub paused: bool,
     pub origins: BTreeMap<String, (String, String)>,
     pub history: BTreeMap<String, Vec<(f64, i64, i64)>>,
@@ -45,7 +46,6 @@ pub struct State {
     pub received: Vec<(f64, f64)>,
     pub sent: Vec<(f64, f64)>,
     pub held: Option<bool>,
-    pub given_up: BTreeMap<String, f64>,
     pub restore: BTreeMap<String, i64>,
     pub daily: Vec<Day>,
     pub shown_account: Option<crate::clients::Account>,
@@ -75,14 +75,9 @@ pub struct Number {
     pub high: f64,
 }
 
-pub const SWITCHES: [(&str, bool); 4] = [
-    ("free", false),
-    ("clean_public", true),
-    ("hold", true),
-    ("adopt", false),
-];
+pub const SWITCHES: [(&str, bool); 2] = [("clean_public", true), ("hold", true)];
 
-pub const NUMBERS: [Number; 3] = [
+pub const NUMBERS: [Number; 2] = [
     Number {
         name: "farm_size_gb",
         unit: GB,
@@ -95,12 +90,6 @@ pub const NUMBERS: [Number; 3] = [
         low: 0.5,
         high: 5.0,
     },
-    Number {
-        name: "free_max_gb",
-        unit: GB,
-        low: 0.5,
-        high: 1000.0,
-    },
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -110,7 +99,6 @@ pub struct Settings {
     pub cross_seed_key: String,
     pub farm_size: f64,
     pub floor: f64,
-    pub free_max_size: f64,
 }
 
 impl Settings {
@@ -118,7 +106,6 @@ impl Settings {
         match name {
             "farm_size_gb" => self.farm_size,
             "floor" => self.floor,
-            "free_max_gb" => self.free_max_size,
             _ => 0.0,
         }
     }
@@ -129,8 +116,7 @@ impl Settings {
             let value = controls.numbers[number.name] * number.unit;
             match number.name {
                 "farm_size_gb" => found.farm_size = value,
-                "floor" => found.floor = value,
-                _ => found.free_max_size = value,
+                _ => found.floor = value,
             }
         }
         found
@@ -271,7 +257,6 @@ mod tests {
             cross_seed_key: String::new(),
             farm_size: 100.0 * GB,
             floor: 2.0,
-            free_max_size: 5.0 * GB,
         }
     }
 
@@ -317,20 +302,22 @@ mod tests {
         let path = folder.path().join("controls.json");
         fs::write(
             &path,
-            r#"{"switches": {"free": true, "twins": true, "paid": true, "volume:gps": false, "quantity_seed": false}, "numbers": {"floor": 1.0, "daily_gb": 5}}"#,
+            r#"{"switches": {"hold": false, "free": true, "adopt": true, "twins": true, "paid": true, "volume:gps": false, "quantity_seed": false}, "numbers": {"floor": 1.0, "daily_gb": 5, "free_max_gb": 0.5}}"#,
         )
         .unwrap();
         let controls = Controls::load(&path);
         let snapshot = controls.snapshot(&settings());
-        assert!(snapshot.on("free"));
+        assert!(!snapshot.on("hold"));
+        assert!(!snapshot.switches.contains_key("free"));
+        assert!(!snapshot.switches.contains_key("adopt"));
         assert!(!snapshot.switches.contains_key("twins"));
         assert!(!snapshot.switches.contains_key("paid"));
         assert_eq!(1.0, snapshot.numbers["floor"]);
         assert_eq!(100.0, snapshot.numbers["farm_size_gb"]);
-        assert_eq!(5.0, snapshot.numbers["free_max_gb"]);
+        assert!(!snapshot.numbers.contains_key("free_max_gb"));
         let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(
-            json!({"switches": {"free": true}, "numbers": {"floor": 1.0}}),
+            json!({"switches": {"hold": false}, "numbers": {"floor": 1.0}}),
             saved
         );
     }
@@ -341,7 +328,8 @@ mod tests {
         let mut controls = Controls::load(&folder.path().join("controls.json"));
         assert!(controls.change("floor", &json!(9)).is_err());
         assert!(controls.change("floor", &json!(true)).is_err());
-        assert!(controls.change("free", &json!(1)).is_err());
+        assert!(controls.change("hold", &json!(1)).is_err());
+        assert!(controls.change("free", &json!(true)).is_err());
         assert!(controls.change("paid", &json!(true)).is_err());
         assert!(controls.change("floor", &json!(2.5)).is_ok());
         assert_eq!(2.5, controls.snapshot(&settings()).numbers["floor"]);
@@ -351,8 +339,8 @@ mod tests {
     fn a_control_that_cannot_be_saved_does_not_take_effect() {
         let folder = tempfile::tempdir().unwrap();
         let mut controls = Controls::load(&folder.path().join("missing").join("controls.json"));
-        assert!(controls.change("free", &json!(true)).is_err());
-        assert!(!controls.snapshot(&settings()).on("free"));
+        assert!(controls.change("hold", &json!(false)).is_err());
+        assert!(controls.snapshot(&settings()).on("hold"));
     }
 
     #[test]
