@@ -147,6 +147,10 @@ section.folded > .native { display: none; }
 .answer button.approve { border-color: color-mix(in srgb, var(--running) 60%, var(--line)); color: var(--running); }
 .answer button:disabled { opacity: 0.5; cursor: default; }
 .answer .failed { color: var(--unhealthy); font-size: 12px; }
+.throughputs { display: grid; gap: 10px; }
+.periods { display: flex; gap: 4px; }
+.periods button { font: inherit; font-size: 11px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.periods button[aria-pressed="true"] { color: var(--text); background: var(--raised); }
 .throughput { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .throughput svg { width: 100%; height: 70px; display: block; overflow: visible; border-bottom: 1px solid var(--line); }
 .throughput .keys { display: flex; flex-wrap: wrap; gap: 2px 12px; white-space: nowrap; }
@@ -269,12 +273,22 @@ function bytes(value) {
   return `${value.toFixed(unit ? 1 : 0)} ${units[unit]}`;
 }
 
-function line(points, top, stroke) {
+function line(points, top, stroke, step) {
   const shape = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-  const step = points.length > 1 ? 100 / (points.length - 1) : 0;
-  shape.setAttribute("points", points.map((value, index) => `${(index * step).toFixed(2)},${(100 - 95 * value / top).toFixed(2)}`).join(" "));
+  shape.setAttribute("points", points.map(([index, value]) => `${(index * step).toFixed(2)},${(100 - 95 * value / top).toFixed(2)}`).join(" "));
   shape.style.stroke = stroke;
   return shape;
+}
+
+function runs(points) {
+  const found = [];
+  points.forEach((value, index) => {
+    if (value === null || value === undefined) return;
+    const last = found.at(-1);
+    if (last && last.at(-1)[0] === index - 1) last.push([index, value]);
+    else found.push([[index, value]]);
+  });
+  return found;
 }
 
 function plot(series) {
@@ -282,9 +296,12 @@ function plot(series) {
   svg.setAttribute("viewBox", "0 0 100 100");
   svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("aria-hidden", "true");
-  const top = Math.max(1, ...series.flatMap(([points]) => points));
-  for (const [points, stroke] of series) if (points.length) svg.append(line(points, top, stroke));
-  if (!svg.childElementCount) svg.append(line([0, 0], 1, "var(--line)"));
+  const top = Math.max(1, ...series.flatMap(([points]) => points.filter(Number.isFinite)));
+  for (const [points, stroke] of series) {
+    const step = points.length > 1 ? 100 / (points.length - 1) : 0;
+    for (const run of runs(points)) svg.append(line(run.length > 1 ? run : [run[0], run[0]], top, stroke, step));
+  }
+  if (!svg.childElementCount) svg.append(line([[0, 0], [1, 0]], 1, "var(--line)", 100));
   return svg;
 }
 
@@ -292,16 +309,35 @@ function history(name) {
   return (board.history || {})[name] || {};
 }
 
+const PERIODS = [["live", "30 min"], ["day", "24 h"], ["week", "7 d"]];
+let period = "live";
+try { period = localStorage.getItem("speeds-period") || "live"; } catch {}
+
+function choose(chosen) {
+  period = chosen;
+  try { localStorage.setItem("speeds-period", chosen); } catch {}
+  refresh();
+}
+
 function throughput(name) {
-  const series = history(name);
+  const series = period === "live" ? history(name) : (board.speeds || {})[period] || {};
   const down = series.download || [];
   const up = series.upload || [];
+  const tabs = element("div", { class: "periods", role: "group", "aria-label": "Period" }, ...PERIODS.map(([key, label]) => {
+    const button = element("button", { type: "button", "aria-pressed": String(key === period) }, label);
+    button.onclick = () => choose(key);
+    return button;
+  }));
+  return element("div", { class: "throughputs" }, tabs, speed("Down", down, "var(--downloads)"), speed("Up", up, "var(--watch)"));
+}
+
+function speed(label, points, stroke) {
+  const known = points.filter(Number.isFinite);
   return element("div", { class: "throughput" },
     element("div", { class: "keys" },
-      element("span", { style: "color: var(--downloads)" }, `Down ${bytes(down.at(-1) || 0)}/s`),
-      element("span", { style: "color: var(--watch)" }, `Up ${bytes(up.at(-1) || 0)}/s`),
-      element("span", {}, `peak ${bytes(Math.max(0, ...down, ...up))}/s`)),
-    plot([[down, "var(--downloads)"], [up, "var(--watch)"]]));
+      element("span", { style: `color: ${stroke}` }, `${label} ${bytes(known.at(-1) || 0)}/s`),
+      element("span", {}, `peak ${bytes(Math.max(0, ...known))}/s`)),
+    plot([[points, stroke]]));
 }
 
 function alerts(services) {

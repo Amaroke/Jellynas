@@ -797,7 +797,11 @@ Jellyfin Account. Seerr has no access to the Library files. Ombi can replace it.
    zones](#network-zones) sets out.
 4. Enter an email address and the username and password of the Jellyfin Admin
    Account. This Account becomes the Seerr Admin.
-5. Sync the libraries and enable Movies, Shows and Anime.
+5. Sync the libraries and enable every one of them: Movies, Shows, Anime and
+   each Private library. Seerr reads them with the API key of Jellyfin, which
+   sees every library, so a Request filed into a Private library turns
+   "Available" once its files land. Sync again after a new Account gets its
+   Private library, and enable that one too.
 6. Skip the Radarr and Sonarr step, [Requests](#requests) adds them.
 
 ### Settings of Seerr
@@ -849,6 +853,11 @@ cross-seed and ratio speak to qBittorrent. It shares the network of Gluetun,
 whose firewall only lets traffic out through the VPN. When the VPN is down or
 not configured yet, qBittorrent has no connectivity at all, so your real IP
 never leaks.
+
+When Gluetun restarts, qBittorrent keeps the network of the old Gluetun and can
+no longer reach anything. Its healthcheck resolves a name through the DNS of
+Gluetun, so it fails then, and doco-cd restarts qBittorrent onto the new
+network, as for [slskd](#slskd).
 
 ### VPN
 
@@ -966,7 +975,7 @@ Options, set:
   swarm waits for a free slot
 - BitTorrent > Torrent Queueing: Unchecked. A queued torrent never announces, so
   it uploads nothing and C411 pays it no Zen. ratio unchecks it itself. Radarr
-  and Sonarr limit their own downloads, and the Farm only stops at its budget
+  and Sonarr limit their own downloads, and the Farm grabs nothing
 - BitTorrent > Seeding Limits: All unchecked. ratio unchecks them itself, since
   it removes the public torrents and keeps the Farm seeding
 - Advanced > Network interface: `tun0`, so qBittorrent only ever uses the VPN,
@@ -1729,8 +1738,10 @@ A Request goes to the movies, shows or anime folder by default. To send it to
 the [Private library](#private-libraries) of an Account instead, open it in
 Seerr, click "Edit Request", pick `/data/media/private/<username>/videos` as the
 root folder, and approve it. Radarr and Sonarr then file it there, and only that
-Account sees it in Jellyfin. Keep every "Auto-Approve" permission off in Seerr,
-or a Request skips this choice and lands in the public library.
+Account sees it in Jellyfin. Seerr still shows it "Available" to every Friend,
+who can neither request it again nor watch it. Keep every "Auto-Approve"
+permission off in Seerr, or a Request skips this choice and lands in the public
+library.
 
 === TO BE REWORKED: everything below ===
 
@@ -1839,7 +1850,7 @@ flowchart LR
     Aurral -->|"FLAC from Soulseek"| vpn
     watch -->|"Requests, Seerr zone"| automation
     automation -->|grab| vpn
-    ratio -->|"grab, clean, cross-seed"| vpn
+    ratio -->|"move, clean, cross-seed"| vpn
     automation -->|search| Trackers
     vpn -->|"tunnel only"| Trackers
     vpn -->|"tunnel only"| Soulseek
@@ -2213,14 +2224,13 @@ Requires [qBittorrent](#qbittorrent), [Prowlarr](#prowlarr), [Radarr](#radarr)
 and [Sonarr](#sonarr).
 
 The Admin keeps a good ratio on C411, a French private tracker, with torrents
-grabbed only to seed, without touching the Library. The Account ratio comes
-first: the Farm spends download only over the Ratio floor, and leans on what
-costs nothing on C411, cross-seeds and freeleech. The Zen comes on its
-own with the rest:
+kept only to seed, without touching the Library. The Account ratio comes
+first: the NAS spends download only over the Ratio floor, and the Farm only
+keeps what costs nothing on C411, cross-seeds and the C411 torrents the Library
+let go. The Zen comes on its own with the rest:
 
-- ratio, `services/ratio`, runs the Farm through the API of C411. It grabs
-  freeleech releases behind their switch, and never spends a paid download for
-  the Farm.
+- ratio, `services/ratio`, runs the Farm and reads the account through the API
+  of C411. It never downloads anything for the Farm.
 - The Dashboard draws the board of the Farm with its switches, and posts it to
   Discord, see [Farm board](#farm-board).
 - cross-seed finds the torrents of qBittorrent on C411 and seeds them there too,
@@ -2230,8 +2240,8 @@ own with the rest:
   IRC. C411 does not.
 
 Radarr and Sonarr only import their own category, so a torrent of the Farm never
-reaches the Library. None of these tools sees the media tree. ratio sees no
-folder at all, cross-seed sees only the torrents tree.
+reaches the Library. None of these tools sees the media tree. ratio and
+cross-seed see only the torrents tree, ratio read-only.
 
 ### Risks
 
@@ -2364,24 +2374,28 @@ Every switch and setting below lives in the Farm section of the Dashboard.
    indexer of `RATIO_HOLD_INDEXER_IDS` onto a sync profile named Paused, which
    it creates with RSS, automatic and interactive search off. Prowlarr pushes it
    to Radarr and Sonarr, whose sync level must stay Full Sync, so they stop
-   downloading from C411. Every torrent keeps seeding, and freeleech goes
-   on. Once the Account ratio is back over the floor, ratio puts C411 back on
-   its former profile.
+   downloading from C411. Every torrent keeps seeding. Once the Account ratio
+   is back over the floor, ratio puts C411 back on its former profile.
 3. **Counts.** It keeps the Ledger in `${APPDATA_ROOT}/ratio/state.json`, which
    counts every torrent under its Origin, with its tracker, c411, nyaa or
    other, for the Library, and gives the Deficit or the Surplus of the C411
    account. A torrent belongs to C411 when its announce URL holds
    `RATIO_TRACKER`. A state file it cannot read stops ratio instead of being
    wiped.
-4. **Grabs, only into the Farm.** While the Farm holds less than its budget,
-   100 GB by default, it reads the newest releases of C411 and grabs, each
-   behind its switch, freeleech releases up to the freeleech max size, 5 GB by
-   default, the most leechers first. Nothing limits how many download at once.
-   The grab switch starts off, so a new NAS grabs nothing for the Farm
-   until the Admin turns one on in the Dashboard. cross-seed still adds the C411
-   copy of what qBittorrent already holds, without downloading it.
-5. **Never removes a torrent of the Farm** that seeds on C411. Once the Farm
-   holds its budget, ratio grabs nothing more.
+4. **Lets the Library go into the Farm.** A C411 torrent of the Library stays
+   in its category, out of the Farm budget, as long as the Library holds its
+   files as hardlinks. Once an hour, ratio counts the links of each file under
+   `/data/torrents`, mounted read-only: a file with more links than that has a
+   copy in the Library. Once none of its files has one left, because the Admin
+   deleted the movie or the episode in Radarr, Sonarr or the Library, Radarr
+   or Sonarr upgraded it, or Tdarr rewrote it, and at least a day after it
+   finished, ratio moves the torrent into the `farm` category, files in place.
+   It then counts in the Farm budget, 100 GB by default, which the board
+   measures the Farm against. A torrent of the Farm whose files still sit in a
+   Library folder with a copy in the Library goes back to its category. ratio
+   grabs nothing for the Farm, cross-seed adds the C411 copy of what
+   qBittorrent already holds, without downloading it.
+5. **Never removes a torrent of the Farm** that seeds on C411.
 6. **Cleans the public torrents.** While its switch is on, a public torrent of
    one of the five categories leaves after 7 days of seeding, or once it
    uploaded its own size, at least one hour after it finished so Radarr and
@@ -2390,9 +2404,7 @@ Every switch and setting below lives in the Farm section of the Dashboard.
 7. **Files every torrent.** qBittorrent holds five categories: `movies`,
    `shows` and `books` for Radarr, Sonarr and LazyLibrarian, `music`,
    which nothing uses since Aurral downloads from Soulseek, and `farm` for the
-   grabs of ratio and the cross-seeds. The Library stays in its categories. The
-   "Adopt the Library" switch, off by default, moves a C411 torrent of the
-   Library into the Farm 6 hours after it finished. ratio gives each torrent one
+   cross-seeds and the torrents the Library let go. ratio gives each torrent one
    tag naming where it comes from: `radarr`, `sonarr` or `lazylibrarian` for
    their categories, `cross-seed` for a torrent under `/data/torrents/cross-seed`,
    and `farm` for the rest of the Farm. It removes every other tag, and deletes
@@ -2414,12 +2426,11 @@ makes.
 
 To use it:
 
-1. On C411, in the Integrations page of the account, create one API key with the
-   scope `profile:read` and another with the scope `torznab:read`.
-2. In `.env`, set `C411_PROFILE_API_KEY` and `C411_TORZNAB_API_KEY` to them,
-   `RATIO_HOLD_INDEXER_IDS` to the id of C411 in Prowlarr, then restart
-   doco-cd. Its logs
-   name each grab, move and removal:
+1. On C411, in the Integrations page of the account, create an API key with the
+   scope `profile:read`.
+2. In `.env`, set `C411_PROFILE_API_KEY` to it, `RATIO_HOLD_INDEXER_IDS` to the
+   id of C411 in Prowlarr, then restart doco-cd. Its logs name each move and
+   removal:
 
    ```sh
    docker compose logs ratio
@@ -2449,16 +2460,17 @@ Every other limit above is fixed in `services/ratio/src/farm.rs`.
 ### Farm board
 
 The Farm section of the Dashboard draws the board of the Farm from
-`http://ratio:8000/board`: the Account ratio, the upload with its real upload of
-the last 24 hours, the download with the last 24 hours, the Zen, the Seed count
-and the effective GB available, the download left before the block at 0.8 once
-every Zen is traded for upload, 1 GB each or 1024 GB for 1000, then a gauge of
-the ratio tiers, 0.8 where C411 blocks downloads, 1, the floor and 2, with how
-much upload reaches each tier above and how much download each tier under
-allows, two curves over 30 days, the Zen paid each night with the balance and
-the uploaded and downloaded totals, each switch and setting of the Farm with
-what it does, its disk split by Origin and what each Origin earned. A switch or
-a setting goes to ratio, which runs at once.
+`http://ratio:8000/board`: the Account ratio with and without the upload credit
+C411 sells for Zen, the real upload with the last 24 hours, the download with
+the last 24 hours, the Zen, the Seed count and the effective GB available, the
+download left before the block at 0.8 once every Zen is traded for upload, 1 GB
+each or 1024 GB for 1000, then two gauges of the ratio tiers, one above the
+other, with the upload credit then without, 0.8 where C411 blocks downloads, 1,
+the floor and 2, each with how much upload reaches each tier above and how much
+download each tier under allows, a curve over 30 days of the upload with and
+without the credit and of the download, each switch and setting of the Farm
+with what it does, its disk split by Origin and what each Origin earned. A
+switch or a setting goes to ratio, which runs at once.
 
 The Dashboard also posts the account part of the board, in French, to a channel
 of the Discord server dedicated to the NAS, the one of the
@@ -2809,9 +2821,11 @@ and started again once the archive is written. It carries the label
 `docker-volume-backup.stop-during-backup: "true"` in its `compose.yaml`. Uptime
 Kuma carries it too, so the services stopped for the night send no alert. A
 service slower to start than Uptime Kuma, such as Jellyfin, can still send one
-as it comes back. `cargo test` checks that every service with an appdata
-folder either carries the label or is listed in `tests/repo/src/backup.rs` as
-one that keeps running.
+as it comes back. doco-cd carries it as well: running, it would see the stopped
+services, start them again mid-backup, and restart the services the load of the
+backup turns unhealthy, such as Gluetun. `cargo test` checks that every service
+with an appdata folder either carries the label or is listed in
+`tests/repo/src/backup.rs` as one that keeps running.
 
 The backup service mounts the appdata root read-only, and the Docker socket,
 without the proxy, to stop and start the services. `./scripts/verify.sh` checks
@@ -2989,6 +3003,10 @@ audio track. Quality always ranks before score, and H265 outweighs the release
 group, since it makes much smaller files without a lossy re-encode. Change a
 rule in the config, never in Radarr or Sonarr, since each sync overwrites the
 profiles.
+
+The quality definitions cap every quality at 60 MB a minute, about 7 GB for a
+two-hour movie, with no minimum. That lets in H265 and most H264 WEB releases,
+and keeps out the heavy BluRay encodes and the remuxes.
 
 No profile allows upgrades: Radarr and Sonarr only fetch what has no file, and
 never replace a file they already have with a better release.

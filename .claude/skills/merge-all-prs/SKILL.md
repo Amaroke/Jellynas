@@ -129,11 +129,32 @@ git for-each-ref refs/heads --format='%(refname:short) %(upstream:track)' \
 git branch -D <branch>
 ```
 
-## 4. Report
+## 4. Follow the deploy
+
+A merge reaches the NAS only once the CI of `main` has built the images and
+doco-cd pulled them. Wait for the CI run of the last merge:
+
+```sh
+gh run list --branch main --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run watch <run-id> --exit-status
+```
+
+Then, for each service under `services/` that a merged pull request changed,
+check that its container started after the run ended:
+
+```sh
+ssh jellynas 'sudo docker inspect <service> --format "{{.State.StartedAt}}"'
+```
+
+A container still older a few minutes after the run is a deploy that did not
+land: name it in the report.
+
+## 5. Report
 
 The run is done when every pull request from step 1 is merged or left open
-with a reason and every dead branch is deleted. Show one table of pull
-requests, then the deleted branches, local and remote:
+with a reason, every dead branch is deleted, and the deploy is followed. Show
+one table of pull requests, then the deleted branches, local and remote, then
+the deploy:
 
 | PR | Title | Result |
 | -- | ----- | ------ |

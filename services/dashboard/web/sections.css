@@ -69,3 +69,4 @@ form.number .save, .action, .pull nav a { font: inherit; font-size: 12px; color:
 .chip.ok, .chip.wait, .chip.bad { color: var(--tone); }
 .add { color: var(--running); } .del { color: var(--unhealthy); }
 .pull nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.stack { display: grid; gap: 12px; }
