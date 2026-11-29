@@ -797,7 +797,11 @@ Jellyfin Account. Seerr has no access to the Library files. Ombi can replace it.
    zones](#network-zones) sets out.
 4. Enter an email address and the username and password of the Jellyfin Admin
    Account. This Account becomes the Seerr Admin.
-5. Sync the libraries and enable Movies, Shows and Anime.
+5. Sync the libraries and enable every one of them: Movies, Shows, Anime and
+   each Private library. Seerr reads them with the API key of Jellyfin, which
+   sees every library, so a Request filed into a Private library turns
+   "Available" once its files land. Sync again after a new Account gets its
+   Private library, and enable that one too.
 6. Skip the Radarr and Sonarr step, [Requests](#requests) adds them.
 
 ### Settings of Seerr
@@ -1734,8 +1738,10 @@ A Request goes to the movies, shows or anime folder by default. To send it to
 the [Private library](#private-libraries) of an Account instead, open it in
 Seerr, click "Edit Request", pick `/data/media/private/<username>/videos` as the
 root folder, and approve it. Radarr and Sonarr then file it there, and only that
-Account sees it in Jellyfin. Keep every "Auto-Approve" permission off in Seerr,
-or a Request skips this choice and lands in the public library.
+Account sees it in Jellyfin. Seerr still shows it "Available" to every Friend,
+who can neither request it again nor watch it. Keep every "Auto-Approve"
+permission off in Seerr, or a Request skips this choice and lands in the public
+library.
 
 === TO BE REWORKED: everything below ===
 
