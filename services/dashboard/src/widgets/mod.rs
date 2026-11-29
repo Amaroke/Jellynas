@@ -97,6 +97,7 @@ pub struct Board {
     pub farm: Option<Panel<Value>>,
     pub pulls: Option<Panel<Value>>,
     pub history: History,
+    pub speeds: crate::speeds::View,
     pub uptime: BTreeMap<String, Uptime>,
 }
 

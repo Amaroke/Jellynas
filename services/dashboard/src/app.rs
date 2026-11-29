@@ -3,6 +3,7 @@ use crate::docker::Docker;
 use crate::farm_post::{self, Poster};
 use crate::icons::Icons;
 use crate::shutdown::{self, Shutdown};
+use crate::speeds::Speeds;
 use crate::stats::{self, History, Sample};
 use crate::widgets::{self, Board, Client, Panel};
 use serde_json::Value;
@@ -94,6 +95,8 @@ pub struct App {
     samples: Mutex<HashMap<String, (String, Sample)>>,
     history: Mutex<History>,
     recorded: Mutex<Option<Instant>>,
+    speeds: Mutex<Speeds>,
+    speeds_file: PathBuf,
 }
 
 impl App {
@@ -103,6 +106,7 @@ impl App {
         icons: Icons,
         web: PathBuf,
         client: Client,
+        speeds_file: PathBuf,
     ) -> Self {
         App {
             docker,
@@ -119,6 +123,8 @@ impl App {
             samples: Mutex::new(HashMap::new()),
             history: Mutex::new(History::default()),
             recorded: Mutex::new(None),
+            speeds: Mutex::new(Speeds::load(&speeds_file)),
+            speeds_file,
         }
     }
 
@@ -298,6 +304,11 @@ impl App {
                 farm: board.farm.clone(),
                 pulls: board.pulls.clone(),
                 history,
+                speeds: self
+                    .speeds
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .view(now),
                 uptime,
             });
         });
@@ -356,12 +367,36 @@ impl App {
         for (name, reading) in readings {
             if due && let Ok(reading) = reading {
                 history.record(name, &reading.metrics, POINTS);
+                if name == "qbittorrent" {
+                    self.record_speeds(&reading.metrics);
+                }
             }
         }
         let names: Vec<&str> = usage.iter().map(|(name, _, _)| name.as_str()).collect();
         history.keep(&names);
         samples.retain(|name, _| names.contains(&name.as_str()));
         history.clone()
+    }
+
+    fn record_speeds(&self, metrics: &[(&str, f64)]) {
+        let of = |wanted: &str| {
+            metrics
+                .iter()
+                .find(|(name, _)| *name == wanted)
+                .map(|(_, value)| *value)
+        };
+        let (Some(download), Some(upload)) = (of("download"), of("upload")) else {
+            return;
+        };
+        let mut speeds = self
+            .speeds
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if speeds.record(now(), download, upload)
+            && let Err(error) = speeds.save(&self.speeds_file)
+        {
+            eprintln!("Cannot save the qBittorrent speeds: {error}");
+        }
     }
 
     pub fn farm_control(&self, control: &Value) -> Outcome {
