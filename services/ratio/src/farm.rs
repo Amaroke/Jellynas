@@ -1,5 +1,6 @@
-use crate::clients::{Fail, Indexers, Qbt, Release, Torrent, Tracker};
-use crate::state::{GB, Settings, Snapshot, State};
+use crate::clients::{Fail, Indexers, Qbt, Torrent};
+use crate::links::Disk;
+use crate::state::{Settings, State};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -26,7 +27,7 @@ pub const NYAA: &str = "nyaa";
 pub const OTHER: &str = "other";
 pub const UNKNOWN: &str = "unknown";
 const PAUSED_PROFILE: &str = "Paused";
-const ADOPT_AFTER: i64 = 6 * 3600;
+const LIBRARY_SETTLE: i64 = 86400;
 const PUBLIC_SEEDING: i64 = 7 * 86400;
 const PUBLIC_SETTLE: i64 = 3600;
 pub const C411_CALLS: u32 = 30;
@@ -72,14 +73,6 @@ fn is_owned(t: &Torrent) -> bool {
 
 pub fn is_seeding(t: &Torrent) -> bool {
     t.progress >= 1.0 && SEEDING.contains(&t.state.as_str())
-}
-
-pub fn size_of(torrents: &Torrents, category: &str) -> f64 {
-    torrents
-        .values()
-        .filter(|t| t.category == category)
-        .map(|t| t.size as f64)
-        .sum()
 }
 
 pub fn prepare(qbt: &dyn Qbt, settings: &Settings) -> Result<(), String> {
@@ -200,34 +193,65 @@ fn into_farm(qbt: &dyn Qbt, t: &mut Torrent) -> Result<(), String> {
     Ok(())
 }
 
-pub fn adopt(
+pub fn file_library(
     qbt: &dyn Qbt,
+    disk: &dyn Disk,
     settings: &Settings,
     state: &State,
     torrents: &mut Torrents,
 ) -> Result<(), String> {
-    let mut room = settings.farm_size - size_of(torrents, FARM);
-    let hashes: Vec<String> = torrents
-        .values()
-        .filter(|t| {
-            LIBRARY.contains(&t.category.as_str())
-                && is_c411(state, settings, t)
-                && t.progress >= 1.0
-                && t.seeding_time >= ADOPT_AFTER
-        })
-        .map(|t| t.hash.clone())
-        .collect();
+    let hashes: Vec<String> = torrents.keys().cloned().collect();
     for hash in hashes {
-        let t = torrents.get_mut(&hash).expect("listed above");
-        if t.size as f64 > room {
+        let t = &torrents[&hash];
+        if t.progress < 1.0 || !is_c411(state, settings, t) {
             continue;
         }
-        let category = t.category.clone();
-        into_farm(qbt, t)?;
-        room -= t.size as f64;
-        println!("Moved {} from {category} to the Farm", t.name);
+        let home = library_of(&t.save_path);
+        let leaving = LIBRARY.contains(&t.category.as_str()) && t.seeding_time >= LIBRARY_SETTLE;
+        let back = t.category == FARM && home.is_some();
+        if !leaving && !back {
+            continue;
+        }
+        let root = t.save_path.trim_end_matches('/').to_string();
+        let names = match qbt.files(&hash) {
+            Ok(names) => names,
+            Err(error) => {
+                println!("Cannot list the files of {}: {error}", t.name);
+                continue;
+            }
+        };
+        let paths: Vec<String> = names.iter().map(|name| format!("{root}/{name}")).collect();
+        let Some(held) = disk.in_library(&paths) else {
+            continue;
+        };
+        let t = torrents.get_mut(&hash).expect("listed above");
+        if leaving && !held {
+            let category = t.category.clone();
+            into_farm(qbt, t)?;
+            println!(
+                "Moved {} from {category} to the Farm, the Library no longer holds its files",
+                t.name
+            );
+        } else if back && held {
+            let category = home.expect("checked above");
+            qbt.set_category(std::slice::from_ref(&hash), category)?;
+            t.category = category.into();
+            println!(
+                "Moved {} from the Farm back to {category}, the Library still holds its files",
+                t.name
+            );
+        }
     }
     Ok(())
+}
+
+fn library_of(save_path: &str) -> Option<&'static str> {
+    let path = save_path.trim_end_matches('/');
+    CATEGORIES
+        .iter()
+        .filter(|(name, _)| LIBRARY.contains(name))
+        .find(|(_, root)| path == *root || path.starts_with(&format!("{root}/")))
+        .map(|(name, _)| *name)
 }
 
 fn shares_its_folder(t: &Torrent, torrents: &Torrents) -> bool {
@@ -309,111 +333,11 @@ pub fn tag(qbt: &dyn Qbt, torrents: &Torrents) -> Result<(), String> {
     Ok(())
 }
 
-pub struct Budget {
-    pub farm: f64,
-}
-
-fn take(
-    qbt: &dyn Qbt,
-    budget: &mut Budget,
-    known: &mut BTreeSet<String>,
-    release: &Release,
-    torrent: &[u8],
-    via: &str,
-) -> Result<(), String> {
-    qbt.add(torrent, FARM, None)?;
-    known.insert(release.infohash.clone());
-    budget.farm -= release.size as f64;
-    println!(
-        "Grabbed {} for the Farm from {via}, {} seeders, {} leechers, {:.2} GB",
-        release.title,
-        release.seeders,
-        release.leechers,
-        release.size as f64 / GB
-    );
-    Ok(())
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn grab_free(
-    qbt: &dyn Qbt,
-    c411: &dyn Tracker,
-    settings: &Settings,
-    state: &mut State,
-    releases: &[Release],
-    known: &mut BTreeSet<String>,
-    budget: &mut Budget,
-    now: f64,
-) -> Result<(), Fail> {
-    let mut free: Vec<&Release> = releases
-        .iter()
-        .filter(|r| {
-            r.free
-                && !known.contains(&r.infohash)
-                && r.seeders >= 1
-                && r.size as f64 <= settings.free_max_size
-        })
-        .collect();
-    free.sort_by_key(|r| -r.leechers);
-    for release in free {
-        if known.contains(&release.infohash) || release.size as f64 > budget.farm {
-            continue;
-        }
-        let grabbed = c411.download(&release.infohash).and_then(|torrent| {
-            take(qbt, budget, known, release, &torrent, "C411, freeleech").map_err(Fail::Other)
-        });
-        match grabbed {
-            Ok(()) => {
-                state.free.insert(release.infohash.clone(), now);
-            }
-            Err(Fail::OutOfCalls) => return Err(Fail::OutOfCalls),
-            Err(error) => {
-                state.given_up.insert(release.infohash.clone(), now);
-                known.insert(release.infohash.clone());
-                println!(
-                    "Cannot grab {}, ratio leaves it alone for a week: {error}",
-                    release.title
-                );
-            }
-        }
-    }
-    Ok(())
-}
-
-pub fn grab(
-    qbt: &dyn Qbt,
-    c411: &dyn Tracker,
-    settings: &Settings,
-    switches: &Snapshot,
-    state: &mut State,
-    torrents: &Torrents,
-    now: f64,
-) -> Result<(), Fail> {
-    let mut budget = Budget {
-        farm: settings.farm_size - size_of(torrents, FARM),
-    };
-    if budget.farm <= 0.0 || !switches.on("free") {
-        return Ok(());
-    }
-    let mut known: BTreeSet<String> = torrents.keys().cloned().collect();
-    known.extend(state.given_up.keys().cloned());
-    let releases = c411.catalog(now)?;
-    grab_free(
-        qbt,
-        c411,
-        settings,
-        state,
-        &releases,
-        &mut known,
-        &mut budget,
-        now,
-    )
-}
-
 #[cfg(test)]
 pub mod fakes {
     use super::*;
-    use crate::clients::Account;
+    use crate::clients::{Account, Tracker};
+    use crate::state::GB;
     use std::cell::RefCell;
     use std::collections::HashMap;
 
@@ -423,7 +347,7 @@ pub mod fakes {
         pub calls: RefCell<Vec<String>>,
         pub preferences: RefCell<Value>,
         pub tags: RefCell<Vec<String>>,
-        pub refuse_add: bool,
+        pub files: HashMap<String, Vec<String>>,
     }
 
     impl FakeQbt {
@@ -440,21 +364,6 @@ pub mod fakes {
     impl Qbt for FakeQbt {
         fn torrents(&self) -> Result<Vec<Torrent>, String> {
             Ok(self.torrents.borrow().clone())
-        }
-        fn add(
-            &self,
-            torrent: &[u8],
-            category: &str,
-            save_path: Option<&str>,
-        ) -> Result<(), String> {
-            if self.refuse_add {
-                return Err("qBittorrent refused the torrent file".into());
-            }
-            self.note(format!(
-                "add {} {category} {}",
-                String::from_utf8_lossy(torrent),
-                save_path.unwrap_or("-")
-            ))
         }
         fn delete(&self, hashes: &[String], delete_files: bool) -> Result<(), String> {
             self.note(format!("delete {} {delete_files}", hashes.join("|")))
@@ -485,6 +394,9 @@ pub mod fakes {
         }
         fn trackers(&self, _hash: &str) -> Result<Vec<String>, String> {
             Ok(vec![])
+        }
+        fn files(&self, hash: &str) -> Result<Vec<String>, String> {
+            Ok(self.files.get(hash).cloned().unwrap_or_default())
         }
         fn keep_in_place(&self, hashes: &[String]) -> Result<(), String> {
             self.note(format!("inplace {}", hashes.join("|")))
@@ -530,10 +442,6 @@ pub mod fakes {
     #[derive(Default)]
     pub struct FakeC411 {
         pub account: Option<Account>,
-        pub catalog: Vec<Release>,
-        pub torrents: HashMap<String, Vec<u8>>,
-        pub refuse: bool,
-        pub downloads: RefCell<Vec<String>>,
     }
 
     impl Tracker for FakeC411 {
@@ -541,18 +449,19 @@ pub mod fakes {
         fn account(&self) -> Result<Account, Fail> {
             self.account.clone().ok_or(Fail::Other("down".into()))
         }
-        fn catalog(&self, _now: f64) -> Result<Vec<Release>, Fail> {
-            Ok(self.catalog.clone())
-        }
-        fn download(&self, infohash: &str) -> Result<Vec<u8>, Fail> {
-            self.downloads.borrow_mut().push(infohash.into());
-            if self.refuse {
-                return Err(Fail::Refused("C411 answered 404".into()));
+    }
+
+    #[derive(Default)]
+    pub struct FakeDisk {
+        pub linked: BTreeSet<String>,
+    }
+
+    impl Disk for FakeDisk {
+        fn in_library(&self, paths: &[String]) -> Option<bool> {
+            if paths.is_empty() {
+                return None;
             }
-            self.torrents
-                .get(infohash)
-                .cloned()
-                .ok_or(Fail::Other("C411 is down".into()))
+            Some(paths.iter().any(|path| self.linked.contains(path)))
         }
     }
 
@@ -563,7 +472,6 @@ pub mod fakes {
             cross_seed_key: "key".into(),
             farm_size: 100.0 * GB,
             floor: 2.0,
-            free_max_size: 5.0 * GB,
         }
     }
 
@@ -580,35 +488,15 @@ pub mod fakes {
             ..Torrent::default()
         }
     }
-
-    pub fn release(hash: &str, title: &str) -> Release {
-        Release {
-            infohash: hash.into(),
-            title: title.into(),
-            size: 1000,
-            seeders: 3,
-            leechers: 5,
-            age_hours: 0.5,
-            ..Release::default()
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::fakes::*;
     use super::*;
-    use std::collections::HashMap;
 
     fn by_hash(list: Vec<Torrent>) -> Torrents {
         list.into_iter().map(|t| (t.hash.clone(), t)).collect()
-    }
-
-    fn snapshot(on: &[&str]) -> Snapshot {
-        Snapshot {
-            switches: on.iter().map(|name| (name.to_string(), true)).collect(),
-            numbers: BTreeMap::new(),
-        }
     }
 
     #[test]
@@ -626,58 +514,6 @@ mod tests {
         })
         .unwrap();
         assert!(prowlarr.holds.borrow().is_empty());
-    }
-
-    #[test]
-    fn freeleech_is_grabbed_up_to_its_size_and_counts_no_download() {
-        let qbt = FakeQbt::default();
-        let mut big = release("big", "Big-Grp");
-        big.free = true;
-        big.size = (6.0 * GB) as i64;
-        let mut small = release("small", "Small-Grp");
-        small.free = true;
-        let c411 = FakeC411 {
-            catalog: vec![big, small],
-            torrents: HashMap::from([("small".to_string(), b"t".to_vec())]),
-            ..FakeC411::default()
-        };
-        let mut state = State::default();
-        grab(
-            &qbt,
-            &c411,
-            &settings(),
-            &snapshot(&["free"]),
-            &mut state,
-            &Torrents::new(),
-            9.0,
-        )
-        .unwrap();
-        assert_eq!(vec!["add t farm -"], qbt.calls());
-        assert_eq!(Some(&9.0), state.free.get("small"));
-    }
-
-    #[test]
-    fn nothing_is_grabbed_once_the_farm_is_full() {
-        let qbt = FakeQbt::default();
-        let mut full = torrent("f", FARM);
-        full.size = (100.0 * GB) as i64;
-        let mut small = release("small", "Small-Grp");
-        small.free = true;
-        let c411 = FakeC411 {
-            catalog: vec![small],
-            ..FakeC411::default()
-        };
-        grab(
-            &qbt,
-            &c411,
-            &settings(),
-            &snapshot(&["free"]),
-            &mut State::default(),
-            &by_hash(vec![full]),
-            0.0,
-        )
-        .unwrap();
-        assert!(qbt.calls().is_empty());
     }
 
     #[test]
@@ -757,22 +593,71 @@ mod tests {
         assert!(!state.paused);
     }
 
+    fn on_c411(mut t: Torrent) -> Torrent {
+        t.tracker = "https://c411.org/announce".into();
+        t
+    }
+
     #[test]
-    fn a_c411_torrent_of_the_library_moves_into_the_farm_after_six_hours() {
-        let qbt = FakeQbt::default();
-        let mut ready = torrent("r", "movies");
-        ready.tracker = "https://c411.org/announce".into();
-        ready.seeding_time = ADOPT_AFTER;
-        let mut early = ready.clone();
-        early.hash = "e".into();
-        early.seeding_time = 60;
-        let mut torrents = by_hash(vec![ready, early]);
-        adopt(&qbt, &settings(), &State::default(), &mut torrents).unwrap();
+    fn a_c411_torrent_the_library_let_go_moves_into_the_farm() {
+        let mut gone = on_c411(torrent("gone", "shows"));
+        gone.seeding_time = DAY as i64;
+        let mut kept = gone.clone();
+        kept.hash = "kept".into();
+        let mut fresh = gone.clone();
+        fresh.hash = "fresh".into();
+        fresh.seeding_time = 60;
+        let mut public = gone.clone();
+        public.hash = "public".into();
+        public.tracker = "udp://tracker.example/announce".into();
+        let qbt = FakeQbt {
+            files: ["gone", "kept", "fresh", "public"]
+                .map(|hash| (hash.to_string(), vec![format!("{hash}.mkv")]))
+                .into(),
+            ..FakeQbt::default()
+        };
+        let disk = FakeDisk {
+            linked: ["/data/torrents/shows/kept.mkv".to_string()].into(),
+        };
+        let mut torrents = by_hash(vec![gone, kept, fresh, public]);
+        file_library(&qbt, &disk, &settings(), &State::default(), &mut torrents).unwrap();
         assert_eq!(
-            vec!["inplace r", "category r farm", "limits r"],
+            vec!["inplace gone", "category gone farm", "limits gone"],
             qbt.calls()
         );
-        assert_eq!(FARM, torrents["r"].category);
+        assert_eq!(FARM, torrents["gone"].category);
+        assert_eq!("shows", torrents["kept"].category);
+    }
+
+    #[test]
+    fn a_farm_torrent_the_library_still_holds_goes_back_to_its_category() {
+        let mut adopted = on_c411(torrent("adopted", FARM));
+        adopted.save_path = "/data/torrents/movies".into();
+        let mut left = adopted.clone();
+        left.hash = "left".into();
+        let grabbed = on_c411(torrent("grabbed", FARM));
+        let mut cross = on_c411(torrent("cross", FARM));
+        cross.save_path = "/data/torrents/cross-seed/C411".into();
+        let qbt = FakeQbt {
+            files: ["adopted", "left", "grabbed", "cross"]
+                .map(|hash| (hash.to_string(), vec![format!("Movie/{hash}.mkv")]))
+                .into(),
+            ..FakeQbt::default()
+        };
+        let disk = FakeDisk {
+            linked: [
+                "/data/torrents/movies/Movie/adopted.mkv",
+                "/data/torrents/farm/Movie/grabbed.mkv",
+                "/data/torrents/cross-seed/C411/Movie/cross.mkv",
+            ]
+            .map(str::to_string)
+            .into(),
+        };
+        let mut torrents = by_hash(vec![adopted, left, grabbed, cross]);
+        file_library(&qbt, &disk, &settings(), &State::default(), &mut torrents).unwrap();
+        assert_eq!(vec!["category adopted movies"], qbt.calls());
+        assert_eq!("movies", torrents["adopted"].category);
+        assert_eq!(FARM, torrents["left"].category);
     }
 
     #[test]

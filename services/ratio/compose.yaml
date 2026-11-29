@@ -24,7 +24,6 @@ services:
       RATIO_HOLD_INDEXER_IDS: ${RATIO_HOLD_INDEXER_IDS:-}
       RATIO_MAX_SIZE_GB: ${RATIO_MAX_SIZE_GB:-}
       C411_PROFILE_API_KEY: ${C411_PROFILE_API_KEY:-}
-      C411_TORZNAB_API_KEY: ${C411_TORZNAB_API_KEY:-}
       RATIO_FLOOR: ${RATIO_FLOOR:-}
     labels:
       kuma.ratio.docker.name: Ratio
@@ -37,3 +36,4 @@ services:
       cd.doco.deployment.autostart: "false"
     volumes:
       - ${APPDATA_ROOT}/ratio:/state
+      - ${DATA_ROOT}/torrents:/data/torrents:ro
