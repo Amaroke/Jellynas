@@ -158,11 +158,9 @@ pub fn record(
             .transfers
             .insert(t.hash.clone(), (downloaded, t.uploaded));
     }
-    let transfers = state.transfers.clone();
-    state
-        .free
-        .retain(|hash, _| torrents.contains_key(hash) || !transfers.contains_key(hash));
-    state.given_up.retain(|_, at| *at >= now - WEEK);
+    if !torrents.is_empty() {
+        state.free.retain(|hash, _| torrents.contains_key(hash));
+    }
     if !torrents.is_empty() {
         state
             .transfers
@@ -582,9 +580,10 @@ mod tests {
     }
 
     #[test]
-    fn a_freeleech_grab_counts_no_download() {
+    fn a_past_freeleech_grab_still_counts_no_download() {
         let mut state = State::default();
         state.free.insert("f".into(), 0.0);
+        state.free.insert("gone".into(), 0.0);
         let mut farm = torrent("f", FARM);
         farm.downloaded = 500;
         let torrents: Torrents = [(farm.hash.clone(), farm)].into();
@@ -596,6 +595,7 @@ mod tests {
             10.0,
         );
         assert_eq!((0, 0), state.transfers["f"]);
+        assert!(!state.free.contains_key("gone"));
     }
 
     #[test]

@@ -96,20 +96,21 @@ private tracker.
 _Avoid_: seed limit, share limit
 
 **Farm**:
-The ALPHA torrents the NAS grabs only for the Account ratio they earn on ALPHA,
-cross-seeds included. It grabs nothing more
-once its disk budget is full, and never lets a torrent go.
+The ALPHA torrents the NAS keeps only for the Account ratio they earn on ALPHA:
+the cross-seeds, and each ALPHA torrent of the Library once the Library no
+longer holds its files as hardlinks. Only the Farm counts in the disk budget,
+and it never lets a torrent go.
 _Avoid_: ratio, ratio folder, ratio torrents, cross-seed torrents, Zen reserve
 
 **Switch**:
 An on or off setting of the Farm that the Admin flips in the Dashboard, one per
-kind of grab and per cleaning.
+cleaning or hold.
 _Avoid_: toggle, flag, button
 
 **Public torrent**:
 A torrent of a public tracker. It seeds a week whatever its ratio, and leaves
 sooner once it reaches ratio 1.
-_Avoid_: Nyaa torrent, free torrent
+_Avoid_: Nyaa torrent
 
 **Zen**:
 The currency ALPHA pays for long seeding, traded for upload in its shop.
@@ -126,7 +127,7 @@ _Avoid_: real ratio, tracker ratio
 
 **Ratio floor**:
 The Account ratio of 1.2 under which the NAS spends no download on ALPHA, not
-even for the Library, freeleech aside.
+even for the Library.
 _Avoid_: margin, buffer
 
 **Ratio tier**:
