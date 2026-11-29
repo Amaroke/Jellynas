@@ -1,4 +1,6 @@
-use crate::compose::{all_services, included_compose_files, re, root, service_blocks, set};
+use crate::compose::{
+    all_services, doco_cd, included_compose_files, re, root, service_blocks, set,
+};
 use std::path::PathBuf;
 
 const STOP_LABEL: &str = "docker-volume-backup.stop-during-backup";
@@ -149,4 +151,10 @@ fn authelia_waits_for_lldap_when_the_backup_restarts_them() {
     let authelia = services.remove("authelia").unwrap().join(" ");
     assert!(authelia.contains("until wget -q --spider http://lldap:17170/health"));
     assert!(authelia.contains("exec /app/entrypoint.sh \"$$@\""));
+}
+
+#[test]
+fn doco_cd_waits_for_the_end_of_the_backup() {
+    let doco_cd = service_blocks(&doco_cd()).remove("doco-cd").unwrap();
+    assert_eq!(Some("true".to_string()), setting(&doco_cd, STOP_LABEL));
 }
