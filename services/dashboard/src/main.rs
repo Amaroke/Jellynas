@@ -4,6 +4,7 @@ mod docker;
 mod farm_post;
 mod icons;
 mod shutdown;
+mod speeds;
 mod stats;
 mod web;
 mod widgets;
@@ -54,6 +55,7 @@ async fn main() {
         Icons::new(state.join("icons")),
         PathBuf::from(WEB),
         widgets::Client::new(env::vars().collect()),
+        state.join("speeds.json"),
     ));
     let watcher = app.clone();
     thread::spawn(move || watcher.watch());
