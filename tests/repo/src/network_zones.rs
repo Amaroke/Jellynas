@@ -442,3 +442,13 @@ fn only_caddy_publishes_a_port_to_the_network() {
 fn the_proxy_listens_on_the_loopback_of_the_host_only() {
     assert_eq!(vec!["127.0.0.1:2375:2375"], ports(&service("socket-proxy")));
 }
+
+#[test]
+fn a_service_on_the_network_of_gluetun_turns_unhealthy_without_it() {
+    for (service, lines) in all_services() {
+        if network_mode(&lines).as_deref() == Some("service:gluetun") {
+            let healthcheck = section(&lines, "healthcheck").join(" ");
+            assert!(healthcheck.contains("getent hosts "), "{service}");
+        }
+    }
+}

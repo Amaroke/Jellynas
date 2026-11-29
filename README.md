@@ -850,6 +850,11 @@ whose firewall only lets traffic out through the VPN. When the VPN is down or
 not configured yet, qBittorrent has no connectivity at all, so your real IP
 never leaks.
 
+When Gluetun restarts, qBittorrent keeps the network of the old Gluetun and can
+no longer reach anything. Its healthcheck resolves a name through the DNS of
+Gluetun, so it fails then, and doco-cd restarts qBittorrent onto the new
+network, as for [slskd](#slskd).
+
 ### VPN
 
 Until you choose a provider, leave every VPN value of `.env` empty. Gluetun then
@@ -2810,9 +2815,11 @@ and started again once the archive is written. It carries the label
 `docker-volume-backup.stop-during-backup: "true"` in its `compose.yaml`. Uptime
 Kuma carries it too, so the services stopped for the night send no alert. A
 service slower to start than Uptime Kuma, such as Jellyfin, can still send one
-as it comes back. `cargo test` checks that every service with an appdata
-folder either carries the label or is listed in `tests/repo/src/backup.rs` as
-one that keeps running.
+as it comes back. doco-cd carries it as well: running, it would see the stopped
+services, start them again mid-backup, and restart the services the load of the
+backup turns unhealthy, such as Gluetun. `cargo test` checks that every service
+with an appdata folder either carries the label or is listed in
+`tests/repo/src/backup.rs` as one that keeps running.
 
 The backup service mounts the appdata root read-only, and the Docker socket,
 without the proxy, to stop and start the services. `./scripts/verify.sh` checks
