@@ -15,8 +15,7 @@ services:
       TZ: ${TZ}
       DISCORD_TOKEN: ${DISCORD_TOKEN}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID}
-      MUSIC_BOT_JELLYFIN_URL:
-        https://jellyfin.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
+      MUSIC_BOT_JELLYFIN_URL: https://jellyfin.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
       MUSIC_BOT_JELLYFIN_API_KEY: ${MUSIC_BOT_JELLYFIN_API_KEY}
     labels:
       kuma.music-bot.http.name: Music bot
