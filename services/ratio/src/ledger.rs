@@ -1,6 +1,6 @@
 use crate::clients::{Account, Qbt, Torrent, Tracker};
 use crate::farm::{
-    DAY, FARM, NYAA, ON_C411, OTHER, Torrents, UNKNOWN, WEEK, is_c411, is_farm_tracker, is_seeding, origin_of,
+    DAY, FARM, NYAA, OTHER, Torrents, UNKNOWN, WEEK, is_farm_tracker, is_hold_tracker, is_seeding, origin_of,
     tracker_of,
 };
 use crate::state::{Day, GB, Report, Settings, Snapshot, State};
@@ -45,8 +45,15 @@ fn tracker_listed(qbt: &dyn Qbt, settings: &Settings, t: &Torrent) -> String {
             .iter()
             .map(|u| u.to_lowercase()),
     );
+    if let Ok(registry) = TrackerRegistry::get() {
+        for tracker in registry.iter_hold() {
+            if urls.iter().any(|u| u.contains(&tracker.name.to_lowercase())) {
+                return tracker.name.clone();
+            }
+        }
+    }
     if urls.iter().any(|u| u.contains(&settings.tracker)) {
-        ON_C411.into()
+        return settings.tracker.clone();
     } else if urls.iter().any(|u| u.contains(NYAA)) {
         NYAA.into()
     } else if urls.iter().any(|u| {
@@ -65,8 +72,8 @@ fn record_origins(qbt: &dyn Qbt, state: &mut State, settings: &Settings, torrent
     for hash in &hashes {
         match torrents.get(hash) {
             Some(t) => {
-                let tracker = if is_c411(state, settings, t) {
-                    ON_C411.to_string()
+                let tracker = if is_hold_tracker(state, settings, t) {
+                    tracker_of(state, settings, t)
                 } else {
                     tracker_listed(qbt, settings, t)
                 };
@@ -277,11 +284,11 @@ pub fn report(state: &mut State, now: f64) {
     }
 }
 
-pub fn read_account(c411: &dyn Tracker, state: &mut State, now: f64) -> Option<Account> {
-    let account = match c411.account() {
+pub fn read_account(tracker: &dyn Tracker, state: &mut State, now: f64) -> Option<Account> {
+    let account = match tracker.account() {
         Ok(account) => account,
         Err(error) => {
-            println!("Cannot read the profile of C411, ratio spends no download on C411: {error}");
+            println!("Cannot read the profile of tracker, ratio spends no download on trackers: {error}");
             return None;
         }
     };
@@ -481,10 +488,10 @@ fn origins_board(state: &State) -> Vec<Value> {
     figures.iter().map(|(key, f)| with_origin(key, f)).collect()
 }
 
-pub fn seeded_on_c411(state: &State, settings: &Settings, torrents: &Torrents) -> usize {
+pub fn seeded_on_trackers(state: &State, settings: &Settings, torrents: &Torrents) -> usize {
     torrents
         .values()
-        .filter(|t| is_c411(state, settings, t) && is_seeding(t))
+        .filter(|t| is_hold_tracker(state, settings, t) && is_seeding(t))
         .count()
 }
 
@@ -502,7 +509,7 @@ pub fn board_of(
     for t in torrents.values().filter(|t| t.category == FARM) {
         let origin = origin_of(t).unwrap_or(UNKNOWN).to_string();
         let tracker = if is_farm_tracker(state, settings, t) {
-            ON_C411.to_string()
+            tracker_of(state, settings, t)
         } else {
             tracker_of(state, settings, t)
         };
@@ -582,17 +589,18 @@ mod tests {
         let mut movie = torrent("m", "movies");
         movie.downloaded = 100;
         movie.uploaded = 50;
-        movie.tracker = "https://c411.org/announce".into();
+        movie.tracker = "https://tracker.example.org/announce".into();
         let mut farm = torrent("f", FARM);
         farm.uploaded = 70;
         farm.seeding_time = 3600;
+        farm.tracker = "udp://public.example/announce".into();
         let torrents: Torrents = [movie, farm]
             .into_iter()
             .map(|t| (t.hash.clone(), t))
             .collect();
         record(&qbt, &mut state, &torrents, &settings(), 1000.0);
         assert_eq!(
-            ("radarr".to_string(), "c411".to_string()),
+            ("radarr".to_string(), "tracker".to_string()),
             state.origins["m"]
         );
         assert_eq!(
@@ -603,7 +611,7 @@ mod tests {
         let board = origins_board(&state);
         assert_eq!("farm", board[0]["origin"]);
         assert_eq!(Value::Null, board[0]["tracker"]);
-        assert_eq!("c411", board[1]["tracker"]);
+        assert_eq!("tracker", board[1]["tracker"]);
     }
 
     #[test]
@@ -678,7 +686,7 @@ mod tests {
     fn the_board_splits_the_farm_disk_by_origin() {
         let state = State::default();
         let mut cross = torrent("x", FARM);
-        cross.save_path = "/data/torrents/cross-seed/C411".into();
+        cross.save_path = "/data/torrents/cross-seed/tracker".into();
         cross.size = 3 * GB as i64;
         let farm = torrent("f", FARM);
         let torrents: Torrents = [cross, farm]

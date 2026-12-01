@@ -18,12 +18,12 @@ const WORDS = {
   },
   numbers: { farm_size_gb: "Farm budget (GB)", floor: "Ratio floor" },
   explainSwitches: {
-    clean_public: "Removes a public torrent after 7 days of seeding or once it uploaded its own size, whether a C411 copy exists or not. Its files stay while a C411 copy seeds them.",
-    hold: "Under the floor, pauses C411 in Prowlarr so Radarr and Sonarr stop downloading there. Everything keeps seeding.",
+    clean_public: "Removes a public torrent after 7 days of seeding or once it uploaded its own size, whether a tracker copy exists or not. Its files stay while a tracker copy seeds them.",
+    hold: "Under the floor, pauses trackers in Prowlarr so Radarr and Sonarr stop downloading there. Everything keeps seeding.",
   },
   explainNumbers: {
-    farm_size_gb: "Disk the Farm is measured against. A C411 torrent enters the Farm once the Library no longer holds its files, and nothing is removed.",
-    floor: "Account ratio under which no paid download happens on C411, not even for the Library, and Prowlarr holds C411 while Hold is on.",
+    farm_size_gb: "Disk the Farm is measured against. A tracker torrent enters the Farm once the Library no longer holds its files, and nothing is removed.",
+    floor: "Account ratio under which no paid download happens on trackers, not even for the Library, and Prowlarr holds trackers while Hold is on.",
   },
   explainOrigins: {
     radarr: "Movie of the Library", sonarr: "Show of the Library", lazylibrarian: "Book of the Library",
@@ -143,7 +143,7 @@ function kpis(board) {
     kpi("up", "Uploaded", size(account.actual_gb ?? account.uploaded_gb), day(today.uploaded_day_gb)),
     kpi("down", "Downloaded", size(account.downloaded_gb), day(today.downloaded_day_gb)),
     kpi("zen", "Zen", number(account.zen, 0)),
-    kpi("seeds", "Seeds on C411", number(board.seeds, 0)),
+    kpi("seeds", "Seeds on trackers", number(board.seeds, 0)),
     kpi("available", "Effective GB", size(account.available_gb, 0)));
 }
 
