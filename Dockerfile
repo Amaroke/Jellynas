@@ -9,17 +9,16 @@ COPY services/policy/Cargo.toml services/policy/
 COPY services/ratio/Cargo.toml services/ratio/
 COPY services/ups/Cargo.toml services/ups/
 COPY tests/repo/Cargo.toml tests/repo/
-RUN mkdir -p tests/repo/src crates/tracker-config/src && \
-    touch tests/repo/src/lib.rs crates/tracker-config/src/lib.rs && \
+RUN mkdir -p tests/repo/src && \
+    touch tests/repo/src/lib.rs && \
     for manifest in services/*/Cargo.toml; do \
         mkdir -p "${manifest%/Cargo.toml}/src" && \
         echo 'fn main() {}' > "${manifest%/Cargo.toml}/src/main.rs"; \
     done && \
-    cargo build --release --locked --workspace
+    cargo build --release --locked --workspace --exclude tracker-config
 COPY crates crates
 COPY services services
-RUN touch services/*/src/main.rs && \
-    cargo build --release --locked --workspace
+RUN cargo build --release --locked --workspace
 
 FROM scratch AS check
 COPY --from=builder /src/target/release/check /check
