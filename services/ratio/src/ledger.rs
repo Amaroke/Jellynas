@@ -1,7 +1,7 @@
 use crate::clients::{Account, Qbt, Torrent, Tracker};
 use crate::farm::{
-    DAY, FARM, NYAA, OTHER, Torrents, UNKNOWN, WEEK, is_farm_tracker, is_hold_tracker, is_seeding, origin_of,
-    tracker_of,
+    DAY, FARM, NYAA, OTHER, Torrents, UNKNOWN, WEEK, is_farm_tracker, is_hold_tracker, is_seeding,
+    origin_of, tracker_of,
 };
 use crate::state::{Day, GB, Report, Settings, Snapshot, State};
 use jiff::civil::Date;
@@ -47,7 +47,10 @@ fn tracker_listed(qbt: &dyn Qbt, settings: &Settings, t: &Torrent) -> String {
     );
     if let Ok(registry) = TrackerRegistry::get() {
         for tracker in registry.iter_hold() {
-            if urls.iter().any(|u| u.contains(&tracker.name.to_lowercase())) {
+            if urls
+                .iter()
+                .any(|u| u.contains(&tracker.name.to_lowercase()))
+            {
                 return tracker.name.clone();
             }
         }
@@ -288,7 +291,9 @@ pub fn read_account(tracker: &dyn Tracker, state: &mut State, now: f64) -> Optio
     let account = match tracker.account() {
         Ok(account) => account,
         Err(error) => {
-            println!("Cannot read the profile of tracker, ratio spends no download on trackers: {error}");
+            println!(
+                "Cannot read the profile of tracker, ratio spends no download on trackers: {error}"
+            );
             return None;
         }
     };

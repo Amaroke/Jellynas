@@ -56,7 +56,10 @@ fn settings_from_env() -> Settings {
     let _cross_seed_trackers: Vec<_> = registry.iter_cross_seed().collect();
     let hold_trackers: Vec<_> = registry.iter_hold().collect();
 
-    let tracker = farm_trackers.first().map(|t| t.name.clone()).unwrap_or_else(|| "c411".into());
+    let tracker = farm_trackers
+        .first()
+        .map(|t| t.name.clone())
+        .unwrap_or_else(|| "c411".into());
 
     let hold_indexers: Vec<String> = hold_trackers
         .iter()
@@ -113,7 +116,8 @@ fn run_once(
     for tracker in trackers {
         tracker.allow(TRACKER_CALLS);
     }
-    let account = ledger::read_account(*trackers.first().expect("at least one tracker"), state, now);
+    let account =
+        ledger::read_account(*trackers.first().expect("at least one tracker"), state, now);
     if let Some(read) = &account {
         state.shown_account = Some(read.clone());
     }

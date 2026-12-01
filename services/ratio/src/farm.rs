@@ -58,7 +58,10 @@ pub fn tracker_of(state: &State, settings: &Settings, t: &Torrent) -> String {
         .map(|(_, tracker)| tracker.as_str());
     if let Ok(registry) = TrackerRegistry::get() {
         for tracker in registry.iter_hold() {
-            if t.tracker.to_lowercase().contains(&tracker.name.to_lowercase()) {
+            if t.tracker
+                .to_lowercase()
+                .contains(&tracker.name.to_lowercase())
+            {
                 return tracker.name.clone();
             }
         }
@@ -72,7 +75,10 @@ pub fn tracker_of(state: &State, settings: &Settings, t: &Torrent) -> String {
 pub fn is_hold_tracker(state: &State, settings: &Settings, t: &Torrent) -> bool {
     if let Ok(registry) = TrackerRegistry::get() {
         for tracker in registry.iter_hold() {
-            if t.tracker.to_lowercase().contains(&tracker.name.to_lowercase()) {
+            if t.tracker
+                .to_lowercase()
+                .contains(&tracker.name.to_lowercase())
+            {
                 return true;
             }
         }
@@ -83,7 +89,10 @@ pub fn is_hold_tracker(state: &State, settings: &Settings, t: &Torrent) -> bool 
 pub fn is_farm_tracker(state: &State, settings: &Settings, t: &Torrent) -> bool {
     if let Ok(registry) = TrackerRegistry::get() {
         for tracker in registry.iter_farm() {
-            if t.tracker.to_lowercase().contains(&tracker.name.to_lowercase()) {
+            if t.tracker
+                .to_lowercase()
+                .contains(&tracker.name.to_lowercase())
+            {
                 return true;
             }
         }
@@ -202,7 +211,10 @@ pub fn hold_trackers(
                 Err(throttled @ Fail::Throttled { .. }) => return Err(throttled),
                 Err(error) => {
                     let verb = if wanted { "hold" } else { "release" };
-                    println!("Cannot {verb} {} in Prowlarr: {error}", tracker.display_name);
+                    println!(
+                        "Cannot {verb} {} in Prowlarr: {error}",
+                        tracker.display_name
+                    );
                     return Ok(());
                 }
             }
@@ -210,7 +222,10 @@ pub fn hold_trackers(
     }
     state.held = Some(wanted);
     let how = if wanted { "held" } else { "open again" };
-    let names: Vec<&str> = hold_trackers.iter().map(|t| t.display_name.as_str()).collect();
+    let names: Vec<&str> = hold_trackers
+        .iter()
+        .map(|t| t.display_name.as_str())
+        .collect();
     println!("{} are {how} for Radarr and Sonarr", names.join(", "));
     Ok(())
 }

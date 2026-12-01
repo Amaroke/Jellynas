@@ -126,14 +126,19 @@ fn load_trackers() -> Result<TrackerRegistry, ConfigError> {
             Err(_) => break,
         };
 
-        let display_name = env::var(&format!("{}DISPLAY_NAME", prefix))
-            .unwrap_or_else(|_| name.clone());
+        let display_name =
+            env::var(&format!("{}DISPLAY_NAME", prefix)).unwrap_or_else(|_| name.clone());
 
-        let url = env::var(&format!("{}URL", prefix))
-            .map_err(|_| ConfigError::MissingField { index, field: "URL" })?;
+        let url = env::var(&format!("{}URL", prefix)).map_err(|_| ConfigError::MissingField {
+            index,
+            field: "URL",
+        })?;
 
-        let api_key = env::var(&format!("{}API_KEY", prefix))
-            .map_err(|_| ConfigError::MissingField { index, field: "API_KEY" })?;
+        let api_key =
+            env::var(&format!("{}API_KEY", prefix)).map_err(|_| ConfigError::MissingField {
+                index,
+                field: "API_KEY",
+            })?;
 
         let prowlarr_indexer_ids = env::var(&format!("{}PROWLARR_INDEXER_IDS", prefix))
             .unwrap_or_default()
@@ -162,8 +167,8 @@ fn load_trackers() -> Result<TrackerRegistry, ConfigError> {
             .parse()
             .unwrap_or(false);
 
-        let category = env::var(&format!("{}CATEGORY", prefix))
-            .unwrap_or_else(|_| name.to_lowercase());
+        let category =
+            env::var(&format!("{}CATEGORY", prefix)).unwrap_or_else(|_| name.to_lowercase());
 
         let tracker = Tracker {
             name: name.clone(),
@@ -203,7 +208,17 @@ pub mod test_helpers {
 
     pub fn clear_tracker_env(index: usize) {
         let prefix = format!("TRACKER_{}_", index);
-        for key in ["NAME", "DISPLAY_NAME", "URL", "API_KEY", "PROWLARR_INDEXER_IDS", "RATIO_HOLD", "CROSS_SEED_ENABLED", "FARM_ENABLED", "CATEGORY"] {
+        for key in [
+            "NAME",
+            "DISPLAY_NAME",
+            "URL",
+            "API_KEY",
+            "PROWLARR_INDEXER_IDS",
+            "RATIO_HOLD",
+            "CROSS_SEED_ENABLED",
+            "FARM_ENABLED",
+            "CATEGORY",
+        ] {
             env::remove_var(format!("{}{}", prefix, key));
         }
     }
@@ -233,16 +248,19 @@ mod tests {
     #[test]
     fn loads_single_tracker_from_env() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-            ("PROWLARR_INDEXER_IDS", "3,7"),
-            ("RATIO_HOLD", "true"),
-            ("CROSS_SEED_ENABLED", "true"),
-            ("FARM_ENABLED", "true"),
-            ("CATEGORY", "c411"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+                ("PROWLARR_INDEXER_IDS", "3,7"),
+                ("RATIO_HOLD", "true"),
+                ("CROSS_SEED_ENABLED", "true"),
+                ("FARM_ENABLED", "true"),
+                ("CATEGORY", "c411"),
+            ],
+        );
 
         let registry = load_trackers().unwrap();
         assert_eq!(registry.trackers.len(), 1);
@@ -262,16 +280,22 @@ mod tests {
     #[test]
     fn loads_multiple_trackers_from_env() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-        ]);
-        set_tracker_env(1, &[
-            ("NAME", "tl"),
-            ("URL", "https://torrentleech.org"),
-            ("API_KEY", "secret456"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+            ],
+        );
+        set_tracker_env(
+            1,
+            &[
+                ("NAME", "tl"),
+                ("URL", "https://torrentleech.org"),
+                ("API_KEY", "secret456"),
+            ],
+        );
 
         let registry = load_trackers().unwrap();
         assert_eq!(registry.trackers.len(), 2);
@@ -284,11 +308,14 @@ mod tests {
     #[test]
     fn defaults_for_optional_fields() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+            ],
+        );
 
         let registry = load_trackers().unwrap();
         let t = &registry.trackers[0];
@@ -305,18 +332,24 @@ mod tests {
     #[test]
     fn filters_farm_trackers() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-            ("FARM_ENABLED", "true"),
-        ]);
-        set_tracker_env(1, &[
-            ("NAME", "tl"),
-            ("URL", "https://torrentleech.org"),
-            ("API_KEY", "secret456"),
-            ("FARM_ENABLED", "false"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+                ("FARM_ENABLED", "true"),
+            ],
+        );
+        set_tracker_env(
+            1,
+            &[
+                ("NAME", "tl"),
+                ("URL", "https://torrentleech.org"),
+                ("API_KEY", "secret456"),
+                ("FARM_ENABLED", "false"),
+            ],
+        );
 
         let registry = load_trackers().unwrap();
         let farm: Vec<_> = registry.iter_farm().collect();
@@ -329,18 +362,24 @@ mod tests {
     #[test]
     fn filters_cross_seed_trackers() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-            ("CROSS_SEED_ENABLED", "true"),
-        ]);
-        set_tracker_env(1, &[
-            ("NAME", "tl"),
-            ("URL", "https://torrentleech.org"),
-            ("API_KEY", "secret456"),
-            ("CROSS_SEED_ENABLED", "false"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+                ("CROSS_SEED_ENABLED", "true"),
+            ],
+        );
+        set_tracker_env(
+            1,
+            &[
+                ("NAME", "tl"),
+                ("URL", "https://torrentleech.org"),
+                ("API_KEY", "secret456"),
+                ("CROSS_SEED_ENABLED", "false"),
+            ],
+        );
 
         let registry = load_trackers().unwrap();
         let cs: Vec<_> = registry.iter_cross_seed().collect();
@@ -353,18 +392,24 @@ mod tests {
     #[test]
     fn filters_hold_trackers() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-            ("RATIO_HOLD", "true"),
-        ]);
-        set_tracker_env(1, &[
-            ("NAME", "tl"),
-            ("URL", "https://torrentleech.org"),
-            ("API_KEY", "secret456"),
-            ("RATIO_HOLD", "false"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+                ("RATIO_HOLD", "true"),
+            ],
+        );
+        set_tracker_env(
+            1,
+            &[
+                ("NAME", "tl"),
+                ("URL", "https://torrentleech.org"),
+                ("API_KEY", "secret456"),
+                ("RATIO_HOLD", "false"),
+            ],
+        );
 
         let registry = load_trackers().unwrap();
         let hold: Vec<_> = registry.iter_hold().collect();
@@ -377,28 +422,37 @@ mod tests {
     #[test]
     fn collects_prowlarr_indexer_ids() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-            ("PROWLARR_INDEXER_IDS", "3,7"),
-            ("FARM_ENABLED", "true"),
-            ("CROSS_SEED_ENABLED", "true"),
-            ("RATIO_HOLD", "true"),
-        ]);
-        set_tracker_env(1, &[
-            ("NAME", "tl"),
-            ("URL", "https://torrentleech.org"),
-            ("API_KEY", "secret456"),
-            ("PROWLARR_INDEXER_IDS", "5,9"),
-            ("FARM_ENABLED", "true"),
-            ("CROSS_SEED_ENABLED", "true"),
-            ("RATIO_HOLD", "true"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+                ("PROWLARR_INDEXER_IDS", "3,7"),
+                ("FARM_ENABLED", "true"),
+                ("CROSS_SEED_ENABLED", "true"),
+                ("RATIO_HOLD", "true"),
+            ],
+        );
+        set_tracker_env(
+            1,
+            &[
+                ("NAME", "tl"),
+                ("URL", "https://torrentleech.org"),
+                ("API_KEY", "secret456"),
+                ("PROWLARR_INDEXER_IDS", "5,9"),
+                ("FARM_ENABLED", "true"),
+                ("CROSS_SEED_ENABLED", "true"),
+                ("RATIO_HOLD", "true"),
+            ],
+        );
 
         let registry = load_trackers().unwrap();
         assert_eq!(registry.prowlarr_indexer_ids_for_farm(), vec![3, 7, 5, 9]);
-        assert_eq!(registry.prowlarr_indexer_ids_for_cross_seed(), vec![3, 7, 5, 9]);
+        assert_eq!(
+            registry.prowlarr_indexer_ids_for_cross_seed(),
+            vec![3, 7, 5, 9]
+        );
         assert_eq!(registry.prowlarr_indexer_ids_for_hold(), vec![3, 7, 5, 9]);
 
         teardown();
@@ -407,16 +461,22 @@ mod tests {
     #[test]
     fn rejects_duplicate_names() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-        ]);
-        set_tracker_env(1, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411-2.example.org"),
-            ("API_KEY", "secret456"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+            ],
+        );
+        set_tracker_env(
+            1,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411-2.example.org"),
+                ("API_KEY", "secret456"),
+            ],
+        );
 
         let result = load_trackers();
         assert!(matches!(result, Err(ConfigError::DuplicateName { .. })));
@@ -427,15 +487,24 @@ mod tests {
     #[test]
     fn rejects_invalid_prowlarr_indexer_ids() {
         setup();
-        set_tracker_env(0, &[
-            ("NAME", "c411"),
-            ("URL", "https://c411.example.org"),
-            ("API_KEY", "secret123"),
-            ("PROWLARR_INDEXER_IDS", "3,abc"),
-        ]);
+        set_tracker_env(
+            0,
+            &[
+                ("NAME", "c411"),
+                ("URL", "https://c411.example.org"),
+                ("API_KEY", "secret123"),
+                ("PROWLARR_INDEXER_IDS", "3,abc"),
+            ],
+        );
 
         let result = load_trackers();
-        assert!(matches!(result, Err(ConfigError::InvalidField { field: "PROWLARR_INDEXER_IDS", .. })));
+        assert!(matches!(
+            result,
+            Err(ConfigError::InvalidField {
+                field: "PROWLARR_INDEXER_IDS",
+                ..
+            })
+        ));
 
         teardown();
     }

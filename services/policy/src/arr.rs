@@ -51,7 +51,13 @@ pub fn sonarr() -> Arr {
 
 #[allow(dead_code)]
 pub fn qbittorrent_categories() -> Vec<String> {
-    let mut categories = vec!["movies".to_string(), "shows".to_string(), "music".to_string(), "books".to_string(), "farm".to_string()];
+    let mut categories = vec![
+        "movies".to_string(),
+        "shows".to_string(),
+        "music".to_string(),
+        "books".to_string(),
+        "farm".to_string(),
+    ];
     if let Ok(registry) = TrackerRegistry::get() {
         for tracker in registry.iter_farm() {
             categories.push(tracker.category.clone());

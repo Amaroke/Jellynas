@@ -151,7 +151,10 @@ pub fn lift(apps: &[&dyn Apps], indexers: &[String], reachable: bool, now: f64) 
         for definition in held {
             let name = definition["name"].as_str().unwrap_or("tracker");
             match app.test(&definition) {
-                Ok(()) => println!("{} uses {name} again, since the tracker answers", app.name()),
+                Ok(()) => println!(
+                    "{} uses {name} again, since the tracker answers",
+                    app.name()
+                ),
                 Err(error) => println!("{} still holds {name} back: {error}", app.name()),
             }
         }
@@ -238,7 +241,10 @@ mod tests {
 
     #[test]
     fn an_indexer_of_another_prowlarr_id_is_left_alone() {
-        let listed = json!([arr_indexer("tracker (Prowlarr)", "http://prowlarr:9696/30/")]);
+        let listed = json!([arr_indexer(
+            "tracker (Prowlarr)",
+            "http://prowlarr:9696/30/"
+        )]);
         let health = json!([{
             "source": "IndexerLongTermStatusCheck",
             "message": "All indexers are unavailable due to failures for more than 6 hours: tracker (Prowlarr)"

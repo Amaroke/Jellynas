@@ -308,7 +308,10 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
 
     let registry = TrackerRegistry::get().expect("tracker config");
     let farm_trackers: Vec<_> = registry.iter_farm().collect();
-    let farm_tracker_names: Vec<_> = farm_trackers.iter().map(|t| t.display_name.as_str()).collect();
+    let farm_tracker_names: Vec<_> = farm_trackers
+        .iter()
+        .map(|t| t.display_name.as_str())
+        .collect();
     let seeds_label = if farm_tracker_names.len() == 1 {
         format!("Seeds sur {}", farm_tracker_names[0])
     } else {
@@ -712,7 +715,7 @@ pub fn svg_of(board: &Value) -> String {
 mod tests {
     use super::*;
     use std::cell::RefCell;
-    use tracker_config::{test_helpers::clear_all_tracker_env, reset_registry};
+    use tracker_config::{reset_registry, test_helpers::clear_all_tracker_env};
 
     fn setup_tracker_env() {
         reset_registry();
