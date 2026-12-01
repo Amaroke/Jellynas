@@ -685,10 +685,12 @@ function status() {
 }
 
 function natives() {
-  return sections.filter(section => NATIVE.has(section.slug)).flatMap(section => {
+  const shown = sections.filter(section => NATIVE.has(section.slug)).flatMap(section =>
+    section.slug === "farm" ? [section, ...trackerSections(board.farm).map(found => ({ ...found, accent: "farm" }))] : [section]);
+  return shown.flatMap(section => {
     const extra = native(section.slug);
     if (!extra) return [];
-    const node = element("section", { style: `--accent: var(--${section.slug})`, "data-slug": section.slug, class: folded.has(section.slug) ? "folded" : "" });
+    const node = element("section", { style: `--accent: var(--${section.accent || section.slug})`, "data-slug": section.slug, class: folded.has(section.slug) ? "folded" : "" });
     const fold = element("button", { type: "button", class: "icon-button more", "aria-expanded": String(!folded.has(section.slug)), "aria-label": `Fold ${section.title}`, title: "Fold" }, "▾");
     fold.onclick = () => {
       if (folded.has(section.slug)) folded.delete(section.slug);
@@ -712,6 +714,12 @@ function tick() {
 }
 
 function refresh() {
+  const wanted = trackerSections(board.farm).map(section => section.slug).join();
+  const present = [...main.querySelectorAll("section[data-slug^='tracker:']")].map(node => node.dataset.slug).join();
+  if (wanted !== present) {
+    render(current);
+    return;
+  }
   const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.focus : null;
   document.getElementById("status")?.replaceWith(status());
   main.querySelector(".table")?.replaceWith(table(current));

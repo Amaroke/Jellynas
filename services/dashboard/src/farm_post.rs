@@ -1,6 +1,7 @@
 use jiff::ZonedDateTime;
 use jiff::civil::Date;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
@@ -121,33 +122,62 @@ pub fn until_next_hour(now: &ZonedDateTime) -> std::time::Duration {
     std::time::Duration::from_secs(3600 - into.min(3599) + 30)
 }
 
-pub fn ready(board: &Value) -> bool {
-    !board["updated_at"].is_null()
-        && !board["account"]["ratio"].is_null()
-        && board["history"]
+pub type Tiers = BTreeMap<String, (usize, f64)>;
+
+fn trackers(board: &Value) -> Vec<&Value> {
+    board["trackers"]
+        .as_array()
+        .map(|found| found.iter().collect())
+        .unwrap_or_default()
+}
+
+fn shown(tracker: &Value) -> bool {
+    !tracker["account"]["ratio"].is_null()
+        && tracker["history"]
             .as_array()
             .is_some_and(|days| !days.is_empty())
 }
 
-pub fn tier_of(board: &Value) -> Option<(usize, f64)> {
-    let ratio = board["account"]["ratio"].as_f64()?;
-    let reached = board["tiers"]
+pub fn ready(board: &Value) -> bool {
+    !board["updated_at"].is_null() && trackers(board).into_iter().any(shown)
+}
+
+fn tier_of_tracker(tracker: &Value) -> Option<(usize, f64)> {
+    let ratio = tracker["account"]["ratio"].as_f64()?;
+    let reached = tracker["tiers"]
         .as_array()?
         .iter()
         .filter(|tier| tier["ratio"].as_f64().is_some_and(|tier| ratio >= tier))
         .count();
     Some((
         reached,
-        board["account"]["floor"].as_f64().unwrap_or_default(),
+        tracker["account"]["floor"].as_f64().unwrap_or_default(),
     ))
 }
 
-pub fn crossed(before: Option<(usize, f64)>, after: Option<(usize, f64)>) -> bool {
-    matches!((before, after), (Some((a, floor)), Some((b, now))) if floor == now && a != b)
+pub fn tier_of(board: &Value) -> Tiers {
+    trackers(board)
+        .into_iter()
+        .filter_map(|tracker| {
+            let name = tracker["name"].as_str()?.to_string();
+            Some((name, tier_of_tracker(tracker)?))
+        })
+        .collect()
+}
+
+pub fn crossed(before: &Tiers, after: &Tiers) -> bool {
+    after.iter().any(|(name, (b, now))| {
+        before
+            .get(name)
+            .is_some_and(|(a, floor)| floor == now && a != b)
+    })
 }
 
 fn payload(board: &Value, now: &ZonedDateTime) -> Value {
-    let paused = board["account"]["paused"].as_bool().unwrap_or(false);
+    let paused = trackers(board)
+        .into_iter()
+        .filter(|tracker| shown(tracker))
+        .any(|tracker| tracker["account"]["paused"].as_bool().unwrap_or(false));
     json!({
         "embeds": [{
             "color": if paused { ROSE } else { VIOLET },
@@ -335,7 +365,7 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
         ),
         (
             "#34d399",
-            "Seeds sur C411",
+            "Seeds",
             figure(board["seeds"].as_f64(), 0),
             "#34d399",
             String::new(),
@@ -372,51 +402,44 @@ fn tier_name(name: &str) -> &str {
     }
 }
 
-fn gauges(svg: &mut Svg, board: &Value, top: f64) -> f64 {
+const WITH_CREDIT: &str = "#a78bfa";
+const WITHOUT_CREDIT: &str = "#22d3ee";
+
+fn gauge(svg: &mut Svg, board: &Value, top: f64, id: usize) -> f64 {
     let tiers = board["tiers"].as_array().cloned().unwrap_or_default();
     if tiers.is_empty() {
         return top - GAP;
     }
-    let width = WIDTH - 2.0 * PAD;
-    let account = &board["account"];
-    let with = Gauge {
-        id: "with",
-        caption: "Paliers avec crédit",
-        ratio: account["ratio"].as_f64(),
-        gap: "gap_gb",
-    };
-    let without = Gauge {
-        id: "without",
-        caption: "Paliers sans crédit",
-        ratio: account["actual_ratio"].as_f64(),
-        gap: "actual_gap_gb",
-    };
-    let below = gauge(svg, &tiers, &with, (PAD, top, width)) + GAP;
-    gauge(svg, &tiers, &without, (PAD, below, width))
-}
-
-struct Gauge<'a> {
-    id: &'a str,
-    caption: &'a str,
-    ratio: Option<f64>,
-    gap: &'a str,
-}
-
-fn gauge(svg: &mut Svg, tiers: &[Value], shown: &Gauge, frame: (f64, f64, f64)) -> f64 {
-    let (x, top, width) = frame;
-    let ratio = shown.ratio;
+    let (x, width) = (PAD, WIDTH - 2.0 * PAD);
+    let with = board["account"]["ratio"].as_f64();
+    let without = board["account"]["actual_ratio"].as_f64();
     let last = tiers
         .last()
         .and_then(|tier| tier["ratio"].as_f64())
         .unwrap_or(2.0);
-    let low = 0.6_f64.min(ratio.unwrap_or(1.0) * 0.9);
-    let high = 2.2_f64.max(last * 1.1).max(ratio.unwrap_or(0.0) * 1.05);
-    let height = 112.0 + 18.0 * tiers.len() as f64;
+    let lowest = with.into_iter().chain(without).fold(1.0_f64, f64::min);
+    let highest = with.into_iter().chain(without).fold(0.0_f64, f64::max);
+    let low = 0.6_f64.min(lowest * 0.9);
+    let high = 2.2_f64.max(last * 1.1).max(highest * 1.05);
+    let height = 150.0 + 18.0 * tiers.len() as f64;
     svg.card(x, top, width, height);
-    svg.label(x + 12.0, top + 22.0, shown.caption);
+    svg.label(x + 12.0, top + 22.0, "Paliers");
     let (left, span, bar) = (x + 20.0, width - 40.0, top + 58.0);
     let at = |value: f64| left + span * ((value - low) / (high - low)).clamp(0.0, 1.0);
-    let id = shown.id;
+    let label_anchor = |x: f64| {
+        if x < left + 90.0 {
+            "start"
+        } else if x > left + span - 90.0 {
+            "end"
+        } else {
+            "middle"
+        }
+    };
+    let label_x = |x: f64| match label_anchor(x) {
+        "start" => x - 10.0,
+        "end" => x + 10.0,
+        _ => x,
+    };
     let _ = write!(
         svg.0,
         r#"<clipPath id="gauge-{id}"><rect x="{left:.2}" y="{bar:.2}" width="{span:.2}" height="12" rx="6"/></clipPath><g clip-path="url(#gauge-{id})" opacity="0.8">"#
@@ -436,7 +459,7 @@ fn gauge(svg: &mut Svg, tiers: &[Value], shown: &Gauge, frame: (f64, f64, f64)) 
         );
     }
     svg.0.push_str("</g>");
-    for tier in tiers {
+    for tier in &tiers {
         let Some(value) = tier["ratio"].as_f64() else {
             continue;
         };
@@ -457,20 +480,20 @@ fn gauge(svg: &mut Svg, tiers: &[Value], shown: &Gauge, frame: (f64, f64, f64)) 
             &figure(Some(value), 1),
         );
     }
-    if let Some(ratio) = ratio {
+    if let Some(ratio) = with {
         let x = at(ratio);
         svg.text(
-            x,
+            label_x(x),
             bar - 14.0,
             12.0,
             700,
-            TEXT,
-            "middle",
-            &figure(Some(ratio), 2),
+            WITH_CREDIT,
+            label_anchor(x),
+            &format!("{} avec crédit", figure(Some(ratio), 2)),
         );
         let _ = write!(
             svg.0,
-            r#"<path d="M{:.2} {:.2} L{:.2} {:.2} L{x:.2} {:.2} Z" fill="{TEXT}"/>"#,
+            r#"<path d="M{:.2} {:.2} L{:.2} {:.2} L{x:.2} {:.2} Z" fill="{WITH_CREDIT}"/>"#,
             x - 5.0,
             bar - 9.0,
             x + 5.0,
@@ -478,16 +501,57 @@ fn gauge(svg: &mut Svg, tiers: &[Value], shown: &Gauge, frame: (f64, f64, f64)) 
             bar - 3.0
         );
     }
-    let mut y = bar + 56.0;
+    if let Some(ratio) = without {
+        let x = at(ratio);
+        let _ = write!(
+            svg.0,
+            r#"<path d="M{:.2} {:.2} L{:.2} {:.2} L{x:.2} {:.2} Z" fill="{WITHOUT_CREDIT}"/>"#,
+            x - 5.0,
+            bar + 45.0,
+            x + 5.0,
+            bar + 45.0,
+            bar + 39.0
+        );
+        svg.text(
+            label_x(x),
+            bar + 58.0,
+            12.0,
+            700,
+            WITHOUT_CREDIT,
+            label_anchor(x),
+            &format!("{} sans crédit", figure(Some(ratio), 2)),
+        );
+    }
+    let mut y = bar + 84.0;
+    svg.text(
+        x + width - 160.0,
+        y,
+        10.0,
+        500,
+        WITH_CREDIT,
+        "end",
+        "AVEC CRÉDIT",
+    );
+    svg.text(
+        x + width - 12.0,
+        y,
+        10.0,
+        500,
+        WITHOUT_CREDIT,
+        "end",
+        "SANS CRÉDIT",
+    );
+    y += 18.0;
+    let gap_text = |gap: Option<f64>| match gap {
+        Some(gap) if gap > 0.0 => format!("{} à envoyer", size(Some(gap), 1)),
+        Some(gap) => format!("{} de marge", size(Some(-gap), 1)),
+        None => String::new(),
+    };
     for (index, tier) in tiers.iter().enumerate().rev() {
-        let gap = tier[shown.gap].as_f64();
-        let ahead = gap.is_some_and(|gap| gap > 0.0);
-        let color = if ahead { TEXT } else { MUTED };
-        let figure_text = match gap {
-            Some(gap) if gap > 0.0 => format!("{} à envoyer", size(Some(gap), 1)),
-            Some(gap) => format!("{} de marge", size(Some(-gap), 1)),
-            None => String::new(),
-        };
+        let gap = tier["gap_gb"].as_f64();
+        let actual = tier["actual_gap_gb"].as_f64();
+        let ahead = |gap: Option<f64>| gap.is_some_and(|gap| gap > 0.0);
+        let tone = |gap: Option<f64>| if ahead(gap) { TEXT } else { MUTED };
         let name = format!(
             "{} {}",
             figure(tier["ratio"].as_f64(), 1),
@@ -501,8 +565,25 @@ fn gauge(svg: &mut Svg, tiers: &[Value], shown: &Gauge, frame: (f64, f64, f64)) 
             2.0,
             TIER_COLORS[(index + 1) % 5],
         );
-        svg.text(x + 28.0, y, 12.0, 400, color, "start", &name);
-        svg.text(x + width - 12.0, y, 12.0, 600, color, "end", &figure_text);
+        svg.text(x + 28.0, y, 12.0, 400, tone(gap.or(actual)), "start", &name);
+        svg.text(
+            x + width - 160.0,
+            y,
+            12.0,
+            600,
+            tone(gap),
+            "end",
+            &gap_text(gap),
+        );
+        svg.text(
+            x + width - 12.0,
+            y,
+            12.0,
+            600,
+            tone(actual),
+            "end",
+            &gap_text(actual),
+        );
         y += 18.0;
     }
     top + height
@@ -688,9 +769,25 @@ fn trends(svg: &mut Svg, board: &Value, top: f64) -> f64 {
 
 pub fn svg_of(board: &Value) -> String {
     let mut body = Svg(String::new());
-    let mut y = kpis(&mut body, board, PAD) + GAP;
-    y = gauges(&mut body, board, y) + GAP;
-    y = trends(&mut body, board, y) + PAD;
+    let mut y = PAD;
+    for (index, tracker) in trackers(board)
+        .into_iter()
+        .filter(|tracker| shown(tracker))
+        .enumerate()
+    {
+        if index > 0 {
+            y += 2.0 * GAP;
+        }
+        let name = tracker["display_name"]
+            .as_str()
+            .or(tracker["name"].as_str())
+            .unwrap_or_default();
+        body.text(PAD, y + 18.0, 20.0, 700, TEXT, "start", name);
+        y = kpis(&mut body, tracker, y + 32.0) + GAP;
+        y = gauge(&mut body, tracker, y, index) + GAP;
+        y = trends(&mut body, tracker, y);
+    }
+    y += PAD;
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{y:.0}" viewBox="0 0 {WIDTH} {y:.0}" font-family="IBM Plex Sans"><defs><radialGradient id="glow" cx="0.2" cy="0" r="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#2e1065"/><stop offset="0.6" stop-color="#0f172a"/></radialGradient></defs><rect width="100%" height="100%" fill="#0f172a"/><rect width="100%" height="100%" fill="url(#glow)"/>{}</svg>"##,
         body.0
@@ -702,9 +799,10 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    fn board() -> Value {
+    fn tracker(name: &str) -> Value {
         json!({
-            "updated_at": "2026-11-22T10:00:00+00:00",
+            "name": name,
+            "display_name": name.to_uppercase(),
             "account": {"ratio": 1.53, "actual_ratio": 0.93, "floor": 2.0, "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "available_gb": 220.4, "paused": false},
             "tiers": [
                 {"name": "blocked", "ratio": 0.6, "gap_gb": -800.0, "actual_gap_gb": -550.3},
@@ -718,6 +816,13 @@ mod tests {
                 {"day": "2026-11-22", "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "uploaded_day_gb": 10.2,"downloaded_day_gb": 5.0}
             ],
             "seeds": 117
+        })
+    }
+
+    fn board() -> Value {
+        json!({
+            "updated_at": "2026-11-22T10:00:00+00:00",
+            "trackers": [tracker("alpha")]
         })
     }
 
@@ -736,9 +841,29 @@ mod tests {
         assert!(svg.contains(">1 069,8 Go à envoyer<"));
         assert!(svg.contains(">24/10<"));
         assert!(svg.contains(">22/11<"));
+        assert!(svg.contains(">ALPHA<"));
+        assert!(svg.contains(">1,53 avec crédit<"));
+        assert_eq!(
+            1,
+            svg.matches(">Paliers<").count() + svg.matches(">PALIERS<").count()
+        );
         let png = png_of(&svg).unwrap();
         assert_eq!(b"\x89PNG", &png[..4]);
         assert_eq!(1800, u32::from_be_bytes(png[16..20].try_into().unwrap()));
+    }
+
+    #[test]
+    fn each_tracker_gets_its_own_block() {
+        let mut both = board();
+        both["trackers"] = json!([tracker("alpha"), tracker("beta")]);
+        let svg = svg_of(&both);
+        assert!(svg.contains(">ALPHA<"));
+        assert!(svg.contains(">BETA<"));
+        assert_eq!(2, svg.matches(">PALIERS<").count());
+        assert!(png_of(&svg).is_ok());
+        let mut unread = both.clone();
+        unread["trackers"][1]["account"]["ratio"] = Value::Null;
+        assert!(!svg_of(&unread).contains(">BETA<"));
     }
 
     #[test]
@@ -751,22 +876,32 @@ mod tests {
 
     #[test]
     fn the_tier_counts_the_tiers_already_reached() {
-        assert_eq!(Some((2, 2.0)), tier_of(&board()));
+        let alpha = |board: &Value| tier_of(board).get("alpha").copied();
+        assert_eq!(Some((2, 2.0)), alpha(&board()));
         let mut unknown = board();
-        unknown["account"]["ratio"] = Value::Null;
-        assert_eq!(None, tier_of(&unknown));
+        unknown["trackers"][0]["account"]["ratio"] = Value::Null;
+        assert_eq!(None, alpha(&unknown));
         let mut close = board();
-        close["account"]["ratio"] = json!(1.999);
-        close["tiers"][2]["gap_gb"] = json!(0.0);
-        assert_eq!(Some((2, 2.0)), tier_of(&close));
+        close["trackers"][0]["account"]["ratio"] = json!(1.999);
+        close["trackers"][0]["tiers"][2]["gap_gb"] = json!(0.0);
+        assert_eq!(Some((2, 2.0)), alpha(&close));
     }
 
     #[test]
     fn only_a_move_of_the_ratio_crosses_a_tier() {
-        assert!(crossed(Some((2, 2.0)), Some((3, 2.0))));
-        assert!(!crossed(Some((2, 2.0)), Some((2, 2.0))));
-        assert!(!crossed(Some((3, 1.5)), Some((2, 2.5))));
-        assert!(!crossed(None, Some((2, 2.0))));
+        let tiers = |pairs: &[(&str, usize, f64)]| -> Tiers {
+            pairs
+                .iter()
+                .map(|(name, reached, floor)| (name.to_string(), (*reached, *floor)))
+                .collect()
+        };
+        assert!(crossed(
+            &tiers(&[("a", 2, 2.0), ("b", 1, 1.2)]),
+            &tiers(&[("a", 2, 2.0), ("b", 2, 1.2)])
+        ));
+        assert!(!crossed(&tiers(&[("a", 2, 2.0)]), &tiers(&[("a", 2, 2.0)])));
+        assert!(!crossed(&tiers(&[("a", 3, 1.5)]), &tiers(&[("a", 2, 2.5)])));
+        assert!(!crossed(&tiers(&[]), &tiers(&[("a", 2, 2.0)])));
     }
 
     #[test]
@@ -814,11 +949,14 @@ mod tests {
         waiting["updated_at"] = Value::Null;
         assert!(!ready(&waiting));
         let mut empty = board();
-        empty["history"] = json!([]);
+        empty["trackers"][0]["history"] = json!([]);
         assert!(!ready(&empty));
         let mut unread = board();
-        unread["account"]["ratio"] = Value::Null;
+        unread["trackers"][0]["account"]["ratio"] = Value::Null;
         assert!(!ready(&unread));
+        let mut none = board();
+        none["trackers"] = json!([]);
+        assert!(!ready(&none));
     }
 
     #[test]

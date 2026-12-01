@@ -124,7 +124,7 @@ pub fn ratio(report: &mut Report, input: &Input) {
         report.flag(
             Severity::Low,
             "ratio",
-            format!("ratio could not read the C411 profile on its last try, it tries again on its next run: {line}"),
+            format!("ratio could not read the profile of a tracker on its last try, it tries again on its next run: {line}"),
         );
     }
     report.fact("ratio", json!(last.into_iter().rev().collect::<Vec<_>>()));
@@ -178,7 +178,7 @@ mod tests {
             (
                 "/api/v1/indexer",
                 json!([
-                    {"id": 3, "name": "C411", "enable": true, "priority": 25, "appProfileId": 2},
+                    {"id": 3, "name": "Alpha", "enable": true, "priority": 25, "appProfileId": 2},
                     {"id": 4, "name": "Other", "enable": true, "appProfileId": 3},
                 ]),
             ),
@@ -194,7 +194,7 @@ mod tests {
         ]);
         let mut report = Report::default();
         prowlarr(&mut report, &api, now());
-        assert!(!report.flagged(Severity::High, "C411"));
+        assert!(!report.flagged(Severity::High, "Alpha"));
         assert!(report.flagged(Severity::High, "Other sits on the sync profile Manual"));
         assert_eq!(report.facts["prowlarr"][0]["profile"], "Paused");
     }
@@ -227,11 +227,11 @@ mod tests {
     #[test]
     fn ratio_unable_to_read_the_profile_is_flagged() {
         let input = parse(
-            "log|ratio|Cannot read the profile of C411, ratio spends no download on C411: io\n",
+            "log|ratio|Cannot read the profile of Alpha, ratio spends no download on it: io\n",
         );
         let mut report = Report::default();
         ratio(&mut report, &input);
-        assert!(report.flagged(Severity::Low, "could not read the C411 profile"));
+        assert!(report.flagged(Severity::Low, "could not read the profile of a tracker"));
     }
 
     #[test]

@@ -6,8 +6,6 @@ use std::fmt;
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub const C411_URL: &str = "https://c411.org";
-
 #[derive(Debug, PartialEq)]
 pub enum Fail {
     Throttled { wait: f64, disabled: bool },
@@ -22,7 +20,7 @@ impl fmt::Display for Fail {
             Fail::Throttled { wait, .. } => {
                 write!(formatter, "Prowlarr asks to wait {wait} seconds")
             }
-            Fail::OutOfCalls => write!(formatter, "no call to C411 left in this run"),
+            Fail::OutOfCalls => write!(formatter, "no call to the tracker left in this run"),
             Fail::Refused(why) | Fail::Other(why) => write!(formatter, "{why}"),
         }
     }
@@ -445,7 +443,8 @@ impl Indexers for Prowlarr {
     }
 }
 
-pub struct C411 {
+pub struct Profile {
+    name: String,
     url: String,
     profile_key: String,
     spacing: Duration,
@@ -454,10 +453,16 @@ pub struct C411 {
     agent: ureq::Agent,
 }
 
-impl C411 {
-    pub fn new(profile_key: &str, proxy: Option<&str>) -> Result<Self, String> {
-        Ok(C411 {
-            url: C411_URL.into(),
+impl Profile {
+    pub fn new(
+        name: &str,
+        url: &str,
+        profile_key: &str,
+        proxy: Option<&str>,
+    ) -> Result<Self, String> {
+        Ok(Profile {
+            name: name.into(),
+            url: url.trim_end_matches('/').into(),
             profile_key: profile_key.into(),
             spacing: Duration::from_secs(6),
             last: Cell::new(None),
@@ -468,7 +473,10 @@ impl C411 {
 
     fn get(&self, path: &str, key: &str, query: &str) -> Result<Vec<u8>, Fail> {
         if key.is_empty() {
-            return Err(Fail::Other("the API key of C411 is empty".into()));
+            return Err(Fail::Other(format!(
+                "the API key of {} is empty",
+                self.name
+            )));
         }
         if let Some(left) = self.calls_left.get() {
             if left == 0 {
@@ -500,10 +508,16 @@ impl C411 {
         self.last.set(Some(Instant::now()));
         let reply = sent?;
         if (400..500).contains(&reply.status) && reply.status != 429 {
-            return Err(Fail::Refused(format!("C411 answered {}", reply.status)));
+            return Err(Fail::Refused(format!(
+                "{} answered {}",
+                self.name, reply.status
+            )));
         }
         if !reply.ok() {
-            return Err(Fail::Other(format!("C411 answered {}", reply.status)));
+            return Err(Fail::Other(format!(
+                "{} answered {}",
+                self.name, reply.status
+            )));
         }
         Ok(reply.body)
     }
@@ -514,7 +528,7 @@ impl C411 {
     }
 }
 
-impl Tracker for C411 {
+impl Tracker for Profile {
     fn allow(&self, calls: u32) {
         self.calls_left.set(Some(calls));
     }
@@ -530,7 +544,7 @@ pub fn account_of(profile: &Value) -> Result<Account, String> {
         transfer[side]["total"]
             .as_f64()
             .map(|value| value as i64)
-            .ok_or_else(|| format!("the profile of C411 has no {side} total"))
+            .ok_or_else(|| format!("the profile has no {side} total"))
     };
     let kind = &profile["class"];
     let grade = &kind["progress"]["grade"];
@@ -545,7 +559,7 @@ pub fn account_of(profile: &Value) -> Result<Account, String> {
             .map(|value| value as i64),
         zen: profile["zen"]["balance"]
             .as_f64()
-            .ok_or("the profile of C411 has no Zen balance")?,
+            .ok_or("the profile has no Zen balance")?,
         earned: profile["zen"]["totalEarned"].as_f64(),
         class: kind["slug"].as_str().map(str::to_string),
         grade: if grade.is_object() {
@@ -562,7 +576,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_c411_profile_becomes_an_account() {
+    fn a_tracker_profile_becomes_an_account() {
         let profile = json!({
             "transfer": {"uploaded": {"total": 300, "actual": 200, "credit": 100}, "downloaded": {"total": 150}},
             "zen": {"balance": 1234, "totalEarned": 5000},

@@ -1,7 +1,7 @@
 const env = process.env;
 
-const indexerIds = (env.CROSS_SEED_INDEXER_IDS || "")
-	.split(",")
+const indexerIds = [1, 2, 3]
+	.flatMap((slot) => (env[`TRACKER_${slot}_INDEXER_IDS`] || "").split(","))
 	.map((id) => id.trim())
 	.filter(Boolean);
 
