@@ -18,12 +18,12 @@ const WORDS = {
   },
   numbers: { farm_size_gb: "Farm budget (GB)", floor: "Ratio floor" },
   explainSwitches: {
-    clean_public: "Removes a public torrent after 7 days of seeding or once it uploaded its own size, whether a tracker copy exists or not. Its files stay while a tracker copy seeds them.",
-    hold: "Under the floor, pauses trackers in Prowlarr so Radarr and Sonarr stop downloading there. Everything keeps seeding.",
+    clean_public: "Removes a public torrent after 7 days of seeding or once it uploaded its own size, whether a C411 copy exists or not. Its files stay while a C411 copy seeds them.",
+    hold: "Under the floor, pauses C411 in Prowlarr so Radarr and Sonarr stop downloading there. Everything keeps seeding.",
   },
   explainNumbers: {
-    farm_size_gb: "Disk the Farm is measured against. A tracker torrent enters the Farm once the Library no longer holds its files, and nothing is removed.",
-    floor: "Account ratio under which no paid download happens on trackers, not even for the Library, and Prowlarr holds trackers while Hold is on.",
+    farm_size_gb: "Disk the Farm is measured against. A C411 torrent enters the Farm once the Library no longer holds its files, and nothing is removed.",
+    floor: "Account ratio under which no paid download happens on C411, not even for the Library, and Prowlarr holds C411 while Hold is on.",
   },
   explainOrigins: {
     radarr: "Movie of the Library", sonarr: "Show of the Library", lazylibrarian: "Book of the Library",
@@ -39,46 +39,6 @@ const MERGE = {
   DIRTY: ["conflicts", "bad"],
   DRAFT: ["draft", "muted"],
 };
-
-function trackerFarmBoard(board, trackerName, trackerCategory, draws) {
-  const farm = board.farm || {};
-  const account = board.account || {};
-  const history = board.history || [];
-  const tiers = board.tiers || [];
-  const origins = board.origins || [];
-  const controls = board.controls || {};
-  const seeds = board.seeds || 0;
-
-  const trackerFarm = {
-    ...board,
-    farm: {
-      ...farm,
-      slices: (farm.slices || []).filter(slice => slice.tracker === trackerName),
-      by_tracker: (farm.by_tracker || []).filter(t => t.tracker === trackerName),
-    },
-    seeds: seeds,
-  };
-
-  if (!history.length) {
-    return tag("div", { class: "native farm" }, tag("p", { class: "empty" }, `No history yet for ${trackerName}`));
-  }
-
-  const failures = [...unsaved.values()].map(text => tag("p", { class: "note failed" }, text));
-  return tag("div", { class: "native farm" }, ...failures, kpis(trackerFarm), gauges(trackerFarm), trends(trackerFarm, draws), settings(controls),
-    tag("div", { class: "pair" }, donut(trackerFarm.farm), earned(trackerFarm.origins || [])));
-}
-
-function trackerDownloadsBlock(panel, trackerCategory, draws) {
-  const reading = panel && panel.reading;
-  if (!reading) return tag("div", { class: "native" }, tag("p", { class: "empty" }, "Waiting for qBittorrent data"));
-
-  const nodes = [];
-  if (reading.figures.length) nodes.push(figures(reading));
-  nodes.push(...details(reading, "qbittorrent"));
-  nodes.push(throughput("qbittorrent-" + trackerCategory));
-
-  return tag("div", { class: "native downloads" }, note(panel), ...nodes);
-}
 const REVIEW = { APPROVED: "approved", CHANGES_REQUESTED: "changes requested", REVIEW_REQUIRED: "review required" };
 const CI = { SUCCESS: ["green", "ok"], FAILURE: ["failing", "bad"], ERROR: ["failing", "bad"], PENDING: ["running", "wait"], EXPECTED: ["waiting", "wait"] };
 
@@ -143,7 +103,7 @@ function kpis(board) {
     kpi("up", "Uploaded", size(account.actual_gb ?? account.uploaded_gb), day(today.uploaded_day_gb)),
     kpi("down", "Downloaded", size(account.downloaded_gb), day(today.downloaded_day_gb)),
     kpi("zen", "Zen", number(account.zen, 0)),
-    kpi("seeds", "Seeds on trackers", number(board.seeds, 0)),
+    kpi("seeds", "Seeds on C411", number(board.seeds, 0)),
     kpi("available", "Effective GB", size(account.available_gb, 0)));
 }
 
@@ -359,20 +319,7 @@ function native(slug) {
   const draws = [];
   let node = null;
   if (slug === "farm") node = farmBlock(board.farm, draws);
-  if (slug.startsWith("farm-")) {
-    const trackerName = slug.slice(5);
-    const farm = board.farm && board.farm.reading;
-    if (farm && farm.by_tracker) {
-      const tracker = farm.by_tracker.find(t => t.tracker === trackerName);
-      if (tracker) node = trackerFarmBoard(farm, tracker.tracker, tracker.category, draws);
-    }
-  }
   if (slug === "pull-requests") node = pullsBlock(board.pulls);
-  if (slug.startsWith("downloads-")) {
-    const trackerCategory = slug.slice(10);
-    const panel = board.widgets["qbittorrent-" + trackerCategory];
-    node = trackerDownloadsBlock(panel, trackerCategory, draws);
-  }
   if (node) node.draws = draws;
   return node;
 }

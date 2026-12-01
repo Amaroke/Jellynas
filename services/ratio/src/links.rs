@@ -97,14 +97,14 @@ mod tests {
         let torrents = folder.path().join("torrents");
         let media = folder.path().join("media");
         fs::create_dir_all(torrents.join("shows/Show")).unwrap();
-        fs::create_dir_all(torrents.join("cross-seed/tracker")).unwrap();
+        fs::create_dir_all(torrents.join("cross-seed/C411")).unwrap();
         fs::create_dir_all(&media).unwrap();
         let imported = torrents.join("shows/Show/imported.mkv");
         let deleted = torrents.join("shows/Show/deleted.mkv");
         fs::write(&imported, "a").unwrap();
         fs::write(&deleted, "b").unwrap();
         fs::hard_link(&imported, media.join("imported.mkv")).unwrap();
-        fs::hard_link(&deleted, torrents.join("cross-seed/tracker/deleted.mkv")).unwrap();
+        fs::hard_link(&deleted, torrents.join("cross-seed/C411/deleted.mkv")).unwrap();
         let links = Links::new(torrents.to_str().unwrap());
         let text = |path: &Path| path.to_str().unwrap().to_string();
         assert_eq!(Some(true), links.in_library(&[text(&imported)]));

@@ -957,12 +957,11 @@ inside the container and be lost.
 
 ### Downloads and seeding
 
-Each finished torrent keeps seeding from the torrents tree, to give
-back to other peers. A torrent of a private tracker never stops and
-nothing removes it. ratio removes a public torrent after a week, or
-sooner once it uploaded its own size.
+Each finished torrent keeps seeding from the torrents tree, to give back to
+other peers. A torrent of C411 never stops and nothing removes it. ratio removes
+a public torrent after a week, or sooner once it uploaded its own size.
 Radarr and Sonarr import by hardlink, so a movie or an episode takes its space
-once while its torrent seeds, forever for private trackers. In Tools >
+once while its torrent seeds, forever for C411. In Tools >
 Options, set:
 
 - Downloads > Default Torrent Management Mode: Automatic, so each category picks
@@ -975,7 +974,7 @@ Options, set:
   connections nor the upload slots have a limit, in all or per torrent, and no
   swarm waits for a free slot
 - BitTorrent > Torrent Queueing: Unchecked. A queued torrent never announces, so
-  it uploads nothing and trackers pay it no Zen. ratio unchecks it itself. Radarr
+  it uploads nothing and C411 pays it no Zen. ratio unchecks it itself. Radarr
   and Sonarr limit their own downloads, and the Farm grabs nothing
 - BitTorrent > Seeding Limits: All unchecked. ratio unchecks them itself, since
   it removes the public torrents and keeps the Farm seeding
@@ -1055,7 +1054,7 @@ qBittorrent.
 
 Leave "Seed Ratio" and "Seed Time" empty on every indexer, in Indexers, edit it,
 "Show Advanced". With the global seeding limits of qBittorrent off, no torrent
-ever stops, so Radarr and Sonarr never remove one: a torrent of a private tracker
+ever stops, so Radarr and Sonarr never remove one: a torrent of C411
 seeds forever, and ratio removes a public one after a week, or once it uploaded
 its own size.
 
@@ -1106,12 +1105,11 @@ hand:
   hidden folders, so it never shows up as a movie.
 - "Unmonitor Deleted Movies" on, so a movie deleted from the disk is not
   downloaded again.
-- Each qBittorrent client on `gluetun` port `8080`, with the category
-  `movies`, and "Remove Completed" and "Remove Failed" on. No indexer
-  sets a seeding goal, so qBittorrent never stops a torrent and Radarr
-  never removes one: a torrent of a private tracker seeds forever, and
-  ratio removes a public one. policy leaves "Enable" alone, so the
-  downloads can be paused.
+- Each qBittorrent client on `gluetun` port `8080`, with the category `movies`,
+  and "Remove Completed" and "Remove Failed" on. No indexer sets a seeding goal,
+  so qBittorrent never stops a torrent and Radarr never removes one: a torrent
+  of C411 seeds forever, and ratio removes a public one. policy leaves "Enable"
+  alone, so the downloads can be paused.
 
 ### Indexers from Prowlarr
 
@@ -1363,7 +1361,7 @@ any.
 2. In Settings > Downloads > Download clients, keep yt-dlp on with the
    priority 1000 under Advanced, so Aurral tries it last, for a track Soulseek
    does not have. Leave Prowlarr and qBittorrent off, so Aurral never downloads
-   from private trackers, where ratio could not hold it.
+   from C411, where ratio could not hold it.
 3. In Settings > Downloads > Quality, pick "Lossless": FLAC first, MP3 or AAC
    only when no FLAC turns up. Under Advanced, turn on "Automatic upgrades", so
    Aurral replaces a lossy album, or a track from YouTube, with FLAC once
@@ -1683,12 +1681,11 @@ It keeps the settings listed in
 [Settings of Kavita kept by policy](#settings-of-kavita-kept-by-policy) and
 [Settings of LazyLibrarian kept by policy](#settings-of-lazylibrarian-kept-by-policy).
 
-Radarr and Sonarr only search an item when it is added or shows up
-in the RSS. So after its nightly pass, once a day, policy starts
-"Search All" of Wanted > Missing in both, for the monitored items
-only. The pass at its start and a pass that tries again the same day
-search nothing. A private tracker release still lands stopped in
-qBittorrent, see [Approve the tracker grabs](#approve-the-tracker-grabs).
+Radarr and Sonarr only search an item when it is added or shows up in the RSS.
+So after its nightly pass, once a day, policy starts "Search All" of Wanted >
+Missing in both, for the monitored items only. The pass at its start and a
+pass that tries again the same day search nothing. A C411 release still lands
+stopped in qBittorrent, see [Approve the C411 grabs](#approve-the-c411-grabs).
 
 It keeps an app once its API key is in `.env`: `JELLYFIN_API_KEY`,
 `KAVITA_API_KEY`, `RADARR_API_KEY`, `SONARR_API_KEY`, `AURRAL_API_KEY` or
@@ -2226,23 +2223,21 @@ filter of a section.
 Requires [qBittorrent](#qbittorrent), [Prowlarr](#prowlarr), [Radarr](#radarr)
 and [Sonarr](#sonarr).
 
-The Admin keeps a good ratio on a private tracker, with torrents kept
-only to seed, without touching the Library. The Account ratio comes
-first: the NAS spends download only over the Ratio floor, and the Farm
-only keeps what costs nothing on the private tracker, cross-seeds and
-the tracker torrents the Library let go. The Zen comes on its own
-with the rest:
+The Admin keeps a good ratio on C411, a French private tracker, with torrents
+kept only to seed, without touching the Library. The Account ratio comes
+first: the NAS spends download only over the Ratio floor, and the Farm only
+keeps what costs nothing on C411, cross-seeds and the C411 torrents the Library
+let go. The Zen comes on its own with the rest:
 
 - ratio, `services/ratio`, runs the Farm and reads the account through the API
-  of the tracker. It never downloads anything for the Farm.
+  of C411. It never downloads anything for the Farm.
 - The Dashboard draws the board of the Farm with its switches, and posts it to
   Discord, see [Farm board](#farm-board).
-- cross-seed finds the torrents of qBittorrent on the private tracker
-  and seeds them there too, from hardlinks in
-  `/data/torrents/cross-seed`, without downloading them again.
+- cross-seed finds the torrents of qBittorrent on C411 and seeds them there too,
+  from hardlinks in `/data/torrents/cross-seed`, without downloading them again.
   qBittorrent tells it about every finished torrent.
 - autobrr, [On hold](#on-hold), would grab from a tracker that announces on
-  IRC. The private tracker does not.
+  IRC. C411 does not.
 
 Radarr and Sonarr only import their own category, so a torrent of the Farm never
 reaches the Library. None of these tools sees the media tree. ratio and
@@ -2269,75 +2264,71 @@ seeds.
 
 ### Public tracker
 
-A download on a public tracker costs nothing on the private tracker,
-so Radarr and Sonarr prefer it. Nyaa, a public anime tracker, is the
-one used here, since French anime groups post there and on the
-private tracker alike.
+A download on a public tracker costs nothing on C411, so Radarr and Sonarr
+prefer it. Nyaa, a public anime tracker, is the one used here, since French
+anime groups post there and on C411 alike.
 
 1. In Prowlarr, Indexers, click "Add Indexer", pick Nyaa.si, set "Indexer
    Priority" to `1`, the highest, leave the tags empty, click "Test", then
    "Save".
-2. Edit the private tracker indexer, click "Show Advanced",
-   and set "Indexer Priority" to `25`. At equal quality and score,
-   Radarr and Sonarr then take Nyaa. A better release on the private
-   tracker still wins, as the profiles of [Recyclarr](#recyclarr)
-   rank them.
+2. Edit the C411 indexer, click "Show Advanced", and set "Indexer Priority" to
+   `25`. At equal quality and score, Radarr and Sonarr then take Nyaa. A better
+   release on C411 still wins, as the profiles of [Recyclarr](#recyclarr) rank
+   them.
 
 Prowlarr syncs Nyaa to Radarr and Sonarr like any indexer. It returns almost
 only anime, so it costs nothing to search it for the other works.
 
-### Approve the tracker grabs
+### Approve the C411 grabs
 
-Radarr and Sonarr search the private tracker on their own, by RSS and
-automatic search, but a tracker grab reaches qBittorrent stopped, so it
-downloads nothing and costs no ratio until the Admin starts it.
-LazyLibrarian grabs from the private tracker without approval, since a
-book weighs little.
+Radarr and Sonarr search C411 on their own, by RSS and automatic search, but a
+C411 grab reaches qBittorrent stopped, so it downloads nothing and costs no
+ratio until the Admin starts it. LazyLibrarian grabs from C411 without
+approval, since a book weighs little.
 
 1. In Radarr, Settings > Download Clients, add a second qBittorrent client with
    the same host, port, login and category as the first. Name it
-   `qBittorrent Tracker` and set "Initial State" to "Stopped". Click "Test", then
+   `qBittorrent C411` and set "Initial State" to "Stopped". Click "Test", then
    "Save". policy keeps its Initial State.
-2. In Settings > Indexers, edit the private tracker indexer, click
-   "Show Advanced" and set "Download Client" to `qBittorrent Tracker`.
-   Set "Multi Languages" to "Original" and "French", so a `MULTi`
-   release counts as French and original audio: the MULTi 1080p profile
-   wants the original language and refuses a release read as French
-   only. Prowlarr keeps both choices on each sync, unless the indexer
-   is removed from Radarr and added again.
+2. In Settings > Indexers, edit "C411 (Prowlarr)", click "Show Advanced" and set
+   "Download Client" to `qBittorrent C411`. Set "Multi Languages" to
+   "Original" and "French", so a `MULTi` release counts as French and original
+   audio: the MULTi 1080p profile wants the original language and refuses a
+   release read as French only. Prowlarr keeps both choices on each sync,
+   unless the indexer is removed from Radarr and added again.
 3. Do the same in Sonarr.
 
-The qBittorrent widget of the Dashboard counts the torrents to approve,
-the stopped ones that downloaded nothing, and leaves them out of the
-leeches. Start a release in qBittorrent to approve it. To refuse one,
-remove it from Activity > Queue in Radarr or Sonarr with "Blocklist
-Release", so it searches another release.
+The qBittorrent widget of the Dashboard counts the torrents to approve, the
+stopped ones that downloaded nothing, and leaves them out of the leeches.
+Start a release in qBittorrent to approve it. To refuse one, remove it from
+Activity > Queue in Radarr or Sonarr with "Blocklist Release", so it searches
+another release.
 
 A show or a movie left unmonitored is never searched on its own, and stays
 reachable by an interactive search.
 
-The private tracker allows 120 calls a minute per API key, Torznab and
-profile together, 30 of them at most on the profile, and answers 429
-beyond. Prowlarr only counts its limits by the hour or the day, so the
-private tracker indexer of Prowlarr has a "Query Limit" of 1750 per
-"Hour", under "Show Advanced", a quarter of that rate, to leave room
-for ratio and for bursts within an hour. Radarr and Sonarr ask Prowlarr
-for their RSS every 15 to 60 minutes, as the tracker asks, since its RSS
-is cached for 5 minutes.
+C411 allows 120 calls a minute per API key, Torznab and profile together, 30
+of them at most on the profile, and answers 429 beyond. Prowlarr only counts
+its limits by the hour or the day, so the C411 indexer of Prowlarr has a
+"Query Limit" of 1750 per "Hour", under "Show Advanced", a quarter of that
+rate, to leave room for ratio and for bursts within an hour.
+Radarr and Sonarr ask Prowlarr for their RSS every 15 to 60 minutes, as C411
+asks, since its RSS is cached for 5 minutes.
 
-When the tracker times out, Prowlarr, Radarr and Sonarr each stop using it for a
-while. ratio lifts that pause once the tracker answers again, see [ratio](#ratio).
+When C411 times out, Prowlarr, Radarr and Sonarr each stop using it for a
+while. ratio lifts that pause once C411 answers again, see [ratio](#ratio).
 
 ### cross-seed
 
-cross-seed searches the private indexers of Prowlarr for torrents that
-hold the same data as one already in qBittorrent, and adds them seeding
-from a hardlink, without downloading anything. Its config is
-`services/cross-seed/config.js`, which reads every value from `.env`.
+cross-seed searches the private indexers of Prowlarr for torrents that hold the
+same data as one already in qBittorrent, and adds them seeding from a hardlink,
+without downloading anything. Its config is `services/cross-seed/config.js`,
+which reads every value from `.env`.
 
 1. In `.env`, set `CROSS_SEED_API_KEY` to a new key, and
-   configure the private tracker indexers in Prowlarr. cross-seed reads
-   the indexer IDs from the tracker configuration.
+   `CROSS_SEED_INDEXER_IDS` to the ids of the private indexers to search, C411
+   only. Prowlarr shows the id of an indexer in its Torznab URL,
+   `http://prowlarr:9696/<id>/api`, in Indexers when you edit it.
 
    ```bash
    openssl rand -hex 24
@@ -2350,69 +2341,66 @@ from a hardlink, without downloading anything. Its config is
    docker compose logs cross-seed
    ```
 
-ratio sets "Run external program on torrent finished" in qBittorrent,
-Tools > Options > Downloads, to a `curl` that sends the hash of each
-finished torrent to cross-seed, single episodes included. cross-seed then
-searches the private tracker at once, while its swarm is still hungry,
-and adds each match in the `farm` category. Once a day, it also searches
-again every torrent of qBittorrent it first saw less than 15 days ago,
-music and books included, each at most once every 3 days. Every 10
-minutes, it reads the RSS of the private tracker and adds each new
-release whose files qBittorrent already holds. Leave public indexers out
-of the tracker indexer configuration, a public torrent brings no ratio.
+ratio sets "Run external program on torrent finished" in qBittorrent, Tools >
+Options > Downloads, to a `curl` that sends the hash of each finished torrent to
+cross-seed, single episodes included. cross-seed then searches C411 at once,
+while its swarm is still hungry, and adds each match in the `farm` category.
+Once a day, it also searches again every torrent of qBittorrent it first saw
+less than 15 days ago, music and books included, each at most once every 3 days.
+Every 10 minutes, it reads the RSS of C411 and adds each new release whose files
+qBittorrent already holds.
+Leave public indexers out of `CROSS_SEED_INDEXER_IDS`, a public torrent brings
+no ratio.
 
-To check the hook, open View > Log in qBittorrent once a torrent
-finishes: it shows the `curl` command it ran. cross-seed then names the
-torrent in its logs.
+To check the hook, open View > Log in qBittorrent once a torrent finishes: it
+shows the `curl` command it ran. cross-seed then names the torrent in its logs.
 
 ### ratio
 
 ratio, `services/ratio`, is written in Rust and built from the root
-`Dockerfile`. It runs every minute, and at once when a switch or a
-setting of the Farm changes. It works for the configured trackers and
-reads them through their own API, ten calls a minute at most and 30 per
-run per tracker, the rest waiting for the next run. Every HTTPS call of
-ratio goes through the proxy of Gluetun, so the trackers only see the
-VPN address.
+`Dockerfile`. It runs every minute, and at once when a switch or a setting of
+the Farm changes. It works for C411 only and reads it through its own API, ten
+calls a minute at most and 30 per run, the rest waiting for the next run.
+Every HTTPS call of ratio goes through the proxy of Gluetun, so C411 only sees
+the VPN address.
 Every switch and setting below lives in the Farm section of the Dashboard.
 
-1. **Reads the account.** It reads the profile of each tracker once per run with
-   the tracker's API key: uploaded and downloaded totals with the credit bought
+1. **Reads the account.** It reads the profile of C411 once per run with
+   `C411_PROFILE_API_KEY`: uploaded and downloaded totals with the credit bought
    with Zen, Zen, class and grade.
 2. **Holds the Ratio floor.** Under the floor, 1.2 by default, or when the profile
-   cannot be read, ratio spends no download on trackers, whatever the switches say.
-   While the "Hold Prowlarr under the floor" switch is on, it also moves
-   each indexer of the hold trackers onto a sync profile named Paused,
-   which it creates with RSS, automatic and interactive search off.
-   Prowlarr pushes it to Radarr and Sonarr, whose sync level must stay
-   Full Sync, so they stop downloading from the trackers. Every torrent
-   keeps seeding. Once the Account ratio
-   is back over the floor, ratio puts the trackers back on their former profile.
-3. **Counts.** It keeps the Ledger in `${APPDATA_ROOT}/ratio/state.json`,
-   which counts every torrent under its Origin, with its tracker, for the
-   Library, and gives the Deficit or the Surplus of the tracker account.
-   A torrent belongs to a tracker when its announce URL holds the tracker's
-   name. A state file it cannot read stops ratio instead of being wiped.
-4. **Lets the Library go into the Farm.** A tracker torrent of the
-   Library stays in its category, out of the Farm budget, as long as the
-   Library holds its files as hardlinks. Once an hour, ratio counts the
-   links of each file under `/data/torrents`, mounted read-only: a file
-   with more links than that has a copy in the Library. Once none of its
-   files has one left, because the Admin deleted the movie or the episode
-   in Radarr, Sonarr or the Library, Radarr or Sonarr upgraded it, or
-   Tdarr rewrote it, and at least a day after it finished, ratio moves
-   the torrent into the `farm` category, files in place. It then counts in
-   the Farm budget, 100 GB by default, which the board measures the Farm
-   against. A torrent of the Farm whose files still sit in a Library
-   folder with a copy in the Library goes back to its category. ratio
-   grabs nothing for the Farm, cross-seed adds the tracker copy of what
+   cannot be read, ratio spends no download on C411, whatever the switches say.
+   While the "Hold Prowlarr under the floor" switch is on, it also moves each
+   indexer of `RATIO_HOLD_INDEXER_IDS` onto a sync profile named Paused, which
+   it creates with RSS, automatic and interactive search off. Prowlarr pushes it
+   to Radarr and Sonarr, whose sync level must stay Full Sync, so they stop
+   downloading from C411. Every torrent keeps seeding. Once the Account ratio
+   is back over the floor, ratio puts C411 back on its former profile.
+3. **Counts.** It keeps the Ledger in `${APPDATA_ROOT}/ratio/state.json`, which
+   counts every torrent under its Origin, with its tracker, c411, nyaa or
+   other, for the Library, and gives the Deficit or the Surplus of the C411
+   account. A torrent belongs to C411 when its announce URL holds
+   `RATIO_TRACKER`. A state file it cannot read stops ratio instead of being
+   wiped.
+4. **Lets the Library go into the Farm.** A C411 torrent of the Library stays
+   in its category, out of the Farm budget, as long as the Library holds its
+   files as hardlinks. Once an hour, ratio counts the links of each file under
+   `/data/torrents`, mounted read-only: a file with more links than that has a
+   copy in the Library. Once none of its files has one left, because the Admin
+   deleted the movie or the episode in Radarr, Sonarr or the Library, Radarr
+   or Sonarr upgraded it, or Tdarr rewrote it, and at least a day after it
+   finished, ratio moves the torrent into the `farm` category, files in place.
+   It then counts in the Farm budget, 100 GB by default, which the board
+   measures the Farm against. A torrent of the Farm whose files still sit in a
+   Library folder with a copy in the Library goes back to its category. ratio
+   grabs nothing for the Farm, cross-seed adds the C411 copy of what
    qBittorrent already holds, without downloading it.
-5. **Never removes a torrent of the Farm** that seeds on a tracker.
+5. **Never removes a torrent of the Farm** that seeds on C411.
 6. **Cleans the public torrents.** While its switch is on, a public torrent of
    one of the five categories leaves after 7 days of seeding, or once it
    uploaded its own size, at least one hour after it finished so Radarr and
-   Sonarr can import it, whether a tracker copy exists or not. Its files stay
-   while a tracker copy seeds them.
+   Sonarr can import it, whether a C411 copy exists or not. Its files stay
+   while a C411 copy seeds them.
 7. **Files every torrent.** qBittorrent holds five categories: `movies`,
    `shows` and `books` for Radarr, Sonarr and LazyLibrarian, `music`,
    which nothing uses since Aurral downloads from Soulseek, and `farm` for the
@@ -2425,25 +2413,24 @@ Every switch and setting below lives in the Farm section of the Dashboard.
 Prowlarr answers 429 when it is queried too often, and ratio then leaves it
 alone for as long as it asks, an hour when it does not say.
 
-When a tracker times out, Prowlarr, Radarr and Sonarr each stop using
-its indexer for a while, longer after each failure. Once its own read
-of the tracker works again, ratio tests the indexers of the hold
-trackers that Prowlarr still holds back, then their copy in Radarr and
-Sonarr when their health reports it unavailable, and reruns their
-health check. A successful test lifts the pause at once. ratio uses
-`RADARR_API_KEY` and `SONARR_API_KEY` for that, and skips an app whose
-key is empty.
+When C411 times out, Prowlarr, Radarr and Sonarr each stop using its indexer
+for a while, longer after each failure. Once its own read of C411 works again,
+ratio tests the indexers of `RATIO_HOLD_INDEXER_IDS` that Prowlarr still
+holds back, then their copy in Radarr and Sonarr when their health reports
+it unavailable, and reruns their health check. A successful test lifts the
+pause at once. ratio uses `RADARR_API_KEY` and `SONARR_API_KEY` for that, and
+skips an app whose key is empty.
 
-Each Zen is worth 1 GB of upload in the shop of the tracker, a
-purchase only the Admin makes.
+Each Zen is worth 1 GB of upload in the shop of C411, a purchase only the Admin
+makes.
 
 To use it:
 
-1. On the private tracker, in the Integrations page of the account,
-   create an API key with the scope `profile:read`.
-2. In `.env`, set the tracker's `TRACKER_N_API_KEY` and configure the
-   tracker's hold indexers, then restart doco-cd. Its logs name each
-   move and removal:
+1. On C411, in the Integrations page of the account, create an API key with the
+   scope `profile:read`.
+2. In `.env`, set `C411_PROFILE_API_KEY` to it, `RATIO_HOLD_INDEXER_IDS` to the
+   id of C411 in Prowlarr, then restart doco-cd. Its logs name each move and
+   removal:
 
    ```sh
    docker compose logs ratio
@@ -2457,16 +2444,15 @@ torrents, the GB downloaded and uploaded and their ratio, the same over the last
 docker compose logs ratio | grep Origin
 ```
 
-ratio also keeps one entry per day in `daily` of its state file, the
-last 30 days: the Account ratio, the download left before the floor,
-the uploaded total with its real upload and the real upload of the last
-24 hours, the downloaded total with the download of the last 24 hours,
-the Zen balance, the Zen paid that night and the Seed count. It serves
-everything the board shows at `http://ratio:8000/board`, and takes a
-change of switch or setting at `http://ratio:8000/controls`, on the
-Compose network only. The switches and settings live in
-`${APPDATA_ROOT}/ratio/controls.json`, which drops any control ratio no
-longer knows. The settings of `.env` only give their first value.
+ratio also keeps one entry per day in `daily` of its state file, the last 30
+days: the Account ratio, the download left before the floor, the uploaded total
+with its real upload and the real upload of the last 24 hours, the downloaded
+total with the download of the last 24 hours, the Zen balance, the Zen paid that
+night and the Seed count. It serves everything the board shows at
+`http://ratio:8000/board`, and takes a change of switch or setting at
+`http://ratio:8000/controls`, on the Compose network only. The switches and
+settings live in `${APPDATA_ROOT}/ratio/controls.json`, which drops any control
+ratio no longer knows. The settings of `.env` only give their first value.
 
 To start the Deficit over, stop ratio, delete its state file and start it again.
 Every other limit above is fixed in `services/ratio/src/farm.rs`.
@@ -2474,32 +2460,29 @@ Every other limit above is fixed in `services/ratio/src/farm.rs`.
 ### Farm board
 
 The Farm section of the Dashboard draws the board of the Farm from
-`http://ratio:8000/board`: the Account ratio with and without the
-upload credit trackers sell for Zen, the real upload with the last 24
-hours, the download with the last 24 hours, the Zen, the Seed count
-and the effective GB available, the download left before the block at
-0.8 once every Zen is traded for upload, 1 GB each or 1024 GB for
-1000, then two gauges of the ratio tiers, one above the other, with
-the upload credit then without, 0.8 where trackers block downloads, 1,
-the floor and 2, each with how much upload reaches each tier above
-and how much download each tier under allows, a curve over 30 days of
-the upload with and without the credit and of the download, each
-switch and setting of the Farm with what it does, its disk split by
-Origin and what each Origin earned. A switch or a setting goes to
-ratio, which runs at once.
+`http://ratio:8000/board`: the Account ratio with and without the upload credit
+C411 sells for Zen, the real upload with the last 24 hours, the download with
+the last 24 hours, the Zen, the Seed count and the effective GB available, the
+download left before the block at 0.8 once every Zen is traded for upload, 1 GB
+each or 1024 GB for 1000, then two gauges of the ratio tiers, one above the
+other, with the upload credit then without, 0.8 where C411 blocks downloads, 1,
+the floor and 2, each with how much upload reaches each tier above and how much
+download each tier under allows, a curve over 30 days of the upload with and
+without the credit and of the download, each switch and setting of the Farm
+with what it does, its disk split by Origin and what each Origin earned. A
+switch or a setting goes to ratio, which runs at once.
 
-The Dashboard also posts the account part of the board, in French, to
-a channel of the Discord server dedicated to the NAS, the one of the
-[Discord alerts](#discord-alerts). It draws the picture itself, from
-SVG to PNG with IBM Plex Sans, without any browser. The message is
-violet, or rose when the downloads of trackers are paused under the
-Ratio floor. Each day it posts a new message, then edits that one
-every hour until the next day, and at once when a switch or a setting
-changes or when the Account ratio crosses a tier. While ratio has not
-filled its board yet, after a restart, the Dashboard publishes nothing
-and tries again every minute. The id of the message of the day sits in
-`${APPDATA_ROOT}/dashboard/farm-discord.json`. Without a webhook, the
-board stays off Discord.
+The Dashboard also posts the account part of the board, in French, to a channel
+of the Discord server dedicated to the NAS, the one of the
+[Discord alerts](#discord-alerts). It draws the picture itself, from SVG to PNG
+with IBM Plex Sans, without any browser. The message is violet, or rose when
+the downloads of C411 are paused under the Ratio floor. Each day it posts a new
+message, then edits that one every hour until the next day, and at once when a
+switch or a setting changes or when the Account ratio crosses a tier. While
+ratio has not filled its board yet, after a restart, the Dashboard publishes
+nothing and tries again every minute. The id of the message of the day sits in
+`${APPDATA_ROOT}/dashboard/farm-discord.json`. Without a webhook, the board stays
+off Discord.
 
 1. In Discord, in the server of the NAS, create a text channel for the Farm.
 2. In Server Settings > Integrations > Webhooks, click "New Webhook", pick that
@@ -3237,11 +3220,10 @@ French and Japanese ones. To switch it:
 
 #### Subtitles embedded by Tdarr
 
-The Library holds no subtitle file: Tdarr embeds each one into its
-video, so a Friend who downloads a video gets its subtitles. A
-subtitle that Bazarr finds after Tdarr has processed the video stays
-out of it until the video goes through Tdarr again. In
-Settings > Subtitles:
+The Library holds no subtitle file: Tdarr embeds each one into its video, so a
+Friend who downloads a video gets its subtitles. A subtitle that Bazarr finds
+after Tdarr has processed the video stays out of it until the video goes
+through Tdarr again. In Settings > Subtitles:
 
 1. Under "Embedded Subtitles", leave "Use Embedded Subtitles" checked, so an
    embedded track counts as found and is never downloaded again.
@@ -3255,10 +3237,9 @@ Settings > Subtitles:
 
 Requires [Private tracker ratio](#private-tracker-ratio).
 
-autobrr joins the IRC announce channel of each tracker and grabs a
-release the moment it is announced. Private trackers announce on no
-channel autobrr knows, so it grabs nothing until another tracker
-joins.
+autobrr joins the IRC announce channel of each tracker and grabs a release the
+moment it is announced. C411 announces on no channel autobrr knows, so it grabs
+nothing until another tracker joins.
 
 1. Open `https://autobrr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` and create the login
    at the first visit, with its own username and a strong password stored in
