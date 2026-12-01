@@ -6,8 +6,8 @@ mod links;
 mod state;
 mod unblock;
 
-use clients::{C411, Indexers, Prowlarr, QBittorrent, Qbt, Tracker};
-use farm::{C411_CALLS, Torrents};
+use clients::{Indexers, Prowlarr, QBittorrent, Qbt, Tracker, TrackerClient};
+use farm::{TRACKER_CALLS, Torrents};
 use links::{Disk, Links, TORRENTS};
 use serde_json::{Value, json};
 use state::{Controls, GB, Settings, Snapshot, State};
@@ -17,6 +17,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tracker_config::TrackerRegistry;
 use unblock::{Apps, PROWLARR_URL, Servarr};
 
 const STATE: &str = "/state/state.json";
@@ -49,28 +50,42 @@ fn positive(name: &str, fallback: f64) -> f64 {
     }
 }
 
-fn ids(name: &str) -> Vec<String> {
-    read(name)
-        .split(',')
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
 fn settings_from_env() -> Settings {
-    let tracker = read("RATIO_TRACKER").to_lowercase();
+    let registry = TrackerRegistry::get().expect("tracker config");
+    let farm_trackers: Vec<_> = registry.iter_farm().collect();
+    let _cross_seed_trackers: Vec<_> = registry.iter_cross_seed().collect();
+    let hold_trackers: Vec<_> = registry.iter_hold().collect();
+
+    let tracker = farm_trackers
+        .first()
+        .map(|t| t.name.clone())
+        .unwrap_or_else(|| "c411".into());
+
+    let hold_indexers: Vec<String> = hold_trackers
+        .iter()
+        .flat_map(|t| t.prowlarr_indexer_ids.iter().map(|id| id.to_string()))
+        .collect();
+
+    let cross_seed_key = read("CROSS_SEED_API_KEY");
+
     Settings {
-        tracker: if tracker.is_empty() {
-            "c411".into()
-        } else {
-            tracker
-        },
-        hold_indexers: ids("RATIO_HOLD_INDEXER_IDS"),
-        cross_seed_key: read("CROSS_SEED_API_KEY"),
+        tracker,
+        hold_indexers,
+        cross_seed_key,
         farm_size: positive("RATIO_MAX_SIZE_GB", 100.0) * GB,
         floor: positive("RATIO_FLOOR", 1.2),
     }
+}
+
+fn make_tracker_clients(proxy: Option<&str>) -> Result<Vec<TrackerClient>, String> {
+    let registry = TrackerRegistry::get().expect("tracker config");
+    let hold_trackers: Vec<_> = registry.iter_hold().collect();
+    let mut clients = Vec::new();
+    for tracker in hold_trackers {
+        let client = TrackerClient::new(&tracker.url, &tracker.api_key, proxy)?;
+        clients.push(client);
+    }
+    Ok(clients)
 }
 
 fn listed(qbt: &dyn Qbt) -> Result<Torrents, String> {
@@ -89,7 +104,7 @@ fn run_once(
     qbt: &dyn Qbt,
     prowlarr: &dyn Indexers,
     apps: &[&dyn Apps],
-    c411: &dyn Tracker,
+    trackers: &[&dyn Tracker],
     disk: &dyn Disk,
     base: &Settings,
     controls: &Snapshot,
@@ -98,8 +113,11 @@ fn run_once(
 ) -> Result<Value, String> {
     let settings = base.with(controls);
     farm::prepare(qbt, &settings)?;
-    c411.allow(C411_CALLS);
-    let account = ledger::read_account(c411, state, now);
+    for tracker in trackers {
+        tracker.allow(TRACKER_CALLS);
+    }
+    let account =
+        ledger::read_account(*trackers.first().expect("at least one tracker"), state, now);
     if let Some(read) = &account {
         state.shown_account = Some(read.clone());
     }
@@ -109,7 +127,7 @@ fn run_once(
     ledger::report(state, now);
     let hold = state.paused && controls.on("hold");
     if let Err(error) = farm::use_prowlarr(state, |state| {
-        farm::hold_c411(prowlarr, &settings, state, hold)
+        farm::hold_trackers(prowlarr, &settings, state, hold)
     }) {
         println!("Cannot reach Prowlarr: {error}");
     }
@@ -123,7 +141,7 @@ fn run_once(
     }
     farm::tag(qbt, &torrents)?;
     let torrents = listed(qbt)?;
-    let seeds = ledger::seeded_on_c411(state, &settings, &torrents);
+    let seeds = ledger::seeded_on_trackers(state, &settings, &torrents);
     ledger::record_day(state, &settings, seeds, account.as_ref(), now);
     Ok(ledger::board_of(
         state,
@@ -194,21 +212,25 @@ fn serve(shared: Arc<Shared>) -> Result<(), String> {
 fn main() {
     let settings = settings_from_env();
     let proxy = env::var("HTTPS_PROXY").ok();
-    let clients = (|| -> Result<_, String> {
-        Ok((
-            QBittorrent::new(
-                "http://gluetun:8080",
-                &read("QBITTORRENT_USER"),
-                &read("QBITTORRENT_PASSWORD"),
-            )?,
-            Prowlarr::new(PROWLARR_URL, &read("PROWLARR_API_KEY"), proxy.as_deref())?,
-            C411::new(&read("C411_PROFILE_API_KEY"), proxy.as_deref())?,
-        ))
-    })();
-    let (qbt, prowlarr, c411) = clients.unwrap_or_else(|error| {
-        eprintln!("Cannot set up the clients: {error}");
+    let qbt = QBittorrent::new(
+        "http://gluetun:8080",
+        &read("QBITTORRENT_USER"),
+        &read("QBITTORRENT_PASSWORD"),
+    )
+    .unwrap_or_else(|error| {
+        eprintln!("Cannot set up qBittorrent: {error}");
         std::process::exit(1);
     });
+    let prowlarr = Prowlarr::new(PROWLARR_URL, &read("PROWLARR_API_KEY"), proxy.as_deref())
+        .unwrap_or_else(|error| {
+            eprintln!("Cannot set up Prowlarr: {error}");
+            std::process::exit(1);
+        });
+    let tracker_clients = make_tracker_clients(proxy.as_deref()).unwrap_or_else(|error| {
+        eprintln!("Cannot set up tracker clients: {error}");
+        std::process::exit(1);
+    });
+    let trackers: Vec<&dyn Tracker> = tracker_clients.iter().map(|c| c as &dyn Tracker).collect();
     let servarrs: Vec<Servarr> = [
         ("Prowlarr", PROWLARR_URL, "PROWLARR_API_KEY"),
         ("Radarr", "http://radarr:7878", "RADARR_API_KEY"),
@@ -255,7 +277,7 @@ fn main() {
             &qbt,
             &prowlarr,
             &apps,
-            &c411,
+            &trackers,
             &Links::new(TORRENTS),
             &settings,
             &snapshot,
@@ -291,12 +313,39 @@ fn main() {
 mod tests {
     use super::*;
     use farm::fakes::*;
+    use tracker_config::test_helpers::clear_all_tracker_env;
+
+    fn settings() -> Settings {
+        clear_all_tracker_env();
+        unsafe {
+            std::env::set_var("TRACKER_0_NAME", "c411");
+            std::env::set_var("TRACKER_0_URL", "https://c411.example.org");
+            std::env::set_var("TRACKER_0_API_KEY", "secret123");
+            std::env::set_var("TRACKER_0_PROWLARR_INDEXER_IDS", "3");
+            std::env::set_var("TRACKER_0_FARM_ENABLED", "true");
+            std::env::set_var("TRACKER_0_CROSS_SEED_ENABLED", "true");
+            std::env::set_var("TRACKER_0_RATIO_HOLD", "true");
+            std::env::set_var("TRACKER_0_CATEGORY", "c411");
+        }
+
+        let _ = TrackerRegistry::get();
+
+        Settings {
+            tracker: "c411".into(),
+            hold_indexers: vec!["3".into()],
+            cross_seed_key: "key".into(),
+            farm_size: 100.0 * GB,
+            floor: 2.0,
+        }
+    }
 
     #[test]
     fn a_run_reads_the_account_and_records_the_day() {
         let qbt = FakeQbt::default();
-        *qbt.torrents.borrow_mut() = vec![torrent("A", farm::FARM)];
-        let c411 = FakeC411 {
+        let mut t = torrent("A", farm::FARM);
+        t.tracker = "https://public.example/announce".into();
+        *qbt.torrents.borrow_mut() = vec![t];
+        let tracker = FakeTracker {
             account: Some(clients::Account {
                 uploaded: 300,
                 downloaded: 100,
@@ -311,7 +360,7 @@ mod tests {
             &qbt,
             &FakeProwlarr::default(),
             &[],
-            &c411,
+            &[&tracker],
             &FakeDisk::default(),
             &settings(),
             &controls,
@@ -329,7 +378,7 @@ mod tests {
     #[test]
     fn a_failed_profile_read_keeps_the_last_account_on_the_board() {
         let qbt = FakeQbt::default();
-        let read = FakeC411 {
+        let read = FakeTracker {
             account: Some(clients::Account {
                 uploaded: 300,
                 downloaded: 100,
@@ -340,12 +389,12 @@ mod tests {
         let mut state = State::default();
         let controls =
             Controls::load(Path::new("/nonexistent/controls.json")).snapshot(&settings());
-        let run = |c411: &FakeC411, state: &mut State, now: f64| {
+        let run = |tracker: &FakeTracker, state: &mut State, now: f64| {
             run_once(
                 &qbt,
                 &FakeProwlarr::default(),
                 &[],
-                c411,
+                &[tracker],
                 &FakeDisk::default(),
                 &settings(),
                 &controls,
@@ -355,7 +404,7 @@ mod tests {
             .unwrap()
         };
         run(&read, &mut state, 1_800_000_000.0);
-        let board = run(&FakeC411::default(), &mut state, 1_800_000_060.0);
+        let board = run(&FakeTracker::default(), &mut state, 1_800_000_060.0);
         assert_eq!(3.0, board["account"]["ratio"]);
         assert!(state.paused);
     }

@@ -81,9 +81,10 @@ _Avoid_: changelog, release notes
 
 ### Ratio
 
-**C411**:
-The private tracker of the Admin, the only one the Farm works for.
-_Avoid_: the tracker
+**Tracker**:
+A private tracker the Admin uses, each with its own Farm, Downloads, and ratio
+settings. The number of trackers is configurable at any time.
+_Avoid_: the tracker (singular when multiple exist)
 
 **Hit and run**:
 A torrent of a private tracker removed before its Seeding goal, which gets the
@@ -96,15 +97,16 @@ private tracker.
 _Avoid_: seed limit, share limit
 
 **Farm**:
-The C411 torrents the NAS keeps only for the Account ratio they earn on C411:
-the cross-seeds, and each C411 torrent of the Library once the Library no
-longer holds its files as hardlinks. Only the Farm counts in the disk budget,
-and it never lets a torrent go.
+The torrents the NAS keeps only for the Account ratio they earn on their
+Tracker: the cross-seeds, and each Tracker torrent of the Library once the
+Library no longer holds its files as hardlinks. Each Tracker has its own Farm
+section. Only the Farm counts in the disk budget, and it never lets a torrent
+go.
 _Avoid_: ratio, ratio folder, ratio torrents, cross-seed torrents, Zen reserve
 
 **Switch**:
 An on or off setting of the Farm that the Admin flips in the Dashboard, one per
-cleaning or hold.
+Tracker per cleaning or hold.
 _Avoid_: toggle, flag, button
 
 **Public torrent**:
@@ -113,35 +115,34 @@ sooner once it reaches ratio 1.
 _Avoid_: Nyaa torrent
 
 **Zen**:
-The currency C411 pays for long seeding, traded for upload in its shop.
+The currency a Tracker pays for long seeding, traded for upload in its shop.
 _Avoid_: bonus points
 
 **Seed count**:
-How many C411 torrents the NAS seeds at once, whatever their size.
+How many Tracker torrents the NAS seeds at once, whatever their size.
 _Avoid_: seeds, torrent count
 
 **Account ratio**:
-The ratio C411 shows for the account of the Admin, every torrent ever included,
-the upload credit bought with Zen counted as upload.
+The ratio a Tracker shows for the account of the Admin, every torrent ever
+included, the upload credit bought with Zen counted as upload.
 _Avoid_: real ratio, tracker ratio
 
 **Ratio floor**:
-The Account ratio of 1.2 under which the NAS spends no download on C411, not
-even for the Library.
+The Account ratio of 1.2 under which the NAS spends no download on a Tracker,
+not even for the Library.
 _Avoid_: margin, buffer
 
 **Ratio tier**:
-An Account ratio the board marks: 0.8 where C411 blocks downloads, 1 and the
-Ratio floor.
+An Account ratio the board marks: 0.8 where a Tracker blocks downloads, 1 and
+the Ratio floor.
 _Avoid_: threshold, level
 
 **Origin**:
 What added a torrent to qBittorrent, radarr, sonarr or lazylibrarian for the
 Library, farm for the Farm, cross-seed, or manual for a torrent added by hand
 in the manual category. A Library torrent also names the
-tracker it came from, c411, nyaa or other, read from its whole tracker list. It
-follows the category of the torrent, so a Library torrent moved to the Farm
-counts for the Farm.
+Tracker it came from, read from its whole tracker list. It follows the category
+of the torrent, so a Library torrent moved to the Farm counts for the Farm.
 _Avoid_: source, kind, pool
 
 **Ledger**:
@@ -150,7 +151,7 @@ torrent leaves it.
 _Avoid_: history, stats
 
 **Deficit**:
-How much more the C411 torrents of the Ledger downloaded than they uploaded.
+How much more the Tracker torrents of the Ledger downloaded than they uploaded.
 Its opposite is the **Surplus**.
 _Avoid_: debt, balance
 

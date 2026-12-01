@@ -15,7 +15,6 @@ services:
     environment:
       TZ: ${TZ}
       CROSS_SEED_API_KEY: ${CROSS_SEED_API_KEY}
-      CROSS_SEED_INDEXER_IDS: ${CROSS_SEED_INDEXER_IDS}
       PROWLARR_API_KEY: ${PROWLARR_API_KEY}
       RADARR_API_KEY: ${RADARR_API_KEY}
       SONARR_API_KEY: ${SONARR_API_KEY}
@@ -27,7 +26,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: cross-seed
       dashboard.section: Farm
-      dashboard.description: Seeds the same data on C411
+      dashboard.description: Cross-seeds torrents to private trackers
       dashboard.monitor: http://cross-seed:2468/api/ping
       dashboard.icon: cross-seed.svg
       dashboard.switchable: "true"
