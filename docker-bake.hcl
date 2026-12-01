@@ -1,5 +1,5 @@
 group "default" {
-  targets = ["caddy", "check", "dashboard", "discord-posts", "policy", "ratio", "ups"]
+  targets = ["caddy", "check", "dashboard", "discord-posts", "policy", "ratio"]
 }
 
 target "_image" {

@@ -202,8 +202,12 @@ const missing = new Set();
 const RAIL = [["jellyfin", "Jellyfin"], ["music-bot", "Music bot"], ["seerr", "Requests"], ["qbittorrent", "Downloads"]];
 const LINKED = new Set(["aurral", "prowlarr", "radarr", "sonarr"]);
 const KINDS = [["worker", "Worker"], ["indexer", "Indexers"], ["proxy", "Proxies"], ["client", "Download clients"]];
-const NATIVE = new Set(["pull-requests", "farm"]);
+const NATIVE_BASE = new Set(["pull-requests", "farm"]);
 const ARTWORK = new Set(["jellyfin", "music-bot"]);
+
+function isNative(slug) {
+  return NATIVE_BASE.has(slug) || slug.startsWith("farm-") || slug.startsWith("downloads-");
+}
 
 function powerGlyph() {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -661,6 +665,22 @@ function rail(services) {
     if (name === "qbittorrent") nodes.push(throughput(name));
     node.append(block(title, service, nodes));
   }
+  const farm = board.farm && board.farm.reading;
+  if (farm && farm.by_tracker) {
+    for (const tracker of farm.by_tracker) {
+      const name = tracker.tracker;
+      const category = tracker.category;
+      const panel = board.widgets["qbittorrent-" + category];
+      if (panel) {
+        const nodes = panel(panel, "qbittorrent-" + category);
+        nodes.push(throughput("qbittorrent-" + category));
+        const service = services.find(item => item.service === "qbittorrent");
+        if (service) {
+          node.append(block(`${name} Downloads`, service, nodes));
+        }
+      }
+    }
+  }
   for (const service of services.filter(item => LINKED.has(item.widget))) {
     const reading = board.widgets[service.service] && board.widgets[service.service].reading;
     const shown = reading && reading.figures.length ? [figures(reading)] : [];
@@ -685,7 +705,7 @@ function status() {
 }
 
 function natives() {
-  return sections.filter(section => NATIVE.has(section.slug)).flatMap(section => {
+  return sections.filter(section => isNative(section.slug)).flatMap(section => {
     const extra = native(section.slug);
     if (!extra) return [];
     const node = element("section", { style: `--accent: var(--${section.slug})`, "data-slug": section.slug, class: folded.has(section.slug) ? "folded" : "" });
