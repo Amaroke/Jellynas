@@ -1,3 +1,4 @@
+use crate::trackers::Site;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -33,31 +34,69 @@ pub struct Report {
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
-pub struct State {
-    pub transfers: BTreeMap<String, (i64, i64)>,
-    pub free: BTreeMap<String, f64>,
-    pub filed_at: f64,
+pub struct Standing {
     pub paused: bool,
-    pub origins: BTreeMap<String, (String, String)>,
-    pub history: BTreeMap<String, Vec<(f64, i64, i64)>>,
-    pub zen: BTreeMap<String, (i64, i64)>,
-    pub report: Report,
+    pub held: Option<bool>,
+    pub restore: BTreeMap<String, i64>,
     pub account: Vec<(f64, i64, i64, f64)>,
     pub received: Vec<(f64, f64)>,
     pub sent: Vec<(f64, f64)>,
-    pub held: Option<bool>,
-    pub restore: BTreeMap<String, i64>,
     pub daily: Vec<Day>,
     pub shown_account: Option<crate::clients::Account>,
 }
 
-pub fn load_state(path: &Path) -> Result<State, String> {
-    match fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|error| format!("Cannot read {}: {error}", path.display())),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
-        Err(error) => Err(format!("Cannot read {}: {error}", path.display())),
+const STANDING: [&str; 8] = [
+    "paused",
+    "held",
+    "restore",
+    "account",
+    "received",
+    "sent",
+    "daily",
+    "shown_account",
+];
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default)]
+pub struct State {
+    pub transfers: BTreeMap<String, (i64, i64)>,
+    pub free: BTreeMap<String, f64>,
+    pub filed_at: f64,
+    pub origins: BTreeMap<String, (String, String)>,
+    pub history: BTreeMap<String, Vec<(f64, i64, i64)>>,
+    pub zen: BTreeMap<String, (i64, i64)>,
+    pub report: Report,
+    pub trackers: BTreeMap<String, Standing>,
+}
+
+fn adopt_single_tracker(saved: &mut Value, first: Option<&str>) {
+    let (Some(first), Some(object)) = (first, saved.as_object_mut()) else {
+        return;
+    };
+    if object.contains_key("trackers") {
+        return;
     }
+    let moved: Map<String, Value> = STANDING
+        .iter()
+        .filter_map(|name| object.remove(*name).map(|value| (name.to_string(), value)))
+        .collect();
+    if !moved.is_empty() {
+        object.insert("trackers".into(), json!({ first: moved }));
+    }
+}
+
+pub fn load_state(path: &Path, first: Option<&str>) -> Result<State, String> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(State::default());
+        }
+        Err(error) => return Err(format!("Cannot read {}: {error}", path.display())),
+    };
+    let broken = |error: serde_json::Error| format!("Cannot read {}: {error}", path.display());
+    let mut saved: Value = serde_json::from_slice(&bytes).map_err(broken)?;
+    adopt_single_tracker(&mut saved, first);
+    serde_json::from_value(saved).map_err(broken)
 }
 
 pub fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
@@ -68,58 +107,99 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
         .map_err(|error| format!("Cannot save {}: {error}", path.display()))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Number {
-    pub name: &'static str,
     pub unit: f64,
     pub low: f64,
     pub high: f64,
 }
 
-pub const SWITCHES: [(&str, bool); 2] = [("clean_public", true), ("hold", true)];
+pub const SWITCHES: [(&str, bool); 1] = [("clean_public", true)];
 
-pub const NUMBERS: [Number; 2] = [
+pub const TRACKER_SWITCHES: [(&str, bool); 1] = [("hold", true)];
+
+pub const NUMBERS: [(&str, Number); 1] = [(
+    "farm_size_gb",
     Number {
-        name: "farm_size_gb",
         unit: GB,
         low: 1.0,
         high: 100000.0,
     },
+)];
+
+pub const TRACKER_NUMBERS: [(&str, Number); 1] = [(
+    "floor",
     Number {
-        name: "floor",
         unit: 1.0,
         low: 0.5,
         high: 5.0,
     },
-];
+)];
+
+pub fn of_tracker(control: &str, tracker: &str) -> String {
+    format!("{control}:{tracker}")
+}
+
+type Known = (Vec<(String, bool)>, Vec<(String, Number)>);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
-    pub tracker: String,
-    pub hold_indexers: Vec<String>,
+    pub sites: Vec<Site>,
     pub cross_seed_key: String,
     pub farm_size: f64,
-    pub floor: f64,
 }
 
 impl Settings {
+    pub fn site(&self, name: &str) -> Option<&Site> {
+        self.sites.iter().find(|site| site.name == name)
+    }
+
     pub fn number(&self, name: &str) -> f64 {
-        match name {
-            "farm_size_gb" => self.farm_size,
-            "floor" => self.floor,
+        if name == "farm_size_gb" {
+            return self.farm_size;
+        }
+        match name.split_once(':') {
+            Some(("floor", tracker)) => self.site(tracker).map_or(0.0, |site| site.floor),
             _ => 0.0,
         }
     }
 
     pub fn with(&self, controls: &Snapshot) -> Settings {
         let mut found = self.clone();
-        for number in &NUMBERS {
-            let value = controls.numbers[number.name] * number.unit;
-            match number.name {
-                "farm_size_gb" => found.farm_size = value,
-                _ => found.floor = value,
+        let value = |name: &str, unit: f64| controls.numbers.get(name).map(|value| value * unit);
+        if let Some(size) = value("farm_size_gb", GB) {
+            found.farm_size = size;
+        }
+        for site in &mut found.sites {
+            if let Some(floor) = value(&of_tracker("floor", &site.name), 1.0) {
+                site.floor = floor;
             }
         }
         found
+    }
+
+    fn known(&self) -> Known {
+        let mut switches: Vec<(String, bool)> = SWITCHES
+            .iter()
+            .map(|(name, on)| (name.to_string(), *on))
+            .collect();
+        let mut numbers: Vec<(String, Number)> = NUMBERS
+            .iter()
+            .map(|(name, number)| (name.to_string(), *number))
+            .collect();
+        for site in &self.sites {
+            switches.extend(
+                TRACKER_SWITCHES
+                    .iter()
+                    .map(|(name, on)| (of_tracker(name, &site.name), *on)),
+            );
+            numbers.extend(
+                TRACKER_NUMBERS
+                    .iter()
+                    .map(|(name, number)| (of_tracker(name, &site.name), *number)),
+            );
+        }
+        (switches, numbers)
     }
 }
 
@@ -139,6 +219,8 @@ pub struct Controls {
     path: PathBuf,
     switches: Map<String, Value>,
     numbers: Map<String, Value>,
+    known_switches: Vec<(String, bool)>,
+    known_numbers: Vec<(String, Number)>,
 }
 
 fn kept(saved: &Value, group: &str, known: &[&str]) -> Map<String, Value> {
@@ -154,22 +236,56 @@ fn kept(saved: &Value, group: &str, known: &[&str]) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
+fn adopt_single_tracker_controls(saved: &mut Value, first: Option<&str>) {
+    let Some(first) = first else {
+        return;
+    };
+    let groups = [
+        ("switches", TRACKER_SWITCHES.map(|(name, _)| name)),
+        ("numbers", TRACKER_NUMBERS.map(|(name, _)| name)),
+    ];
+    for (group, names) in groups {
+        let Some(found) = saved.get_mut(group).and_then(Value::as_object_mut) else {
+            continue;
+        };
+        for name in names {
+            if let Some(value) = found.remove(name) {
+                found.entry(of_tracker(name, first)).or_insert(value);
+            }
+        }
+    }
+}
+
 impl Controls {
-    pub fn load(path: &Path) -> Controls {
+    pub fn load(path: &Path, settings: &Settings) -> Controls {
         let saved: Value = fs::read(path)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or(Value::Null);
-        let switch_names: Vec<&str> = SWITCHES.iter().map(|(name, _)| *name).collect();
-        let number_names: Vec<&str> = NUMBERS.iter().map(|number| number.name).collect();
+        let mut adopted = saved.clone();
+        adopt_single_tracker_controls(
+            &mut adopted,
+            settings.sites.first().map(|site| site.name.as_str()),
+        );
+        let (known_switches, known_numbers) = settings.known();
+        let switch_names: Vec<&str> = known_switches
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect();
+        let number_names: Vec<&str> = known_numbers
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect();
         let controls = Controls {
             path: path.into(),
-            switches: kept(&saved, "switches", &switch_names),
-            numbers: kept(&saved, "numbers", &number_names),
+            switches: kept(&adopted, "switches", &switch_names),
+            numbers: kept(&adopted, "numbers", &number_names),
+            known_switches,
+            known_numbers,
         };
         if !saved.is_null() && saved != controls.saved() {
             match controls.save() {
-                Ok(()) => println!("ratio dropped the controls it no longer knows"),
+                Ok(()) => println!("ratio dropped or moved the controls it no longer knows"),
                 Err(error) => println!("{error}"),
             }
         }
@@ -185,27 +301,29 @@ impl Controls {
     }
 
     pub fn snapshot(&self, settings: &Settings) -> Snapshot {
-        let switches = SWITCHES
+        let switches = self
+            .known_switches
             .iter()
             .map(|(name, on)| {
                 let value = self
                     .switches
-                    .get(*name)
+                    .get(name)
                     .and_then(Value::as_bool)
                     .unwrap_or(*on);
-                (name.to_string(), value)
+                (name.clone(), value)
             })
             .collect();
-        let numbers = NUMBERS
+        let numbers = self
+            .known_numbers
             .iter()
-            .map(|number| {
-                let fallback = (settings.number(number.name) / number.unit * 100.0).round() / 100.0;
+            .map(|(name, number)| {
+                let fallback = (settings.number(name) / number.unit * 100.0).round() / 100.0;
                 let value = self
                     .numbers
-                    .get(number.name)
+                    .get(name)
                     .and_then(Value::as_f64)
                     .unwrap_or(fallback);
-                (number.name.to_string(), value)
+                (name.clone(), value)
             })
             .collect();
         Snapshot { switches, numbers }
@@ -214,12 +332,13 @@ impl Controls {
     pub fn change(&mut self, name: &str, value: &Value) -> Result<(), String> {
         let mut switches = self.switches.clone();
         let mut numbers = self.numbers.clone();
-        if SWITCHES.iter().any(|(known, _)| *known == name) {
+        if self.known_switches.iter().any(|(known, _)| known == name) {
             if !value.is_boolean() {
                 return Err(format!("{name} takes true or false"));
             }
             switches.insert(name.into(), value.clone());
-        } else if let Some(number) = NUMBERS.iter().find(|number| number.name == name) {
+        } else if let Some((_, number)) = self.known_numbers.iter().find(|(known, _)| known == name)
+        {
             match value.as_f64() {
                 Some(found)
                     if !value.is_boolean() && (number.low..=number.high).contains(&found) =>
@@ -247,51 +366,71 @@ impl Controls {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod fakes {
     use super::*;
-    use tracker_config::test_helpers::clear_all_tracker_env;
+
+    pub fn site(name: &str) -> Site {
+        Site {
+            name: name.into(),
+            display: name.to_uppercase(),
+            announce: name.into(),
+            url: format!("https://{name}.example"),
+            key: String::new(),
+            indexers: vec![],
+            floor: 2.0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fakes::site;
+    use super::*;
 
     fn settings() -> Settings {
-        clear_all_tracker_env();
-        unsafe {
-            std::env::set_var("TRACKER_0_NAME", "c411");
-            std::env::set_var("TRACKER_0_URL", "https://c411.example.org");
-            std::env::set_var("TRACKER_0_API_KEY", "secret123");
-            std::env::set_var("TRACKER_0_PROWLARR_INDEXER_IDS", "3");
-            std::env::set_var("TRACKER_0_FARM_ENABLED", "true");
-            std::env::set_var("TRACKER_0_CROSS_SEED_ENABLED", "true");
-            std::env::set_var("TRACKER_0_RATIO_HOLD", "true");
-            std::env::set_var("TRACKER_0_CATEGORY", "c411");
-        }
-
-        let _ = tracker_config::TrackerRegistry::get();
-
         Settings {
-            tracker: "c411".into(),
-            hold_indexers: vec![],
+            sites: vec![site("alpha"), site("beta")],
             cross_seed_key: String::new(),
             farm_size: 100.0 * GB,
-            floor: 2.0,
         }
     }
 
     #[test]
-    fn a_state_of_the_python_ratio_loads_and_drops_what_is_gone() {
+    fn a_single_tracker_state_moves_under_the_first_tracker() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("state.json");
         fs::write(
             &path,
             r#"{"transfers": {"a": [10, 20]}, "hunted": {"b": [1.5, 3]}, "twins": {"n": ["c", "farm", 1700000000.5, ""]},
-            "origins": {"a": ["farm", "c411"]}, "history": {"a": [[1700000000.25, 0, 0]]}, "zen": {"a": [5, 6]},
-            "report": {"at": 1.0, "origins": [{"origin": "farm"}]}, "account": [[1.0, 2, 3, 4]],
+            "origins": {"a": ["farm", "alpha"]}, "history": {"a": [[1700000000.25, 0, 0]]}, "zen": {"a": [5, 6]},
+            "report": {"at": 1.0, "origins": [{"origin": "farm"}]}, "account": [[1.0, 2, 3, 4]], "paused": true,
             "received": [[1.0, 2]], "sent": [[1.0, 2.5]], "held": null, "stuck": {"n": [1, 2.0]},
             "restore": {"3": 1}, "daily": [{"day": "2026-11-20", "floor": 1.2, "ratio": 1.4, "sources": {}}], "tier": 2}"#,
         )
         .unwrap();
-        let state = load_state(&path).unwrap();
+        let state = load_state(&path, Some("alpha")).unwrap();
         assert_eq!((10, 20), state.transfers["a"]);
-        assert_eq!(Some(1.4), state.daily[0].ratio);
-        assert_eq!(1, state.restore["3"]);
+        let alpha = &state.trackers["alpha"];
+        assert_eq!(Some(1.4), alpha.daily[0].ratio);
+        assert_eq!(1, alpha.restore["3"]);
+        assert!(alpha.paused);
+        assert_eq!(1, state.trackers.len());
+    }
+
+    #[test]
+    fn a_state_with_trackers_loads_as_it_is() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("state.json");
+        let mut state = State::default();
+        state.trackers.insert(
+            "beta".into(),
+            Standing {
+                paused: true,
+                ..Standing::default()
+            },
+        );
+        write_json(&path, &state).unwrap();
+        assert_eq!(state, load_state(&path, Some("alpha")).unwrap());
     }
 
     #[test]
@@ -299,7 +438,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         assert_eq!(
             State::default(),
-            load_state(&folder.path().join("none.json")).unwrap()
+            load_state(&folder.path().join("none.json"), None).unwrap()
         );
     }
 
@@ -308,11 +447,11 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("state.json");
         fs::write(&path, "{broken").unwrap();
-        assert!(load_state(&path).is_err());
+        assert!(load_state(&path, None).is_err());
     }
 
     #[test]
-    fn dead_controls_are_dropped_from_the_file() {
+    fn dead_controls_are_dropped_and_single_tracker_ones_move_to_the_first() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("controls.json");
         fs::write(
@@ -320,19 +459,20 @@ mod tests {
             r#"{"switches": {"hold": false, "free": true, "adopt": true, "twins": true, "paid": true, "volume:gps": false, "quantity_seed": false}, "numbers": {"floor": 1.0, "daily_gb": 5, "free_max_gb": 0.5}}"#,
         )
         .unwrap();
-        let controls = Controls::load(&path);
+        let controls = Controls::load(&path, &settings());
         let snapshot = controls.snapshot(&settings());
-        assert!(!snapshot.on("hold"));
+        assert!(!snapshot.on("hold:alpha"));
+        assert!(snapshot.on("hold:beta"));
+        assert!(snapshot.on("clean_public"));
+        assert!(!snapshot.switches.contains_key("hold"));
         assert!(!snapshot.switches.contains_key("free"));
-        assert!(!snapshot.switches.contains_key("adopt"));
-        assert!(!snapshot.switches.contains_key("twins"));
-        assert!(!snapshot.switches.contains_key("paid"));
-        assert_eq!(1.0, snapshot.numbers["floor"]);
+        assert_eq!(1.0, snapshot.numbers["floor:alpha"]);
+        assert_eq!(2.0, snapshot.numbers["floor:beta"]);
         assert_eq!(100.0, snapshot.numbers["farm_size_gb"]);
         assert!(!snapshot.numbers.contains_key("free_max_gb"));
         let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(
-            json!({"switches": {"hold": false}, "numbers": {"floor": 1.0}}),
+            json!({"switches": {"hold:alpha": false}, "numbers": {"floor:alpha": 1.0}}),
             saved
         );
     }
@@ -340,31 +480,37 @@ mod tests {
     #[test]
     fn a_control_out_of_range_or_unknown_is_refused() {
         let folder = tempfile::tempdir().unwrap();
-        let mut controls = Controls::load(&folder.path().join("controls.json"));
-        assert!(controls.change("floor", &json!(9)).is_err());
-        assert!(controls.change("floor", &json!(true)).is_err());
-        assert!(controls.change("hold", &json!(1)).is_err());
+        let mut controls = Controls::load(&folder.path().join("controls.json"), &settings());
+        assert!(controls.change("floor:alpha", &json!(9)).is_err());
+        assert!(controls.change("floor:alpha", &json!(true)).is_err());
+        assert!(controls.change("hold:alpha", &json!(1)).is_err());
+        assert!(controls.change("floor", &json!(2.5)).is_err());
+        assert!(controls.change("floor:gamma", &json!(2.5)).is_err());
         assert!(controls.change("free", &json!(true)).is_err());
-        assert!(controls.change("paid", &json!(true)).is_err());
-        assert!(controls.change("floor", &json!(2.5)).is_ok());
-        assert_eq!(2.5, controls.snapshot(&settings()).numbers["floor"]);
+        assert!(controls.change("floor:beta", &json!(2.5)).is_ok());
+        assert_eq!(2.5, controls.snapshot(&settings()).numbers["floor:beta"]);
     }
 
     #[test]
     fn a_control_that_cannot_be_saved_does_not_take_effect() {
         let folder = tempfile::tempdir().unwrap();
-        let mut controls = Controls::load(&folder.path().join("missing").join("controls.json"));
-        assert!(controls.change("hold", &json!(false)).is_err());
-        assert!(controls.snapshot(&settings()).on("hold"));
+        let mut controls = Controls::load(
+            &folder.path().join("missing").join("controls.json"),
+            &settings(),
+        );
+        assert!(controls.change("hold:alpha", &json!(false)).is_err());
+        assert!(controls.snapshot(&settings()).on("hold:alpha"));
     }
 
     #[test]
     fn the_numbers_of_the_controls_override_the_settings() {
         let folder = tempfile::tempdir().unwrap();
-        let mut controls = Controls::load(&folder.path().join("controls.json"));
+        let mut controls = Controls::load(&folder.path().join("controls.json"), &settings());
         controls.change("farm_size_gb", &json!(150)).unwrap();
+        controls.change("floor:beta", &json!(1.5)).unwrap();
         let effective = settings().with(&controls.snapshot(&settings()));
         assert_eq!(150.0 * GB, effective.farm_size);
-        assert_eq!(2.0, effective.floor);
+        assert_eq!(2.0, effective.sites[0].floor);
+        assert_eq!(1.5, effective.sites[1].floor);
     }
 }

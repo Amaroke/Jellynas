@@ -82,10 +82,10 @@ The apps are `radarr`, `sonarr`, `prowlarr`, `lazylibrarian`, `aurral` and
 the key, starting with `cmd=`. `discord-posts` needs no key and answers under
 `/api`, as the `publish-discord` skill shows.
 
-A `GET` reads, with two exceptions that query the indexers and spend
-calls of the private tracker: `/api/v3/release` in Radarr and Sonarr,
-and `/api/v1/search` in Prowlarr. Send them as searches, a few at a
-time. Anything but a `GET` changes
+A `GET` reads, with two exceptions that query the indexers and spend calls of
+the private trackers: `/api/v3/release` in Radarr and Sonarr, and
+`/api/v1/search` in
+Prowlarr. Send them as searches, a few at a time. Anything but a `GET` changes
 the NAS: send it only after the Admin said yes to that exact change, unless the
 skill you follow lists that call as one it sends on its own, like the searches
 of [the automation check](automation-check.md).
