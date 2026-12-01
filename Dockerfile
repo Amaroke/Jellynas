@@ -15,6 +15,8 @@ RUN mkdir -p tests/repo/src && \
         mkdir -p "${manifest%/Cargo.toml}/src" && \
         echo 'fn main() {}' > "${manifest%/Cargo.toml}/src/main.rs"; \
     done && \
+    mkdir -p crates/tracker-config/src && \
+    echo 'pub fn dummy() {}' > crates/tracker-config/src/lib.rs && \
     cargo build --release --locked --workspace --exclude tracker-config
 COPY crates crates
 COPY services services
