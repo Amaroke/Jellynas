@@ -161,7 +161,7 @@ impl App {
                     let tier_before = Self::farm_tier(changed.farm.as_ref());
                     changed.farm = Some(widgets::settle(changed.farm.as_ref(), farm, now));
                     crossed =
-                        farm_post::crossed(tier_before, Self::farm_tier(changed.farm.as_ref()));
+                        farm_post::crossed(&tier_before, &Self::farm_tier(changed.farm.as_ref()));
                 }
                 changed.pulls = Some(widgets::settle(changed.pulls.as_ref(), pulls, now));
                 *board = Arc::new(changed);
@@ -520,10 +520,11 @@ impl App {
         }
     }
 
-    fn farm_tier(panel: Option<&Panel<Value>>) -> Option<(usize, f64)> {
+    fn farm_tier(panel: Option<&Panel<Value>>) -> farm_post::Tiers {
         panel
             .and_then(|panel| panel.reading.as_ref())
-            .and_then(farm_post::tier_of)
+            .map(farm_post::tier_of)
+            .unwrap_or_default()
     }
 
     fn wake_farm(&self) {

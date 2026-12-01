@@ -168,7 +168,7 @@ mod tests {
             let link = Link {
                 kind: kind.into(),
                 id: 1,
-                name: "Tracker".into(),
+                name: "Alpha".into(),
                 hint: hint.map(String::from),
                 state: state.into(),
                 until: None,

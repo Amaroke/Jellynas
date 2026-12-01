@@ -20,7 +20,7 @@ impl fmt::Display for Fail {
             Fail::Throttled { wait, .. } => {
                 write!(formatter, "Prowlarr asks to wait {wait} seconds")
             }
-            Fail::OutOfCalls => write!(formatter, "no call to tracker left in this run"),
+            Fail::OutOfCalls => write!(formatter, "no call to the tracker left in this run"),
             Fail::Refused(why) | Fail::Other(why) => write!(formatter, "{why}"),
         }
     }
@@ -443,7 +443,8 @@ impl Indexers for Prowlarr {
     }
 }
 
-pub struct TrackerClient {
+pub struct Profile {
+    name: String,
     url: String,
     profile_key: String,
     spacing: Duration,
@@ -452,9 +453,15 @@ pub struct TrackerClient {
     agent: ureq::Agent,
 }
 
-impl TrackerClient {
-    pub fn new(url: &str, profile_key: &str, proxy: Option<&str>) -> Result<Self, String> {
-        Ok(TrackerClient {
+impl Profile {
+    pub fn new(
+        name: &str,
+        url: &str,
+        profile_key: &str,
+        proxy: Option<&str>,
+    ) -> Result<Self, String> {
+        Ok(Profile {
+            name: name.into(),
             url: url.trim_end_matches('/').into(),
             profile_key: profile_key.into(),
             spacing: Duration::from_secs(6),
@@ -466,7 +473,10 @@ impl TrackerClient {
 
     fn get(&self, path: &str, key: &str, query: &str) -> Result<Vec<u8>, Fail> {
         if key.is_empty() {
-            return Err(Fail::Other("the API key of tracker is empty".into()));
+            return Err(Fail::Other(format!(
+                "the API key of {} is empty",
+                self.name
+            )));
         }
         if let Some(left) = self.calls_left.get() {
             if left == 0 {
@@ -498,10 +508,16 @@ impl TrackerClient {
         self.last.set(Some(Instant::now()));
         let reply = sent?;
         if (400..500).contains(&reply.status) && reply.status != 429 {
-            return Err(Fail::Refused(format!("tracker answered {}", reply.status)));
+            return Err(Fail::Refused(format!(
+                "{} answered {}",
+                self.name, reply.status
+            )));
         }
         if !reply.ok() {
-            return Err(Fail::Other(format!("tracker answered {}", reply.status)));
+            return Err(Fail::Other(format!(
+                "{} answered {}",
+                self.name, reply.status
+            )));
         }
         Ok(reply.body)
     }
@@ -512,7 +528,7 @@ impl TrackerClient {
     }
 }
 
-impl Tracker for TrackerClient {
+impl Tracker for Profile {
     fn allow(&self, calls: u32) {
         self.calls_left.set(Some(calls));
     }
@@ -528,7 +544,7 @@ pub fn account_of(profile: &Value) -> Result<Account, String> {
         transfer[side]["total"]
             .as_f64()
             .map(|value| value as i64)
-            .ok_or_else(|| format!("the profile of tracker has no {side} total"))
+            .ok_or_else(|| format!("the profile has no {side} total"))
     };
     let kind = &profile["class"];
     let grade = &kind["progress"]["grade"];
@@ -543,7 +559,7 @@ pub fn account_of(profile: &Value) -> Result<Account, String> {
             .map(|value| value as i64),
         zen: profile["zen"]["balance"]
             .as_f64()
-            .ok_or("the profile of the tracker has no Zen balance")?,
+            .ok_or("the profile has no Zen balance")?,
         earned: profile["zen"]["totalEarned"].as_f64(),
         class: kind["slug"].as_str().map(str::to_string),
         grade: if grade.is_object() {

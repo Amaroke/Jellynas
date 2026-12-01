@@ -8,4 +8,3 @@ publish.workspace = true
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 serde_json.workspace = true
 ureq = { workspace = true, features = ["json"] }
-tracker-config = { path = "../../crates/tracker-config" }

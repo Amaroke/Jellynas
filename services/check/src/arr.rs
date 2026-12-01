@@ -402,7 +402,7 @@ mod tests {
                 "/api/v3/indexer",
                 json!([
                     {"id": 1, "name": "Nyaa.si (Prowlarr)", "enableRss": true},
-                    {"id": 3, "name": "tracker (Prowlarr)", "enableRss": false},
+                    {"id": 3, "name": "Alpha (Prowlarr)", "enableRss": false},
                 ]),
             ),
             (

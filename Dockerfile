@@ -1,7 +1,6 @@
 FROM rust:1.100.0-alpine3.24 AS builder
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
-COPY crates/tracker-config/Cargo.toml crates/tracker-config/
 COPY services/check/Cargo.toml services/check/
 COPY services/dashboard/Cargo.toml services/dashboard/
 COPY services/discord-posts/Cargo.toml services/discord-posts/
@@ -15,12 +14,10 @@ RUN mkdir -p tests/repo/src && \
         mkdir -p "${manifest%/Cargo.toml}/src" && \
         echo 'fn main() {}' > "${manifest%/Cargo.toml}/src/main.rs"; \
     done && \
-    mkdir -p crates/tracker-config/src && \
-    echo 'pub fn dummy() {}' > crates/tracker-config/src/lib.rs && \
-    cargo build --release --locked --workspace --exclude tracker-config
-COPY crates crates
+    cargo build --release --locked --workspace
 COPY services services
-RUN cargo build --release --locked --workspace
+RUN touch services/*/src/main.rs && \
+    cargo build --release --locked --workspace
 
 FROM scratch AS check
 COPY --from=builder /src/target/release/check /check

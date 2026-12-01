@@ -1,15 +1,15 @@
 use crate::clients::{Account, Qbt, Torrent, Tracker};
 use crate::farm::{
-    DAY, FARM, NYAA, OTHER, Torrents, UNKNOWN, WEEK, is_farm_tracker, is_hold_tracker, is_seeding,
-    origin_of, tracker_of,
+    DAY, FARM, NYAA, OTHER, Torrents, UNKNOWN, WEEK, is_seeding, on_site, origin_of, site_of_url,
+    tracker_of,
 };
-use crate::state::{Day, GB, Report, Settings, Snapshot, State};
+use crate::state::{Day, GB, Report, Settings, Snapshot, Standing, State};
+use crate::trackers::Site;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use tracker_config::TrackerRegistry;
 
 const HISTORY_DAYS: i64 = 30;
 const BLOCKED: f64 = 0.8;
@@ -45,26 +45,10 @@ fn tracker_listed(qbt: &dyn Qbt, settings: &Settings, t: &Torrent) -> String {
             .iter()
             .map(|u| u.to_lowercase()),
     );
-    if let Ok(registry) = TrackerRegistry::get() {
-        for tracker in registry.iter_hold() {
-            if urls
-                .iter()
-                .any(|u| u.contains(&tracker.name.to_lowercase()))
-            {
-                return tracker.name.clone();
-            }
-        }
-    }
-    if urls.iter().any(|u| u.contains(&settings.tracker)) {
-        settings.tracker.clone()
+    if let Some(site) = urls.iter().find_map(|u| site_of_url(settings, u)) {
+        site.name.clone()
     } else if urls.iter().any(|u| u.contains(NYAA)) {
         NYAA.into()
-    } else if urls.iter().any(|u| {
-        TrackerRegistry::get()
-            .map(|r| r.iter_all().any(|t| u.contains(&t.name)))
-            .unwrap_or(false)
-    }) {
-        "tracker".into()
     } else {
         OTHER.into()
     }
@@ -75,7 +59,7 @@ fn record_origins(qbt: &dyn Qbt, state: &mut State, settings: &Settings, torrent
     for hash in &hashes {
         match torrents.get(hash) {
             Some(t) => {
-                let tracker = if is_hold_tracker(state, settings, t) {
+                let tracker = if on_site(state, settings, t) {
                     tracker_of(state, settings, t)
                 } else {
                     tracker_listed(qbt, settings, t)
@@ -287,22 +271,32 @@ pub fn report(state: &mut State, now: f64) {
     }
 }
 
-pub fn read_account(tracker: &dyn Tracker, state: &mut State, now: f64) -> Option<Account> {
+pub fn read_account(
+    site: &Site,
+    tracker: &dyn Tracker,
+    standing: &mut Standing,
+    now: f64,
+) -> Option<Account> {
     let account = match tracker.account() {
         Ok(account) => account,
         Err(error) => {
             println!(
-                "Cannot read the profile of tracker, ratio spends no download on trackers: {error}"
+                "Cannot read the profile of {}, ratio spends no download on it: {error}",
+                site.display
             );
             return None;
         }
     };
-    if state.account.last().is_none_or(|(at, ..)| now - at >= DAY) {
-        state
+    if standing
+        .account
+        .last()
+        .is_none_or(|(at, ..)| now - at >= DAY)
+    {
+        standing
             .account
             .push((now, account.uploaded, account.downloaded, account.zen));
     }
-    state.account.retain(|(at, ..)| *at >= now - WEEK - DAY);
+    standing.account.retain(|(at, ..)| *at >= now - WEEK - DAY);
     Some(account)
 }
 
@@ -317,34 +311,29 @@ fn with_account(entry: &mut Day, uploaded: f64, downloaded: f64, floor: f64) {
     entry.downloaded_gb = Some(gigabytes(downloaded));
 }
 
-fn backfill(state: &mut State, settings: &Settings, today: &str) {
-    let first = state
+fn backfill(standing: &mut Standing, floor: f64, today: &str) {
+    let first = standing
         .daily
         .first()
         .map(|e| e.day.clone())
         .unwrap_or(today.into());
     let mut older: BTreeMap<String, Day> = BTreeMap::new();
-    for (at, uploaded, downloaded, zen) in &state.account {
+    for (at, uploaded, downloaded, zen) in &standing.account {
         let day = day_of(*at).to_string();
         if day < first {
             let mut entry = Day {
                 day: day.clone(),
-                floor: settings.floor,
+                floor,
                 ..Day::default()
             };
-            with_account(
-                &mut entry,
-                *uploaded as f64,
-                *downloaded as f64,
-                settings.floor,
-            );
+            with_account(&mut entry, *uploaded as f64, *downloaded as f64, floor);
             entry.zen = Some(*zen);
             older.insert(day, entry);
         }
     }
     let mut daily: Vec<Day> = older.into_values().collect();
-    daily.append(&mut state.daily);
-    state.daily = daily;
+    daily.append(&mut standing.daily);
+    standing.daily = daily;
 }
 
 fn base_of(samples: &mut Vec<(f64, f64)>, now: f64, value: f64) -> f64 {
@@ -368,37 +357,37 @@ fn real_upload(account: &Account) -> f64 {
 }
 
 pub fn record_day(
-    state: &mut State,
-    settings: &Settings,
+    standing: &mut Standing,
+    floor: f64,
     seeds: usize,
     account: Option<&Account>,
     now: f64,
 ) {
     let today = day_of(now);
     let today_text = today.to_string();
-    backfill(state, settings, &today_text);
-    let current = match state.daily.last() {
-        Some(last) if last.day == today_text => state.daily.pop(),
+    backfill(standing, floor, &today_text);
+    let current = match standing.daily.last() {
+        Some(last) if last.day == today_text => standing.daily.pop(),
         _ => None,
     };
     let yesterday = today
         .checked_sub(1.day())
         .map(|day| day.to_string())
         .unwrap_or_default();
-    let earned = state
+    let earned = standing
         .daily
         .iter()
         .find(|e| e.day == yesterday)
         .and_then(|e| e.earned);
     let mut entry = current.unwrap_or_default();
     entry.day = today_text;
-    entry.floor = settings.floor;
+    entry.floor = floor;
     entry.seeds = Some(seeds as i64);
     if let Some(account) = account {
         let (up, down) = (account.uploaded as f64, account.downloaded as f64);
-        with_account(&mut entry, up, down, settings.floor);
-        let received = base_of(&mut state.received, now, down);
-        let sent = base_of(&mut state.sent, now, real_upload(account));
+        with_account(&mut entry, up, down, floor);
+        let received = base_of(&mut standing.received, now, down);
+        let sent = base_of(&mut standing.sent, now, real_upload(account));
         entry.downloaded_day_gb = Some(gigabytes(down - received));
         entry.uploaded_day_gb = Some(gigabytes(real_upload(account) - sent));
         entry.actual_gb = account.actual.map(|actual| gigabytes(actual as f64));
@@ -409,19 +398,19 @@ pub fn record_day(
             _ => None,
         };
     }
-    state.daily.push(entry);
+    standing.daily.push(entry);
     let oldest = today
         .checked_sub((HISTORY_DAYS - 1).days())
         .map(|day| day.to_string())
         .unwrap_or_default();
-    state.daily.retain(|e| e.day >= oldest);
+    standing.daily.retain(|e| e.day >= oldest);
 }
 
-fn tiers_of(account: Option<&Account>, settings: &Settings) -> Vec<Value> {
+fn tiers_of(account: Option<&Account>, floor: f64) -> Vec<Value> {
     let mut found: Vec<(f64, Value)> = [
         ("blocked", BLOCKED),
         ("even", 1.0),
-        ("floor", settings.floor),
+        ("floor", floor),
         ("goal", 2.0),
     ]
     .into_iter()
@@ -453,17 +442,17 @@ fn zen_gigabytes(zen: f64) -> f64 {
     packs * ZEN_PACK.1 + (zen - packs * ZEN_PACK.0)
 }
 
-fn account_board(account: Option<&Account>, state: &State, settings: &Settings) -> Value {
+fn account_board(account: Option<&Account>, standing: &Standing, floor: f64) -> Value {
     let Some(a) = account else {
-        return json!({"ratio": null, "floor": settings.floor, "paused": true, "allowed": null});
+        return json!({"ratio": null, "floor": floor, "paused": true, "allowed": null});
     };
     let (up, down) = (a.uploaded as f64, a.downloaded as f64);
     let available = (gigabytes(up) + zen_gigabytes(a.zen)) / BLOCKED - gigabytes(down);
     json!({
         "ratio": share(up, down),
         "actual_ratio": a.actual.and_then(|actual| share(actual as f64, down)),
-        "floor": settings.floor,
-        "paused": state.paused,
+        "floor": floor,
+        "paused": standing.paused,
         "allowed": a.allowed,
         "uploaded_gb": gigabytes(up),
         "downloaded_gb": gigabytes(down),
@@ -493,74 +482,80 @@ fn origins_board(state: &State) -> Vec<Value> {
     figures.iter().map(|(key, f)| with_origin(key, f)).collect()
 }
 
-pub fn seeded_on_trackers(state: &State, settings: &Settings, torrents: &Torrents) -> usize {
+pub fn seeded_on(state: &State, settings: &Settings, torrents: &Torrents, site: &Site) -> usize {
     torrents
         .values()
-        .filter(|t| is_hold_tracker(state, settings, t) && is_seeding(t))
+        .filter(|t| is_seeding(t) && tracker_of(state, settings, t) == site.name)
         .count()
 }
 
-#[allow(clippy::too_many_arguments)]
+fn tracker_board(site: &Site, standing: &Standing, seeds: Option<usize>) -> Value {
+    let account = standing.shown_account.as_ref();
+    json!({
+        "name": site.name,
+        "display_name": site.display,
+        "account": account_board(account, standing, site.floor),
+        "tiers": tiers_of(account, site.floor),
+        "history": standing.daily,
+        "seeds": seeds,
+    })
+}
+
 pub fn board_of(
     state: &State,
     settings: &Settings,
     controls: &Snapshot,
     torrents: &Torrents,
-    seeds: usize,
-    account: Option<&Account>,
     now: f64,
 ) -> Value {
+    let empty = Standing::default();
+    let trackers: Vec<Value> = settings
+        .sites
+        .iter()
+        .map(|site| {
+            let seeds = seeded_on(state, settings, torrents, site);
+            tracker_board(
+                site,
+                state.trackers.get(&site.name).unwrap_or(&empty),
+                Some(seeds),
+            )
+        })
+        .collect();
     let mut slices: Vec<(Origin, f64)> = vec![];
     for t in torrents.values().filter(|t| t.category == FARM) {
         let origin = origin_of(t).unwrap_or(UNKNOWN).to_string();
-        let tracker = tracker_of(state, settings, t);
-        let key = (origin.clone(), shown_tracker(&origin, &tracker));
+        let key = (
+            origin.clone(),
+            shown_tracker(&origin, &tracker_of(state, settings, t)),
+        );
         match slices.iter_mut().find(|(k, _)| *k == key) {
             Some((_, size)) => *size += t.size as f64,
             None => slices.push((key, t.size as f64)),
         }
     }
     slices.sort_by(|a, b| b.1.total_cmp(&a.1));
-
-    let registry = TrackerRegistry::get().expect("tracker config");
-    let farm_trackers: Vec<_> = registry.iter_farm().collect();
-    let mut farm_by_tracker: Vec<Value> = vec![];
-    for tracker in farm_trackers {
-        let size: f64 = torrents
-            .values()
-            .filter(|t| t.category == FARM && is_farm_tracker(state, settings, t))
-            .map(|t| t.size as f64)
-            .sum();
-        farm_by_tracker.push(json!({
-            "tracker": tracker.display_name,
-            "category": tracker.category,
-            "gb": gigabytes(size),
-        }));
-    }
-
     json!({
         "updated_at": timestamp_text(now),
-        "account": account_board(account, state, settings),
-        "tiers": tiers_of(account, settings),
-        "history": state.daily,
-        "seeds": seeds,
+        "trackers": trackers,
         "controls": controls,
         "farm": {
             "budget_gb": gigabytes(settings.farm_size),
             "slices": slices.iter().map(|((o, t), size)| json!({"origin": o, "tracker": t, "gb": gigabytes(*size)})).collect::<Vec<_>>(),
-            "by_tracker": farm_by_tracker,
         },
         "origins": origins_board(state),
     })
 }
 
 pub fn waiting_board(state: &State, settings: &Settings, controls: &Snapshot) -> Value {
+    let empty = Standing::default();
+    let trackers: Vec<Value> = settings
+        .sites
+        .iter()
+        .map(|site| tracker_board(site, state.trackers.get(&site.name).unwrap_or(&empty), None))
+        .collect();
     json!({
         "updated_at": null,
-        "account": {"ratio": null, "floor": settings.floor, "paused": true, "allowed": null},
-        "tiers": tiers_of(None, settings),
-        "history": state.daily,
-        "seeds": null,
+        "trackers": trackers,
         "controls": controls,
         "farm": {"budget_gb": gigabytes(settings.farm_size), "slices": []},
         "origins": [],
@@ -590,18 +585,17 @@ mod tests {
         let mut movie = torrent("m", "movies");
         movie.downloaded = 100;
         movie.uploaded = 50;
-        movie.tracker = "https://tracker.example.org/announce".into();
+        movie.tracker = ANNOUNCE.into();
         let mut farm = torrent("f", FARM);
         farm.uploaded = 70;
         farm.seeding_time = 3600;
-        farm.tracker = "udp://public.example/announce".into();
         let torrents: Torrents = [movie, farm]
             .into_iter()
             .map(|t| (t.hash.clone(), t))
             .collect();
         record(&qbt, &mut state, &torrents, &settings(), 1000.0);
         assert_eq!(
-            ("radarr".to_string(), "tracker".to_string()),
+            ("radarr".to_string(), "alpha".to_string()),
             state.origins["m"]
         );
         assert_eq!(
@@ -612,7 +606,7 @@ mod tests {
         let board = origins_board(&state);
         assert_eq!("farm", board[0]["origin"]);
         assert_eq!(Value::Null, board[0]["tracker"]);
-        assert_eq!("tracker", board[1]["tracker"]);
+        assert_eq!("alpha", board[1]["tracker"]);
     }
 
     #[test]
@@ -636,11 +630,11 @@ mod tests {
 
     #[test]
     fn the_day_keeps_the_account_and_what_moved_since_yesterday() {
-        let mut state = State::default();
+        let mut standing = Standing::default();
         let now = 1_800_000_000.0;
         record_day(
-            &mut state,
-            &settings(),
+            &mut standing,
+            2.0,
             4,
             Some(&account(300 * GB as i64, 100 * GB as i64)),
             now - DAY,
@@ -648,9 +642,9 @@ mod tests {
         let mut later = account(400 * GB as i64, 120 * GB as i64);
         later.earned = Some(160.0);
         later.actual = Some(380 * GB as i64);
-        record_day(&mut state, &settings(), 5, Some(&later), now);
-        let today = state.daily.last().unwrap();
-        assert_eq!(2, state.daily.len());
+        record_day(&mut standing, 2.0, 5, Some(&later), now);
+        let today = standing.daily.last().unwrap();
+        assert_eq!(2, standing.daily.len());
         assert_eq!(Some(3.33), today.ratio);
         assert_eq!(Some(80.0), today.uploaded_day_gb);
         assert_eq!(Some(20.0), today.downloaded_day_gb);
@@ -661,7 +655,7 @@ mod tests {
 
     #[test]
     fn the_tiers_sort_with_the_floor_and_tell_how_far_each_is() {
-        let tiers = tiers_of(Some(&account(150, 100)), &settings());
+        let tiers = tiers_of(Some(&account(150, 100)), 2.0);
         let names: Vec<&str> = tiers.iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert_eq!(vec!["blocked", "even", "floor", "goal"], names);
     }
@@ -670,25 +664,33 @@ mod tests {
     fn the_tiers_and_the_account_tell_the_ratio_without_the_upload_credit() {
         let mut held = account(300 * GB as i64, 100 * GB as i64);
         held.actual = Some(80 * GB as i64);
-        let tiers = tiers_of(Some(&held), &settings());
+        let tiers = tiers_of(Some(&held), 2.0);
         let even = tiers.iter().find(|t| t["name"] == "even").unwrap();
         assert_eq!(json!(-200.0), even["gap_gb"]);
         assert_eq!(json!(20.0), even["actual_gap_gb"]);
-        let board = account_board(Some(&held), &State::default(), &settings());
+        let board = account_board(Some(&held), &Standing::default(), 2.0);
         assert_eq!(json!(3.0), board["ratio"]);
         assert_eq!(json!(0.8), board["actual_ratio"]);
         assert_eq!(
             Value::Null,
-            tiers_of(Some(&account(1, 1)), &settings())[0]["actual_gap_gb"]
+            tiers_of(Some(&account(1, 1)), 2.0)[0]["actual_gap_gb"]
         );
     }
 
     #[test]
     fn the_board_splits_the_farm_disk_by_origin() {
-        let state = State::default();
+        let mut state = State::default();
+        state.trackers.insert(
+            "alpha".into(),
+            Standing {
+                shown_account: Some(account(150, 100)),
+                ..Standing::default()
+            },
+        );
         let mut cross = torrent("x", FARM);
-        cross.save_path = "/data/torrents/cross-seed/tracker".into();
+        cross.save_path = "/data/torrents/cross-seed/Alpha".into();
         cross.size = 3 * GB as i64;
+        cross.tracker = ANNOUNCE.into();
         let farm = torrent("f", FARM);
         let torrents: Torrents = [cross, farm]
             .into_iter()
@@ -698,19 +700,38 @@ mod tests {
             switches: BTreeMap::new(),
             numbers: BTreeMap::new(),
         };
-        let board = board_of(
-            &state,
-            &settings(),
-            &snapshot,
-            &torrents,
-            2,
-            Some(&account(150, 100)),
-            0.0,
-        );
+        let board = board_of(&state, &settings(), &snapshot, &torrents, 0.0);
         assert_eq!("cross-seed", board["farm"]["slices"][0]["origin"]);
         assert_eq!(3.0, board["farm"]["slices"][0]["gb"]);
         assert_eq!("1970-01-01T00:00:00+00:00", board["updated_at"]);
-        assert_eq!(1524.0, board["account"]["zen_gb"]);
+        let alpha = &board["trackers"][0];
+        assert_eq!("alpha", alpha["name"]);
+        assert_eq!("ALPHA", alpha["display_name"]);
+        assert_eq!(1524.0, alpha["account"]["zen_gb"]);
+        assert_eq!(1, alpha["seeds"]);
+        assert_eq!(4, alpha["tiers"].as_array().unwrap().len());
+    }
+
+    #[test]
+    fn each_tracker_counts_only_its_own_seeds() {
+        let mut settings = settings();
+        settings.sites.push(crate::state::fakes::site("beta"));
+        let mut a = torrent("a", FARM);
+        a.tracker = ANNOUNCE.into();
+        let mut b = torrent("b", FARM);
+        b.tracker = "https://beta.example/announce".into();
+        let mut c = torrent("c", FARM);
+        c.tracker = "https://beta.example/announce".into();
+        let torrents: Torrents = [a, b, c].into_iter().map(|t| (t.hash.clone(), t)).collect();
+        let state = State::default();
+        assert_eq!(
+            1,
+            seeded_on(&state, &settings, &torrents, &settings.sites[0])
+        );
+        assert_eq!(
+            2,
+            seeded_on(&state, &settings, &torrents, &settings.sites[1])
+        );
     }
 
     #[test]

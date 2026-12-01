@@ -1,4 +1,5 @@
 use crate::app::{App, Outcome};
+use crate::cards::Section;
 use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -22,40 +23,8 @@ const CADDY: &str = "caddy";
 
 #[derive(Serialize)]
 struct Heading {
-    slug: String,
-    title: String,
-}
-
-fn build_sections(board: &crate::widgets::Board) -> Vec<Heading> {
-    let mut sections: Vec<Heading> = crate::cards::Section::ALL
-        .into_iter()
-        .map(|slug| Heading {
-            slug: slug.title().to_lowercase(),
-            title: slug.title().to_string(),
-        })
-        .collect();
-
-    if let Some(farm_panel) = &board.farm
-        && let Some(farm) = &farm_panel.reading
-        && let Some(by_tracker) = farm["by_tracker"].as_array()
-    {
-        for tracker in by_tracker {
-            if let Some(name) = tracker["tracker"].as_str() {
-                sections.push(Heading {
-                    slug: format!("farm-{}", name.to_lowercase().replace(' ', "-")),
-                    title: format!("Farm · {}", name),
-                });
-                if let Some(category) = tracker["category"].as_str() {
-                    sections.push(Heading {
-                        slug: format!("downloads-{}", category.to_lowercase().replace(' ', "-")),
-                        title: format!("Downloads · {}", name),
-                    });
-                }
-            }
-        }
-    }
-
-    sections
+    slug: Section,
+    title: &'static str,
 }
 
 pub fn router(app: Arc<App>) -> Router {
@@ -86,9 +55,15 @@ async fn page(State(app): State<Arc<App>>) -> Response {
         Ok(source) => source,
         Err(error) => return failed("read the page template", error),
     };
+    let sections: Vec<Heading> = Section::ALL
+        .into_iter()
+        .map(|slug| Heading {
+            slug,
+            title: slug.title(),
+        })
+        .collect();
     let services = app.snapshot.borrow().clone();
     let board = app.board.borrow().clone();
-    let sections = build_sections(&board);
     let rendered = Environment::new().render_str(
         &source,
         context! {
