@@ -3,6 +3,10 @@ use crate::links::Disk;
 use crate::state::{Settings, State};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use tracker_config::TrackerRegistry;
+
+#[cfg(test)]
+use tracker_config::test_helpers::clear_all_tracker_env;
 
 pub const DAY: f64 = 86400.0;
 pub const WEEK: f64 = 7.0 * DAY;
@@ -22,7 +26,6 @@ const SHARE_LIMITS: [&str; 3] = [
     "max_inactive_seeding_time_enabled",
 ];
 const SEEDING: [&str; 4] = ["uploading", "stalledUP", "queuedUP", "forcedUP"];
-pub const ON_C411: &str = "c411";
 pub const NYAA: &str = "nyaa";
 pub const OTHER: &str = "other";
 pub const UNKNOWN: &str = "unknown";
@@ -30,7 +33,7 @@ const PAUSED_PROFILE: &str = "Paused";
 const LIBRARY_SETTLE: i64 = 86400;
 const PUBLIC_SEEDING: i64 = 7 * 86400;
 const PUBLIC_SETTLE: i64 = 3600;
-pub const C411_CALLS: u32 = 30;
+pub const TRACKER_CALLS: u32 = 30;
 
 pub type Torrents = BTreeMap<String, Torrent>;
 
@@ -53,18 +56,52 @@ pub fn tracker_of(state: &State, settings: &Settings, t: &Torrent) -> String {
         .origins
         .get(&t.hash)
         .map(|(_, tracker)| tracker.as_str());
-    if known == Some(ON_C411) || t.tracker.to_lowercase().contains(&settings.tracker) {
-        return ON_C411.into();
+    if let Ok(registry) = TrackerRegistry::get() {
+        for tracker in registry.iter_hold() {
+            if t.tracker
+                .to_lowercase()
+                .contains(&tracker.name.to_lowercase())
+            {
+                return tracker.name.clone();
+            }
+        }
+    }
+    if known == Some(settings.tracker.as_str()) {
+        return settings.tracker.clone();
     }
     known.unwrap_or(OTHER).into()
 }
 
-pub fn is_c411(state: &State, settings: &Settings, t: &Torrent) -> bool {
-    tracker_of(state, settings, t) == ON_C411
+pub fn is_hold_tracker(state: &State, settings: &Settings, t: &Torrent) -> bool {
+    if let Ok(registry) = TrackerRegistry::get() {
+        for tracker in registry.iter_hold() {
+            if t.tracker
+                .to_lowercase()
+                .contains(&tracker.name.to_lowercase())
+            {
+                return true;
+            }
+        }
+    }
+    tracker_of(state, settings, t) == settings.tracker
+}
+
+pub fn is_farm_tracker(state: &State, settings: &Settings, t: &Torrent) -> bool {
+    if let Ok(registry) = TrackerRegistry::get() {
+        for tracker in registry.iter_farm() {
+            if t.tracker
+                .to_lowercase()
+                .contains(&tracker.name.to_lowercase())
+            {
+                return true;
+            }
+        }
+    }
+    tracker_of(state, settings, t) == settings.tracker
 }
 
 fn is_public(state: &State, settings: &Settings, t: &Torrent) -> bool {
-    !t.tracker.is_empty() && t.private != Some(true) && !is_c411(state, settings, t)
+    !t.tracker.is_empty() && t.private != Some(true) && !is_hold_tracker(state, settings, t)
 }
 
 fn is_owned(t: &Torrent) -> bool {
@@ -140,7 +177,7 @@ pub fn weigh_floor(
     let paused = account.is_none_or(|a| (a.uploaded as f64) < settings.floor * a.downloaded as f64);
     if paused && !state.paused {
         println!(
-            "Paused: the Account ratio is unknown or under {}, ratio spends no download on C411",
+            "Paused: the Account ratio is unknown or under {}, ratio spends no download on trackers",
             settings.floor
         );
     }
@@ -150,33 +187,46 @@ pub fn weigh_floor(
     state.paused = paused;
 }
 
-pub fn hold_c411(
+pub fn hold_trackers(
     prowlarr: &dyn Indexers,
-    settings: &Settings,
+    _settings: &Settings,
     state: &mut State,
     wanted: bool,
 ) -> Result<(), Fail> {
-    if state.held == Some(wanted) || settings.hold_indexers.is_empty() {
+    let registry = TrackerRegistry::get().expect("tracker config");
+    let hold_trackers: Vec<_> = registry.iter_hold().collect();
+
+    if state.held == Some(wanted) || hold_trackers.is_empty() {
         return Ok(());
     }
-    for indexer in &settings.hold_indexers {
-        let restore = state.restore.get(indexer).copied();
-        match prowlarr.hold(indexer, wanted, PAUSED_PROFILE, restore) {
-            Ok(Some(before)) if wanted => {
-                state.restore.insert(indexer.clone(), before);
-            }
-            Ok(_) => {}
-            Err(throttled @ Fail::Throttled { .. }) => return Err(throttled),
-            Err(error) => {
-                let verb = if wanted { "hold" } else { "release" };
-                println!("Cannot {verb} C411 in Prowlarr: {error}");
-                return Ok(());
+    for tracker in &hold_trackers {
+        for indexer in &tracker.prowlarr_indexer_ids {
+            let indexer_str = indexer.to_string();
+            let restore = state.restore.get(&indexer_str).copied();
+            match prowlarr.hold(&indexer_str, wanted, PAUSED_PROFILE, restore) {
+                Ok(Some(before)) if wanted => {
+                    state.restore.insert(indexer_str.clone(), before);
+                }
+                Ok(_) => {}
+                Err(throttled @ Fail::Throttled { .. }) => return Err(throttled),
+                Err(error) => {
+                    let verb = if wanted { "hold" } else { "release" };
+                    println!(
+                        "Cannot {verb} {} in Prowlarr: {error}",
+                        tracker.display_name
+                    );
+                    return Ok(());
+                }
             }
         }
     }
     state.held = Some(wanted);
     let how = if wanted { "held" } else { "open again" };
-    println!("C411 is {how} for Radarr and Sonarr");
+    let names: Vec<&str> = hold_trackers
+        .iter()
+        .map(|t| t.display_name.as_str())
+        .collect();
+    println!("{} are {how} for Radarr and Sonarr", names.join(", "));
     Ok(())
 }
 
@@ -203,7 +253,7 @@ pub fn file_library(
     let hashes: Vec<String> = torrents.keys().cloned().collect();
     for hash in hashes {
         let t = &torrents[&hash];
-        if t.progress < 1.0 || !is_c411(state, settings, t) {
+        if t.progress < 1.0 || !is_hold_tracker(state, settings, t) {
             continue;
         }
         let home = library_of(&t.save_path);
@@ -440,11 +490,11 @@ pub mod fakes {
     }
 
     #[derive(Default)]
-    pub struct FakeC411 {
+    pub struct FakeTracker {
         pub account: Option<Account>,
     }
 
-    impl Tracker for FakeC411 {
+    impl Tracker for FakeTracker {
         fn allow(&self, _calls: u32) {}
         fn account(&self) -> Result<Account, Fail> {
             self.account.clone().ok_or(Fail::Other("down".into()))
@@ -466,8 +516,22 @@ pub mod fakes {
     }
 
     pub fn settings() -> Settings {
+        clear_all_tracker_env();
+        unsafe {
+            std::env::set_var("TRACKER_0_NAME", "tracker");
+            std::env::set_var("TRACKER_0_URL", "https://tracker.example.org");
+            std::env::set_var("TRACKER_0_API_KEY", "secret123");
+            std::env::set_var("TRACKER_0_PROWLARR_INDEXER_IDS", "3");
+            std::env::set_var("TRACKER_0_FARM_ENABLED", "true");
+            std::env::set_var("TRACKER_0_CROSS_SEED_ENABLED", "true");
+            std::env::set_var("TRACKER_0_RATIO_HOLD", "true");
+            std::env::set_var("TRACKER_0_CATEGORY", "tracker");
+        }
+
+        let _ = TrackerRegistry::get().expect("tracker config");
+
         Settings {
-            tracker: "c411".into(),
+            tracker: "tracker".into(),
             hold_indexers: vec!["3".into()],
             cross_seed_key: "key".into(),
             farm_size: 100.0 * GB,
@@ -510,7 +574,7 @@ mod tests {
             ..State::default()
         };
         use_prowlarr(&mut state, |state| {
-            hold_c411(&prowlarr, &settings(), state, true)
+            hold_trackers(&prowlarr, &settings(), state, true)
         })
         .unwrap();
         assert!(prowlarr.holds.borrow().is_empty());
@@ -521,12 +585,14 @@ mod tests {
         let qbt = FakeQbt::default();
         let mut week = torrent("week", FARM);
         week.seeding_time = 7 * 86400;
+        week.tracker = "udp://public.example/announce".into();
         let mut shared = torrent("shared", FARM);
         shared.uploaded = shared.size;
         shared.seeding_time = 3600;
         shared.save_path = "/data/torrents/farm/x".into();
+        shared.tracker = "udp://public.example/announce".into();
         let mut copy = torrent("copy", FARM);
-        copy.tracker = "https://c411.org/announce".into();
+        copy.tracker = "https://tracker.example.org/announce".into();
         copy.save_path = shared.save_path.clone();
         let mut young = torrent("young", FARM);
         young.save_path = "/data/torrents/farm/young".into();
@@ -575,14 +641,14 @@ mod tests {
         weigh_floor(&mut state, Some(&account), &settings());
         assert!(state.paused);
         let prowlarr = FakeProwlarr::default();
-        hold_c411(&prowlarr, &settings(), &mut state, true).unwrap();
+        hold_trackers(&prowlarr, &settings(), &mut state, true).unwrap();
         assert_eq!(
             vec![("3".to_string(), true, None)],
             *prowlarr.holds.borrow()
         );
         assert_eq!(Some(true), state.held);
         assert_eq!(1, state.restore["3"]);
-        hold_c411(&prowlarr, &settings(), &mut state, true).unwrap();
+        hold_trackers(&prowlarr, &settings(), &mut state, true).unwrap();
         assert_eq!(1, prowlarr.holds.borrow().len());
         let account = crate::clients::Account {
             uploaded: 250,
@@ -593,14 +659,14 @@ mod tests {
         assert!(!state.paused);
     }
 
-    fn on_c411(mut t: Torrent) -> Torrent {
-        t.tracker = "https://c411.org/announce".into();
+    fn on_tracker(mut t: Torrent) -> Torrent {
+        t.tracker = "https://tracker.example.org/announce".into();
         t
     }
 
     #[test]
     fn a_c411_torrent_the_library_let_go_moves_into_the_farm() {
-        let mut gone = on_c411(torrent("gone", "shows"));
+        let mut gone = on_tracker(torrent("gone", "shows"));
         gone.seeding_time = DAY as i64;
         let mut kept = gone.clone();
         kept.hash = "kept".into();
@@ -609,7 +675,7 @@ mod tests {
         fresh.seeding_time = 60;
         let mut public = gone.clone();
         public.hash = "public".into();
-        public.tracker = "udp://tracker.example/announce".into();
+        public.tracker = "udp://public.example/announce".into();
         let qbt = FakeQbt {
             files: ["gone", "kept", "fresh", "public"]
                 .map(|hash| (hash.to_string(), vec![format!("{hash}.mkv")]))
@@ -631,13 +697,13 @@ mod tests {
 
     #[test]
     fn a_farm_torrent_the_library_still_holds_goes_back_to_its_category() {
-        let mut adopted = on_c411(torrent("adopted", FARM));
+        let mut adopted = on_tracker(torrent("adopted", FARM));
         adopted.save_path = "/data/torrents/movies".into();
         let mut left = adopted.clone();
         left.hash = "left".into();
-        let grabbed = on_c411(torrent("grabbed", FARM));
-        let mut cross = on_c411(torrent("cross", FARM));
-        cross.save_path = "/data/torrents/cross-seed/C411".into();
+        let grabbed = on_tracker(torrent("grabbed", FARM));
+        let mut cross = on_tracker(torrent("cross", FARM));
+        cross.save_path = "/data/torrents/cross-seed/tracker".into();
         let qbt = FakeQbt {
             files: ["adopted", "left", "grabbed", "cross"]
                 .map(|hash| (hash.to_string(), vec![format!("Movie/{hash}.mkv")]))
@@ -648,7 +714,7 @@ mod tests {
             linked: [
                 "/data/torrents/movies/Movie/adopted.mkv",
                 "/data/torrents/farm/Movie/grabbed.mkv",
-                "/data/torrents/cross-seed/C411/Movie/cross.mkv",
+                "/data/torrents/cross-seed/tracker/Movie/cross.mkv",
             ]
             .map(str::to_string)
             .into(),
@@ -667,7 +733,7 @@ mod tests {
         let mut movie = torrent("m", "movies");
         movie.tags = "old".into();
         let mut cross = torrent("x", FARM);
-        cross.save_path = "/data/torrents/cross-seed/C411".into();
+        cross.save_path = "/data/torrents/cross-seed/tracker".into();
         cross.tags = "cross-seed".into();
         let by_hand = torrent("h", "manual");
         let stray = torrent("s", "");

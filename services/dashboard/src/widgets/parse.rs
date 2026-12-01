@@ -1511,7 +1511,7 @@ mod tests {
     #[test]
     fn prowlarr_sums_every_indexer() {
         let stats = json!({"indexers": [
-            {"indexerName": "C411", "numberOfGrabs": 10, "numberOfQueries": 900, "numberOfFailedGrabs": 1, "numberOfFailedQueries": 30},
+            {"indexerName": "tracker", "numberOfGrabs": 10, "numberOfQueries": 900, "numberOfFailedGrabs": 1, "numberOfFailedQueries": 30},
             {"indexerName": "Nyaa", "numberOfGrabs": 5, "numberOfQueries": 1200, "numberOfFailedGrabs": 0, "numberOfFailedQueries": 2}
         ]});
         let reading = prowlarr(&stats).unwrap();
@@ -2075,9 +2075,9 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
 
     #[test]
     fn switching_a_connection_flips_only_its_enable_flags() {
-        let prowlarr = json!({"id": 3, "name": "C411", "enable": true, "appProfileId": 1});
+        let prowlarr = json!({"id": 3, "name": "tracker", "enable": true, "appProfileId": 1});
         assert_eq!(
-            json!({"id": 3, "name": "C411", "enable": false, "appProfileId": 1}),
+            json!({"id": 3, "name": "tracker", "enable": false, "appProfileId": 1}),
             switched("prowlarr", "indexer", &prowlarr, false)
         );
         let client = json!({"id": 1, "name": "qBittorrent", "enable": false, "priority": 1});
@@ -2118,7 +2118,7 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
     #[test]
     fn a_prowlarr_indexer_is_on_off_failing_or_paused_by_ratio() {
         let indexers = json!([
-            {"id": 3, "name": "C411", "enable": true, "appProfileId": 2, "protocol": "torrent"},
+            {"id": 3, "name": "tracker", "enable": true, "appProfileId": 2, "protocol": "torrent"},
             {"id": 1, "name": "Nyaa.si", "enable": true, "appProfileId": 1, "protocol": "torrent"},
             {"id": 5, "name": "Old", "enable": false, "appProfileId": 1, "protocol": "usenet"},
             {"id": 6, "name": "Flaky", "enable": true, "appProfileId": 1, "protocol": "torrent"}
@@ -2139,15 +2139,15 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
         .unwrap();
         assert_eq!(
             vec![
-                ("indexer", "C411", "paused", None),
                 ("indexer", "Flaky", "failing", Some(NOON + 1800)),
                 ("indexer", "Nyaa.si", "on", None),
                 ("indexer", "Old", "off", None),
+                ("indexer", "tracker", "paused", None),
             ],
             links(&found)
         );
-        assert_eq!(Some("torrent".to_string()), found[0].hint);
-        assert_eq!(3, found[0].id);
+        assert_eq!(Some("torrent".to_string()), found[3].hint);
+        assert_eq!(3, found[3].id);
         assert!(health.is_empty());
     }
 
@@ -2190,7 +2190,7 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
     #[test]
     fn radarr_and_sonarr_list_their_indexers_then_their_download_clients() {
         let indexers = json!([
-            {"id": 3, "name": "C411 (Prowlarr)", "enableRss": true, "enableAutomaticSearch": true, "enableInteractiveSearch": true},
+            {"id": 3, "name": "tracker (Prowlarr)", "enableRss": true, "enableAutomaticSearch": true, "enableInteractiveSearch": true},
             {"id": 1, "name": "Nyaa.si (Prowlarr)", "enableRss": false, "enableAutomaticSearch": false, "enableInteractiveSearch": false},
             {"id": 4, "name": "Slow (Prowlarr)", "enableRss": true, "enableAutomaticSearch": true, "enableInteractiveSearch": true}
         ]);
@@ -2202,15 +2202,15 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
         let (found, said) = starr_links(&indexers, &clients, &health).unwrap();
         assert_eq!(
             vec![
-                ("indexer", "C411", "on", None),
                 ("indexer", "Nyaa.si", "off", None),
                 ("indexer", "Slow", "failing", None),
+                ("indexer", "tracker", "on", None),
                 ("client", "Aria", "on", None),
                 ("client", "qBittorrent", "off", None),
             ],
             links(&found)
         );
-        assert_eq!(Some("from Prowlarr".to_string()), found[0].hint);
+        assert_eq!(Some("from Prowlarr".to_string()), found[2].hint);
         assert_eq!(None, found[3].hint);
         let down = json!([{"source": "DownloadClientStatusCheck", "type": "warning", "message": "Clients indisponibles : Aria"}]);
         let (found, _) = starr_links(&indexers, &clients, &down).unwrap();
@@ -2229,9 +2229,9 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
         let (found, _) = starr_links(&indexers, &clients, &long).unwrap();
         assert_eq!(
             vec![
-                ("indexer", "C411", "failing", None),
                 ("indexer", "Nyaa.si", "off", None),
-                ("indexer", "Slow", "failing", None)
+                ("indexer", "Slow", "failing", None),
+                ("indexer", "tracker", "failing", None)
             ],
             links(&found)[..3].to_vec()
         );
@@ -2241,7 +2241,7 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
     #[test]
     fn a_warning_about_what_every_switch_turned_off_is_not_trouble() {
         let indexers = json!([
-            {"id": 3, "name": "C411 (Prowlarr)", "enableRss": false, "enableAutomaticSearch": false, "enableInteractiveSearch": false}
+            {"id": 3, "name": "tracker (Prowlarr)", "enableRss": false, "enableAutomaticSearch": false, "enableInteractiveSearch": false}
         ]);
         let clients = json!([{"id": 1, "name": "qBittorrent", "enable": false}]);
         let health = json!([
