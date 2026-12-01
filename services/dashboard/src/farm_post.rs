@@ -734,7 +734,7 @@ mod tests {
     }
 
     #[allow(dead_code)]
-fn setup_multiple_trackers() {
+    fn setup_multiple_trackers() {
         reset_registry();
         clear_all_tracker_env();
         unsafe {
