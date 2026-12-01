@@ -840,6 +840,7 @@ mod tests {
 
     #[test]
     fn a_message_whose_id_cannot_be_saved_is_still_edited() {
+        setup_tracker_env();
         let folder = tempfile::tempdir().unwrap();
         let poster = Poster::new(
             "1",
