@@ -1,5 +1,6 @@
 use crate::api::{Api, report, rules, settle};
 use serde_json::{Map, Value, json};
+use tracker_config::TrackerRegistry;
 
 pub struct Arr {
     pub name: &'static str,
@@ -46,6 +47,19 @@ pub fn sonarr() -> Arr {
         category: ("tvCategory", "shows"),
         missing: "MissingEpisodeSearch",
     }
+}
+
+#[allow(dead_code)]
+pub fn qbittorrent_categories() -> Vec<String> {
+    let mut categories = vec!["movies".to_string(), "shows".to_string(), "music".to_string(), "books".to_string(), "farm".to_string()];
+    if let Ok(registry) = TrackerRegistry::get() {
+        for tracker in registry.iter_farm() {
+            categories.push(tracker.category.clone());
+        }
+    }
+    categories.sort();
+    categories.dedup();
+    categories
 }
 
 impl Arr {

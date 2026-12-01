@@ -1,6 +1,6 @@
 use crate::clients::{Account, Qbt, Torrent, Tracker};
 use crate::farm::{
-    DAY, FARM, NYAA, ON_C411, OTHER, Torrents, UNKNOWN, WEEK, is_c411, is_seeding, origin_of,
+    DAY, FARM, NYAA, ON_C411, OTHER, Torrents, UNKNOWN, WEEK, is_c411, is_farm_tracker, is_seeding, origin_of,
     tracker_of,
 };
 use crate::state::{Day, GB, Report, Settings, Snapshot, State};
@@ -9,6 +9,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use tracker_config::TrackerRegistry;
 
 const HISTORY_DAYS: i64 = 30;
 const BLOCKED: f64 = 0.8;
@@ -48,6 +49,12 @@ fn tracker_listed(qbt: &dyn Qbt, settings: &Settings, t: &Torrent) -> String {
         ON_C411.into()
     } else if urls.iter().any(|u| u.contains(NYAA)) {
         NYAA.into()
+    } else if urls.iter().any(|u| {
+        TrackerRegistry::get()
+            .map(|r| r.iter_all().any(|t| u.contains(&t.name)))
+            .unwrap_or(false)
+    }) {
+        "tracker".into()
     } else {
         OTHER.into()
     }
@@ -494,16 +501,35 @@ pub fn board_of(
     let mut slices: Vec<(Origin, f64)> = vec![];
     for t in torrents.values().filter(|t| t.category == FARM) {
         let origin = origin_of(t).unwrap_or(UNKNOWN).to_string();
-        let key = (
-            origin.clone(),
-            shown_tracker(&origin, &tracker_of(state, settings, t)),
-        );
+        let tracker = if is_farm_tracker(state, settings, t) {
+            ON_C411.to_string()
+        } else {
+            tracker_of(state, settings, t)
+        };
+        let key = (origin.clone(), shown_tracker(&origin, &tracker));
         match slices.iter_mut().find(|(k, _)| *k == key) {
             Some((_, size)) => *size += t.size as f64,
             None => slices.push((key, t.size as f64)),
         }
     }
     slices.sort_by(|a, b| b.1.total_cmp(&a.1));
+
+    let registry = TrackerRegistry::get().expect("tracker config");
+    let farm_trackers: Vec<_> = registry.iter_farm().collect();
+    let mut farm_by_tracker: Vec<Value> = vec![];
+    for tracker in farm_trackers {
+        let size: f64 = torrents
+            .values()
+            .filter(|t| t.category == FARM && is_farm_tracker(state, settings, t))
+            .map(|t| t.size as f64)
+            .sum();
+        farm_by_tracker.push(json!({
+            "tracker": tracker.display_name,
+            "category": tracker.category,
+            "gb": gigabytes(size),
+        }));
+    }
+
     json!({
         "updated_at": timestamp_text(now),
         "account": account_board(account, state, settings),
@@ -514,6 +540,7 @@ pub fn board_of(
         "farm": {
             "budget_gb": gigabytes(settings.farm_size),
             "slices": slices.iter().map(|((o, t), size)| json!({"origin": o, "tracker": t, "gb": gigabytes(*size)})).collect::<Vec<_>>(),
+            "by_tracker": farm_by_tracker,
         },
         "origins": origins_board(state),
     })

@@ -17,6 +17,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tracker_config::TrackerRegistry;
 use unblock::{Apps, PROWLARR_URL, Servarr};
 
 const STATE: &str = "/state/state.json";
@@ -49,25 +50,25 @@ fn positive(name: &str, fallback: f64) -> f64 {
     }
 }
 
-fn ids(name: &str) -> Vec<String> {
-    read(name)
-        .split(',')
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
 fn settings_from_env() -> Settings {
-    let tracker = read("RATIO_TRACKER").to_lowercase();
+    let registry = TrackerRegistry::get().expect("tracker config");
+    let farm_trackers: Vec<_> = registry.iter_farm().collect();
+    let _cross_seed_trackers: Vec<_> = registry.iter_cross_seed().collect();
+    let hold_trackers: Vec<_> = registry.iter_hold().collect();
+
+    let tracker = farm_trackers.first().map(|t| t.name.clone()).unwrap_or_else(|| "c411".into());
+
+    let hold_indexers: Vec<String> = hold_trackers
+        .iter()
+        .flat_map(|t| t.prowlarr_indexer_ids.iter().map(|id| id.to_string()))
+        .collect();
+
+    let cross_seed_key = read("CROSS_SEED_API_KEY");
+
     Settings {
-        tracker: if tracker.is_empty() {
-            "c411".into()
-        } else {
-            tracker
-        },
-        hold_indexers: ids("RATIO_HOLD_INDEXER_IDS"),
-        cross_seed_key: read("CROSS_SEED_API_KEY"),
+        tracker,
+        hold_indexers,
+        cross_seed_key,
         farm_size: positive("RATIO_MAX_SIZE_GB", 100.0) * GB,
         floor: positive("RATIO_FLOOR", 1.2),
     }
@@ -291,6 +292,31 @@ fn main() {
 mod tests {
     use super::*;
     use farm::fakes::*;
+    use tracker_config::test_helpers::clear_all_tracker_env;
+
+    fn settings() -> Settings {
+        clear_all_tracker_env();
+        unsafe {
+            std::env::set_var("TRACKER_0_NAME", "c411");
+            std::env::set_var("TRACKER_0_URL", "https://c411.example.org");
+            std::env::set_var("TRACKER_0_API_KEY", "secret123");
+            std::env::set_var("TRACKER_0_PROWLARR_INDEXER_IDS", "3");
+            std::env::set_var("TRACKER_0_FARM_ENABLED", "true");
+            std::env::set_var("TRACKER_0_CROSS_SEED_ENABLED", "true");
+            std::env::set_var("TRACKER_0_RATIO_HOLD", "true");
+            std::env::set_var("TRACKER_0_CATEGORY", "c411");
+        }
+
+        let _ = TrackerRegistry::get();
+
+        Settings {
+            tracker: "c411".into(),
+            hold_indexers: vec!["3".into()],
+            cross_seed_key: "key".into(),
+            farm_size: 100.0 * GB,
+            floor: 2.0,
+        }
+    }
 
     #[test]
     fn a_run_reads_the_account_and_records_the_day() {

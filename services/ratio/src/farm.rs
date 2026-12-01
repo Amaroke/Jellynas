@@ -3,6 +3,10 @@ use crate::links::Disk;
 use crate::state::{Settings, State};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use tracker_config::TrackerRegistry;
+
+#[cfg(test)]
+use tracker_config::test_helpers::clear_all_tracker_env;
 
 pub const DAY: f64 = 86400.0;
 pub const WEEK: f64 = 7.0 * DAY;
@@ -60,6 +64,10 @@ pub fn tracker_of(state: &State, settings: &Settings, t: &Torrent) -> String {
 }
 
 pub fn is_c411(state: &State, settings: &Settings, t: &Torrent) -> bool {
+    tracker_of(state, settings, t) == ON_C411
+}
+
+pub fn is_farm_tracker(state: &State, settings: &Settings, t: &Torrent) -> bool {
     tracker_of(state, settings, t) == ON_C411
 }
 
@@ -152,31 +160,38 @@ pub fn weigh_floor(
 
 pub fn hold_c411(
     prowlarr: &dyn Indexers,
-    settings: &Settings,
+    _settings: &Settings,
     state: &mut State,
     wanted: bool,
 ) -> Result<(), Fail> {
-    if state.held == Some(wanted) || settings.hold_indexers.is_empty() {
+    let registry = TrackerRegistry::get().expect("tracker config");
+    let hold_trackers: Vec<_> = registry.iter_hold().collect();
+
+    if state.held == Some(wanted) || hold_trackers.is_empty() {
         return Ok(());
     }
-    for indexer in &settings.hold_indexers {
-        let restore = state.restore.get(indexer).copied();
-        match prowlarr.hold(indexer, wanted, PAUSED_PROFILE, restore) {
-            Ok(Some(before)) if wanted => {
-                state.restore.insert(indexer.clone(), before);
-            }
-            Ok(_) => {}
-            Err(throttled @ Fail::Throttled { .. }) => return Err(throttled),
-            Err(error) => {
-                let verb = if wanted { "hold" } else { "release" };
-                println!("Cannot {verb} C411 in Prowlarr: {error}");
-                return Ok(());
+    for tracker in &hold_trackers {
+        for indexer in &tracker.prowlarr_indexer_ids {
+            let indexer_str = indexer.to_string();
+            let restore = state.restore.get(&indexer_str).copied();
+            match prowlarr.hold(&indexer_str, wanted, PAUSED_PROFILE, restore) {
+                Ok(Some(before)) if wanted => {
+                    state.restore.insert(indexer_str.clone(), before);
+                }
+                Ok(_) => {}
+                Err(throttled @ Fail::Throttled { .. }) => return Err(throttled),
+                Err(error) => {
+                    let verb = if wanted { "hold" } else { "release" };
+                    println!("Cannot {verb} {} in Prowlarr: {error}", tracker.display_name);
+                    return Ok(());
+                }
             }
         }
     }
     state.held = Some(wanted);
     let how = if wanted { "held" } else { "open again" };
-    println!("C411 is {how} for Radarr and Sonarr");
+    let names: Vec<&str> = hold_trackers.iter().map(|t| t.display_name.as_str()).collect();
+    println!("{} are {how} for Radarr and Sonarr", names.join(", "));
     Ok(())
 }
 
@@ -466,6 +481,20 @@ pub mod fakes {
     }
 
     pub fn settings() -> Settings {
+        clear_all_tracker_env();
+        unsafe {
+            std::env::set_var("TRACKER_0_NAME", "c411");
+            std::env::set_var("TRACKER_0_URL", "https://c411.example.org");
+            std::env::set_var("TRACKER_0_API_KEY", "secret123");
+            std::env::set_var("TRACKER_0_PROWLARR_INDEXER_IDS", "3");
+            std::env::set_var("TRACKER_0_FARM_ENABLED", "true");
+            std::env::set_var("TRACKER_0_CROSS_SEED_ENABLED", "true");
+            std::env::set_var("TRACKER_0_RATIO_HOLD", "true");
+            std::env::set_var("TRACKER_0_CATEGORY", "c411");
+        }
+
+        let _ = TrackerRegistry::get();
+
         Settings {
             tracker: "c411".into(),
             hold_indexers: vec!["3".into()],

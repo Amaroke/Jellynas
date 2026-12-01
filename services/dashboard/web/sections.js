@@ -39,6 +39,46 @@ const MERGE = {
   DIRTY: ["conflicts", "bad"],
   DRAFT: ["draft", "muted"],
 };
+
+function trackerFarmBoard(board, trackerName, trackerCategory, draws) {
+  const farm = board.farm || {};
+  const account = board.account || {};
+  const history = board.history || [];
+  const tiers = board.tiers || [];
+  const origins = board.origins || [];
+  const controls = board.controls || {};
+  const seeds = board.seeds || 0;
+
+  const trackerFarm = {
+    ...board,
+    farm: {
+      ...farm,
+      slices: (farm.slices || []).filter(slice => slice.tracker === trackerName),
+      by_tracker: (farm.by_tracker || []).filter(t => t.tracker === trackerName),
+    },
+    seeds: seeds,
+  };
+
+  if (!history.length) {
+    return tag("div", { class: "native farm" }, tag("p", { class: "empty" }, `No history yet for ${trackerName}`));
+  }
+
+  const failures = [...unsaved.values()].map(text => tag("p", { class: "note failed" }, text));
+  return tag("div", { class: "native farm" }, ...failures, kpis(trackerFarm), gauges(trackerFarm), trends(trackerFarm, draws), settings(controls),
+    tag("div", { class: "pair" }, donut(trackerFarm.farm), earned(trackerFarm.origins || [])));
+}
+
+function trackerDownloadsBlock(panel, trackerCategory, draws) {
+  const reading = panel && panel.reading;
+  if (!reading) return tag("div", { class: "native" }, tag("p", { class: "empty" }, "Waiting for qBittorrent data"));
+
+  const nodes = [];
+  if (reading.figures.length) nodes.push(figures(reading));
+  nodes.push(...details(reading, "qbittorrent"));
+  nodes.push(throughput("qbittorrent-" + trackerCategory));
+
+  return tag("div", { class: "native downloads" }, note(panel), ...nodes);
+}
 const REVIEW = { APPROVED: "approved", CHANGES_REQUESTED: "changes requested", REVIEW_REQUIRED: "review required" };
 const CI = { SUCCESS: ["green", "ok"], FAILURE: ["failing", "bad"], ERROR: ["failing", "bad"], PENDING: ["running", "wait"], EXPECTED: ["waiting", "wait"] };
 
@@ -319,7 +359,20 @@ function native(slug) {
   const draws = [];
   let node = null;
   if (slug === "farm") node = farmBlock(board.farm, draws);
+  if (slug.startsWith("farm-")) {
+    const trackerName = slug.slice(5);
+    const farm = board.farm && board.farm.reading;
+    if (farm && farm.by_tracker) {
+      const tracker = farm.by_tracker.find(t => t.tracker === trackerName);
+      if (tracker) node = trackerFarmBoard(farm, tracker.tracker, tracker.category, draws);
+    }
+  }
   if (slug === "pull-requests") node = pullsBlock(board.pulls);
+  if (slug.startsWith("downloads-")) {
+    const trackerCategory = slug.slice(10);
+    const panel = board.widgets["qbittorrent-" + trackerCategory];
+    node = trackerDownloadsBlock(panel, trackerCategory, draws);
+  }
   if (node) node.draws = draws;
   return node;
 }

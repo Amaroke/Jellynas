@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use tracker_config::TrackerRegistry;
 
 const API: &str = "https://discord.com/api/v10/webhooks";
 const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
@@ -304,6 +305,16 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
         .as_f64()
         .map(|ratio| format!("{} sans crédit", figure(Some(ratio), 2)))
         .unwrap_or_default();
+
+    let registry = TrackerRegistry::get().expect("tracker config");
+    let farm_trackers: Vec<_> = registry.iter_farm().collect();
+    let farm_tracker_names: Vec<_> = farm_trackers.iter().map(|t| t.display_name.as_str()).collect();
+    let seeds_label = if farm_tracker_names.len() == 1 {
+        format!("Seeds sur {}", farm_tracker_names[0])
+    } else {
+        format!("Seeds sur {}", farm_tracker_names.join(", "))
+    };
+
     let cards = [
         (
             "#a78bfa",
@@ -335,7 +346,7 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
         ),
         (
             "#34d399",
-            "Seeds sur C411",
+            seeds_label.as_str(),
             figure(board["seeds"].as_f64(), 0),
             "#34d399",
             String::new(),
@@ -701,8 +712,50 @@ pub fn svg_of(board: &Value) -> String {
 mod tests {
     use super::*;
     use std::cell::RefCell;
+    use tracker_config::{test_helpers::clear_all_tracker_env, reset_registry};
+
+    fn setup_tracker_env() {
+        reset_registry();
+        clear_all_tracker_env();
+        unsafe {
+            std::env::set_var("TRACKER_0_NAME", "c411");
+            std::env::set_var("TRACKER_0_URL", "https://c411.example.org");
+            std::env::set_var("TRACKER_0_API_KEY", "secret123");
+            std::env::set_var("TRACKER_0_PROWLARR_INDEXER_IDS", "3");
+            std::env::set_var("TRACKER_0_FARM_ENABLED", "true");
+            std::env::set_var("TRACKER_0_CROSS_SEED_ENABLED", "true");
+            std::env::set_var("TRACKER_0_RATIO_HOLD", "true");
+            std::env::set_var("TRACKER_0_CATEGORY", "c411");
+        }
+        let _ = tracker_config::TrackerRegistry::get();
+    }
+
+    fn setup_multiple_trackers() {
+        reset_registry();
+        clear_all_tracker_env();
+        unsafe {
+            std::env::set_var("TRACKER_0_NAME", "c411");
+            std::env::set_var("TRACKER_0_URL", "https://c411.example.org");
+            std::env::set_var("TRACKER_0_API_KEY", "secret123");
+            std::env::set_var("TRACKER_0_PROWLARR_INDEXER_IDS", "3");
+            std::env::set_var("TRACKER_0_FARM_ENABLED", "true");
+            std::env::set_var("TRACKER_0_CROSS_SEED_ENABLED", "true");
+            std::env::set_var("TRACKER_0_RATIO_HOLD", "true");
+            std::env::set_var("TRACKER_0_CATEGORY", "c411");
+            std::env::set_var("TRACKER_1_NAME", "tl");
+            std::env::set_var("TRACKER_1_URL", "https://torrentleech.org");
+            std::env::set_var("TRACKER_1_API_KEY", "secret456");
+            std::env::set_var("TRACKER_1_PROWLARR_INDEXER_IDS", "5");
+            std::env::set_var("TRACKER_1_FARM_ENABLED", "true");
+            std::env::set_var("TRACKER_1_CROSS_SEED_ENABLED", "true");
+            std::env::set_var("TRACKER_1_RATIO_HOLD", "true");
+            std::env::set_var("TRACKER_1_CATEGORY", "tl");
+        }
+        let _ = tracker_config::TrackerRegistry::get();
+    }
 
     fn board() -> Value {
+        setup_tracker_env();
         json!({
             "updated_at": "2026-11-22T10:00:00+00:00",
             "account": {"ratio": 1.53, "actual_ratio": 0.93, "floor": 2.0, "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "available_gb": 220.4, "paused": false},
@@ -727,6 +780,7 @@ mod tests {
 
     #[test]
     fn the_board_renders_into_a_png_with_its_figures() {
+        setup_tracker_env();
         let svg = svg_of(&board());
         assert!(svg.contains(">1,53<"));
         assert!(svg.contains(">0,93 sans crédit<"));
@@ -853,6 +907,7 @@ mod tests {
 
     #[test]
     fn a_deleted_message_is_posted_again() {
+        setup_tracker_env();
         let folder = tempfile::tempdir().unwrap();
         let state = folder.path().join("farm-discord.json");
         fs::write(&state, r#"{"day": "2026-11-22", "message_id": "gone"}"#).unwrap();

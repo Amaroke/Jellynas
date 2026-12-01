@@ -228,6 +228,13 @@ impl Client {
                 let auth = vec![("Authorization", format!("Bearer {key}"))];
                 parse::qbittorrent(&self.fetch("QBITTORRENT", "/api/v2/torrents/info", &auth)?)
             }
+            kind if kind.starts_with("qbittorrent-") => {
+                let key = self.var("QBITTORRENT_API_KEY")?;
+                let auth = vec![("Authorization", format!("Bearer {key}"))];
+                let category = kind.strip_prefix("qbittorrent-").unwrap();
+                let url = format!("/api/v2/torrents/info?category={}", category);
+                parse::qbittorrent(&self.fetch("QBITTORRENT", &url, &auth)?)
+            }
             "gluetun" => parse::gluetun(&self.fetch(
                 "GLUETUN",
                 "/v1/publicip/ip",

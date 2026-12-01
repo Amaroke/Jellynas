@@ -249,8 +249,23 @@ impl Controls {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tracker_config::test_helpers::clear_all_tracker_env;
 
     fn settings() -> Settings {
+        clear_all_tracker_env();
+        unsafe {
+            std::env::set_var("TRACKER_0_NAME", "c411");
+            std::env::set_var("TRACKER_0_URL", "https://c411.example.org");
+            std::env::set_var("TRACKER_0_API_KEY", "secret123");
+            std::env::set_var("TRACKER_0_PROWLARR_INDEXER_IDS", "3");
+            std::env::set_var("TRACKER_0_FARM_ENABLED", "true");
+            std::env::set_var("TRACKER_0_CROSS_SEED_ENABLED", "true");
+            std::env::set_var("TRACKER_0_RATIO_HOLD", "true");
+            std::env::set_var("TRACKER_0_CATEGORY", "c411");
+        }
+
+        let _ = tracker_config::TrackerRegistry::get();
+
         Settings {
             tracker: "c411".into(),
             hold_indexers: vec![],
