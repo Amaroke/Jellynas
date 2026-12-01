@@ -733,7 +733,8 @@ mod tests {
         let _ = tracker_config::TrackerRegistry::get().expect("tracker config");
     }
 
-    fn setup_multiple_trackers() {
+    #[allow(dead_code)]
+fn setup_multiple_trackers() {
         reset_registry();
         clear_all_tracker_env();
         unsafe {
