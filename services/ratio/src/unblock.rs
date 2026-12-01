@@ -1,5 +1,6 @@
 use crate::clients::Fail;
 use crate::http;
+use crate::trackers::Site;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -136,7 +137,8 @@ pub fn held_by_arr(listed: &Value, health: &Value, indexers: &[String]) -> Vec<V
         .collect()
 }
 
-pub fn lift(apps: &[&dyn Apps], indexers: &[String], reachable: bool, now: f64) {
+pub fn lift(apps: &[&dyn Apps], site: &Site, reachable: bool, now: f64) {
+    let indexers = &site.indexers;
     if !reachable || indexers.is_empty() {
         return;
     }
@@ -149,11 +151,12 @@ pub fn lift(apps: &[&dyn Apps], indexers: &[String], reachable: bool, now: f64) 
             }
         };
         for definition in held {
-            let name = definition["name"].as_str().unwrap_or("tracker");
+            let name = definition["name"].as_str().unwrap_or(&site.display);
             match app.test(&definition) {
                 Ok(()) => println!(
-                    "{} uses {name} again, since the tracker answers",
-                    app.name()
+                    "{} uses {name} again, since {} answers",
+                    app.name(),
+                    site.display
                 ),
                 Err(error) => println!("{} still holds {name} back: {error}", app.name()),
             }
@@ -204,7 +207,7 @@ mod tests {
     }
 
     #[test]
-    fn prowlarr_holds_back_only_a_c411_indexer_still_disabled() {
+    fn prowlarr_holds_back_only_a_tracker_indexer_still_disabled() {
         let later = Timestamp::from_second(NOW as i64 + 600)
             .unwrap()
             .to_string();
@@ -225,44 +228,43 @@ mod tests {
     #[test]
     fn radarr_holds_back_the_tracker_indexer_its_health_reports() {
         let listed = json!([
-            arr_indexer("tracker (Prowlarr)", "http://prowlarr:9696/3/"),
+            arr_indexer("Alpha (Prowlarr)", "http://prowlarr:9696/3/"),
             arr_indexer("Nyaa.si (Prowlarr)", "http://prowlarr:9696/1/"),
         ]);
         let health = json!([{
             "source": "IndexerStatusCheck",
-            "message": "Indexers unavailable due to failures: tracker (Prowlarr), Nyaa.si (Prowlarr)"
+            "message": "Indexers unavailable due to failures: Alpha (Prowlarr), Nyaa.si (Prowlarr)"
         }]);
         let held = held_by_arr(&listed, &health, &ids());
         assert_eq!(1, held.len());
-        assert_eq!("tracker (Prowlarr)", held[0]["name"]);
-        let healthy = json!([{"source": "DownloadClientCheck", "message": "tracker (Prowlarr)"}]);
+        assert_eq!("Alpha (Prowlarr)", held[0]["name"]);
+        let healthy = json!([{"source": "DownloadClientCheck", "message": "Alpha (Prowlarr)"}]);
         assert!(held_by_arr(&listed, &healthy, &ids()).is_empty());
     }
 
     #[test]
     fn an_indexer_of_another_prowlarr_id_is_left_alone() {
-        let listed = json!([arr_indexer(
-            "tracker (Prowlarr)",
-            "http://prowlarr:9696/30/"
-        )]);
+        let listed = json!([arr_indexer("Alpha (Prowlarr)", "http://prowlarr:9696/30/")]);
         let health = json!([{
             "source": "IndexerLongTermStatusCheck",
-            "message": "All indexers are unavailable due to failures for more than 6 hours: tracker (Prowlarr)"
+            "message": "All indexers are unavailable due to failures for more than 6 hours: Alpha (Prowlarr)"
         }]);
         assert!(held_by_arr(&listed, &health, &ids()).is_empty());
     }
 
     #[test]
-    fn a_held_indexer_is_tested_only_once_tracker_answers() {
+    fn a_held_indexer_is_tested_only_once_the_tracker_answers() {
         let app = FakeApp {
-            held: vec![json!({"name": "tracker (Prowlarr)"})],
+            held: vec![json!({"name": "Alpha (Prowlarr)"})],
             ..FakeApp::default()
         };
-        lift(&[&app], &ids(), false, NOW);
+        let mut site = crate::state::fakes::site("alpha");
+        lift(&[&app], &site, true, NOW);
         assert!(app.tested.borrow().is_empty());
-        lift(&[&app], &[], true, NOW);
+        site.indexers = ids();
+        lift(&[&app], &site, false, NOW);
         assert!(app.tested.borrow().is_empty());
-        lift(&[&app], &ids(), true, NOW);
-        assert_eq!(vec!["tracker (Prowlarr)"], *app.tested.borrow());
+        lift(&[&app], &site, true, NOW);
+        assert_eq!(vec!["Alpha (Prowlarr)"], *app.tested.borrow());
     }
 }

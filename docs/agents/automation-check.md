@@ -34,9 +34,10 @@ The `facts` of the report hold the library, row by row:
   or AAC, with their format) and `broken` (the files a browser cannot play).
 
 For Radarr and Sonarr, also read the queue, `GET /api/v3/queue?pageSize=200`.
-A private tracker grab waits there stopped, under the `qBittorrent`
-client, until the Admin starts it in qBittorrent: its movie or its
-episodes are **to approve**, not missing.
+A grab of a private tracker waits there stopped, under the `qBittorrent private`
+client, until the
+Admin starts it in qBittorrent: its movie or its episodes are **to approve**,
+not missing.
 
 A root folder under `/data/media/private/<user>` belongs to the Private library
 of that user.
@@ -54,19 +55,17 @@ These are how the stack is meant to run. Leave them out of the problems, and
 mention them in one line only when they explain why something is not
 downloading:
 
-- **Private tracker on the Paused sync profile.** ratio keeps the private
-  tracker out of Radarr, Sonarr and LazyLibrarian while the Account
-  ratio is under the Ratio floor. The check raises no finding for it,
-  the `prowlarr` facts show the profile.
-- **Private tracker paused after timeouts.** Prowlarr, Radarr and Sonarr
-  pause an indexer that times out. ratio tests the tracker again on its
-  next run once the tracker answers, which lifts the pause.
-- **Private tracker grabs waiting stopped in qBittorrent.** They are to
-  approve.
-- **No upgrade.** No profile allows upgrades, so a file below the cutoff
-  stays.
-- **ratio could not read the private tracker profile once.** A low
-  finding, it tries again on its next run.
+- **A private tracker on the Paused sync profile.** ratio keeps a tracker out
+  of Radarr, Sonarr and LazyLibrarian while its Account ratio is under its
+  Ratio floor. The check raises no finding for it, the `prowlarr` facts show
+  the profile.
+- **A private tracker paused after timeouts.** Prowlarr, Radarr and Sonarr pause
+  an indexer that times out. ratio tests the indexers of a tracker again on its
+  next run once that tracker answers, which lifts the pause.
+- **Private tracker grabs waiting stopped in qBittorrent.** They are to approve.
+- **No upgrade.** No profile allows upgrades, so a file below the cutoff stays.
+- **ratio could not read the profile of a tracker once.** A low finding, it
+  tries again on its next run.
 - **qBittorrent answering 403.** It is reachable, it only refuses the request
   without login.
 - **Errors 521 or 522 from servarr.com.** The update and time servers of Radarr
@@ -80,7 +79,7 @@ downloading:
 
 policy searches every missing item each night. The check relaunches the ones
 in its report right away, without asking: a search changes nothing but the
-queue, and a private tracker grab still waits for the Admin.
+queue, and a grab of a private tracker still waits for the Admin.
 
 Pick the targets:
 
@@ -91,9 +90,9 @@ Pick the targets:
 - LazyLibrarian: the books of `wanted`.
 - Aurral: none here, its skill relaunches its tracks.
 
-Take ten at most, the oldest first, and leave the rest to the night.
-Send nothing while the private tracker is paused or on the Paused
-profile, and say so in the report.
+Take ten at most, the oldest first, and leave the rest to the night. Send
+nothing to a private tracker that is paused or on the Paused profile, and say so
+in the report.
 Every target goes in one call:
 
 ```text
@@ -163,10 +162,9 @@ Sonarr  {"name": "CutoffUnmetEpisodeSearch"}
 LazyLibrarian  cmd=forceBookSearch
 ```
 
-A bulk search fires many queries. The private tracker has a Query
-Limit of 1750 an hour in Prowlarr and Nyaa has its own, and an app
-pauses an indexer that hits one for hours. Send one bulk search at a
-time, never several in a row.
+A bulk search fires many queries. Each private tracker has a Query Limit in
+Prowlarr and Nyaa has its own, and an app pauses an indexer that hits one for
+hours. Send one bulk search at a time, never several in a row.
 
 Sonarr searches an anime series episode by episode, so to fetch a few episodes
 search their ids rather than the whole series.
