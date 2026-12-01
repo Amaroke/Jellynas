@@ -56,7 +56,7 @@ fn tracker_listed(qbt: &dyn Qbt, settings: &Settings, t: &Torrent) -> String {
         }
     }
     if urls.iter().any(|u| u.contains(&settings.tracker)) {
-        return settings.tracker.clone();
+        settings.tracker.clone()
     } else if urls.iter().any(|u| u.contains(NYAA)) {
         NYAA.into()
     } else if urls.iter().any(|u| {
@@ -513,11 +513,7 @@ pub fn board_of(
     let mut slices: Vec<(Origin, f64)> = vec![];
     for t in torrents.values().filter(|t| t.category == FARM) {
         let origin = origin_of(t).unwrap_or(UNKNOWN).to_string();
-        let tracker = if is_farm_tracker(state, settings, t) {
-            tracker_of(state, settings, t)
-        } else {
-            tracker_of(state, settings, t)
-        };
+        let tracker = tracker_of(state, settings, t);
         let key = (origin.clone(), shown_tracker(&origin, &tracker));
         match slices.iter_mut().find(|(k, _)| *k == key) {
             Some((_, size)) => *size += t.size as f64,

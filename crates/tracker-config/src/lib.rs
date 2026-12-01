@@ -120,27 +120,27 @@ fn load_trackers() -> Result<TrackerRegistry, ConfigError> {
     for index in 0.. {
         let prefix = format!("TRACKER_{}_", index);
 
-        let name = match env::var(&format!("{}NAME", prefix)) {
+        let name = match env::var(format!("{}NAME", prefix)) {
             Ok(v) if !v.is_empty() => v,
             Ok(_) => break,
             Err(_) => break,
         };
 
         let display_name =
-            env::var(&format!("{}DISPLAY_NAME", prefix)).unwrap_or_else(|_| name.clone());
+            env::var(format!("{}DISPLAY_NAME", prefix)).unwrap_or_else(|_| name.clone());
 
-        let url = env::var(&format!("{}URL", prefix)).map_err(|_| ConfigError::MissingField {
+        let url = env::var(format!("{}URL", prefix)).map_err(|_| ConfigError::MissingField {
             index,
             field: "URL",
         })?;
 
         let api_key =
-            env::var(&format!("{}API_KEY", prefix)).map_err(|_| ConfigError::MissingField {
+            env::var(format!("{}API_KEY", prefix)).map_err(|_| ConfigError::MissingField {
                 index,
                 field: "API_KEY",
             })?;
 
-        let prowlarr_indexer_ids = env::var(&format!("{}PROWLARR_INDEXER_IDS", prefix))
+        let prowlarr_indexer_ids = env::var(format!("{}PROWLARR_INDEXER_IDS", prefix))
             .unwrap_or_default()
             .split(',')
             .filter(|s| !s.trim().is_empty())
@@ -152,23 +152,23 @@ fn load_trackers() -> Result<TrackerRegistry, ConfigError> {
                 error: e.to_string(),
             })?;
 
-        let ratio_hold = env::var(&format!("{}RATIO_HOLD", prefix))
+        let ratio_hold = env::var(format!("{}RATIO_HOLD", prefix))
             .unwrap_or_default()
             .parse()
             .unwrap_or(false);
 
-        let cross_seed_enabled = env::var(&format!("{}CROSS_SEED_ENABLED", prefix))
+        let cross_seed_enabled = env::var(format!("{}CROSS_SEED_ENABLED", prefix))
             .unwrap_or_default()
             .parse()
             .unwrap_or(false);
 
-        let farm_enabled = env::var(&format!("{}FARM_ENABLED", prefix))
+        let farm_enabled = env::var(format!("{}FARM_ENABLED", prefix))
             .unwrap_or_default()
             .parse()
             .unwrap_or(false);
 
         let category =
-            env::var(&format!("{}CATEGORY", prefix)).unwrap_or_else(|_| name.to_lowercase());
+            env::var(format!("{}CATEGORY", prefix)).unwrap_or_else(|_| name.to_lowercase());
 
         let tracker = Tracker {
             name: name.clone(),
