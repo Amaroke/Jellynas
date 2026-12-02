@@ -158,7 +158,7 @@ In the language of the conversation, with these sections:
      books.
    - Aurral: the broken files, then the failed tracks, then a count of the
      lossy tracks by format.
-   Keep the ids in the rows: they are what a search needs.
+     Keep the ids in the rows: they are what a search needs.
 3. **Searches**: what step 4 launched, what each grabbed, and why the others
    grabbed nothing.
 4. **Problems**: only what stops downloads or loses files, each with its cause
