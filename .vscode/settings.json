@@ -4,25 +4,35 @@
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true,
   "markdown.extension.tableFormatter.enabled": false,
+  "prettier.requireConfig": true,
+  "prettier.useEditorConfig": true,
   "[markdown]": {
-    "editor.formatOnSave": false,
-    "editor.rulers": [
-      80
-    ],
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true,
     "editor.codeActionsOnSave": {
       "source.fixAll.markdownlint": "explicit"
     },
-    "rewrap.wrappingColumn": 80,
-    "rewrap.autoWrap.enabled": true
+    "editor.rulers": [80]
   },
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[yaml]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "ruff.nativeServer": "on",
   "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": false,
     "editor.codeActionsOnSave": {
       "source.fixAll.ruff": "explicit"
     }
-  },
-  "[yaml]": {
-    "editor.formatOnSave": false
   },
   "yaml.schemas": {
     "https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json": [
@@ -51,5 +61,17 @@
   "files.exclude": {
     "**/__pycache__": true,
     "**/.ruff_cache": true
+  },
+  "[rust]": {
+    "editor.defaultFormatter": "rust-lang.rust-analyzer",
+    "editor.formatOnSave": true
+  },
+  "[html]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[css]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
   }
 }

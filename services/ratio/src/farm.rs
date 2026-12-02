@@ -1,6 +1,7 @@
 use crate::clients::{Fail, Indexers, Qbt, Torrent};
 use crate::links::Disk;
-use crate::state::{Settings, State};
+use crate::state::{Settings, Standing, State};
+use crate::trackers::Site;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,7 +23,6 @@ const SHARE_LIMITS: [&str; 3] = [
     "max_inactive_seeding_time_enabled",
 ];
 const SEEDING: [&str; 4] = ["uploading", "stalledUP", "queuedUP", "forcedUP"];
-pub const ON_C411: &str = "c411";
 pub const NYAA: &str = "nyaa";
 pub const OTHER: &str = "other";
 pub const UNKNOWN: &str = "unknown";
@@ -30,7 +30,7 @@ const PAUSED_PROFILE: &str = "Paused";
 const LIBRARY_SETTLE: i64 = 86400;
 const PUBLIC_SEEDING: i64 = 7 * 86400;
 const PUBLIC_SETTLE: i64 = 3600;
-pub const C411_CALLS: u32 = 30;
+pub const TRACKER_CALLS: u32 = 30;
 
 pub type Torrents = BTreeMap<String, Torrent>;
 
@@ -48,23 +48,36 @@ pub fn origin_of(t: &Torrent) -> Option<&'static str> {
     }
 }
 
+pub fn site_of_url<'a>(settings: &'a Settings, url: &str) -> Option<&'a Site> {
+    let url = url.to_lowercase();
+    settings
+        .sites
+        .iter()
+        .find(|site| !url.is_empty() && url.contains(&site.announce))
+}
+
 pub fn tracker_of(state: &State, settings: &Settings, t: &Torrent) -> String {
     let known = state
         .origins
         .get(&t.hash)
         .map(|(_, tracker)| tracker.as_str());
-    if known == Some(ON_C411) || t.tracker.to_lowercase().contains(&settings.tracker) {
-        return ON_C411.into();
+    if let Some(name) = known
+        && settings.site(name).is_some()
+    {
+        return name.into();
+    }
+    if let Some(site) = site_of_url(settings, &t.tracker) {
+        return site.name.clone();
     }
     known.unwrap_or(OTHER).into()
 }
 
-pub fn is_c411(state: &State, settings: &Settings, t: &Torrent) -> bool {
-    tracker_of(state, settings, t) == ON_C411
+pub fn on_site(state: &State, settings: &Settings, t: &Torrent) -> bool {
+    settings.site(&tracker_of(state, settings, t)).is_some()
 }
 
 fn is_public(state: &State, settings: &Settings, t: &Torrent) -> bool {
-    !t.tracker.is_empty() && t.private != Some(true) && !is_c411(state, settings, t)
+    !t.tracker.is_empty() && t.private != Some(true) && !on_site(state, settings, t)
 }
 
 fn is_owned(t: &Torrent) -> bool {
@@ -112,10 +125,10 @@ pub fn prepare(qbt: &dyn Qbt, settings: &Settings) -> Result<(), String> {
 }
 
 pub fn use_prowlarr(
-    state: &mut State,
-    step: impl FnOnce(&mut State) -> Result<(), Fail>,
+    standing: &mut Standing,
+    step: impl FnOnce(&mut Standing) -> Result<(), Fail>,
 ) -> Result<(), Fail> {
-    match step(state) {
+    match step(standing) {
         Err(Fail::Throttled { wait, disabled }) => {
             let why = if disabled {
                 "has disabled the indexer after failures"
@@ -133,50 +146,53 @@ pub fn use_prowlarr(
 }
 
 pub fn weigh_floor(
-    state: &mut State,
+    site: &Site,
+    standing: &mut Standing,
     account: Option<&crate::clients::Account>,
-    settings: &Settings,
 ) {
-    let paused = account.is_none_or(|a| (a.uploaded as f64) < settings.floor * a.downloaded as f64);
-    if paused && !state.paused {
+    let paused = account.is_none_or(|a| (a.uploaded as f64) < site.floor * a.downloaded as f64);
+    if paused && !standing.paused {
         println!(
-            "Paused: the Account ratio is unknown or under {}, ratio spends no download on C411",
-            settings.floor
+            "Paused: the Account ratio of {} is unknown or under {}, ratio spends no download on it",
+            site.display, site.floor
         );
     }
-    if state.paused && !paused {
-        println!("Resumed: the Account ratio is back over {}", settings.floor);
+    if standing.paused && !paused {
+        println!(
+            "Resumed: the Account ratio of {} is back over {}",
+            site.display, site.floor
+        );
     }
-    state.paused = paused;
+    standing.paused = paused;
 }
 
-pub fn hold_c411(
+pub fn hold(
     prowlarr: &dyn Indexers,
-    settings: &Settings,
-    state: &mut State,
+    site: &Site,
+    standing: &mut Standing,
     wanted: bool,
 ) -> Result<(), Fail> {
-    if state.held == Some(wanted) || settings.hold_indexers.is_empty() {
+    if standing.held == Some(wanted) || site.indexers.is_empty() {
         return Ok(());
     }
-    for indexer in &settings.hold_indexers {
-        let restore = state.restore.get(indexer).copied();
+    for indexer in &site.indexers {
+        let restore = standing.restore.get(indexer).copied();
         match prowlarr.hold(indexer, wanted, PAUSED_PROFILE, restore) {
             Ok(Some(before)) if wanted => {
-                state.restore.insert(indexer.clone(), before);
+                standing.restore.insert(indexer.clone(), before);
             }
             Ok(_) => {}
             Err(throttled @ Fail::Throttled { .. }) => return Err(throttled),
             Err(error) => {
                 let verb = if wanted { "hold" } else { "release" };
-                println!("Cannot {verb} C411 in Prowlarr: {error}");
+                println!("Cannot {verb} {} in Prowlarr: {error}", site.display);
                 return Ok(());
             }
         }
     }
-    state.held = Some(wanted);
+    standing.held = Some(wanted);
     let how = if wanted { "held" } else { "open again" };
-    println!("C411 is {how} for Radarr and Sonarr");
+    println!("{} is {how} for Radarr and Sonarr", site.display);
     Ok(())
 }
 
@@ -203,7 +219,7 @@ pub fn file_library(
     let hashes: Vec<String> = torrents.keys().cloned().collect();
     for hash in hashes {
         let t = &torrents[&hash];
-        if t.progress < 1.0 || !is_c411(state, settings, t) {
+        if t.progress < 1.0 || !on_site(state, settings, t) {
             continue;
         }
         let home = library_of(&t.save_path);
@@ -440,11 +456,11 @@ pub mod fakes {
     }
 
     #[derive(Default)]
-    pub struct FakeC411 {
+    pub struct FakeTracker {
         pub account: Option<Account>,
     }
 
-    impl Tracker for FakeC411 {
+    impl Tracker for FakeTracker {
         fn allow(&self, _calls: u32) {}
         fn account(&self) -> Result<Account, Fail> {
             self.account.clone().ok_or(Fail::Other("down".into()))
@@ -465,13 +481,15 @@ pub mod fakes {
         }
     }
 
+    pub const ANNOUNCE: &str = "https://alpha.example/announce";
+
     pub fn settings() -> Settings {
+        let mut alpha = crate::state::fakes::site("alpha");
+        alpha.indexers = vec!["3".into()];
         Settings {
-            tracker: "c411".into(),
-            hold_indexers: vec!["3".into()],
+            sites: vec![alpha],
             cross_seed_key: "key".into(),
             farm_size: 100.0 * GB,
-            floor: 2.0,
         }
     }
 
@@ -505,12 +523,12 @@ mod tests {
             throttle: true,
             ..FakeProwlarr::default()
         };
-        let mut state = State {
+        let mut standing = Standing {
             paused: true,
-            ..State::default()
+            ..Standing::default()
         };
-        use_prowlarr(&mut state, |state| {
-            hold_c411(&prowlarr, &settings(), state, true)
+        use_prowlarr(&mut standing, |standing| {
+            hold(&prowlarr, &settings().sites[0], standing, true)
         })
         .unwrap();
         assert!(prowlarr.holds.borrow().is_empty());
@@ -526,7 +544,7 @@ mod tests {
         shared.seeding_time = 3600;
         shared.save_path = "/data/torrents/farm/x".into();
         let mut copy = torrent("copy", FARM);
-        copy.tracker = "https://c411.org/announce".into();
+        copy.tracker = ANNOUNCE.into();
         copy.save_path = shared.save_path.clone();
         let mut young = torrent("young", FARM);
         young.save_path = "/data/torrents/farm/young".into();
@@ -551,56 +569,81 @@ mod tests {
     }
 
     #[test]
-    fn a_private_or_c411_torrent_never_leaves() {
+    fn a_private_or_tracker_torrent_never_leaves() {
         let qbt = FakeQbt::default();
         let mut private = torrent("p", FARM);
         private.private = Some(true);
         private.seeding_time = 30 * 86400;
-        let mut c411 = torrent("c", "movies");
-        c411.tracker = "https://c411.org/announce".into();
-        c411.uploaded = c411.size * 3;
-        let mut torrents = by_hash(vec![private, c411]);
+        let mut ours = torrent("c", "movies");
+        ours.tracker = ANNOUNCE.into();
+        ours.uploaded = ours.size * 3;
+        let mut torrents = by_hash(vec![private, ours]);
         clean_public(&qbt, &settings(), &State::default(), &mut torrents).unwrap();
         assert!(qbt.calls().is_empty());
     }
 
     #[test]
-    fn the_floor_pauses_and_the_hold_moves_c411_in_prowlarr() {
-        let mut state = State::default();
+    fn the_floor_pauses_and_the_hold_moves_the_tracker_in_prowlarr() {
+        let site = &settings().sites[0];
+        let mut standing = Standing::default();
         let account = crate::clients::Account {
             uploaded: 150,
             downloaded: 100,
             ..Default::default()
         };
-        weigh_floor(&mut state, Some(&account), &settings());
-        assert!(state.paused);
+        weigh_floor(site, &mut standing, Some(&account));
+        assert!(standing.paused);
         let prowlarr = FakeProwlarr::default();
-        hold_c411(&prowlarr, &settings(), &mut state, true).unwrap();
+        hold(&prowlarr, site, &mut standing, true).unwrap();
         assert_eq!(
             vec![("3".to_string(), true, None)],
             *prowlarr.holds.borrow()
         );
-        assert_eq!(Some(true), state.held);
-        assert_eq!(1, state.restore["3"]);
-        hold_c411(&prowlarr, &settings(), &mut state, true).unwrap();
+        assert_eq!(Some(true), standing.held);
+        assert_eq!(1, standing.restore["3"]);
+        hold(&prowlarr, site, &mut standing, true).unwrap();
         assert_eq!(1, prowlarr.holds.borrow().len());
         let account = crate::clients::Account {
             uploaded: 250,
             downloaded: 100,
             ..Default::default()
         };
-        weigh_floor(&mut state, Some(&account), &settings());
-        assert!(!state.paused);
+        weigh_floor(site, &mut standing, Some(&account));
+        assert!(!standing.paused);
     }
 
-    fn on_c411(mut t: Torrent) -> Torrent {
-        t.tracker = "https://c411.org/announce".into();
+    #[test]
+    fn a_torrent_counts_for_the_tracker_its_announce_names() {
+        let mut settings = settings();
+        let mut beta = crate::state::fakes::site("beta");
+        beta.announce = "beta-track".into();
+        settings.sites.push(beta);
+        let mut state = State::default();
+        let mut t = torrent("b", "movies");
+        t.tracker = "https://beta-track.example/announce".into();
+        assert_eq!("beta", tracker_of(&state, &settings, &t));
+        let public = torrent("p", "movies");
+        assert_eq!(OTHER, tracker_of(&state, &settings, &public));
+        assert!(!on_site(&state, &settings, &public));
+        state
+            .origins
+            .insert("p".into(), ("radarr".into(), "beta".into()));
+        assert!(on_site(&state, &settings, &public));
+        state
+            .origins
+            .insert("p".into(), ("radarr".into(), "gone".into()));
+        assert_eq!("gone", tracker_of(&state, &settings, &public));
+        assert!(!on_site(&state, &settings, &public));
+    }
+
+    fn on_alpha(mut t: Torrent) -> Torrent {
+        t.tracker = ANNOUNCE.into();
         t
     }
 
     #[test]
-    fn a_c411_torrent_the_library_let_go_moves_into_the_farm() {
-        let mut gone = on_c411(torrent("gone", "shows"));
+    fn a_tracker_torrent_the_library_let_go_moves_into_the_farm() {
+        let mut gone = on_alpha(torrent("gone", "shows"));
         gone.seeding_time = DAY as i64;
         let mut kept = gone.clone();
         kept.hash = "kept".into();
@@ -631,13 +674,13 @@ mod tests {
 
     #[test]
     fn a_farm_torrent_the_library_still_holds_goes_back_to_its_category() {
-        let mut adopted = on_c411(torrent("adopted", FARM));
+        let mut adopted = on_alpha(torrent("adopted", FARM));
         adopted.save_path = "/data/torrents/movies".into();
         let mut left = adopted.clone();
         left.hash = "left".into();
-        let grabbed = on_c411(torrent("grabbed", FARM));
-        let mut cross = on_c411(torrent("cross", FARM));
-        cross.save_path = "/data/torrents/cross-seed/C411".into();
+        let grabbed = on_alpha(torrent("grabbed", FARM));
+        let mut cross = on_alpha(torrent("cross", FARM));
+        cross.save_path = "/data/torrents/cross-seed/Alpha".into();
         let qbt = FakeQbt {
             files: ["adopted", "left", "grabbed", "cross"]
                 .map(|hash| (hash.to_string(), vec![format!("Movie/{hash}.mkv")]))
@@ -648,7 +691,7 @@ mod tests {
             linked: [
                 "/data/torrents/movies/Movie/adopted.mkv",
                 "/data/torrents/farm/Movie/grabbed.mkv",
-                "/data/torrents/cross-seed/C411/Movie/cross.mkv",
+                "/data/torrents/cross-seed/Alpha/Movie/cross.mkv",
             ]
             .map(str::to_string)
             .into(),
@@ -667,7 +710,7 @@ mod tests {
         let mut movie = torrent("m", "movies");
         movie.tags = "old".into();
         let mut cross = torrent("x", FARM);
-        cross.save_path = "/data/torrents/cross-seed/C411".into();
+        cross.save_path = "/data/torrents/cross-seed/Alpha".into();
         cross.tags = "cross-seed".into();
         let by_hand = torrent("h", "manual");
         let stray = torrent("s", "");

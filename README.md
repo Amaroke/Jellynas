@@ -207,14 +207,14 @@ Jellyfin, Seerr, Aurral, Kavita and Authelia face the internet, so a flaw in one
 of them must not land next to the rest of the NAS. The services sit in six
 Docker networks, apart from the Docker socket proxies:
 
-| Zone            | Services                                                   |
-| --------------- | ---------------------------------------------------------- |
-| `jellyfin-zone` | Caddy, Jellyfin, lldap                                     |
-| `seerr-zone`    | Caddy, Seerr, Radarr, Sonarr                               |
-| `aurral-zone`   | Caddy, Aurral, Gluetun                                     |
-| `kavita-zone`   | Caddy, Kavita                                              |
-| `identity-zone` | Caddy, Authelia, lldap, policy                             |
-| `internal-zone` | every other service, plus Caddy, Radarr, Sonarr, Gluetun   |
+| Zone            | Services                                                 |
+| --------------- | -------------------------------------------------------- |
+| `jellyfin-zone` | Caddy, Jellyfin, lldap                                   |
+| `seerr-zone`    | Caddy, Seerr, Radarr, Sonarr                             |
+| `aurral-zone`   | Caddy, Aurral, Gluetun                                   |
+| `kavita-zone`   | Caddy, Kavita                                            |
+| `identity-zone` | Caddy, Authelia, lldap, policy                           |
+| `internal-zone` | every other service, plus Caddy, Radarr, Sonarr, Gluetun |
 
 Each Docker socket proxy sits apart, in a zone with its readers only, so no
 other service reaches it. [Observation](#observation) lists them.
@@ -287,30 +287,30 @@ nothing else. Set both the external and the internal port of the rule to
 Once [Deploy](#deploy) is done, each tool answers at its own address, with
 `:<CADDY_HTTPS_PORT>` after the name unless it is 443:
 
-| Service       | Address                                | Reached from  |
-| ------------- | -------------------------------------- | ------------- |
-| Jellyfin      | `https://jellyfin.<DOMAIN>`            | Anywhere      |
-| Seerr         | `https://seerr.<DOMAIN>`               | Anywhere      |
-| Aurral        | `https://aurral.<DOMAIN>`              | Anywhere      |
-| Kavita        | `https://kavita.<DOMAIN>`              | Anywhere      |
-| Authelia      | `https://auth.<DOMAIN>`                | Anywhere      |
-| TrueNAS       | `https://truenas.lan.<DOMAIN>`         | Local network |
-| Jellyfin      | `https://jellyfin.lan.<DOMAIN>`        | Local network |
-| Seerr         | `https://seerr.lan.<DOMAIN>`           | Local network |
-| Aurral        | `https://aurral.lan.<DOMAIN>`          | Local network |
-| Kavita        | `https://kavita.lan.<DOMAIN>`          | Local network |
-| lldap         | `https://lldap.lan.<DOMAIN>`           | Local network |
-| qBittorrent   | `https://qbittorrent.lan.<DOMAIN>`     | Local network |
-| Prowlarr      | `https://prowlarr.lan.<DOMAIN>`        | Local network |
-| Radarr        | `https://radarr.lan.<DOMAIN>`          | Local network |
-| Sonarr        | `https://sonarr.lan.<DOMAIN>`          | Local network |
-| slskd         | `https://slskd.lan.<DOMAIN>`           | Local network |
-| Actions       | `https://actions.lan.<DOMAIN>/actions` | Local network |
-| PR radar      | `https://prs.lan.<DOMAIN>/pulls`       | Local network |
-| Beszel        | `https://beszel.lan.<DOMAIN>`          | Local network |
-| Uptime Kuma   | `https://uptime-kuma.lan.<DOMAIN>`     | Local network |
-| Dozzle        | `https://dozzle.lan.<DOMAIN>`          | Local network |
-| Dashboard     | `https://dashboard.lan.<DOMAIN>`       | Local network |
+| Service     | Address                                | Reached from  |
+| ----------- | -------------------------------------- | ------------- |
+| Jellyfin    | `https://jellyfin.<DOMAIN>`            | Anywhere      |
+| Seerr       | `https://seerr.<DOMAIN>`               | Anywhere      |
+| Aurral      | `https://aurral.<DOMAIN>`              | Anywhere      |
+| Kavita      | `https://kavita.<DOMAIN>`              | Anywhere      |
+| Authelia    | `https://auth.<DOMAIN>`                | Anywhere      |
+| TrueNAS     | `https://truenas.lan.<DOMAIN>`         | Local network |
+| Jellyfin    | `https://jellyfin.lan.<DOMAIN>`        | Local network |
+| Seerr       | `https://seerr.lan.<DOMAIN>`           | Local network |
+| Aurral      | `https://aurral.lan.<DOMAIN>`          | Local network |
+| Kavita      | `https://kavita.lan.<DOMAIN>`          | Local network |
+| lldap       | `https://lldap.lan.<DOMAIN>`           | Local network |
+| qBittorrent | `https://qbittorrent.lan.<DOMAIN>`     | Local network |
+| Prowlarr    | `https://prowlarr.lan.<DOMAIN>`        | Local network |
+| Radarr      | `https://radarr.lan.<DOMAIN>`          | Local network |
+| Sonarr      | `https://sonarr.lan.<DOMAIN>`          | Local network |
+| slskd       | `https://slskd.lan.<DOMAIN>`           | Local network |
+| Actions     | `https://actions.lan.<DOMAIN>/actions` | Local network |
+| PR radar    | `https://prs.lan.<DOMAIN>/pulls`       | Local network |
+| Beszel      | `https://beszel.lan.<DOMAIN>`          | Local network |
+| Uptime Kuma | `https://uptime-kuma.lan.<DOMAIN>`     | Local network |
+| Dozzle      | `https://dozzle.lan.<DOMAIN>`          | Local network |
+| Dashboard   | `https://dashboard.lan.<DOMAIN>`       | Local network |
 
 cross-seed has an API only, which the other containers reach at
 `http://cross-seed:2468`. The first certificates take a few minutes, follow them
@@ -419,6 +419,7 @@ and the Dependency Dashboard issue lists every pending update.
 - The Rust version of `rust-toolchain.toml`, in the same pull request as the
   `rust` image of the root `Dockerfile`
 - The GitHub Actions and the pre-commit hook
+- Prettier, pinned in `package.json` and locked in `package-lock.json`
 - The tools pinned in `.github/workflows/ci.yml`: gitleaks, hadolint,
   actionlint, yamllint, ruff, zizmor, markdownlint-cli2 and
   Renovate itself
@@ -581,44 +582,44 @@ Account gets them at the next pass. Change a rule in the `server`, `policy` or
 `configuration` function of `services/policy/src/jellyfin.rs`, never in the
 Dashboard. The server:
 
-| Rule                               | Value                                  |
-| ---------------------------------- | -------------------------------------- |
-| Server name                        | Jellynas                               |
-| Language of the interface          | French                                 |
-| Language and country of metadata   | French, France                         |
-| Quick Connect                      | On                                     |
-| Upload of the logs of the clients  | On, to debug a Friend's player         |
-| Metrics                            | Off                                    |
-| Kept logs                          | 3 days                                 |
-| Kept activity                      | 30 days                                |
-| Bitrate limit of remote clients    | None                                   |
-| Hardware acceleration              | None, the NAS has no GPU               |
-| Throttle transcodes                | On, the CPU stops once it is ahead     |
-| Delete segments                    | On, so transcodes do not fill the disk |
-| Tone mapping                       | Off, too heavy for the CPU             |
-| Known proxies                      | `caddy`                                |
-| Remote access                      | On                                     |
-| UPnP                               | Off                                    |
-| Custom CSS                         | ElegantFin, see [Theme](#theme)        |
+| Rule                              | Value                                  |
+| --------------------------------- | -------------------------------------- |
+| Server name                       | Jellynas                               |
+| Language of the interface         | French                                 |
+| Language and country of metadata  | French, France                         |
+| Quick Connect                     | On                                     |
+| Upload of the logs of the clients | On, to debug a Friend's player         |
+| Metrics                           | Off                                    |
+| Kept logs                         | 3 days                                 |
+| Kept activity                     | 30 days                                |
+| Bitrate limit of remote clients   | None                                   |
+| Hardware acceleration             | None, the NAS has no GPU               |
+| Throttle transcodes               | On, the CPU stops once it is ahead     |
+| Delete segments                   | On, so transcodes do not fill the disk |
+| Tone mapping                      | Off, too heavy for the CPU             |
+| Known proxies                     | `caddy`                                |
+| Remote access                     | On                                     |
+| UPnP                              | Off                                    |
+| Custom CSS                        | ElegantFin, see [Theme](#theme)        |
 
 Jellyfin reads its networking settings when it starts: after a change of them,
 restart it as in [Jellyfin behind Caddy](#jellyfin-behind-caddy). The Accounts:
 
-| Rule                                     | Value                         |
-| ---------------------------------------- | ----------------------------- |
-| Live TV                                  | Off                           |
-| Public sharing                           | Off                           |
-| Media conversion                         | Off, it transcodes on the CPU |
-| Media downloading                        | On, for videos, books, manga  |
-| Remote control of other users            | Off                           |
-| Active sessions                          | 3 at a time                   |
-| Failed sign-ins before lockout           | 3                             |
-| SyncPlay                                 | Create and join groups        |
-| Libraries                                | Public and their Private one  |
-| Deletion of media                        | Off, except for the Admin     |
-| Disabled after 30 days without activity  | On, except for the Admin      |
-| Next episode plays by itself             | On                            |
-| Account `test` disabled at every pass    | On                            |
+| Rule                                    | Value                         |
+| --------------------------------------- | ----------------------------- |
+| Live TV                                 | Off                           |
+| Public sharing                          | Off                           |
+| Media conversion                        | Off, it transcodes on the CPU |
+| Media downloading                       | On, for videos, books, manga  |
+| Remote control of other users           | Off                           |
+| Active sessions                         | 3 at a time                   |
+| Failed sign-ins before lockout          | 3                             |
+| SyncPlay                                | Create and join groups        |
+| Libraries                               | Public and their Private one  |
+| Deletion of media                       | Off, except for the Admin     |
+| Disabled after 30 days without activity | On, except for the Admin      |
+| Next episode plays by itself            | On                            |
+| Account `test` disabled at every pass   | On                            |
 
 An Account locked out after 3 failed sign-ins, or disabled after 30 days
 without activity, stays so until the Admin enables it again, in Dashboard >
@@ -751,24 +752,24 @@ and `LLDAP_ADMIN_PASSWORD`. Then:
    restart Jellyfin.
 2. In Dashboard > Plugins > LDAP Authentication, set:
 
-   | Setting | Value |
-   | --- | --- |
-   | LDAP Server | `lldap` |
-   | LDAP Port | `3890` |
-   | Secure LDAP, StartTLS | unchecked, lldap stays in the zone of Jellyfin |
-   | LDAP Bind User | `uid=jellyfin,ou=people,dc=jellynas` |
-   | LDAP Bind User Password | the password of `jellyfin` |
-   | LDAP Base DN for searches | `ou=people,dc=jellynas` |
-   | LDAP Search Filter | `(memberof=cn=jellynas_users,ou=groups,dc=jellynas)` |
-   | LDAP Search Attributes | `uid, mail` |
-   | LDAP Uid Attribute | `uid` |
-   | LDAP Username Attribute | `uid` |
-   | LDAP Admin Base DN | `ou=people,dc=jellynas` |
-   | LDAP Admin Filter | `(memberof=cn=jellynas_admins,ou=groups,dc=jellynas)` |
-   | Enable User Creation | checked |
-   | Enable access to all libraries | unchecked, policy keeps the list |
-   | Allow Password Change | checked |
-   | LDAP Password Attribute | `userPassword` |
+   | Setting                        | Value                                                 |
+   | ------------------------------ | ----------------------------------------------------- |
+   | LDAP Server                    | `lldap`                                               |
+   | LDAP Port                      | `3890`                                                |
+   | Secure LDAP, StartTLS          | unchecked, lldap stays in the zone of Jellyfin        |
+   | LDAP Bind User                 | `uid=jellyfin,ou=people,dc=jellynas`                  |
+   | LDAP Bind User Password        | the password of `jellyfin`                            |
+   | LDAP Base DN for searches      | `ou=people,dc=jellynas`                               |
+   | LDAP Search Filter             | `(memberof=cn=jellynas_users,ou=groups,dc=jellynas)`  |
+   | LDAP Search Attributes         | `uid, mail`                                           |
+   | LDAP Uid Attribute             | `uid`                                                 |
+   | LDAP Username Attribute        | `uid`                                                 |
+   | LDAP Admin Base DN             | `ou=people,dc=jellynas`                               |
+   | LDAP Admin Filter              | `(memberof=cn=jellynas_admins,ou=groups,dc=jellynas)` |
+   | Enable User Creation           | checked                                               |
+   | Enable access to all libraries | unchecked, policy keeps the list                      |
+   | Allow Password Change          | checked                                               |
+   | LDAP Password Attribute        | `userPassword`                                        |
 
 3. Click "Save and Test LDAP Server Settings", then "Save and Test LDAP Filter
    Settings".
@@ -958,10 +959,11 @@ inside the container and be lost.
 ### Downloads and seeding
 
 Each finished torrent keeps seeding from the torrents tree, to give back to
-other peers. A torrent of C411 never stops and nothing removes it. ratio removes
+other peers. A torrent of a private tracker never stops and nothing removes it.
+ratio removes
 a public torrent after a week, or sooner once it uploaded its own size.
 Radarr and Sonarr import by hardlink, so a movie or an episode takes its space
-once while its torrent seeds, forever for C411. In Tools >
+once while its torrent seeds, forever for a private tracker. In Tools >
 Options, set:
 
 - Downloads > Default Torrent Management Mode: Automatic, so each category picks
@@ -974,7 +976,8 @@ Options, set:
   connections nor the upload slots have a limit, in all or per torrent, and no
   swarm waits for a free slot
 - BitTorrent > Torrent Queueing: Unchecked. A queued torrent never announces, so
-  it uploads nothing and C411 pays it no Zen. ratio unchecks it itself. Radarr
+  it uploads nothing and a private tracker pays it no Zen. ratio unchecks it
+  itself. Radarr
   and Sonarr limit their own downloads, and the Farm grabs nothing
 - BitTorrent > Seeding Limits: All unchecked. ratio unchecks them itself, since
   it removes the public torrents and keeps the Farm seeding
@@ -1054,8 +1057,8 @@ qBittorrent.
 
 Leave "Seed Ratio" and "Seed Time" empty on every indexer, in Indexers, edit it,
 "Show Advanced". With the global seeding limits of qBittorrent off, no torrent
-ever stops, so Radarr and Sonarr never remove one: a torrent of C411
-seeds forever, and ratio removes a public one after a week, or once it uploaded
+ever stops, so Radarr and Sonarr never remove one: a torrent of a private
+tracker seeds forever, and ratio removes a public one after a week, or once it uploaded
 its own size.
 
 ## Radarr
@@ -1108,7 +1111,8 @@ hand:
 - Each qBittorrent client on `gluetun` port `8080`, with the category `movies`,
   and "Remove Completed" and "Remove Failed" on. No indexer sets a seeding goal,
   so qBittorrent never stops a torrent and Radarr never removes one: a torrent
-  of C411 seeds forever, and ratio removes a public one. policy leaves "Enable"
+  of a private tracker seeds forever, and ratio removes a public one. policy
+  leaves "Enable"
   alone, so the downloads can be paused.
 
 ### Indexers from Prowlarr
@@ -1361,7 +1365,7 @@ any.
 2. In Settings > Downloads > Download clients, keep yt-dlp on with the
    priority 1000 under Advanced, so Aurral tries it last, for a track Soulseek
    does not have. Leave Prowlarr and qBittorrent off, so Aurral never downloads
-   from C411, where ratio could not hold it.
+   from a private tracker, where ratio could not hold it.
 3. In Settings > Downloads > Quality, pick "Lossless": FLAC first, MP3 or AAC
    only when no FLAC turns up. Under Advanced, turn on "Automatic upgrades", so
    Aurral replaces a lossy album, or a track from YouTube, with FLAC once
@@ -1371,16 +1375,16 @@ any.
 
 [policy](#policy) puts these back every night:
 
-| Setting                | Value                                    |
-| ---------------------- | ---------------------------------------- |
-| slskd                  | on, `http://gluetun:5030`, priority 10   |
-| yt-dlp                 | on, priority 1000                        |
-| Quality                | cutoff FLAC, automatic upgrades on       |
-| Permissions of Friends | add artist, add album, playlists         |
-| Following an artist    | new releases only                        |
-| Every playlist         | scrobble tracks, show availability       |
-| Name of a playlist     | `<Username> - <name>`, from its owner    |
-| Imported playlist      | no auto-sync, keep removed tracks        |
+| Setting                | Value                                  |
+| ---------------------- | -------------------------------------- |
+| slskd                  | on, `http://gluetun:5030`, priority 10 |
+| yt-dlp                 | on, priority 1000                      |
+| Quality                | cutoff FLAC, automatic upgrades on     |
+| Permissions of Friends | add artist, add album, playlists       |
+| Following an artist    | new releases only                      |
+| Every playlist         | scrobble tracks, show availability     |
+| Name of a playlist     | `<Username> - <name>`, from its owner  |
+| Imported playlist      | no auto-sync, keep removed tracks      |
 
 The permissions of Friends are also the default ones, every delete stays off,
 and an admin keeps every right.
@@ -1558,28 +1562,28 @@ docker restart doco-cd
 
 [policy](#policy) puts these back every night:
 
-| Setting                        | Value                             |
-| ------------------------------ | --------------------------------- |
-| Authentication type            | Basic (Browser Popup)             |
-| Enable user accounts           | off                               |
-| Telemetry                      | off                               |
-| eBook Library Folder           | `/data/media/books`               |
-| Processing directory           | `/data/torrents/books`            |
-| Keep original files            | on                                |
-| eBook folder                   | `{$SerName\|$Title}`              |
-| eBook filename                 | `$Title{ ($SerName, #$PadNum)}`   |
-| Comics tab                     | on                                |
-| Comic folder relative          | off                               |
-| Comic folder                   | `/data/media/manga/$Title`        |
-| qBitTorrent                    | on, host `gluetun`, port `8080`   |
-| qBitTorrent Label/Category     | `books`                           |
-| Download directory             | `/data/torrents/books`            |
-| Keep seeding after processing  | on                                |
-| Do not delete if still seeding | on                                |
-| Add books of new authors       | on                                |
-| Hardcover                      | on                                |
-| Book source                    | HardCover                         |
-| ComicVine web search           | on                                |
+| Setting                        | Value                           |
+| ------------------------------ | ------------------------------- |
+| Authentication type            | Basic (Browser Popup)           |
+| Enable user accounts           | off                             |
+| Telemetry                      | off                             |
+| eBook Library Folder           | `/data/media/books`             |
+| Processing directory           | `/data/torrents/books`          |
+| Keep original files            | on                              |
+| eBook folder                   | `{$SerName\|$Title}`            |
+| eBook filename                 | `$Title{ ($SerName, #$PadNum)}` |
+| Comics tab                     | on                              |
+| Comic folder relative          | off                             |
+| Comic folder                   | `/data/media/manga/$Title`      |
+| qBitTorrent                    | on, host `gluetun`, port `8080` |
+| qBitTorrent Label/Category     | `books`                         |
+| Download directory             | `/data/torrents/books`          |
+| Keep seeding after processing  | on                              |
+| Do not delete if still seeding | on                              |
+| Add books of new authors       | on                              |
+| Hardcover                      | on                              |
+| Book source                    | HardCover                       |
+| ComicVine web search           | on                              |
 
 Each import is a copy, so the torrent keeps seeding from the torrents tree, and
 LazyLibrarian never removes a torrent before qBittorrent stops it at its seeding
@@ -1684,8 +1688,9 @@ It keeps the settings listed in
 Radarr and Sonarr only search an item when it is added or shows up in the RSS.
 So after its nightly pass, once a day, policy starts "Search All" of Wanted >
 Missing in both, for the monitored items only. The pass at its start and a
-pass that tries again the same day search nothing. A C411 release still lands
-stopped in qBittorrent, see [Approve the C411 grabs](#approve-the-c411-grabs).
+pass that tries again the same day search nothing. A release of a private
+tracker still lands stopped in qBittorrent, see
+[Approve the private grabs](#approve-the-private-grabs).
 
 It keeps an app once its API key is in `.env`: `JELLYFIN_API_KEY`,
 `KAVITA_API_KEY`, `RADARR_API_KEY`, `SONARR_API_KEY`, `AURRAL_API_KEY` or
@@ -1929,14 +1934,20 @@ flowchart LR
 - `renovate.json` is the config of Renovate, as [Renovate](#renovate) sets out.
 - `.pre-commit-config.yaml` runs gitleaks and markdownlint before each commit,
   so a secret or a Markdown error never gets into git.
-- `.vscode` saves each file when the editor loses focus, fixes the Markdown on
-  save, and wraps the lines at 80 characters, with Alt+Q on a paragraph. It
-  recommends the extensions of the repo, shows the tests in the Testing view,
-  and holds tasks to test, lint, verify the NAS, deploy now and follow the logs
+- `package.json` pins Prettier. Run `npm ci` once, then `npm run format` to
+  format the repo, or `npm run format:check` to check it as the CI does.
+- `.prettierrc.json` is the config of Prettier, the one formatter of the
+  Markdown, YAML, JSON, HTML, CSS and JavaScript of the repo.
+- `.yamllint.yaml` and `.markdownlint-cli2.jsonc` turn off the rules of
+  yamllint and markdownlint that Prettier owns, such as the line length and the
+  space before a comment, so whatever Prettier writes passes both linters.
+- `.vscode` formats with Prettier on save and fixes the Markdown on save. It
+  recommends the extensions of the repo and holds tasks to test, lint, verify the NAS, deploy now and follow the logs
   of a service. The NAS tasks read two environment variables of the computer:
   `JELLYNAS_SSH`, the SSH login of the NAS such as `truenas_admin@<ip>`, and
   `JELLYNAS_CLONE`, the path of the Clone such as `/mnt/tank/jellynas`.
-- `.gitignore` keeps `.env` and the caches of Python and ruff out of git.
+- `.gitignore` keeps `.env`, `node_modules` and the caches of Python and ruff
+  out of git.
 - `.gitattributes` stores every text file with LF line endings, so a script
   edited on Windows still runs on the NAS.
 - `CONTEXT.md` defines the words of the project, such as Friend, Library or
@@ -1950,19 +1961,20 @@ flowchart LR
 to `main`, and by hand. Its jobs run in parallel and every tool version is
 pinned, so Renovate keeps them up to date:
 
-| Job | Checks |
-| --- | --- |
-| Secrets | gitleaks scans the whole git history for a committed secret |
-| Compose | both compose files parse with `.env.example` |
-| Images | hadolint, every `build` image builds, Caddy validates its config |
-| YAML | yamllint passes in strict mode |
-| JSON | every tracked `.json` file parses |
-| Python | the `unittest` tests pass |
-| Rust | rustfmt, clippy and the workspace tests pass, `tests/repo` included |
-| Lint | shellcheck passes on the shell scripts and ruff on the Python |
-| Renovate | `renovate.json` is a valid Renovate config |
-| Markdown | markdownlint passes on every `.md` file |
-| Actions | actionlint checks the workflows, then zizmor audits their security |
+| Job      | Checks                                                              |
+| -------- | ------------------------------------------------------------------- |
+| Secrets  | gitleaks scans the whole git history for a committed secret         |
+| Compose  | both compose files parse with `.env.example`                        |
+| Images   | hadolint, every `build` image builds, Caddy validates its config    |
+| YAML     | yamllint passes in strict mode                                      |
+| Prettier | every file Prettier knows is formatted                              |
+| JSON     | every tracked `.json` file parses                                   |
+| Python   | the `unittest` tests pass                                           |
+| Rust     | rustfmt, clippy and the workspace tests pass, `tests/repo` included |
+| Lint     | shellcheck passes on the shell scripts and ruff on the Python       |
+| Renovate | `renovate.json` is a valid Renovate config                          |
+| Markdown | markdownlint passes on every `.md` file                             |
+| Actions  | actionlint checks the workflows, then zizmor audits their security  |
 
 ## Music bot
 
@@ -2223,21 +2235,22 @@ filter of a section.
 Requires [qBittorrent](#qbittorrent), [Prowlarr](#prowlarr), [Radarr](#radarr)
 and [Sonarr](#sonarr).
 
-The Admin keeps a good ratio on C411, a French private tracker, with torrents
-kept only to seed, without touching the Library. The Account ratio comes
-first: the NAS spends download only over the Ratio floor, and the Farm only
-keeps what costs nothing on C411, cross-seeds and the C411 torrents the Library
-let go. The Zen comes on its own with the rest:
+The Admin keeps a good ratio on up to three private trackers, with torrents
+kept only to seed, without touching the Library. Their names live only in
+`.env`, never in this repo. The Account ratio of each tracker comes first: the
+NAS spends download on a tracker only over its Ratio floor, and the Farm only
+keeps what costs nothing there, cross-seeds and the torrents of the trackers
+the Library let go. The Zen comes on its own with the rest:
 
-- ratio, `services/ratio`, runs the Farm and reads the account through the API
-  of C411. It never downloads anything for the Farm.
-- The Dashboard draws the board of the Farm with its switches, and posts it to
-  Discord, see [Farm board](#farm-board).
-- cross-seed finds the torrents of qBittorrent on C411 and seeds them there too,
-  from hardlinks in `/data/torrents/cross-seed`, without downloading them again.
-  qBittorrent tells it about every finished torrent.
+- ratio, `services/ratio`, runs the Farm and reads each account through the API
+  of its tracker. It never downloads anything for the Farm.
+- The Dashboard draws the board of the Farm with its switches, one section per
+  tracker, and posts it to Discord, see [Farm board](#farm-board).
+- cross-seed finds the torrents of qBittorrent on the trackers and seeds them
+  there too, from hardlinks in `/data/torrents/cross-seed`, without downloading
+  them again. qBittorrent tells it about every finished torrent.
 - autobrr, [On hold](#on-hold), would grab from a tracker that announces on
-  IRC. C411 does not.
+  IRC. The trackers of the Admin do not.
 
 Radarr and Sonarr only import their own category, so a torrent of the Farm never
 reaches the Library. None of these tools sees the media tree. ratio and
@@ -2254,6 +2267,27 @@ cross-seed see only the torrents tree, ratio read-only.
   it. Some forbid automated grabbing, or cross-seeding from a public
   tracker, or limit how many torrents you may download at once.
 
+### Trackers in .env
+
+Each tracker takes one numbered block of `.env`, `TRACKER_1_*` to
+`TRACKER_3_*`. A block without a `NAME` is skipped, and ratio runs the Farm
+without any tracker when all three are empty.
+
+- `NAME`: a short name, letters, digits and dashes, that ratio keeps the history
+  of the tracker under. Keep it once chosen, or that history starts again.
+- `DISPLAY_NAME`: the name the Dashboard and Discord show, `NAME` when empty.
+- `ANNOUNCE`: a word of the announce URL that tells the torrents of the tracker
+  apart, `NAME` when empty.
+- `URL`: the address of the site. ratio reads the profile at
+  `<URL>/api/user/profile`.
+- `API_KEY`: an API key of the account with the scope `profile:read`.
+- `INDEXER_IDS`: the ids of its indexers in Prowlarr, comma separated. Prowlarr
+  shows the id of an indexer in its Torznab URL,
+  `http://prowlarr:9696/<id>/api`, in Indexers when you edit it.
+
+ratio refuses to start when a block has a `NAME` but no `URL`, or when two
+blocks share a `NAME`. Restart doco-cd after a change.
+
 ### qBittorrent login for ratio
 
 In `.env`, set `QBITTORRENT_USER` and `QBITTORRENT_PASSWORD` to the qBittorrent
@@ -2264,38 +2298,38 @@ seeds.
 
 ### Public tracker
 
-A download on a public tracker costs nothing on C411, so Radarr and Sonarr
-prefer it. Nyaa, a public anime tracker, is the one used here, since French
-anime groups post there and on C411 alike.
+A download on a public tracker costs nothing on a private one, so Radarr and
+Sonarr prefer it. Nyaa, a public anime tracker, is the one used here, since
+French anime groups post there and on the private trackers alike.
 
 1. In Prowlarr, Indexers, click "Add Indexer", pick Nyaa.si, set "Indexer
    Priority" to `1`, the highest, leave the tags empty, click "Test", then
    "Save".
-2. Edit the C411 indexer, click "Show Advanced", and set "Indexer Priority" to
-   `25`. At equal quality and score, Radarr and Sonarr then take Nyaa. A better
-   release on C411 still wins, as the profiles of [Recyclarr](#recyclarr) rank
-   them.
+2. Edit each indexer of a private tracker, click "Show Advanced", and set
+   "Indexer Priority" to `25`. At equal quality and score, Radarr and Sonarr
+   then take Nyaa. A better release on a private tracker still wins, as the
+   profiles of [Recyclarr](#recyclarr) rank them.
 
 Prowlarr syncs Nyaa to Radarr and Sonarr like any indexer. It returns almost
 only anime, so it costs nothing to search it for the other works.
 
-### Approve the C411 grabs
+### Approve the private grabs
 
-Radarr and Sonarr search C411 on their own, by RSS and automatic search, but a
-C411 grab reaches qBittorrent stopped, so it downloads nothing and costs no
-ratio until the Admin starts it. LazyLibrarian grabs from C411 without
-approval, since a book weighs little.
+Radarr and Sonarr search the private trackers on their own, by RSS and
+automatic search, but a grab of a private tracker reaches qBittorrent stopped,
+so it downloads nothing and costs no ratio until the Admin starts it.
+LazyLibrarian grabs from them without approval, since a book weighs little.
 
 1. In Radarr, Settings > Download Clients, add a second qBittorrent client with
    the same host, port, login and category as the first. Name it
-   `qBittorrent C411` and set "Initial State" to "Stopped". Click "Test", then
-   "Save". policy keeps its Initial State.
-2. In Settings > Indexers, edit "C411 (Prowlarr)", click "Show Advanced" and set
-   "Download Client" to `qBittorrent C411`. Set "Multi Languages" to
-   "Original" and "French", so a `MULTi` release counts as French and original
-   audio: the MULTi 1080p profile wants the original language and refuses a
-   release read as French only. Prowlarr keeps both choices on each sync,
-   unless the indexer is removed from Radarr and added again.
+   `qBittorrent private` and set "Initial State" to "Stopped". Click "Test",
+   then "Save". policy keeps its Initial State.
+2. In Settings > Indexers, edit each indexer of a private tracker, click "Show
+   Advanced" and set "Download Client" to `qBittorrent private`. Set "Multi
+   Languages" to "Original" and "French", so a `MULTi` release counts as French
+   and original audio: the MULTi 1080p profile wants the original language and
+   refuses a release read as French only. Prowlarr keeps both choices on each
+   sync, unless the indexer is removed from Radarr and added again.
 3. Do the same in Sonarr.
 
 The qBittorrent widget of the Dashboard counts the torrents to approve, the
@@ -2307,35 +2341,34 @@ another release.
 A show or a movie left unmonitored is never searched on its own, and stays
 reachable by an interactive search.
 
-C411 allows 120 calls a minute per API key, Torznab and profile together, 30
-of them at most on the profile, and answers 429 beyond. Prowlarr only counts
-its limits by the hour or the day, so the C411 indexer of Prowlarr has a
-"Query Limit" of 1750 per "Hour", under "Show Advanced", a quarter of that
-rate, to leave room for ratio and for bursts within an hour.
-Radarr and Sonarr ask Prowlarr for their RSS every 15 to 60 minutes, as C411
-asks, since its RSS is cached for 5 minutes.
+A private tracker limits the calls of each API key, Torznab and profile
+together, and answers 429 beyond. Prowlarr only counts its limits by the hour
+or the day, so give each private indexer a "Query Limit" per "Hour", under
+"Show Advanced", a quarter of the rate the tracker allows, to leave room for
+ratio and for bursts within an hour. Radarr and Sonarr ask Prowlarr for their
+RSS every 15 to 60 minutes, so a tracker that caches its RSS for a few
+minutes is not asked for nothing.
 
-When C411 times out, Prowlarr, Radarr and Sonarr each stop using it for a
-while. ratio lifts that pause once C411 answers again, see [ratio](#ratio).
+When a tracker times out, Prowlarr, Radarr and Sonarr each stop using it for a
+while. ratio lifts that pause once the tracker answers again, see
+[ratio](#ratio).
 
 ### cross-seed
 
 cross-seed searches the private indexers of Prowlarr for torrents that hold the
 same data as one already in qBittorrent, and adds them seeding from a hardlink,
 without downloading anything. Its config is `services/cross-seed/config.js`,
-which reads every value from `.env`.
+which reads every value from `.env`, and searches the `INDEXER_IDS` of every
+tracker of [Trackers in .env](#trackers-in-env).
 
-1. In `.env`, set `CROSS_SEED_API_KEY` to a new key, and
-   `CROSS_SEED_INDEXER_IDS` to the ids of the private indexers to search, C411
-   only. Prowlarr shows the id of an indexer in its Torznab URL,
-   `http://prowlarr:9696/<id>/api`, in Indexers when you edit it.
+1. In `.env`, set `CROSS_SEED_API_KEY` to a new key.
 
    ```bash
    openssl rand -hex 24
    ```
 
 2. Recreate cross-seed with `docker restart doco-cd`. Its logs end with `Server
-   is running on port 2468` once it reaches qBittorrent and Prowlarr.
+is running on port 2468` once it reaches qBittorrent and Prowlarr.
 
    ```sh
    docker compose logs cross-seed
@@ -2343,14 +2376,13 @@ which reads every value from `.env`.
 
 ratio sets "Run external program on torrent finished" in qBittorrent, Tools >
 Options > Downloads, to a `curl` that sends the hash of each finished torrent to
-cross-seed, single episodes included. cross-seed then searches C411 at once,
-while its swarm is still hungry, and adds each match in the `farm` category.
-Once a day, it also searches again every torrent of qBittorrent it first saw
-less than 15 days ago, music and books included, each at most once every 3 days.
-Every 10 minutes, it reads the RSS of C411 and adds each new release whose files
-qBittorrent already holds.
-Leave public indexers out of `CROSS_SEED_INDEXER_IDS`, a public torrent brings
-no ratio.
+cross-seed, single episodes included. cross-seed then searches the trackers at
+once, while its swarm is still hungry, and adds each match in the `farm`
+category. Once a day, it also searches again every torrent of qBittorrent it
+first saw less than 15 days ago, music and books included, each at most once
+every 3 days. Every 10 minutes, it reads the RSS of the trackers and adds each
+new release whose files qBittorrent already holds. Leave public indexers out of
+`INDEXER_IDS`, a public torrent brings no ratio.
 
 To check the hook, open View > Log in qBittorrent once a torrent finishes: it
 shows the `curl` command it ran. cross-seed then names the torrent in its logs.
@@ -2359,48 +2391,50 @@ shows the `curl` command it ran. cross-seed then names the torrent in its logs.
 
 ratio, `services/ratio`, is written in Rust and built from the root
 `Dockerfile`. It runs every minute, and at once when a switch or a setting of
-the Farm changes. It works for C411 only and reads it through its own API, ten
-calls a minute at most and 30 per run, the rest waiting for the next run.
-Every HTTPS call of ratio goes through the proxy of Gluetun, so C411 only sees
-the VPN address.
-Every switch and setting below lives in the Farm section of the Dashboard.
+the Farm changes. It reads each tracker through its own API, ten calls a
+minute at most and 30 per run, the rest waiting for the next run.
+Every HTTPS call of ratio goes through the proxy of Gluetun, so a tracker only
+sees the VPN address.
+Every switch and setting below lives in the Farm sections of the Dashboard.
 
-1. **Reads the account.** It reads the profile of C411 once per run with
-   `C411_PROFILE_API_KEY`: uploaded and downloaded totals with the credit bought
+1. **Reads each account.** It reads the profile of each tracker once per run
+   with its `API_KEY`: uploaded and downloaded totals with the credit bought
    with Zen, Zen, class and grade.
-2. **Holds the Ratio floor.** Under the floor, 1.2 by default, or when the profile
-   cannot be read, ratio spends no download on C411, whatever the switches say.
-   While the "Hold Prowlarr under the floor" switch is on, it also moves each
-   indexer of `RATIO_HOLD_INDEXER_IDS` onto a sync profile named Paused, which
-   it creates with RSS, automatic and interactive search off. Prowlarr pushes it
-   to Radarr and Sonarr, whose sync level must stay Full Sync, so they stop
-   downloading from C411. Every torrent keeps seeding. Once the Account ratio
-   is back over the floor, ratio puts C411 back on its former profile.
+2. **Holds each Ratio floor.** Under its floor, 1.2 by default, or when its
+   profile cannot be read, ratio spends no download on a tracker, whatever the
+   switches say. While the "Hold Prowlarr under the floor" switch of that
+   tracker is on, it also moves each of its `INDEXER_IDS` onto a sync profile
+   named Paused, which it creates with RSS, automatic and interactive search
+   off. Prowlarr pushes it to Radarr and Sonarr, whose sync level must stay
+   Full Sync, so they stop downloading from that tracker. Every torrent keeps
+   seeding. Once the Account ratio is back over the floor, ratio puts the
+   indexers back on their former profile. Each tracker holds on its own.
 3. **Counts.** It keeps the Ledger in `${APPDATA_ROOT}/ratio/state.json`, which
-   counts every torrent under its Origin, with its tracker, c411, nyaa or
-   other, for the Library, and gives the Deficit or the Surplus of the C411
-   account. A torrent belongs to C411 when its announce URL holds
-   `RATIO_TRACKER`. A state file it cannot read stops ratio instead of being
-   wiped.
-4. **Lets the Library go into the Farm.** A C411 torrent of the Library stays
-   in its category, out of the Farm budget, as long as the Library holds its
-   files as hardlinks. Once an hour, ratio counts the links of each file under
-   `/data/torrents`, mounted read-only: a file with more links than that has a
-   copy in the Library. Once none of its files has one left, because the Admin
-   deleted the movie or the episode in Radarr, Sonarr or the Library, Radarr
-   or Sonarr upgraded it, or Tdarr rewrote it, and at least a day after it
-   finished, ratio moves the torrent into the `farm` category, files in place.
-   It then counts in the Farm budget, 100 GB by default, which the board
+   counts every torrent under its Origin, with its tracker, the `NAME` of a
+   tracker, nyaa or other, for the Library, and gives the Deficit or the
+   Surplus of each account. A torrent belongs to a tracker when its announce
+   URL holds its `ANNOUNCE`. A state file it cannot read stops ratio instead
+   of being wiped. A state file written before the trackers were numbered goes
+   to `TRACKER_1`.
+4. **Lets the Library go into the Farm.** A torrent of a tracker in the Library
+   stays in its category, out of the Farm budget, as long as the Library holds
+   its files as hardlinks. Once an hour, ratio counts the links of each file
+   under `/data/torrents`, mounted read-only: a file with more links than that
+   has a copy in the Library. Once none of its files has one left, because the
+   Admin deleted the movie or the episode in Radarr, Sonarr or the Library,
+   Radarr or Sonarr upgraded it, or Tdarr rewrote it, and at least a day after
+   it finished, ratio moves the torrent into the `farm` category, files in
+   place. It then counts in the Farm budget, 100 GB by default, which the board
    measures the Farm against. A torrent of the Farm whose files still sit in a
    Library folder with a copy in the Library goes back to its category. ratio
-   grabs nothing for the Farm, cross-seed adds the C411 copy of what
+   grabs nothing for the Farm, cross-seed adds the private copy of what
    qBittorrent already holds, without downloading it.
-5. **Never removes a torrent of the Farm** that seeds on C411.
+5. **Never removes a torrent of the Farm** that seeds on a tracker.
 6. **Cleans the public torrents.** While its switch is on, a public torrent of
    one of the five categories leaves after 7 days of seeding, or once it
    uploaded its own size, at least one hour after it finished so Radarr and
-   Sonarr can import it, whether a C411 copy exists or not. Its files stay
-   while a C411 copy seeds them.
+   Sonarr can import it, whether a private copy exists or not. Its files stay
+   while a private copy seeds them.
 7. **Files every torrent.** qBittorrent holds five categories: `movies`,
    `shows` and `books` for Radarr, Sonarr and LazyLibrarian, `music`,
    which nothing uses since Aurral downloads from Soulseek, and `farm` for the
@@ -2413,28 +2447,24 @@ Every switch and setting below lives in the Farm section of the Dashboard.
 Prowlarr answers 429 when it is queried too often, and ratio then leaves it
 alone for as long as it asks, an hour when it does not say.
 
-When C411 times out, Prowlarr, Radarr and Sonarr each stop using its indexer
-for a while, longer after each failure. Once its own read of C411 works again,
-ratio tests the indexers of `RATIO_HOLD_INDEXER_IDS` that Prowlarr still
-holds back, then their copy in Radarr and Sonarr when their health reports
-it unavailable, and reruns their health check. A successful test lifts the
-pause at once. ratio uses `RADARR_API_KEY` and `SONARR_API_KEY` for that, and
-skips an app whose key is empty.
+When a tracker times out, Prowlarr, Radarr and Sonarr each stop using its
+indexers for a while, longer after each failure. Once its own read of that
+tracker works again, ratio tests its `INDEXER_IDS` that Prowlarr still holds
+back, then their copy in Radarr and Sonarr when their health reports it
+unavailable, and reruns their health check. A successful test lifts the pause
+at once. ratio uses `RADARR_API_KEY` and `SONARR_API_KEY` for that, and skips an
+app whose key is empty.
 
-Each Zen is worth 1 GB of upload in the shop of C411, a purchase only the Admin
-makes.
+Each Zen is worth 1 GB of upload in the shop of its tracker, a purchase only
+the Admin makes.
 
-To use it:
+To use it, fill one block of [Trackers in .env](#trackers-in-env) per tracker,
+then restart doco-cd. Its logs name the trackers at start, then each move and
+removal:
 
-1. On C411, in the Integrations page of the account, create an API key with the
-   scope `profile:read`.
-2. In `.env`, set `C411_PROFILE_API_KEY` to it, `RATIO_HOLD_INDEXER_IDS` to the
-   id of C411 in Prowlarr, then restart doco-cd. Its logs name each move and
-   removal:
-
-   ```sh
-   docker compose logs ratio
-   ```
+```sh
+docker compose logs ratio
+```
 
 Once a day, the logs also hold one line per Origin, with its
 torrents, the GB downloaded and uploaded and their ratio, the same over the last
@@ -2444,45 +2474,49 @@ torrents, the GB downloaded and uploaded and their ratio, the same over the last
 docker compose logs ratio | grep Origin
 ```
 
-ratio also keeps one entry per day in `daily` of its state file, the last 30
-days: the Account ratio, the download left before the floor, the uploaded total
-with its real upload and the real upload of the last 24 hours, the downloaded
-total with the download of the last 24 hours, the Zen balance, the Zen paid that
-night and the Seed count. It serves everything the board shows at
+ratio also keeps one entry per day and per tracker in its state file, the last
+30 days: the Account ratio, the download left before the floor, the uploaded
+total with its real upload and the real upload of the last 24 hours, the
+downloaded total with the download of the last 24 hours, the Zen balance, the
+Zen paid that night and the Seed count. It serves everything the board shows at
 `http://ratio:8000/board`, and takes a change of switch or setting at
 `http://ratio:8000/controls`, on the Compose network only. The switches and
 settings live in `${APPDATA_ROOT}/ratio/controls.json`, which drops any control
-ratio no longer knows. The settings of `.env` only give their first value.
+ratio no longer knows. The Hold switch and the Ratio floor of a tracker are
+named `hold:<NAME>` and `floor:<NAME>` there. The settings of `.env` only give
+their first value.
 
 To start the Deficit over, stop ratio, delete its state file and start it again.
 Every other limit above is fixed in `services/ratio/src/farm.rs`.
 
 ### Farm board
 
-The Farm section of the Dashboard draws the board of the Farm from
-`http://ratio:8000/board`: the Account ratio with and without the upload credit
-C411 sells for Zen, the real upload with the last 24 hours, the download with
-the last 24 hours, the Zen, the Seed count and the effective GB available, the
-download left before the block at 0.8 once every Zen is traded for upload, 1 GB
-each or 1024 GB for 1000, then two gauges of the ratio tiers, one above the
-other, with the upload credit then without, 0.8 where C411 blocks downloads, 1,
-the floor and 2, each with how much upload reaches each tier above and how much
-download each tier under allows, a curve over 30 days of the upload with and
-without the credit and of the download, each switch and setting of the Farm
-with what it does, its disk split by Origin and what each Origin earned. A
-switch or a setting goes to ratio, which runs at once.
+The Farm section of the Dashboard draws the Farm from
+`http://ratio:8000/board`: its switches and settings, its disk split by Origin
+and what each Origin earned. Below it, one section per tracker shows the
+Account ratio with and without the upload credit the tracker sells for Zen, the
+real upload with the last 24 hours, the download with the last 24 hours, the
+Zen, the Seed count and the effective GB available, the download left before
+the block at 0.8 once every Zen is traded for upload, 1 GB each or 1024 GB for
+1000, then one gauge of the ratio tiers with two cursors, the ratio with the
+upload credit above and without it below, 0.8 where the tracker blocks
+downloads, 1, the floor and 2, each with how much upload reaches each tier
+above and how much download each tier under allows, with and without the
+credit, a curve over 30 days of the upload with and without the credit and of
+the download, and the Hold switch and the Ratio floor of the tracker. A switch
+or a setting goes to ratio, which runs at once.
 
-The Dashboard also posts the account part of the board, in French, to a channel
-of the Discord server dedicated to the NAS, the one of the
-[Discord alerts](#discord-alerts). It draws the picture itself, from SVG to PNG
-with IBM Plex Sans, without any browser. The message is violet, or rose when
-the downloads of C411 are paused under the Ratio floor. Each day it posts a new
-message, then edits that one every hour until the next day, and at once when a
-switch or a setting changes or when the Account ratio crosses a tier. While
-ratio has not filled its board yet, after a restart, the Dashboard publishes
-nothing and tries again every minute. The id of the message of the day sits in
-`${APPDATA_ROOT}/dashboard/farm-discord.json`. Without a webhook, the board stays
-off Discord.
+The Dashboard also posts the account part of the board, in French, one block
+per tracker, to a channel of the Discord server dedicated to the NAS, the one
+of the [Discord alerts](#discord-alerts). It draws the picture itself, from SVG
+to PNG with IBM Plex Sans, without any browser. The message is violet, or rose
+when the downloads of a tracker are paused under its Ratio floor. Each day it
+posts a new message, then edits that one every hour until the next day, and at
+once when a switch or a setting changes or when the Account ratio of a tracker
+crosses a tier. While ratio has not filled its board yet, after a restart, the
+Dashboard publishes nothing and tries again every minute. The id of the message
+of the day sits in `${APPDATA_ROOT}/dashboard/farm-discord.json`. Without a
+webhook, the board stays off Discord.
 
 1. In Discord, in the server of the NAS, create a text channel for the Farm.
 2. In Server Settings > Integrations > Webhooks, click "New Webhook", pick that
@@ -3168,7 +3202,7 @@ Then in Bazarr, Settings > Languages:
 
 1. Add French and English to "Languages Filter".
 2. Under "Languages Profile", click "Add New Profile", name it `French and
-   English`, add French and English, and save the profile.
+English`, add French and English, and save the profile.
 3. Check "Series" and "Movies" under "Tag-Based Automatic Language Profile
    Selection", and enter `french-original` under "Remove Profile Tags".
 4. Under "Default Language Profiles For Newly Added Shows", check "Series" and
@@ -3182,11 +3216,11 @@ with French subtitles needs no download.
 In Settings > Providers, click "+" for each provider, fill in what it asks for,
 and save:
 
-| Provider | Sign-up | Covers |
-| --- | --- | --- |
+| Provider          | Sign-up                                                                                         | Covers                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | OpenSubtitles.com | Free account on [opensubtitles.com](https://www.opensubtitles.com), with a daily download limit | Movies and shows, the widest French catalogue |
-| Podnapisi | None | Movies and shows |
-| Gestdown | None | Shows, from the Addic7ed catalogue |
+| Podnapisi         | None                                                                                            | Movies and shows                              |
+| Gestdown          | None                                                                                            | Shows, from the Addic7ed catalogue            |
 
 #### Sonarr and Radarr
 
@@ -3238,8 +3272,8 @@ through Tdarr again. In Settings > Subtitles:
 Requires [Private tracker ratio](#private-tracker-ratio).
 
 autobrr joins the IRC announce channel of each tracker and grabs a release the
-moment it is announced. C411 announces on no channel autobrr knows, so it grabs
-nothing until another tracker joins.
+moment it is announced. The private trackers of the Admin announce on no
+channel autobrr knows, so it grabs nothing until another tracker joins.
 
 1. Open `https://autobrr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` and create the login
    at the first visit, with its own username and a strong password stored in

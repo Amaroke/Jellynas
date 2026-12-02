@@ -9,7 +9,7 @@ operations, from inside the clone.
   heredoc for multi-line bodies.
 - **Read an issue**: `gh issue view <number> --comments`.
 - **List issues**: `gh issue list --state open --json
-  number,title,body,labels,comments` with `--label` and `--state` filters.
+number,title,body,labels,comments` with `--label` and `--state` filters.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` /
   `--remove-label "..."`

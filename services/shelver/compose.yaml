@@ -19,8 +19,7 @@ services:
       kuma.shelver.docker.name: Shelver
       dashboard.name: Shelver
       dashboard.section: Automation
-      dashboard.description:
-        Writes the series inside new books and files new manga volumes
+      dashboard.description: Writes the series inside new books and files new manga volumes
       dashboard.icon: kavita.svg
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"
