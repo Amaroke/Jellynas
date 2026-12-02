@@ -1064,12 +1064,20 @@
       }
 
       function throughput(name) {
+        const speeds = board.speeds || {};
         const series =
           period === "live"
-            ? history(name)
-            : (board.speeds || {})[period] || {};
-        const down = series.download || [];
-        const up = series.upload || [];
+            ? {
+                download: history(name).download,
+                uploads: Object.fromEntries(
+                  (speeds.trackers || []).map((tracker) => [
+                    tracker,
+                    history(name)[`upload:${tracker}`],
+                  ]),
+                ),
+              }
+            : speeds[period] || {};
+        const uploads = Object.entries(series.uploads || {});
         const tabs = element(
           "div",
           { class: "periods", role: "group", "aria-label": "Period" },
@@ -1087,8 +1095,10 @@
           "div",
           { class: "throughputs" },
           tabs,
-          speed("Down", down, "var(--downloads)"),
-          speed("Up", up, "var(--watch)"),
+          speed("Down", series.download || [], "var(--downloads)"),
+          ...uploads.map(([tracker, points]) =>
+            speed(`Up ${tracker}`, points || [], "var(--watch)"),
+          ),
         );
       }
 
@@ -1106,12 +1116,7 @@
             element(
               "span",
               { style: `color: ${stroke}` },
-              `${label} ${bytes(known.at(-1) || 0)}/s`,
-            ),
-            element(
-              "span",
-              {},
-              `avg ${bytes(average)}/s · peak ${bytes(Math.max(0, ...known))}/s`,
+              `${label} ${bytes(average)}/s`,
             ),
           ),
           plot([[points, stroke]]),

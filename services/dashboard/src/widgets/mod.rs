@@ -11,6 +11,35 @@ pub use format::epoch;
 
 use crate::stats::History;
 
+const TRACKER_SLOTS: usize = 3;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tracker {
+    pub display: String,
+    pub announce: String,
+}
+
+pub fn trackers(read: impl Fn(&str) -> String) -> Vec<Tracker> {
+    let mut found: Vec<Tracker> = vec![];
+    for slot in 1..=TRACKER_SLOTS {
+        let get = |field: &str| read(&format!("TRACKER_{slot}_{field}")).trim().to_string();
+        let name = get("NAME").to_lowercase();
+        if name.is_empty() {
+            continue;
+        }
+        let display = Some(get("DISPLAY_NAME"))
+            .filter(|display| !display.is_empty())
+            .unwrap_or_else(|| name.clone());
+        let announce = Some(get("ANNOUNCE").to_lowercase())
+            .filter(|announce| !announce.is_empty())
+            .unwrap_or(name);
+        if found.iter().all(|tracker| tracker.display != display) {
+            found.push(Tracker { display, announce });
+        }
+    }
+    found
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Figure {
     pub label: String,
@@ -81,6 +110,8 @@ pub struct Reading {
     pub health: Vec<Health>,
     #[serde(skip)]
     pub metrics: Vec<(&'static str, f64)>,
+    #[serde(skip)]
+    pub uploads: Vec<(String, f64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -146,6 +177,32 @@ pub fn rest(previous: Option<&Panel>) -> Option<Panel> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn trackers_come_from_the_filled_slots_of_the_env() {
+        let env: std::collections::HashMap<&str, &str> = [
+            ("TRACKER_1_NAME", "Alpha"),
+            ("TRACKER_3_NAME", "beta"),
+            ("TRACKER_3_DISPLAY_NAME", "Beta Club"),
+            ("TRACKER_3_ANNOUNCE", "BETA-TRACK"),
+        ]
+        .into();
+        let found = trackers(|name| env.get(name).copied().unwrap_or_default().to_string());
+        assert_eq!(
+            vec![
+                Tracker {
+                    display: "alpha".into(),
+                    announce: "alpha".into()
+                },
+                Tracker {
+                    display: "Beta Club".into(),
+                    announce: "beta-track".into()
+                },
+            ],
+            found
+        );
+        assert!(trackers(|_| String::new()).is_empty());
+    }
+
     fn reading(value: &str) -> Reading {
         Reading {
             figures: vec![Figure {
@@ -159,6 +216,7 @@ mod tests {
             links: vec![],
             health: vec![],
             metrics: vec![],
+            uploads: vec![],
         }
     }
 
