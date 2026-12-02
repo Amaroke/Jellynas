@@ -134,17 +134,13 @@ A torrent of a public tracker. It seeds a week whatever its ratio, and leaves
 sooner once it reaches ratio 1.
 _Avoid_: Nyaa torrent
 
-**Zen**:
-The currency a Tracker pays for long seeding, traded for upload in its shop.
-_Avoid_: bonus points
-
 **Seed count**:
 How many torrents of a Tracker the NAS seeds at once, whatever their size.
 _Avoid_: seeds, torrent count
 
 **Account ratio**:
-The ratio a Tracker shows for the account of the Admin, every torrent ever included,
-the upload credit bought with Zen counted as upload.
+The ratio a Tracker shows for the account of the Admin, every torrent ever
+included, the upload credit bought in its shop counted as upload.
 _Avoid_: real ratio, tracker ratio
 
 **Ratio floor**:
@@ -153,9 +149,16 @@ Tracker, under which the NAS spends no download on the Tracker, not even for
 the Library.
 _Avoid_: margin, buffer
 
+**Indexer priority**:
+The priority Prowlarr gives the indexers of a Tracker, which ratio sets from
+its Account ratio: 25 divided by the ratio, between 2 and 50. Nyaa stays first
+at 1, and a Tracker under its Ratio floor goes last at 50.
+_Avoid_: score, rank
+
 **Ratio tier**:
-An Account ratio the board of a Tracker marks: 0.8 where the Tracker blocks
-downloads, 1 and the Ratio floor.
+An Account ratio the board of a Tracker marks: where the Tracker blocks
+downloads, 0.8 by default, even, 1 by default, the Ratio floor and the goal, 2
+by default. The Dashboard sets each one for each Tracker.
 _Avoid_: threshold, level
 
 **Origin**:

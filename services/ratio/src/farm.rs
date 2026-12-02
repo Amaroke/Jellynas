@@ -437,6 +437,8 @@ pub mod fakes {
     pub struct FakeProwlarr {
         pub throttle: bool,
         pub holds: RefCell<Vec<(String, bool, Option<i64>)>>,
+        pub ranks: RefCell<Vec<(String, i64)>>,
+        pub refuse: bool,
     }
 
     impl Indexers for FakeProwlarr {
@@ -457,6 +459,19 @@ pub mod fakes {
                 .borrow_mut()
                 .push((indexer.into(), paused, restore));
             Ok(Some(1))
+        }
+        fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail> {
+            if self.throttle {
+                return Err(Fail::Throttled {
+                    wait: 120.0,
+                    disabled: false,
+                });
+            }
+            if self.refuse {
+                return Err(Fail::Other("refused".into()));
+            }
+            self.ranks.borrow_mut().push((indexer.into(), priority));
+            Ok(())
         }
     }
 
