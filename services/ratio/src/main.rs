@@ -111,7 +111,8 @@ fn run_once(
         }
         unblock::lift(apps, site, account.is_some(), now);
     }
-    if now - state.filed_at >= FILING {
+    let filing = now - state.filed_at >= FILING;
+    if filing {
         farm::file_library(qbt, disk, &settings, state, &mut torrents)?;
         state.filed_at = now;
     }
@@ -120,6 +121,13 @@ fn run_once(
     }
     farm::tag(qbt, &torrents)?;
     let torrents = listed(qbt)?;
+    let farmed = torrents
+        .values()
+        .filter(|t| t.category == farm::FARM)
+        .map(|t| &t.hash);
+    if filing || !farmed.eq(state.farm_disk.keys()) {
+        state.farm_disk = ledger::farm_disk(qbt, disk, &torrents);
+    }
     for (site, account) in settings.sites.iter().zip(&accounts) {
         let seeds = ledger::seeded_on(state, &settings, &torrents, site);
         let standing = state.trackers.entry(site.name.clone()).or_default();
@@ -411,5 +419,48 @@ mod tests {
         let board = run(&FakeTracker::default(), &mut state, 1_800_000_060.0);
         assert_eq!(3.0, board["trackers"][0]["account"]["ratio"]);
         assert!(state.trackers["alpha"].paused);
+    }
+
+    #[test]
+    fn a_run_weighs_a_new_farm_torrent_by_its_own_files() {
+        let mut cross = torrent("A", farm::FARM);
+        cross.save_path = "/data/torrents/cross-seed/Alpha".into();
+        cross.size = 5 * state::GB as i64;
+        let qbt = FakeQbt {
+            files: [("a".to_string(), vec!["linked.mkv".to_string()])].into(),
+            ..FakeQbt::default()
+        };
+        *qbt.torrents.borrow_mut() = vec![cross];
+        let disk = FakeDisk {
+            files: [(
+                "/data/torrents/cross-seed/Alpha/linked.mkv".to_string(),
+                DiskFile {
+                    inode: (1, 1),
+                    links: 2,
+                    size: 5,
+                },
+            )]
+            .into(),
+            ..FakeDisk::default()
+        };
+        let mut settings = settings();
+        settings.sites.clear();
+        let mut state = State {
+            filed_at: 1_800_000_000.0,
+            ..State::default()
+        };
+        let board = run_once(
+            &qbt,
+            &FakeProwlarr::default(),
+            &[],
+            &[],
+            &disk,
+            &settings,
+            &snapshot(&settings),
+            &mut state,
+            1_800_000_060.0,
+        )
+        .unwrap();
+        assert_eq!(0.0, board["farm"]["slices"][0]["gb"]);
     }
 }
