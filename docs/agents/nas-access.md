@@ -21,12 +21,12 @@ for the machine of the Admin only, never in the shared `.claude/settings.json`.
 
 ## Running any command
 
-Use the Bash tool, never PowerShell: PowerShell adds a third layer of quoting
-that breaks the commands. The login shell of the NAS is zsh, so a command passed
-as an argument to `ssh` is parsed by the local shell and then by zsh, and Go
-templates such as `{{json .State}}` or nested quotes break on the way.
+The login shell of the NAS is zsh, so a command passed as an argument to `ssh`
+is parsed by the local shell and then by zsh, and Go templates such as
+`{{json .State}}` or nested quotes break on the way.
 
-Send the script on the standard input instead. Nothing is parsed locally, `sh`
+Send the script on the standard input from a POSIX shell instead. Nothing is
+parsed locally, `sh`
 runs it as root on the NAS, and no quote needs escaping:
 
 ```sh
@@ -49,10 +49,8 @@ Facts that save a try:
 - Containers are named after their service, without prefix: `dashboard`, not
   `jellynas-dashboard`. List them with `docker ps --format '{{.Names}}'` before
   guessing.
-- The NAS has `jq`, `python3`, `sqlite3`, `curl` and `git`. The machine of the
-  Admin has no `jq`: filter on the NAS, or parse locally with `python`.
-- The local `python` is a Windows program: give it paths as `C:/Users/...`,
-  not `/c/Users/...`.
+- The NAS has `jq`, `python3`, `sqlite3`, `curl` and `git`. Filter and parse
+  there rather than relying on the tools of the local machine.
 - Many images have no shell, so `docker exec <name> sh` fails. Read their logs,
   `docker inspect` and the files under `/mnt/tank/appdata/<app>` instead.
 - Look a schema up before querying a database, with `.tables` and
