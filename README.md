@@ -1177,6 +1177,8 @@ hand:
   of a private tracker seeds forever, and ratio removes a public one. policy
   leaves "Enable"
   alone, so the downloads can be paused.
+- One Discord connection on the alerts channel, see
+  [Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr).
 
 ### Indexers from Prowlarr
 
@@ -1745,6 +1747,7 @@ It keeps the settings listed in
 [Rules of the server and the Accounts](#rules-of-the-server-and-the-accounts),
 [Settings kept by policy](#settings-kept-by-policy),
 [Settings of Sonarr kept by policy](#settings-of-sonarr-kept-by-policy),
+[Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr),
 [Settings of Aurral kept by policy](#settings-of-aurral-kept-by-policy),
 [Settings of Kavita kept by policy](#settings-of-kavita-kept-by-policy) and
 [Settings of LazyLibrarian kept by policy](#settings-of-lazylibrarian-kept-by-policy).
@@ -1758,8 +1761,10 @@ tracker still lands stopped in qBittorrent, see
 
 It keeps an app once its API key is in `.env`: `JELLYFIN_API_KEY`,
 `KAVITA_API_KEY`, `RADARR_API_KEY`, `SONARR_API_KEY`, `AURRAL_API_KEY` or
-`LAZYLIBRARIAN_API_KEY`. It reaches Radarr, Sonarr and LazyLibrarian in the
-internal zone, and Jellyfin, Kavita and Aurral through Caddy. Aurral takes
+`LAZYLIBRARIAN_API_KEY`. It keeps Prowlarr, with `PROWLARR_API_KEY`, only for
+its [Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr).
+It reaches Radarr, Sonarr, Prowlarr and LazyLibrarian in the internal zone, and
+Jellyfin, Kavita and Aurral through Caddy. Aurral takes
 `AURRAL_API_KEY` as its own API key in place of the one it generates. Its logs
 name each setting it puts back:
 
@@ -2687,12 +2692,12 @@ inspect.
 
 ### Discord alerts
 
-Backup, Beszel and Uptime Kuma send their alerts to a channel of a Discord
-server dedicated to the NAS, which pushes them to the phone of the Admin. Nobody
-else is on the server, so nobody else reads the alerts, and only the webhook can
-post them. [ntfy](https://ntfy.sh), self-hosted or not, Gotify or Telegram can
-replace Discord, since backup, Beszel and Uptime Kuma all speak to them through
-Shoutrrr URLs or their own notifiers.
+Backup, Beszel, Uptime Kuma, Radarr, Sonarr and Prowlarr send their alerts to a
+channel of a Discord server dedicated to the NAS, which pushes them to the phone
+of the Admin. Nobody else is on the server, so nobody else reads the alerts,
+and only the webhook can post them. [ntfy](https://ntfy.sh), self-hosted or
+not, Gotify or Telegram can replace Discord, since backup, Beszel and Uptime
+Kuma all speak to them through Shoutrrr URLs or their own notifiers.
 
 1. In Discord, create a server for the NAS, with yourself alone on it.
 2. In Server Settings > Integrations > Webhooks, click "New Webhook", pick the
@@ -2710,6 +2715,24 @@ Shoutrrr URLs or their own notifiers.
      -d '{"content": "Test alert from the NAS"}' \
      "https://discord.com/api/webhooks/$id/$token"
    ```
+
+### Alerts of Radarr, Sonarr and Prowlarr
+
+Once `DISCORD_ALERTS_WEBHOOK_ID` and `DISCORD_ALERTS_WEBHOOK_TOKEN` are in
+`.env`, [policy](#policy) keeps one Discord connection named `Discord alerts` in
+Settings > Connect of Radarr and Sonarr, and in Settings > Notifications of
+Prowlarr, on the alerts webhook. Only these events are on:
+
+- "On Health Issue", warnings included, such as an indexer or a download client
+  that fails.
+- "On Manual Interaction Required", in Radarr and Sonarr, sent when an import
+  fails and waits in Activity > Queue.
+
+Grabs, imports, upgrades and every other event stay off. policy puts back a
+connection removed or changed by hand, with its name and no tags, and removes
+any other Discord connection of the app. It saves the connection without its test, so a fix posts nothing:
+click "Test" in the connection to see a message in the channel. policy needs
+`PROWLARR_API_KEY` in `.env` for Prowlarr.
 
 ## Beszel
 
