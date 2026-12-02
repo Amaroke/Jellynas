@@ -308,7 +308,15 @@ impl App {
                     .speeds
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .view(now),
+                    .view(
+                        now,
+                        &self
+                            .client
+                            .trackers()
+                            .into_iter()
+                            .map(|tracker| tracker.display)
+                            .collect::<Vec<_>>(),
+                    ),
                 uptime,
             });
         });
@@ -368,7 +376,17 @@ impl App {
             if due && let Ok(reading) = reading {
                 history.record(name, &reading.metrics, POINTS);
                 if name == "qbittorrent" {
-                    self.record_speeds(&reading.metrics);
+                    let uploads: Vec<(String, f64)> = reading
+                        .uploads
+                        .iter()
+                        .map(|(tracker, speed)| (format!("upload:{tracker}"), *speed))
+                        .collect();
+                    let uploads: Vec<(&str, f64)> = uploads
+                        .iter()
+                        .map(|(key, speed)| (key.as_str(), *speed))
+                        .collect();
+                    history.record(name, &uploads, POINTS);
+                    self.record_speeds(&reading.metrics, &reading.uploads);
                 }
             }
         }
@@ -378,21 +396,21 @@ impl App {
         history.clone()
     }
 
-    fn record_speeds(&self, metrics: &[(&str, f64)]) {
+    fn record_speeds(&self, metrics: &[(&str, f64)], uploads: &[(String, f64)]) {
         let of = |wanted: &str| {
             metrics
                 .iter()
                 .find(|(name, _)| *name == wanted)
                 .map(|(_, value)| *value)
         };
-        let (Some(download), Some(upload)) = (of("download"), of("upload")) else {
+        let Some(download) = of("download") else {
             return;
         };
         let mut speeds = self
             .speeds
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if speeds.record(now(), download, upload)
+        if speeds.record(now(), download, uploads)
             && let Err(error) = speeds.save(&self.speeds_file)
         {
             eprintln!("Cannot save the qBittorrent speeds: {error}");

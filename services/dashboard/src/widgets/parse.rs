@@ -1,5 +1,5 @@
 use super::format::{bytes, count, day, duration, epoch, percent, rate};
-use super::{Figure, Health, Link, Poster, Reading, Row, Uptime};
+use super::{Figure, Health, Link, Poster, Reading, Row, Tracker, Uptime};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
@@ -62,6 +62,7 @@ fn reading(figures: Vec<(&str, String)>) -> Reading {
         links: vec![],
         health: vec![],
         metrics: vec![],
+        uploads: vec![],
     }
 }
 
@@ -817,7 +818,7 @@ pub fn tdarr(stats: &Value, nodes: &Value) -> Parsed {
     Ok(found)
 }
 
-pub fn qbittorrent(torrents: &Value) -> Parsed {
+pub fn qbittorrent(torrents: &Value, trackers: &[Tracker]) -> Parsed {
     const LEECHING: [&str; 8] = [
         "downloading",
         "forcedDL",
@@ -832,9 +833,21 @@ pub fn qbittorrent(torrents: &Value) -> Parsed {
     let torrents = items(torrents)?;
     let (mut down, mut up, mut seeds, mut pending) = (0.0, 0.0, 0, 0);
     let mut leeches = vec![];
+    let mut uploads: Vec<(String, f64)> = trackers
+        .iter()
+        .map(|tracker| (tracker.display.clone(), 0.0))
+        .collect();
     for torrent in torrents {
         down += number(torrent, "dlspeed")?;
-        up += number(torrent, "upspeed")?;
+        let speed = number(torrent, "upspeed")?;
+        up += speed;
+        let announce = torrent["tracker"].as_str().unwrap_or("").to_lowercase();
+        if let Some(slot) = trackers
+            .iter()
+            .position(|tracker| !announce.is_empty() && announce.contains(&tracker.announce))
+        {
+            uploads[slot].1 += speed;
+        }
         let progress = number(torrent, "progress")?;
         if progress >= 1.0 {
             seeds += 1;
@@ -859,6 +872,7 @@ pub fn qbittorrent(torrents: &Value) -> Parsed {
         ("Upload", rate(up)),
     ]);
     found.metrics = vec![("download", down), ("upload", up)];
+    found.uploads = uploads;
     found.idle = Some("Nothing downloading".to_string());
     found.rows = leeches
         .into_iter()
@@ -1177,6 +1191,7 @@ pub fn host(systems: &Value, name: &str) -> Parsed {
         links: vec![],
         health: vec![],
         metrics: vec![],
+        uploads: vec![],
     })
 }
 
@@ -1602,7 +1617,7 @@ mod tests {
             {"name": "Older", "state": "pausedDL", "progress": 0, "dlspeed": 0, "upspeed": 0, "size": gib},
             {"name": "Halfway", "state": "stoppedDL", "progress": 0.3, "dlspeed": 0, "upspeed": 0, "size": gib}
         ]);
-        let reading = qbittorrent(&torrents).unwrap();
+        let reading = qbittorrent(&torrents, &[]).unwrap();
         assert_eq!(Some("Nothing downloading".to_string()), reading.idle);
         assert_eq!(
             vec![
@@ -1626,6 +1641,32 @@ mod tests {
             vec![("download", 2048.0), ("upload", 1000.0)],
             reading.metrics
         );
+    }
+
+    #[test]
+    fn qbittorrent_splits_the_upload_between_the_trackers_of_the_env() {
+        let torrents = json!([
+            {"name": "A", "state": "uploading", "progress": 1, "dlspeed": 0, "upspeed": 100, "size": 1, "tracker": "https://Alpha.example/announce/key"},
+            {"name": "B", "state": "uploading", "progress": 1, "dlspeed": 0, "upspeed": 50, "size": 1, "tracker": "https://alpha.example/announce/other"},
+            {"name": "C", "state": "uploading", "progress": 1, "dlspeed": 0, "upspeed": 70, "size": 1, "tracker": "https://public.example/announce"},
+            {"name": "D", "state": "uploading", "progress": 1, "dlspeed": 0, "upspeed": 30, "size": 1, "tracker": ""}
+        ]);
+        let trackers = [
+            Tracker {
+                display: "Alpha".into(),
+                announce: "alpha".into(),
+            },
+            Tracker {
+                display: "Beta".into(),
+                announce: "beta-track".into(),
+            },
+        ];
+        let reading = qbittorrent(&torrents, &trackers).unwrap();
+        assert_eq!(
+            vec![("Alpha".to_string(), 150.0), ("Beta".to_string(), 0.0)],
+            reading.uploads
+        );
+        assert_eq!(("upload", 250.0), reading.metrics[1]);
     }
 
     const TODAY: &str = "2026-11-22";
