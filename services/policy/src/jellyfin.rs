@@ -97,6 +97,40 @@ const HIDE: &str = r##"(() => {
     dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.remove(); });
     document.body.append(dialog);
   };
+  const ask = async (id, name) => {
+    if (!confirm(`Masquer « ${name} » ?\n\nIl disparaît de partout pour toi seul, d'ici une minute.\nPour le réafficher : Paramètres > Masqués.`)) return false;
+    try {
+      await keep(id, name);
+      return true;
+    } catch {
+      alert("Impossible de masquer, réessaie plus tard.");
+      return false;
+    }
+  };
+  const cards = () => {
+    for (const played of document.querySelectorAll(".cardOverlayButton-br button[is='emby-playstatebutton']")) {
+      if (!["Movie", "Series"].includes(played.dataset.itemtype)) continue;
+      if (played.parentElement.querySelector(".btnCardHide")) continue;
+      const hide = document.createElement("button");
+      hide.type = "button";
+      hide.className = `${played.className} btnCardHide`;
+      hide.title = "Masquer";
+      hide.dataset.action = "none";
+      hide.innerHTML = '<span class="material-icons cardOverlayButtonIcon cardOverlayButtonIcon-hover visibility_off" aria-hidden="true"></span>';
+      hide.addEventListener("click", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = played.dataset.id;
+        try {
+          const item = await ApiClient.getItem(ApiClient.getCurrentUserId(), id);
+          if (await ask(id, item.Name)) for (const card of document.querySelectorAll(`.card[data-id="${id}"]`)) card.remove();
+        } catch {
+          alert("Impossible de masquer, réessaie plus tard.");
+        }
+      });
+      played.after(hide);
+    }
+  };
   const itemId = () => new URLSearchParams(location.hash.split("?")[1] || "").get("id");
   const detail = (page) => {
     const buttons = page.querySelector(".mainDetailButtons");
@@ -109,14 +143,7 @@ const HIDE: &str = r##"(() => {
       hide.title = "Masquer";
       hide.querySelector(".material-icons").className = "material-icons detailButton-icon visibility_off";
       hide.addEventListener("click", async () => {
-        const name = hide.dataset.name;
-        if (!confirm(`Masquer « ${name} » ?\n\nIl disparaît de partout pour toi seul, d'ici une minute.\nPour le réafficher : Paramètres > Masqués.`)) return;
-        try {
-          await keep(hide.dataset.id, name);
-          location.hash = "#/home";
-        } catch {
-          alert("Impossible de masquer, réessaie plus tard.");
-        }
+        if (await ask(hide.dataset.id, hide.dataset.name)) location.hash = "#/home";
       });
       buttons.append(hide);
     }
@@ -162,6 +189,7 @@ const HIDE: &str = r##"(() => {
     for (const page of document.querySelectorAll("#itemDetailPage:not(.hide)")) detail(page);
     tags();
     menu();
+    cards();
   };
   new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
   watch();

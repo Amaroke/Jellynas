@@ -701,7 +701,8 @@ cannot be hidden.
 How a Friend does it, in the browser or the Jellyfin app on Android:
 
 1. On the page of the movie or the show, press the eye crossed out, right of
-   the other buttons, and confirm.
+   the other buttons, and confirm. On a poster, the same eye shows next to the
+   check mark when the pointer is over it, and the poster leaves at once.
 2. To bring it back: user icon > Paramètres > Masqués, then "Réafficher".
 
 Either way, the change reaches every device within a minute. Jellyfin for
