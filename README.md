@@ -2706,14 +2706,25 @@ it, with far more to set up.
 
 ### Alerts
 
-In `.env`, set `BESZEL_DISK_ALERT_PERCENT` and
-`BESZEL_TEMPERATURE_ALERT_CELSIUS`, or leave them empty for their defaults.
-Apply them, and the Discord webhook, to every system of Beszel:
+Beszel sends four alerts to Discord, for every system:
+
+| Alert         | Fires when                                | Threshold in `.env`                |
+| ------------- | ----------------------------------------- | ---------------------------------- |
+| `Disk`        | a disk fills over 85 %                    | `BESZEL_DISK_ALERT_PERCENT`        |
+| `Temperature` | the hottest sensor goes over 80 °C        | `BESZEL_TEMPERATURE_ALERT_CELSIUS` |
+| `Memory`      | the memory in use goes over 90 %          | `BESZEL_MEMORY_ALERT_PERCENT`      |
+| `Status`      | the agent stops answering, and comes back | none                               |
+
+Leave a threshold empty for its default. The NAS uses about 70 % of its memory
+on average and up to 85 % for a few minutes, with no swap, so 90 % held for 10
+minutes means it is about to run out. Apply the alerts, and the Discord webhook,
+to every system of Beszel:
 
 ```bash
 set -a
 . <(grep -E -e '^BESZEL_(EMAIL|PASSWORD)=' \
-  -e '^BESZEL_(DISK_ALERT_PERCENT|TEMPERATURE_ALERT_CELSIUS)=' \
+  -e '^BESZEL_(DISK|MEMORY)_ALERT_PERCENT=' \
+  -e '^BESZEL_TEMPERATURE_ALERT_CELSIUS=' \
   -e '^DISCORD_ALERTS_WEBHOOK_(ID|TOKEN)=' .env)
 set +a
 networks='{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
@@ -2721,8 +2732,10 @@ python3 scripts/beszel_alerts.py \
   "http://$(docker inspect -f "$networks" beszel):8090"
 ```
 
-An alert fires once a value stays over its threshold for 10 minutes. Run the
-same command after changing one of these values. The disk alert watches the data
+An alert fires once a value stays over its threshold for 10 minutes, and the
+`Status` alert once the agent stays silent for 10 minutes. Run the same command
+after changing one of these values, or to bring back an alert removed by hand:
+it updates the alerts in place and never makes a second one. The disk alert watches the data
 disk and the disk of Docker, and fires for the fuller of both. A virtual machine
 shows no temperature sensor to the agent, so the temperature alert only works
 with TrueNAS on its own machine.
