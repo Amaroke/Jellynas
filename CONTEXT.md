@@ -79,6 +79,12 @@ them since the previous one, and records the last merged pull request it
 covers.
 _Avoid_: changelog, release notes
 
+**Arrival**:
+A movie, or episodes of a show, that a Friend can play in the Library for the
+first time, announced once to the Friends on Discord. A replaced or re-encoded
+file is no Arrival, and the Private library has none.
+_Avoid_: new release, new episode, notification
+
 ### Ratio
 
 **Tracker**:
