@@ -58,6 +58,13 @@ Pausing and resuming stays the same Playback, while starting the item again,
 even on another device, makes a new one. Music and books never make a Playback.
 _Avoid_: stream, session, lecture
 
+**Hide**:
+A Friend or the Admin taking a whole movie or a whole show out of their own
+sight everywhere in Jellyfin, for good until they undo it. Other Accounts still
+see it, the Admin is not told, an Arrival does not bring it back, and it differs
+from marking it played.
+_Avoid_: drop, ignore, remove, mark played
+
 ### Discord
 
 **Music bot**:
