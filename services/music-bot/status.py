@@ -28,7 +28,14 @@ class Status:
     def __init__(self, clock=time.monotonic):
         self.clock = clock
         self.beat = None
-        self.snapshot = {"state": "Idle", "track": "Nothing", "queue": 0, "shuffle": "Off", "channel": "None", "artwork": None}
+        self.snapshot = {
+            "state": "Idle",
+            "track": "Nothing",
+            "queue": 0,
+            "shuffle": "Off",
+            "channel": "None",
+            "artwork": None,
+        }
 
     def update(self, connected, snapshot):
         self.snapshot = snapshot
