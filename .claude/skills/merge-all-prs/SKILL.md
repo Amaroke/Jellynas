@@ -156,6 +156,6 @@ with a reason, every dead branch is deleted, and the deploy is followed. Show
 one table of pull requests, then the deleted branches, local and remote, then
 the deploy:
 
-| PR | Title | Result |
-| -- | ----- | ------ |
-| #n | title | merged, or left open: reason |
+| PR  | Title | Result                       |
+| --- | ----- | ---------------------------- |
+| #n  | title | merged, or left open: reason |
