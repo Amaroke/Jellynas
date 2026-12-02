@@ -1094,6 +1094,9 @@
 
       function speed(label, points, stroke) {
         const known = points.filter(Number.isFinite);
+        const average = known.length
+          ? known.reduce((sum, point) => sum + point, 0) / known.length
+          : 0;
         return element(
           "div",
           { class: "throughput" },
@@ -1105,7 +1108,11 @@
               { style: `color: ${stroke}` },
               `${label} ${bytes(known.at(-1) || 0)}/s`,
             ),
-            element("span", {}, `peak ${bytes(Math.max(0, ...known))}/s`),
+            element(
+              "span",
+              {},
+              `avg ${bytes(average)}/s · peak ${bytes(Math.max(0, ...known))}/s`,
+            ),
           ),
           plot([[points, stroke]]),
         );
