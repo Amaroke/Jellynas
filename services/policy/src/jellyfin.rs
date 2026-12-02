@@ -98,7 +98,6 @@ const HIDE: &str = r##"(() => {
     document.body.append(dialog);
   };
   const ask = async (id, name) => {
-    if (!confirm(`Masquer « ${name} » ?\n\nIl disparaît de partout pour toi seul, d'ici une minute.\nPour le réafficher : Paramètres > Masqués.`)) return false;
     try {
       await keep(id, name);
       return true;
