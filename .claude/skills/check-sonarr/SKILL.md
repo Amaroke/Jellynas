@@ -9,5 +9,5 @@ Follow [the automation check](../../../docs/agents/automation-check.md) with the
 app `sonarr`, including its NAS budget.
 
 Sonarr files shows into `/data/media/shows`, anime into `/data/media/anime`, and
-both into the Private libraries. The `missing` facts count the aired episodes
+both into the Private library of the Admin. The `missing` facts count the aired episodes
 missing per series.

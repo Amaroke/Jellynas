@@ -506,14 +506,15 @@ collection. Leave it as it is.
 
 ### Private libraries
 
-Each Account of the group `jellynas_users` in lldap gets a Private library,
-which only that Account sees, the Admin included. policy prepares it at each
-pass, before the first sign-in of the Account:
+The Admin gets a Private library, which only the Admin sees. Friends get none.
+policy recognises the Admin as an Account of the group `jellynas_users` that
+also belongs to `jellynas_admins` in lldap, and prepares the Private library at
+each pass, before the first sign-in of the Admin:
 
 - the folder `/data/media/private/<username>`, readable by the apps only, split
   into `videos` for movies and shows and `books` for books,
 - a Jellyfin library of the content type "Mixed" on `<username>/videos`, named
-  after the display name of the Account in lldap and renamed when that name
+  after the display name of the Admin in lldap and renamed when that name
   changes, so movies and shows sit together in one library,
 - a root folder on `<username>/videos` in Radarr and in Sonarr, which Seerr
   offers when the Admin approves a Request, as [Requests](#requests) sets out,
@@ -521,11 +522,11 @@ pass, before the first sign-in of the Account:
 
 The owner of a Private library is the folder right under `/data/media/private`
 in its path, so a library added by hand on one of its subfolders belongs to that
-Account too. policy grants
-every Account the public libraries and its own Private libraries, and takes away
-any other Private library. A Private library renamed in the Dashboard gets the
+Account too. policy grants every Account the public libraries and its own
+Private libraries, and takes away any other Private library, so a Friend sees
+only the public libraries. A Private library renamed in the Dashboard gets the
 display name back at the next pass. policy never deletes a folder, a library or
-a root folder, even when the Account leaves lldap.
+a root folder, even when an Account leaves lldap or `jellynas_admins`.
 
 ### Metadata of the libraries
 
@@ -558,8 +559,8 @@ Each Friend gets their own Account, so their watch history and progress are
 theirs. The Accounts live in lldap, as [Accounts](#accounts) sets out, and
 Jellyfin creates its user at the first sign-in of a Friend, with access to the
 public libraries only and without the right to manage the server. At the next
-pass of policy, at 4:30 in the morning, it gets the rules below and its
-[Private library](#private-libraries). Restart policy to give them at once.
+pass of policy, at 4:30 in the morning, it gets the rules below. Restart policy
+to give them at once.
 
 Quick Connect stays on: a Friend signs in on a TV by typing the code it shows
 into Jellyfin on their phone, without typing their password on the TV.
@@ -614,7 +615,7 @@ restart it as in [Jellyfin behind Caddy](#jellyfin-behind-caddy). The Accounts:
 | Active sessions                         | 3 at a time                   |
 | Failed sign-ins before lockout          | 3                             |
 | SyncPlay                                | Create and join groups        |
-| Libraries                               | Public and their Private one  |
+| Libraries                               | Public, plus the Admin's own  |
 | Deletion of media                       | Off, except for the Admin     |
 | Disabled after 30 days without activity | On, except for the Admin      |
 | Next episode plays by itself            | On                            |
@@ -728,8 +729,8 @@ and `LLDAP_ADMIN_PASSWORD`. Then:
 2. In Users, create `authelia` with `LLDAP_AUTHELIA_PASSWORD`, and add it to
    `lldap_strict_readonly`.
 3. Create `policy` with `LLDAP_POLICY_PASSWORD`, and add it to
-   `lldap_strict_readonly`, so that policy reads the Accounts to prepare their
-   [Private libraries](#private-libraries).
+   `lldap_strict_readonly`, so that policy reads the Accounts and prepares the
+   [Private library](#private-libraries) of the Admin.
 4. Create `jellyfin` with a long random password, and add it to
    `lldap_password_manager`, so that Jellyfin can write the new password of a
    Friend. That group changes the password of any Account outside
@@ -798,10 +799,9 @@ Jellyfin Account. Seerr has no access to the Library files. Ombi can replace it.
 4. Enter an email address and the username and password of the Jellyfin Admin
    Account. This Account becomes the Seerr Admin.
 5. Sync the libraries and enable every one of them: Movies, Shows, Anime and
-   each Private library. Seerr reads them with the API key of Jellyfin, which
-   sees every library, so a Request filed into a Private library turns
-   "Available" once its files land. Sync again after a new Account gets its
-   Private library, and enable that one too.
+   the Private library of the Admin. Seerr reads them with the API key of
+   Jellyfin, which sees every library, so a Request filed into the Private
+   library turns "Available" once its files land.
 6. Skip the Radarr and Sonarr step, [Requests](#requests) adds them.
 
 ### Settings of Seerr
@@ -1431,7 +1431,7 @@ Requires [Accounts](#accounts).
 [Kavita](https://www.kavitareader.com) reads the books and the manga of the
 Library, in the browser and in reading apps. Each Friend signs in with their
 Account through Authelia, keeps their own progress, and sees the public
-libraries plus their own Private library. Kavita mounts the books, the manga and
+libraries. The Admin also sees their own Private library. Kavita mounts the books, the manga and
 the private folders read only, so it never changes a file, and sits in a zone of
 its own with Caddy. Komga reads the same files with fewer reading apps, and
 Jellyfin reads books poorly.
@@ -1485,14 +1485,15 @@ anyone but an admin. To sign in as `admin`, open
 Kavita creates the user of a Friend at their first sign-in, named after their
 Account. policy keeps these libraries, and adds the missing ones at each pass:
 
-| Library         | Type  | Folder                     | Files              |
-| --------------- | ----- | -------------------------- | ------------------ |
-| Livres          | Book  | `/data/media/books`        | EPUB, PDF          |
-| Mangas          | Manga | `/data/media/manga`        | Archive            |
-| Name of Account | Book  | `private/<username>/books` | Archive, EPUB, PDF |
+| Library       | Type  | Folder                     | Files              |
+| ------------- | ----- | -------------------------- | ------------------ |
+| Livres        | Book  | `/data/media/books`        | EPUB, PDF          |
+| Mangas        | Manga | `/data/media/manga`        | Archive            |
+| Name of Admin | Book  | `private/<username>/books` | Archive, EPUB, PDF |
 
-It grants every Account the public libraries and its own Private library, and
-takes away any other, like in Jellyfin. It also lifts any age rating on an
+The last one exists for the Admin only. policy grants every Account the public
+libraries and its own Private library, and takes away any other, like in
+Jellyfin. It also lifts any age rating on an
 Account, since most books carry no rating and Kavita would hide them. A library
 added by hand on a private folder belongs to the Account of that folder. A user
 that is no lldap Account, such as `admin`, keeps its libraries.
@@ -1519,13 +1520,13 @@ in the Library on its own, from the indexers through qBittorrent, and Kavita
 reads it. It sees the books and manga folders, under `/data/media/books`
 and `/data/media/manga`, and the torrents tree, under `/data/torrents`. Readarr
 is retired, and no other maintained open source tool finds and files books this
-way. The private libraries are mounted read-only under `/data/media/private`,
+way. The Private library is mounted read-only under `/data/media/private`,
 so a private book can be linked to its file without moving it. A wanted book
 still lands in the public folders, and a private one is filed by hand.
 
 A library scan only lists a book that the book source of LazyLibrarian,
 Hardcover, also knows. A found author brings all their books, so the books of
-that author can match. Nothing scans the private libraries: their folders are
+that author can match. Nothing scans the Private library: its folders are
 named after series, so a scan of them adds one author per series folder. The
 manga scan covers `/data/media/manga` only, and matches a volume through the
 ComicVine website as long as no ComicVine key is set.
@@ -1739,10 +1740,10 @@ folder, where Jellyfin picks it up. New episodes of a monitored show follow on
 their own.
 
 A Request goes to the movies, shows or anime folder by default. To send it to
-the [Private library](#private-libraries) of an Account instead, open it in
+the [Private library](#private-libraries) of the Admin instead, open it in
 Seerr, click "Edit Request", pick `/data/media/private/<username>/videos` as the
-root folder, and approve it. Radarr and Sonarr then file it there, and only that
-Account sees it in Jellyfin. Seerr still shows it "Available" to every Friend,
+root folder, and approve it. Radarr and Sonarr then file it there, and only the
+Admin sees it in Jellyfin. Seerr still shows it "Available" to every Friend,
 who can neither request it again nor watch it. Keep every "Auto-Approve"
 permission off in Seerr, or a Request skips this choice and lands in the public
 library.
