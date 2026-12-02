@@ -18,7 +18,10 @@ const BEHAVIOURS = ["clean_public"];
 const TRACKER_BEHAVIOURS = ["hold"];
 const NUMBERS = {
   farm_size_gb: { step: "1", min: 1, max: 100000 },
+  blocked: { step: "0.05", min: 0.1, max: 5 },
+  even: { step: "0.05", min: 0.1, max: 5 },
   floor: { step: "0.05", min: 0.5, max: 5 },
+  goal: { step: "0.05", min: 0.5, max: 20 },
 };
 const WORDS = {
   tierNames: { blocked: "blocked", even: "even", floor: "floor", goal: "goal" },
@@ -26,7 +29,13 @@ const WORDS = {
     clean_public: "Clean Public torrents",
     hold: "Hold Prowlarr under the floor",
   },
-  numbers: { farm_size_gb: "Farm budget (GB)", floor: "Ratio floor" },
+  numbers: {
+    farm_size_gb: "Farm budget (GB)",
+    blocked: "Blocked tier",
+    even: "Even tier",
+    floor: "Ratio floor",
+    goal: "Goal tier",
+  },
   explainSwitches: {
     clean_public:
       "Removes a public torrent after 7 days of seeding or once it uploaded its own size, whether a private tracker copy exists or not. Its files stay while a private tracker copy seeds them.",
@@ -35,8 +44,12 @@ const WORDS = {
   explainNumbers: {
     farm_size_gb:
       "Disk the Farm is measured against. A private tracker torrent enters the Farm once the Library no longer holds its files, and nothing is removed.",
+    blocked:
+      "Account ratio under which this tracker blocks downloads, drawn as the lowest tier.",
+    even: "Account ratio drawn as the tier between the blocked tier and the floor.",
     floor:
       "Account ratio under which no paid download happens on this tracker, not even for the Library, and Prowlarr holds it while Hold is on.",
+    goal: "Account ratio to aim for, drawn as the highest tier.",
   },
   explainOrigins: {
     radarr: "Movie of the Library",
@@ -182,9 +195,13 @@ function kpis(board) {
       size(account.downloaded_gb),
       day(today.downloaded_day_gb),
     ),
-    kpi("zen", "Zen", number(account.zen, 0)),
     kpi("seeds", "Seeds", number(board.seeds, 0)),
-    kpi("available", "Effective GB", size(account.available_gb, 0)),
+    kpi(
+      "priority",
+      "Prowlarr priority",
+      number(board.priority, 0),
+      known(board.priority) ? "Nyaa at 1, last at 50" : "",
+    ),
   );
 }
 
@@ -219,7 +236,7 @@ function gauge(tiers, withCredit, withoutCredit) {
       number(tier.ratio, 1),
     ),
   );
-  const cursor = (ratio, css, label) =>
+  const cursor = (ratio, css) =>
     known(ratio)
       ? tag(
           "span",
@@ -227,7 +244,7 @@ function gauge(tiers, withCredit, withoutCredit) {
             class: `cursor ${css}`,
             style: `left:${at(ratio)}%;--at:${at(ratio)}`,
           },
-          `${number(ratio, 2)} ${label}`,
+          tag("b", {}, number(ratio, 2)),
         )
       : null;
   const gapText = (gap) =>
@@ -236,14 +253,6 @@ function gauge(tiers, withCredit, withoutCredit) {
       : gap > 0
         ? `${size(Math.abs(gap))} to upload`
         : `${size(Math.abs(gap))} of margin`;
-  const head = tag(
-    "li",
-    { class: "head" },
-    tag("span", {}),
-    tag("span", {}),
-    tag("span", { class: "with" }, "with credit"),
-    tag("span", { class: "without" }, "without credit"),
-  );
   const rows = tiers
     .map((tier, index) =>
       tag(
@@ -270,12 +279,12 @@ function gauge(tiers, withCredit, withoutCredit) {
     tag(
       "div",
       { class: "track two" },
-      cursor(withCredit, "with", "with credit"),
+      cursor(withCredit, "with"),
       tag("div", { class: "gauge" }, ...bands),
       ...ticks,
-      cursor(withoutCredit, "without", "without credit"),
+      cursor(withoutCredit, "without"),
     ),
-    tag("ul", { class: "tierlist two" }, head, ...rows),
+    tag("ul", { class: "tierlist two" }, ...rows),
   );
 }
 
@@ -492,7 +501,7 @@ function trackerSettings(controls, tracker) {
       toggle(own(base), switches[own(base)]),
     ),
   );
-  const forms = ["floor"]
+  const forms = ["blocked", "even", "floor", "goal"]
     .filter((base) => own(base) in numbers)
     .map((base) =>
       setting(
@@ -828,6 +837,7 @@ function native(slug) {
   if (slug.startsWith("tracker:"))
     node = trackerBlock(board.farm, slug.slice(8), draws);
   if (slug === "pull-requests") node = pullsBlock(board.pulls);
+  if (slug === "health") node = healthBlock(board.health);
   if (node) node.draws = draws;
   return node;
 }

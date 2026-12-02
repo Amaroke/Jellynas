@@ -2,6 +2,7 @@ mod app;
 mod cards;
 mod docker;
 mod farm_post;
+mod health;
 mod icons;
 mod shutdown;
 mod speeds;
