@@ -48,6 +48,7 @@ def apply_alerts(hub_url, env):
     webhook = f"discord://{required(env, 'DISCORD_ALERTS_WEBHOOK_TOKEN')}@{required(env, 'DISCORD_ALERTS_WEBHOOK_ID')}"
     disk = threshold(env, "BESZEL_DISK_ALERT_PERCENT", 85)
     temperature = threshold(env, "BESZEL_TEMPERATURE_ALERT_CELSIUS", 80)
+    memory = threshold(env, "BESZEL_MEMORY_ALERT_PERCENT", 90)
     api = hub_url.rstrip("/") + "/api"
 
     try:
@@ -89,7 +90,12 @@ def apply_alerts(hub_url, env):
     ]
     if not systems:
         sys.exit("Beszel has no system yet, check that beszel-agent runs")
-    for name, value in (("Disk", disk), ("Temperature", temperature)):
+    for name, value in (
+        ("Disk", disk),
+        ("Temperature", temperature),
+        ("Memory", memory),
+        ("Status", 0),
+    ):
         request(
             "POST",
             f"{api}/beszel/user-alerts",
@@ -104,7 +110,7 @@ def apply_alerts(hub_url, env):
         )
     print(
         f"Beszel alerts on {len(systems)} system(s): disk over {disk}%, temperature over {temperature}°C, "
-        f"sent to Discord"
+        f"memory over {memory}%, agent not answering, sent to Discord"
     )
 
 
