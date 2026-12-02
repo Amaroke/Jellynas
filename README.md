@@ -553,6 +553,36 @@ browser or the app, not on the server, so policy cannot set it. The web client
 asks to skip the intros and credits by default. Each Friend chooses the rest in
 Settings > Playback > Media segments.
 
+### Playbacks on Discord
+
+Each time a Friend starts a movie or an episode, the Webhook plugin posts a
+message in French in the Watching channel of the Discord server dedicated to the
+NAS: the Account, the title, with the show and SxxExx for an episode, the client
+and the device, the poster, and whether Jellyfin plays the file as it is,
+remuxes it or transcodes it. One message per Playback, at its start: pausing
+posts nothing, while starting the item again, even on another device, posts
+again. The Admin, music and books never post.
+
+policy keeps the whole configuration of the plugin at every pass: one Discord
+destination on the Watching webhook, the PlaybackStart notification only, movies
+and episodes only, the Jellyfin users of the Friends only, and the template. The
+server URL of the plugin is the public name of Jellyfin, so Discord fetches the
+poster from it. A Friend who signs in to Jellyfin for the first time posts from
+the next pass of policy on. The username and the avatar of the plugin stay
+empty, so the webhook keeps the name and the avatar it has on Discord. When the
+plugin is missing, policy skips it and says so in its logs.
+
+1. In Discord, in the server of the NAS, create a text channel for the
+   Playbacks, then in Server Settings > Integrations > Webhooks create a webhook
+   named Watching on it and copy its URL,
+   `https://discord.com/api/webhooks/<id>/<token>`.
+2. In `.env`, set `DISCORD_PLAYBACK_WEBHOOK_ID` and
+   `DISCORD_PLAYBACK_WEBHOOK_TOKEN` to both parts of the URL, then restart
+   doco-cd to apply `.env`.
+3. In Jellyfin, Dashboard > Plugins > Catalog, install Webhook and restart
+   Jellyfin.
+4. Restart policy to set the plugin at once.
+
 ### Friend Accounts
 
 Each Friend gets their own Account, so their watch history and progress are
