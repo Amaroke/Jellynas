@@ -1,7 +1,9 @@
+mod arrivals;
 mod issues;
 mod message;
 mod publish;
 
+use arrivals::Arrivals;
 use issues::Board;
 use jiff::civil::Time;
 use jiff::{ToSpan, ZonedDateTime};
@@ -19,6 +21,9 @@ const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)"
 const FOLDER: &str = "/app/discord-posts";
 const PORT: u16 = 8000;
 const ISSUES_EVERY: Duration = Duration::from_secs(3600);
+const ARRIVALS_EVERY: Duration = Duration::from_secs(600);
+const BODY_LIMIT: u64 = 32 * 1024 * 1024;
+const TRIES: u32 = 5;
 const ACTION_RUNNING: &str = "Publication en cours";
 const ACTIONS: [(&str, &str, &str); 1] =
     [("discord", "Messages Discord", "Liens, tutos et patch notes")];
@@ -26,6 +31,11 @@ const ACTIONS_PAGE: &str = include_str!("actions.html");
 
 struct Webhook {
     agent: ureq::Agent,
+}
+
+fn retry_after(status: u16, reply: &Value) -> Option<Duration> {
+    let seconds = reply["retry_after"].as_f64().filter(|_| status == 429)?;
+    Some(Duration::from_secs_f64(seconds.clamp(0.0, 60.0)))
 }
 
 impl Webhook {
@@ -40,25 +50,57 @@ impl Webhook {
     }
 }
 
-impl Discord for Webhook {
-    fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<(u16, Value), String> {
-        let request = ureq::http::Request::builder()
+impl Webhook {
+    fn request(
+        &self,
+        method: &str,
+        url: &str,
+        body: Option<&Value>,
+        authorization: Option<&str>,
+    ) -> Result<(u16, Value), String> {
+        let mut builder = ureq::http::Request::builder()
             .method(method)
             .uri(url)
             .header("Content-Type", "application/json")
-            .header("User-Agent", USER_AGENT)
+            .header("User-Agent", USER_AGENT);
+        if let Some(authorization) = authorization {
+            builder = builder.header("Authorization", authorization);
+        }
+        let request = builder
             .body(body.map(Value::to_string).unwrap_or_default())
             .map_err(|error| error.to_string())?;
         let mut response = self.agent.run(request).map_err(|error| error.to_string())?;
         let status = response.status().as_u16();
         let text = response
             .body_mut()
+            .with_config()
+            .limit(BODY_LIMIT)
             .read_to_string()
             .map_err(|error| error.to_string())?;
         Ok((
             status,
             serde_json::from_str(&text).unwrap_or(Value::String(text)),
         ))
+    }
+}
+
+impl Discord for Webhook {
+    fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<(u16, Value), String> {
+        let mut tries = 1;
+        loop {
+            let (status, reply) = self.request(method, url, body, None)?;
+            match retry_after(status, &reply) {
+                Some(wait) if tries < TRIES => {
+                    thread::sleep(wait);
+                    tries += 1;
+                }
+                _ => return Ok((status, reply)),
+            }
+        }
+    }
+
+    fn get(&self, url: &str, authorization: &str) -> Result<(u16, Value), String> {
+        self.request("GET", url, None, Some(authorization))
     }
 }
 
@@ -155,6 +197,37 @@ impl App {
             state: folder.join("issues.json"),
             people: folder.join("friends.toml"),
             http: self.discord.as_ref(),
+        }
+    }
+
+    fn arrivals(&self) -> Arrivals<'_> {
+        let folder = self.state.parent().map(PathBuf::from).unwrap_or_default();
+        let read = |name: &str| {
+            self.env
+                .get(name)
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        };
+        let domain = read("DOMAIN");
+        let port = read("CADDY_HTTPS_PORT").unwrap_or("443".into());
+        Arrivals {
+            jellyfin: format!(
+                "https://jellyfin.{}:{port}",
+                domain.clone().unwrap_or_default()
+            ),
+            key: domain.and(read("JELLYFIN_API_KEY")),
+            hook: read("DISCORD_ARRIVALS_WEBHOOK_ID")
+                .zip(read("DISCORD_ARRIVALS_WEBHOOK_TOKEN"))
+                .map(|(id, token)| format!("{}/{id}/{token}", self.api)),
+            state: folder.join("arrivals.json"),
+            http: self.discord.as_ref(),
+        }
+    }
+
+    fn announce(&self) {
+        match self.arrivals().run(&ZonedDateTime::now()) {
+            Ok(lines) => lines.iter().for_each(|line| println!("{line}")),
+            Err(error) => println!("Cannot announce the Arrivals: {error}"),
         }
     }
 
@@ -423,6 +496,13 @@ fn run() -> Result<(), String> {
         loop {
             hourly.issues();
             thread::sleep(ISSUES_EVERY);
+        }
+    });
+    let poller = Arc::clone(&app);
+    thread::spawn(move || {
+        loop {
+            poller.announce();
+            thread::sleep(ARRIVALS_EVERY);
         }
     });
     daily(&app, &receiver);
