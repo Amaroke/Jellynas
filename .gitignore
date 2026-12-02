@@ -1,7 +1,8 @@
 .env
 .env.*
 !.env.example
+node_modules/
 __pycache__/
 .ruff_cache/
 target/
-node_modules/
+trackers.md

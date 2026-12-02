@@ -1,7 +1,7 @@
 ---
 services:
   uptime-kuma:
-    image: louislam/uptime-kuma:2.5.12
+    image: louislam/uptime-kuma:2.5.13
     container_name: uptime-kuma
     restart: unless-stopped
     depends_on:
@@ -72,7 +72,7 @@ services:
       - ${APPDATA_ROOT}/autokuma:/data
 
   uptime-kuma-socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls108
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
     container_name: uptime-kuma-socket-proxy
     restart: unless-stopped
     networks:
