@@ -2564,9 +2564,9 @@ downloaded total with the download of the last 24 hours and the Seed count. It s
 `http://ratio:8000/board`, and takes a change of switch or setting at
 `http://ratio:8000/controls`, on the Compose network only. The switches and
 settings live in `${APPDATA_ROOT}/ratio/controls.json`, which drops any control
-ratio no longer knows. The Hold switch, the Ratio floor and the blocked and
-goal tiers of a tracker are named `hold:<NAME>`, `floor:<NAME>`,
-`blocked:<NAME>` and `goal:<NAME>` there. The settings of `.env` only give
+ratio no longer knows. The Hold switch, the Ratio floor and the blocked, even
+and goal tiers of a tracker are named `hold:<NAME>`, `floor:<NAME>`,
+`blocked:<NAME>`, `even:<NAME>` and `goal:<NAME>` there. The settings of `.env` only give
 their first value.
 
 To start the Deficit over, stop ratio, delete its state file and start it again.
@@ -2581,11 +2581,12 @@ Account ratio with and without the upload credit the tracker sells, the real
 upload with the last 24 hours, the download with the last 24 hours, the Seed
 count and the priority of the tracker in Prowlarr, then one gauge of the ratio
 tiers with two white cursors, the ratio with the upload credit above and
-without it below, the blocked tier, 0.8 by default, 1, the floor and the goal,
-2 by default, each with how much upload reaches each tier above and how much
-download each tier under allows, with and without the credit, a curve over 30
-days of the upload with and without the credit and of the download, and the
-Hold switch, the Ratio floor and the blocked and goal tiers of the tracker. A
+without it below, the blocked tier, 0.8 by default, the even tier, 1 by
+default, the floor and the goal, 2 by default, each with how much upload
+reaches each tier above and how much download each tier under allows, with and
+without the credit, a curve over 30 days of the upload with and without the
+credit and of the download, and the Hold switch, the Ratio floor and the
+blocked, even and goal tiers of the tracker, which the Admin edits there. A
 switch
 or a setting goes to ratio, which runs at once.
 

@@ -19,6 +19,7 @@ const TRACKER_BEHAVIOURS = ["hold"];
 const NUMBERS = {
   farm_size_gb: { step: "1", min: 1, max: 100000 },
   blocked: { step: "0.05", min: 0.1, max: 5 },
+  even: { step: "0.05", min: 0.1, max: 5 },
   floor: { step: "0.05", min: 0.5, max: 5 },
   goal: { step: "0.05", min: 0.5, max: 20 },
 };
@@ -31,6 +32,7 @@ const WORDS = {
   numbers: {
     farm_size_gb: "Farm budget (GB)",
     blocked: "Blocked tier",
+    even: "Even tier",
     floor: "Ratio floor",
     goal: "Goal tier",
   },
@@ -44,6 +46,7 @@ const WORDS = {
       "Disk the Farm is measured against. A private tracker torrent enters the Farm once the Library no longer holds its files, and nothing is removed.",
     blocked:
       "Account ratio under which this tracker blocks downloads, drawn as the lowest tier.",
+    even: "Account ratio drawn as the tier between the blocked tier and the floor.",
     floor:
       "Account ratio under which no paid download happens on this tracker, not even for the Library, and Prowlarr holds it while Hold is on.",
     goal: "Account ratio to aim for, drawn as the highest tier.",
@@ -233,7 +236,7 @@ function gauge(tiers, withCredit, withoutCredit) {
       number(tier.ratio, 1),
     ),
   );
-  const cursor = (ratio, css, label) =>
+  const cursor = (ratio, css) =>
     known(ratio)
       ? tag(
           "span",
@@ -241,7 +244,7 @@ function gauge(tiers, withCredit, withoutCredit) {
             class: `cursor ${css}`,
             style: `left:${at(ratio)}%;--at:${at(ratio)}`,
           },
-          `${number(ratio, 2)} ${label}`,
+          tag("b", {}, number(ratio, 2)),
         )
       : null;
   const gapText = (gap) =>
@@ -250,14 +253,6 @@ function gauge(tiers, withCredit, withoutCredit) {
       : gap > 0
         ? `${size(Math.abs(gap))} to upload`
         : `${size(Math.abs(gap))} of margin`;
-  const head = tag(
-    "li",
-    { class: "head" },
-    tag("span", {}),
-    tag("span", {}),
-    tag("span", { class: "with" }, "with credit"),
-    tag("span", { class: "without" }, "without credit"),
-  );
   const rows = tiers
     .map((tier, index) =>
       tag(
@@ -284,12 +279,12 @@ function gauge(tiers, withCredit, withoutCredit) {
     tag(
       "div",
       { class: "track two" },
-      cursor(withCredit, "with", "with credit"),
+      cursor(withCredit, "with"),
       tag("div", { class: "gauge" }, ...bands),
       ...ticks,
-      cursor(withoutCredit, "without", "without credit"),
+      cursor(withoutCredit, "without"),
     ),
-    tag("ul", { class: "tierlist two" }, head, ...rows),
+    tag("ul", { class: "tierlist two" }, ...rows),
   );
 }
 
@@ -506,7 +501,7 @@ function trackerSettings(controls, tracker) {
       toggle(own(base), switches[own(base)]),
     ),
   );
-  const forms = ["blocked", "floor", "goal"]
+  const forms = ["blocked", "even", "floor", "goal"]
     .filter((base) => own(base) in numbers)
     .map((base) =>
       setting(

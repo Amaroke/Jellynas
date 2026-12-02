@@ -392,7 +392,7 @@ pub fn record_day(
 fn tiers_of(account: Option<&Account>, site: &Site) -> Vec<Value> {
     let mut found: Vec<(f64, Value)> = [
         ("blocked", site.blocked),
-        ("even", 1.0),
+        ("even", site.even),
         ("floor", site.floor),
         ("goal", site.goal),
     ]
@@ -702,12 +702,13 @@ mod tests {
     fn each_tier_follows_the_settings_of_its_tracker() {
         let mut site = crate::state::fakes::site("alpha");
         site.blocked = 0.5;
+        site.even = 1.5;
         site.goal = 4.0;
         let ratios: Vec<f64> = tiers_of(None, &site)
             .iter()
             .map(|t| t["ratio"].as_f64().unwrap())
             .collect();
-        assert_eq!(vec![0.5, 1.0, 2.0, 4.0], ratios);
+        assert_eq!(vec![0.5, 1.5, 2.0, 4.0], ratios);
     }
 
     #[test]

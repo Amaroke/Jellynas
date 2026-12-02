@@ -136,20 +136,30 @@
 .cursor {
   position: absolute;
   top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   transform: translateX(-50%);
-  font-weight: 700;
-  font-size: 12px;
-  line-height: 14px;
   white-space: nowrap;
+}
+.cursor b {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cursor);
+  color: var(--card);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
 }
 .cursor::after {
   content: "";
-  display: block;
   width: 0;
   height: 0;
-  margin: 0 auto;
   border: 5px solid transparent;
-  border-top-color: var(--text);
+  border-top-color: var(--cursor);
 }
 .tierlist,
 .legend {
@@ -171,14 +181,15 @@
   color: var(--text);
 }
 .track.two {
-  padding: 24px 0 52px;
+  padding: 24px 0 26px;
 }
 .track.two .cursor {
+  align-items: flex-start;
   transform: translateX(calc(var(--at, 50) * -1%));
 }
 .track.two .cursor::after,
 .track.two .cursor::before {
-  margin: 0 0 0 calc(var(--at, 50) * 1% - 5px);
+  margin-left: calc(var(--at, 50) * 1% - 5px);
 }
 .tierlist.two .name {
   white-space: nowrap;
@@ -193,9 +204,7 @@
   .tierlist.two li > span:nth-child(-n + 2) {
     flex: none;
   }
-  .tierlist.two .amount,
-  .tierlist.two .with,
-  .tierlist.two .without {
+  .tierlist.two .amount {
     flex: 1 1 0;
     min-width: 0;
     white-space: normal;
@@ -206,43 +215,23 @@
   bottom: auto;
   top: 40px;
 }
-.cursor.with {
-  color: var(--cursor);
-}
-.cursor.with::after {
-  border-top-color: var(--cursor);
-}
 .cursor.without {
-  top: auto;
-  bottom: 0;
-  color: var(--cursor);
+  top: 37px;
 }
 .cursor.without::after {
   display: none;
 }
 .cursor.without::before {
   content: "";
-  display: block;
   width: 0;
   height: 0;
-  margin: 0 auto;
   border: 5px solid transparent;
+  border-top: 0;
   border-bottom-color: var(--cursor);
 }
 .tierlist.two li {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   column-gap: 16px;
-}
-.tierlist.two li.head {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.tierlist.two .with {
-  color: #a78bfa;
-}
-.tierlist.two .without {
-  color: #22d3ee;
 }
 .tierlist.two .amount {
   text-align: right;

@@ -143,9 +143,17 @@ pub const NUMBERS: [(&str, Number); 1] = [(
     },
 )];
 
-pub const TRACKER_NUMBERS: [(&str, Number); 3] = [
+pub const TRACKER_NUMBERS: [(&str, Number); 4] = [
     (
         "blocked",
+        Number {
+            unit: 1.0,
+            low: 0.1,
+            high: 5.0,
+        },
+    ),
+    (
+        "even",
         Number {
             unit: 1.0,
             low: 0.1,
@@ -194,6 +202,7 @@ impl Settings {
         }
         match name.split_once(':') {
             Some(("blocked", tracker)) => self.site(tracker).map_or(0.0, |site| site.blocked),
+            Some(("even", tracker)) => self.site(tracker).map_or(0.0, |site| site.even),
             Some(("floor", tracker)) => self.site(tracker).map_or(0.0, |site| site.floor),
             Some(("goal", tracker)) => self.site(tracker).map_or(0.0, |site| site.goal),
             _ => 0.0,
@@ -209,6 +218,9 @@ impl Settings {
         for site in &mut found.sites {
             if let Some(blocked) = value(&of_tracker("blocked", &site.name), 1.0) {
                 site.blocked = blocked;
+            }
+            if let Some(even) = value(&of_tracker("even", &site.name), 1.0) {
+                site.even = even;
             }
             if let Some(floor) = value(&of_tracker("floor", &site.name), 1.0) {
                 site.floor = floor;
@@ -418,6 +430,7 @@ pub mod fakes {
             indexers: vec![],
             floor: 2.0,
             blocked: 0.8,
+            even: 1.0,
             goal: 3.0,
         }
     }

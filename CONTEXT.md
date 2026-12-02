@@ -150,8 +150,8 @@ _Avoid_: score, rank
 
 **Ratio tier**:
 An Account ratio the board of a Tracker marks: where the Tracker blocks
-downloads, 0.8 by default, 1, the Ratio floor and the goal, 2 by default. The
-Dashboard sets each one but 1 for each Tracker.
+downloads, 0.8 by default, even, 1 by default, the Ratio floor and the goal, 2
+by default. The Dashboard sets each one for each Tracker.
 _Avoid_: threshold, level
 
 **Origin**:
