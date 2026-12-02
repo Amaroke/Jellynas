@@ -669,7 +669,8 @@ theme hides on each card, such as the one that marks an item as played, and
 hides the original title of an item. On the page of a season with a logo, only
 the logo names it: the name of the season is hidden. On the page of a show, the
 column of "À suivre" shrinks to its card, so the seasons take the rest of the
-row.
+row. That card takes its width from the window rather than from its column, so
+the column can fit it.
 
 The header of the web client shows three links after the libraries: "Livres"
 opens Kavita, "Musiques" opens Aurral and "Faire une requête" opens Seerr. They
@@ -682,8 +683,9 @@ them after the libraries, since Jellyfin draws them first.
 
 The JavaScript Injector plugin holds one script, `BACK_TO_SHOW` of
 `services/policy/src/jellyfin.rs`: on the page of a season or an episode, it
-puts a button with an arrow left of "Lire" that leads back to the show. policy
-removes any script added to it by hand.
+puts a button with an arrow left of "Lire" that leads back to the show. On a
+phone held upright, where "Lire" fills its own row, the arrow opens the row of
+round buttons below it instead. policy removes any script added to it by hand.
 
 ### Jellyfin behind Caddy
 
