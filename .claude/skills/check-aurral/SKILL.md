@@ -6,9 +6,9 @@ description: Check the music of Aurral on the NAS, repair the files a browser ca
 # Check Aurral
 
 Follow [the automation check](../../../docs/agents/automation-check.md) with the
-app `aurral`, with one change: the Admin set this skill to fix and relaunch on
-its own, so before writing the report run the steps below in order, without
-asking, and let the report tell what each did.
+app `aurral`, including its NAS budget. The Admin set this skill to fix and
+relaunch on its own, so before writing the report run the steps below in order,
+without asking, and let the report tell what each did.
 
 Aurral downloads through slskd, which shares the network of Gluetun, so a
 download problem often starts in slskd or Gluetun, whose state and logs the
