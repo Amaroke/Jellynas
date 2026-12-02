@@ -1,4 +1,5 @@
 mod accounts;
+mod alerts;
 mod api;
 mod arr;
 mod aurral;
@@ -26,7 +27,8 @@ const HIDING_EVERY: Duration = Duration::from_secs(60);
 enum App {
     Jellyfin(Http, Option<Watching>),
     Kavita(Http, String),
-    Arr(arr::Arr, Http),
+    Arr(arr::Arr, Http, Option<String>),
+    Prowlarr(Http, String),
     Aurral(Http),
     LazyLibrarian(Http),
 }
@@ -36,7 +38,8 @@ impl App {
         match self {
             App::Jellyfin(..) => "Jellyfin",
             App::Kavita(..) => "Kavita",
-            App::Arr(arr, _) => arr.name,
+            App::Arr(arr, ..) => arr.name,
+            App::Prowlarr(..) => "Prowlarr",
             App::Aurral(_) => "Aurral",
             App::LazyLibrarian(_) => "LazyLibrarian",
         }
@@ -53,14 +56,18 @@ impl App {
                     (Some(_), None) => Err("cannot tell the Friends without the Accounts".into()),
                     (None, _) => Ok(0),
                 };
-                match (settings, playbacks) {
-                    (Ok(settings), Ok(playbacks)) => Ok(settings + playbacks),
-                    (Err(error), Ok(_)) | (Ok(_), Err(error)) => Err(error),
-                    (Err(settings), Err(playbacks)) => Err(format!("{settings}, {playbacks}")),
-                }
+                both(settings, playbacks)
             }
             App::Kavita(api, authority) => kavita::enforce(api, accounts, authority),
-            App::Arr(arr, api) => arr::enforce(arr, api, accounts),
+            App::Arr(arr, api, webhook) => {
+                let settings = arr::enforce(arr, api, accounts);
+                let alerts = match webhook {
+                    Some(webhook) => alerts::enforce(arr.name, api, webhook),
+                    None => Ok(0),
+                };
+                both(settings, alerts)
+            }
+            App::Prowlarr(api, webhook) => alerts::enforce("Prowlarr", api, webhook),
             App::Aurral(api) => aurral::enforce(api),
             App::LazyLibrarian(api) => lazylibrarian::enforce(api),
         }
@@ -68,9 +75,17 @@ impl App {
 
     fn search(&self) -> Result<(), String> {
         match self {
-            App::Arr(arr, api) => arr::search_missing(arr, api),
+            App::Arr(arr, api, _) => arr::search_missing(arr, api),
             _ => Ok(()),
         }
+    }
+}
+
+fn both(first: Result<usize, String>, second: Result<usize, String>) -> Result<usize, String> {
+    match (first, second) {
+        (Ok(first), Ok(second)) => Ok(first + second),
+        (Err(error), Ok(_)) | (Ok(_), Err(error)) => Err(error),
+        (Err(first), Err(second)) => Err(format!("{first}, {second}")),
     }
 }
 
@@ -82,6 +97,13 @@ fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
     };
     let mut apps = vec![];
     let port = read("CADDY_HTTPS_PORT").unwrap_or_else(|| "443".into());
+    let alerts = match (
+        read("DISCORD_ALERTS_WEBHOOK_ID"),
+        read("DISCORD_ALERTS_WEBHOOK_TOKEN"),
+    ) {
+        (Some(id), Some(token)) => Some(alerts::webhook(&id, &token)),
+        _ => None,
+    };
     if let (Some(domain), Some(key)) = (read("DOMAIN"), read("JELLYFIN_API_KEY")) {
         let base = format!("https://jellyfin.{domain}:{port}");
         let watching = match (
@@ -117,8 +139,17 @@ fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
                 base: base.into(),
                 header: Some(("X-Api-Key", key)),
             };
-            apps.push(App::Arr(arr, api));
+            apps.push(App::Arr(arr, api, alerts.clone()));
         }
+    }
+    if let (Some(key), Some(webhook)) = (read("PROWLARR_API_KEY"), alerts.clone()) {
+        apps.push(App::Prowlarr(
+            Http {
+                base: "http://prowlarr:9696/api/v1".into(),
+                header: Some(("X-Api-Key", key)),
+            },
+            webhook,
+        ));
     }
     if let (Some(domain), Some(key)) = (read("DOMAIN"), read("AURRAL_API_KEY")) {
         apps.push(App::Aurral(Http {
@@ -235,6 +266,11 @@ fn main() {
         _ => None,
     });
     let mut last_hiding_error = None;
+    if apps.iter().any(|app| matches!(app, App::Arr(_, _, None))) {
+        println!(
+            "No webhook for the alerts: set DISCORD_ALERTS_WEBHOOK_ID and DISCORD_ALERTS_WEBHOOK_TOKEN in .env"
+        );
+    }
     let mut searched = Some(ZonedDateTime::now().date());
     loop {
         let mut failed = false;
@@ -313,6 +349,9 @@ mod tests {
             ("KAVITA_API_KEY", "k"),
             ("RADARR_API_KEY", "r"),
             ("SONARR_API_KEY", "s"),
+            ("PROWLARR_API_KEY", "p"),
+            ("DISCORD_ALERTS_WEBHOOK_ID", "1"),
+            ("DISCORD_ALERTS_WEBHOOK_TOKEN", "secret"),
             ("AURRAL_API_KEY", "a"),
             ("LAZYLIBRARIAN_API_KEY", "l"),
         ]));
@@ -322,6 +361,7 @@ mod tests {
             "Kavita",
             "Radarr",
             "Sonarr",
+            "Prowlarr",
             "Aurral",
             "LazyLibrarian",
         ];
@@ -340,18 +380,26 @@ mod tests {
         assert_eq!("https://kavita.example.org:50000/api", api.base);
         assert_eq!(Some("k"), secret(api));
         assert_eq!("https://auth.example.org:50000", authority);
-        let App::Arr(_, api) = &found[2] else {
+        let hook = "https://discord.com/api/webhooks/1/secret";
+        let App::Arr(_, api, alerts) = &found[2] else {
             panic!("Radarr comes third")
         };
         assert_eq!("http://radarr:7878/api/v3", api.base);
         assert_eq!(Some("r"), secret(api));
-        let App::Aurral(api) = &found[4] else {
-            panic!("Aurral comes fifth")
+        assert_eq!(Some(hook), alerts.as_deref());
+        let App::Prowlarr(api, alerts) = &found[4] else {
+            panic!("Prowlarr comes fifth")
+        };
+        assert_eq!("http://prowlarr:9696/api/v1", api.base);
+        assert_eq!(Some("p"), secret(api));
+        assert_eq!(hook, alerts);
+        let App::Aurral(api) = &found[5] else {
+            panic!("Aurral comes sixth")
         };
         assert_eq!("https://aurral.example.org:50000/api", api.base);
         assert_eq!(Some("a"), secret(api));
-        let App::LazyLibrarian(api) = &found[5] else {
-            panic!("LazyLibrarian comes sixth")
+        let App::LazyLibrarian(api) = &found[6] else {
+            panic!("LazyLibrarian comes seventh")
         };
         assert_eq!("http://lazylibrarian:5299/api?apikey=l", api.base);
         assert_eq!(None, secret(api));
@@ -361,6 +409,17 @@ mod tests {
     fn an_app_without_a_key_is_skipped() {
         let found = apps(vars(&[("DOMAIN", "example.org"), ("SONARR_API_KEY", " ")]));
         assert!(found.is_empty());
+    }
+
+    #[test]
+    fn prowlarr_is_kept_only_for_the_alerts() {
+        let found = apps(vars(&[("PROWLARR_API_KEY", "p"), ("RADARR_API_KEY", "r")]));
+        let names: Vec<&str> = found.iter().map(App::name).collect();
+        assert_eq!(vec!["Radarr"], names);
+        let App::Arr(_, _, alerts) = &found[0] else {
+            panic!("Radarr is kept")
+        };
+        assert!(alerts.is_none());
     }
 
     #[test]
