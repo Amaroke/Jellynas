@@ -2693,11 +2693,11 @@ inspect.
 ### Discord alerts
 
 Backup, Beszel, Uptime Kuma, Radarr, Sonarr and Prowlarr send their alerts to a
-channel of a Discord server dedicated to the NAS, which pushes them to the phone of the Admin. Nobody
-else is on the server, so nobody else reads the alerts, and only the webhook can
-post them. [ntfy](https://ntfy.sh), self-hosted or not, Gotify or Telegram can
-replace Discord, since backup, Beszel and Uptime Kuma all speak to them through
-Shoutrrr URLs or their own notifiers.
+channel of a Discord server dedicated to the NAS, which pushes them to the phone
+of the Admin. Nobody else is on the server, so nobody else reads the alerts,
+and only the webhook can post them. [ntfy](https://ntfy.sh), self-hosted or
+not, Gotify or Telegram can replace Discord, since backup, Beszel and Uptime
+Kuma all speak to them through Shoutrrr URLs or their own notifiers.
 
 1. In Discord, create a server for the NAS, with yourself alone on it.
 2. In Server Settings > Integrations > Webhooks, click "New Webhook", pick the
@@ -2729,8 +2729,8 @@ Prowlarr, on the alerts webhook. Only these events are on:
   fails and waits in Activity > Queue.
 
 Grabs, imports, upgrades and every other event stay off. policy puts back a
-connection removed or changed by hand, and removes any other Discord connection
-of the app. It saves the connection without its test, so a fix posts nothing:
+connection removed or changed by hand, with its name and no tags, and removes
+any other Discord connection of the app. It saves the connection without its test, so a fix posts nothing:
 click "Test" in the connection to see a message in the channel. policy needs
 `PROWLARR_API_KEY` in `.env` for Prowlarr.
 

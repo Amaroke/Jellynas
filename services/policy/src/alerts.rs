@@ -7,6 +7,8 @@ const EVENTS: [&str; 3] = [
     "includeHealthWarnings",
     "onManualInteractionRequired",
 ];
+const OPTIONS: [&str; 2] = ["includeHealthWarnings", "includeManualGrabs"];
+const MASK: &str = "********";
 
 pub fn webhook(id: &str, token: &str) -> String {
     format!("https://discord.com/api/webhooks/{id}/{token}")
@@ -16,21 +18,34 @@ fn discord(connection: &&Value) -> bool {
     connection["implementation"] == json!("Discord")
 }
 
+fn event(connection: &Value, key: &str) -> bool {
+    OPTIONS.contains(&key)
+        || key
+            .strip_prefix("on")
+            .is_some_and(|rest| connection.get(format!("supportsOn{rest}")).is_some())
+}
+
 fn wanted(connection: &Value, webhook: &str) -> (Value, Map<String, Value>) {
     let mut whole = connection.clone();
     let mut changes = Map::new();
-    if let Some(map) = whole.as_object_mut() {
-        for (key, value) in map.iter_mut() {
-            let event = key.starts_with("on") || key.starts_with("include");
-            let on = json!(EVENTS.contains(&key.as_str()));
-            if event && value.is_boolean() && *value != on {
-                *value = on.clone();
-                changes.insert(key.clone(), on);
+    let mut settings = vec![("name", json!(NAME)), ("tags", json!([]))];
+    if let Some(map) = connection.as_object() {
+        for (key, value) in map {
+            if value.is_boolean() && event(connection, key) {
+                settings.push((key.as_str(), json!(EVENTS.contains(&key.as_str()))));
             }
         }
     }
+    for (key, value) in settings {
+        if whole[key] != value {
+            whole[key] = value.clone();
+            changes.insert(key.into(), value);
+        }
+    }
     for field in whole["fields"].as_array_mut().into_iter().flatten() {
-        if field["name"] == json!("webHookUrl") && field["value"] != json!(webhook) {
+        let value = &field["value"];
+        if field["name"] == json!("webHookUrl") && *value != json!(webhook) && *value != json!(MASK)
+        {
             field["value"] = json!(webhook);
             changes.insert("webHookUrl".into(), json!(webhook));
         }
@@ -55,8 +70,7 @@ pub fn enforce(app: &str, api: &impl Api, webhook: &str) -> Result<usize, String
             .flatten()
             .find(discord)
             .ok_or(format!("{app} offers no Discord connection"))?;
-        let (mut whole, _) = wanted(template, webhook);
-        whole["name"] = json!(NAME);
+        let (whole, _) = wanted(template, webhook);
         api.send("POST", "/notification?forceSave=true", &whole)?;
         println!("{app} connections: added {NAME}");
         return Ok(1);
@@ -98,6 +112,10 @@ mod tests {
             "onHealthRestored": false,
             "onManualInteractionRequired": true,
             "supportsOnGrab": true,
+            "supportsOnDownload": true,
+            "supportsOnHealthIssue": true,
+            "supportsOnHealthRestored": true,
+            "supportsOnManualInteractionRequired": true,
             "tags": [],
             "fields": [
                 {"name": "webHookUrl", "value": url},
@@ -188,10 +206,29 @@ mod tests {
     }
 
     #[test]
-    fn a_discord_connection_of_another_name_is_taken_over() {
-        let fake = Fake::new(pages(json!([connection(2, "Mine", HOOK)])));
+    fn a_discord_connection_of_another_name_is_taken_over_without_its_tags() {
+        let mut mine = connection(2, "Mine", HOOK);
+        mine["tags"] = json!([4]);
+        let fake = Fake::new(pages(json!([mine])));
+        assert_eq!(Ok(1), enforce("Radarr", &fake, HOOK));
+        assert_eq!(vec!["PUT /notification/2?forceSave=true"], fake.paths());
+        assert_eq!(json!(NAME), fake.body(0)["name"]);
+        assert_eq!(json!([]), fake.body(0)["tags"]);
+    }
+
+    #[test]
+    fn a_masked_webhook_is_left_alone() {
+        let fake = Fake::new(pages(json!([connection(3, NAME, MASK)])));
         assert_eq!(Ok(0), enforce("Radarr", &fake, HOOK));
-        assert!(fake.paths().is_empty());
+    }
+
+    #[test]
+    fn a_setting_that_is_no_event_is_left_alone() {
+        let mut poster = connection(3, NAME, HOOK);
+        poster["includePoster"] = json!(true);
+        poster["onlyOnce"] = json!(true);
+        let fake = Fake::new(pages(json!([poster])));
+        assert_eq!(Ok(0), enforce("Radarr", &fake, HOOK));
     }
 
     #[test]
