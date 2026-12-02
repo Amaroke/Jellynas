@@ -158,27 +158,19 @@ function kpi(css, label, value, sub) {
   );
 }
 
-function rank(board) {
-  if (board.priority === null || board.priority === undefined) return "-";
-  return board.rank ? `#${board.rank}` : "Last";
-}
-
 function kpis(board) {
   const account = board.account || {};
   const today = (board.history || []).at(-1) || {};
   const known = (value) => value !== undefined && value !== null;
   const day = (value) => (known(value) ? `${size(value)} in 24 h` : "");
-  const withoutCredit = known(account.actual_ratio)
-    ? `${number(account.actual_ratio, 2)} without credit`
-    : "";
   return tag(
     "div",
     { class: "kpis" },
-    kpi("ratio", "Account ratio", number(account.ratio, 2), withoutCredit),
+    kpi("ratio", "Account ratio", number(account.ratio, 2)),
     kpi(
       "up",
       "Uploaded",
-      size(account.actual_gb ?? account.uploaded_gb),
+      size(account.uploaded_gb),
       day(today.uploaded_day_gb),
     ),
     kpi(
@@ -187,14 +179,12 @@ function kpis(board) {
       size(account.downloaded_gb),
       day(today.downloaded_day_gb),
     ),
-    kpi("zen", "Zen", number(account.zen, 0)),
     kpi("seeds", "Seeds", number(board.seeds, 0)),
-    kpi("available", "Effective GB", size(account.available_gb, 0)),
     kpi(
       "priority",
-      "Priority",
-      rank(board),
-      known(board.score_gb) ? `Score ${size(board.score_gb, 0)}` : "",
+      "Prowlarr priority",
+      number(board.priority, 0),
+      known(board.priority) ? "Nyaa at 1, last at 50" : "",
     ),
   );
 }
@@ -203,12 +193,12 @@ function gauges(board) {
   const account = board.account || {};
   const tiers = board.tiers || [];
   if (!tiers.length) return null;
-  return gauge(tiers, account.ratio, account.actual_ratio);
+  return gauge(tiers, account.ratio);
 }
 
-function gauge(tiers, withCredit, withoutCredit) {
+function gauge(tiers, ratio) {
   const known = (value) => value !== undefined && value !== null;
-  const ratios = [withCredit, withoutCredit].filter(known);
+  const ratios = [ratio].filter(known);
   const low = Math.min(0.6, Math.min(1, ...ratios) * 0.9);
   const top = Math.max(
     2.2,
@@ -230,36 +220,24 @@ function gauge(tiers, withCredit, withoutCredit) {
       number(tier.ratio, 1),
     ),
   );
-  const cursor = (ratio, css, label) =>
-    known(ratio)
-      ? tag(
-          "span",
-          {
-            class: `cursor ${css}`,
-            style: `left:${at(ratio)}%;--at:${at(ratio)}`,
-          },
-          `${number(ratio, 2)} ${label}`,
-        )
-      : null;
+  const cursor = known(ratio)
+    ? tag(
+        "span",
+        { class: "cursor", style: `--at:${at(ratio)}` },
+        number(ratio, 2),
+      )
+    : null;
   const gapText = (gap) =>
     !known(gap)
       ? ""
       : gap > 0
         ? `${size(Math.abs(gap))} to upload`
         : `${size(Math.abs(gap))} of margin`;
-  const head = tag(
-    "li",
-    { class: "head" },
-    tag("span", {}),
-    tag("span", {}),
-    tag("span", { class: "with" }, "with credit"),
-    tag("span", { class: "without" }, "without credit"),
-  );
   const rows = tiers
     .map((tier, index) =>
       tag(
         "li",
-        { class: (tier.gap_gb ?? tier.actual_gap_gb) > 0 ? "ahead" : "behind" },
+        { class: tier.gap_gb > 0 ? "ahead" : "behind" },
         tag("span", {
           class: "swatch",
           style: `background:${TIERS[(index + 1) % TIERS.length]}`,
@@ -270,7 +248,6 @@ function gauge(tiers, withCredit, withoutCredit) {
           `${number(tier.ratio, 1)} ${WORDS.tierNames[tier.name] || tier.name}`,
         ),
         tag("span", { class: "amount" }, gapText(tier.gap_gb)),
-        tag("span", { class: "amount" }, gapText(tier.actual_gap_gb)),
       ),
     )
     .reverse();
@@ -280,13 +257,12 @@ function gauge(tiers, withCredit, withoutCredit) {
     tag("figcaption", {}, "Ratio tiers"),
     tag(
       "div",
-      { class: "track two" },
-      cursor(withCredit, "with", "with credit"),
+      { class: "track" },
+      cursor,
       tag("div", { class: "gauge" }, ...bands),
       ...ticks,
-      cursor(withoutCredit, "without", "without credit"),
     ),
-    tag("ul", { class: "tierlist two" }, head, ...rows),
+    tag("ul", { class: "tierlist" }, ...rows),
   );
 }
 
@@ -374,18 +350,10 @@ function trends(board, draws) {
         series: [
           { value: (u, value) => (value === null ? "" : day(u, [value])[0]) },
           {
-            label: "Uploaded with credit",
+            label: "Uploaded",
             stroke: "#60a5fa",
             width: 2,
             fill: "#60a5fa22",
-            points: { show: false },
-            value: shown(" GB", 1),
-          },
-          {
-            label: "Uploaded without credit",
-            stroke: "#22d3ee",
-            width: 2,
-            dash: [6, 4],
             points: { show: false },
             value: shown(" GB", 1),
           },
@@ -402,7 +370,6 @@ function trends(board, draws) {
       [
         days,
         entries.map((entry) => entry.uploaded_gb ?? null),
-        entries.map((entry) => entry.actual_gb ?? null),
         entries.map((entry) => entry.downloaded_gb ?? null),
       ],
     );

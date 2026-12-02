@@ -15,13 +15,9 @@ pub struct Day {
     pub ratio: Option<f64>,
     pub left_gb: Option<f64>,
     pub uploaded_gb: Option<f64>,
-    pub actual_gb: Option<f64>,
     pub uploaded_day_gb: Option<f64>,
     pub downloaded_gb: Option<f64>,
     pub downloaded_day_gb: Option<f64>,
-    pub zen: Option<f64>,
-    pub earned: Option<f64>,
-    pub zen_paid: Option<f64>,
     pub seeds: Option<i64>,
 }
 
@@ -38,9 +34,9 @@ pub struct Standing {
     pub paused: bool,
     pub held: Option<bool>,
     pub restore: BTreeMap<String, i64>,
-    pub account: Vec<(f64, i64, i64, f64)>,
+    pub account: Vec<(f64, i64, i64)>,
     pub received: Vec<(f64, f64)>,
-    pub sent: Vec<(f64, f64)>,
+    pub sent_total: Vec<(f64, f64)>,
     pub daily: Vec<Day>,
     pub shown_account: Option<crate::clients::Account>,
     pub priority: Option<i64>,
@@ -88,6 +84,21 @@ fn adopt_single_tracker(saved: &mut Value, first: Option<&str>) {
     }
 }
 
+fn drop_zen(saved: &mut Value) {
+    let Some(trackers) = saved["trackers"].as_object_mut() else {
+        return;
+    };
+    for standing in trackers.values_mut() {
+        if let Some(readings) = standing["account"].as_array_mut() {
+            for reading in readings {
+                if let Some(fields) = reading.as_array_mut() {
+                    fields.truncate(3);
+                }
+            }
+        }
+    }
+}
+
 pub fn load_state(path: &Path, first: Option<&str>) -> Result<State, String> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
@@ -99,6 +110,7 @@ pub fn load_state(path: &Path, first: Option<&str>) -> Result<State, String> {
     let broken = |error: serde_json::Error| format!("Cannot read {}: {error}", path.display());
     let mut saved: Value = serde_json::from_slice(&bytes).map_err(broken)?;
     adopt_single_tracker(&mut saved, first);
+    drop_zen(&mut saved);
     serde_json::from_value(saved).map_err(broken)
 }
 
@@ -434,6 +446,23 @@ mod tests {
         );
         write_json(&path, &state).unwrap();
         assert_eq!(state, load_state(&path, Some("alpha")).unwrap());
+    }
+
+    #[test]
+    fn a_state_with_zen_in_its_readings_loads_without_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("state.json");
+        fs::write(
+            &path,
+            r#"{"trackers": {"alpha": {"account": [[1700000000.0, 300, 100, 1500.0]], "daily": [{"day": "2026-12-01", "zen": 1500.0, "zen_paid": 3.0}]}}}"#,
+        )
+        .unwrap();
+        let state = load_state(&path, None).unwrap();
+        assert_eq!(
+            vec![(1_700_000_000.0, 300, 100)],
+            state.trackers["alpha"].account
+        );
+        assert_eq!("2026-12-01", state.trackers["alpha"].daily[0].day);
     }
 
     #[test]

@@ -71,14 +71,8 @@
 .kpi.down {
   --tone: #fb7185;
 }
-.kpi.zen {
-  --tone: #f59e0b;
-}
 .kpi.seeds {
   --tone: #10b981;
-}
-.kpi.available {
-  --tone: #f97316;
 }
 .kpi.priority {
   --tone: #22d3ee;
@@ -141,7 +135,9 @@
 .cursor {
   position: absolute;
   top: 0;
-  transform: translateX(-50%);
+  left: calc(var(--at, 50) * 1%);
+  transform: translateX(calc(var(--at, 50) * -1%));
+  color: #a78bfa;
   font-weight: 700;
   font-size: 12px;
   line-height: 14px;
@@ -152,9 +148,9 @@
   display: block;
   width: 0;
   height: 0;
-  margin: 0 auto;
   border: 5px solid transparent;
-  border-top-color: var(--text);
+  margin: 0 0 0 calc(var(--at, 50) * 1% - 5px);
+  border-top-color: #a78bfa;
 }
 .tierlist,
 .legend {
@@ -175,81 +171,7 @@
 .tierlist li.ahead {
   color: var(--text);
 }
-.track.two {
-  padding: 24px 0 52px;
-}
-.track.two .cursor {
-  transform: translateX(calc(var(--at, 50) * -1%));
-}
-.track.two .cursor::after,
-.track.two .cursor::before {
-  margin: 0 0 0 calc(var(--at, 50) * 1% - 5px);
-}
-.tierlist.two .name {
-  white-space: nowrap;
-  min-width: max-content;
-}
-@media (max-width: 600px) {
-  .tierlist.two li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .tierlist.two li > span:nth-child(-n + 2) {
-    flex: none;
-  }
-  .tierlist.two .amount,
-  .tierlist.two .with,
-  .tierlist.two .without {
-    flex: 1 1 0;
-    min-width: 0;
-    white-space: normal;
-    text-align: right;
-  }
-}
-.track.two .tick {
-  bottom: auto;
-  top: 40px;
-}
-.cursor.with {
-  color: #a78bfa;
-}
-.cursor.with::after {
-  border-top-color: #a78bfa;
-}
-.cursor.without {
-  top: auto;
-  bottom: 0;
-  color: #22d3ee;
-}
-.cursor.without::after {
-  display: none;
-}
-.cursor.without::before {
-  content: "";
-  display: block;
-  width: 0;
-  height: 0;
-  margin: 0 auto;
-  border: 5px solid transparent;
-  border-bottom-color: #22d3ee;
-}
-.tierlist.two li {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  column-gap: 16px;
-}
-.tierlist.two li.head {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.tierlist.two .with {
-  color: #a78bfa;
-}
-.tierlist.two .without {
-  color: #22d3ee;
-}
-.tierlist.two .amount {
+.tierlist .amount {
   text-align: right;
 }
 .swatch {

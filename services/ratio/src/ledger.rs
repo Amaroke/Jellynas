@@ -14,7 +14,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const HISTORY_DAYS: i64 = 30;
 const BLOCKED: f64 = 0.8;
-const ZEN_PACK: (f64, f64) = (1000.0, 1024.0);
 const LIBRARY_ORIGINS: [&str; 3] = ["radarr", "sonarr", "lazylibrarian"];
 
 pub fn gigabytes(size: f64) -> f64 {
@@ -295,7 +294,7 @@ pub fn read_account(
     {
         standing
             .account
-            .push((now, account.uploaded, account.downloaded, account.zen));
+            .push((now, account.uploaded, account.downloaded));
     }
     standing.account.retain(|(at, ..)| *at >= now - WEEK - DAY);
     Some(account)
@@ -319,7 +318,7 @@ fn backfill(standing: &mut Standing, floor: f64, today: &str) {
         .map(|e| e.day.clone())
         .unwrap_or(today.into());
     let mut older: BTreeMap<String, Day> = BTreeMap::new();
-    for (at, uploaded, downloaded, zen) in &standing.account {
+    for (at, uploaded, downloaded) in &standing.account {
         let day = day_of(*at).to_string();
         if day < first {
             let mut entry = Day {
@@ -328,7 +327,6 @@ fn backfill(standing: &mut Standing, floor: f64, today: &str) {
                 ..Day::default()
             };
             with_account(&mut entry, *uploaded as f64, *downloaded as f64, floor);
-            entry.zen = Some(*zen);
             older.insert(day, entry);
         }
     }
@@ -353,10 +351,6 @@ fn base_of(samples: &mut Vec<(f64, f64)>, now: f64, value: f64) -> f64 {
     samples[0].1
 }
 
-fn real_upload(account: &Account) -> f64 {
-    account.actual.unwrap_or(account.uploaded) as f64
-}
-
 pub fn record_day(
     standing: &mut Standing,
     floor: f64,
@@ -371,15 +365,6 @@ pub fn record_day(
         Some(last) if last.day == today_text => standing.daily.pop(),
         _ => None,
     };
-    let yesterday = today
-        .checked_sub(1.day())
-        .map(|day| day.to_string())
-        .unwrap_or_default();
-    let earned = standing
-        .daily
-        .iter()
-        .find(|e| e.day == yesterday)
-        .and_then(|e| e.earned);
     let mut entry = current.unwrap_or_default();
     entry.day = today_text;
     entry.floor = floor;
@@ -388,16 +373,9 @@ pub fn record_day(
         let (up, down) = (account.uploaded as f64, account.downloaded as f64);
         with_account(&mut entry, up, down, floor);
         let received = base_of(&mut standing.received, now, down);
-        let sent = base_of(&mut standing.sent, now, real_upload(account));
+        let sent = base_of(&mut standing.sent_total, now, up);
         entry.downloaded_day_gb = Some(gigabytes(down - received));
-        entry.uploaded_day_gb = Some(gigabytes(real_upload(account) - sent));
-        entry.actual_gb = account.actual.map(|actual| gigabytes(actual as f64));
-        entry.zen = Some(account.zen);
-        entry.earned = account.earned;
-        entry.zen_paid = match (earned, account.earned) {
-            (Some(before), Some(now)) => Some(now - before),
-            _ => None,
-        };
+        entry.uploaded_day_gb = Some(gigabytes(up - sent));
     }
     standing.daily.push(entry);
     let oldest = today
@@ -424,23 +402,11 @@ fn tiers_of(account: Option<&Account>, floor: f64) -> Vec<Value> {
             }
         };
         let gap = account.map(|a| gap_of(a.uploaded as f64, a.downloaded as f64));
-        let actual_gap = account.and_then(|a| {
-            a.actual
-                .map(|actual| gap_of(actual as f64, a.downloaded as f64))
-        });
-        (
-            ratio,
-            json!({"name": name, "ratio": ratio, "gap_gb": gap, "actual_gap_gb": actual_gap}),
-        )
+        (ratio, json!({"name": name, "ratio": ratio, "gap_gb": gap}))
     })
     .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
     found.into_iter().map(|(_, tier)| tier).collect()
-}
-
-fn zen_gigabytes(zen: f64) -> f64 {
-    let packs = (zen / ZEN_PACK.0).floor();
-    packs * ZEN_PACK.1 + (zen - packs * ZEN_PACK.0)
 }
 
 fn account_board(account: Option<&Account>, standing: &Standing, floor: f64) -> Value {
@@ -448,20 +414,13 @@ fn account_board(account: Option<&Account>, standing: &Standing, floor: f64) -> 
         return json!({"ratio": null, "floor": floor, "paused": true, "allowed": null});
     };
     let (up, down) = (a.uploaded as f64, a.downloaded as f64);
-    let available = (gigabytes(up) + zen_gigabytes(a.zen)) / BLOCKED - gigabytes(down);
     json!({
         "ratio": share(up, down),
-        "actual_ratio": a.actual.and_then(|actual| share(actual as f64, down)),
         "floor": floor,
         "paused": standing.paused,
         "allowed": a.allowed,
         "uploaded_gb": gigabytes(up),
         "downloaded_gb": gigabytes(down),
-        "actual_gb": a.actual.map(|v| gigabytes(v as f64)),
-        "credit_gb": a.credit.map(|v| gigabytes(v as f64)),
-        "zen": a.zen,
-        "zen_gb": zen_gigabytes(a.zen),
-        "available_gb": (available * 100.0).round() / 100.0,
         "class": a.class,
         "grade": a.grade,
     })
@@ -497,9 +456,7 @@ fn tracker_board(site: &Site, standing: &Standing, seeds: Option<usize>) -> Valu
         "display_name": site.display,
         "account": account_board(account, standing, site.floor),
         "tiers": tiers_of(account, site.floor),
-        "score_gb": crate::priority::score(account, site.floor).map(|gb| (gb * 100.0).round() / 100.0),
         "priority": standing.priority,
-        "rank": standing.priority.filter(|p| *p < crate::priority::LAST).map(|p| p - crate::priority::FIRST + 1),
         "history": standing.daily,
         "seeds": seeds,
     })
@@ -620,8 +577,6 @@ mod tests {
         Account {
             uploaded,
             downloaded,
-            zen: 1500.0,
-            earned: Some(100.0),
             allowed: true,
             ..Account::default()
         }
@@ -688,16 +643,13 @@ mod tests {
             Some(&account(300 * GB as i64, 100 * GB as i64)),
             now - DAY,
         );
-        let mut later = account(400 * GB as i64, 120 * GB as i64);
-        later.earned = Some(160.0);
-        later.actual = Some(380 * GB as i64);
+        let later = account(400 * GB as i64, 120 * GB as i64);
         record_day(&mut standing, 2.0, 5, Some(&later), now);
         let today = standing.daily.last().unwrap();
         assert_eq!(2, standing.daily.len());
         assert_eq!(Some(3.33), today.ratio);
-        assert_eq!(Some(80.0), today.uploaded_day_gb);
+        assert_eq!(Some(100.0), today.uploaded_day_gb);
         assert_eq!(Some(20.0), today.downloaded_day_gb);
-        assert_eq!(Some(60.0), today.zen_paid);
         assert_eq!(Some(80.0), today.left_gb);
         assert_eq!(Some(5), today.seeds);
     }
@@ -707,23 +659,6 @@ mod tests {
         let tiers = tiers_of(Some(&account(150, 100)), 2.0);
         let names: Vec<&str> = tiers.iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert_eq!(vec!["blocked", "even", "floor", "goal"], names);
-    }
-
-    #[test]
-    fn the_tiers_and_the_account_tell_the_ratio_without_the_upload_credit() {
-        let mut held = account(300 * GB as i64, 100 * GB as i64);
-        held.actual = Some(80 * GB as i64);
-        let tiers = tiers_of(Some(&held), 2.0);
-        let even = tiers.iter().find(|t| t["name"] == "even").unwrap();
-        assert_eq!(json!(-200.0), even["gap_gb"]);
-        assert_eq!(json!(20.0), even["actual_gap_gb"]);
-        let board = account_board(Some(&held), &Standing::default(), 2.0);
-        assert_eq!(json!(3.0), board["ratio"]);
-        assert_eq!(json!(0.8), board["actual_ratio"]);
-        assert_eq!(
-            Value::Null,
-            tiers_of(Some(&account(1, 1)), 2.0)[0]["actual_gap_gb"]
-        );
     }
 
     #[test]
@@ -869,7 +804,6 @@ mod tests {
         let alpha = &board["trackers"][0];
         assert_eq!("alpha", alpha["name"]);
         assert_eq!("ALPHA", alpha["display_name"]);
-        assert_eq!(1524.0, alpha["account"]["zen_gb"]);
         assert_eq!(1, alpha["seeds"]);
         assert_eq!(4, alpha["tiers"].as_array().unwrap().len());
     }
@@ -894,10 +828,5 @@ mod tests {
             2,
             seeded_on(&state, &settings, &torrents, &settings.sites[1])
         );
-    }
-
-    #[test]
-    fn zen_trades_by_packs_of_a_thousand() {
-        assert_eq!(1024.0 + 500.0, zen_gigabytes(1500.0));
     }
 }

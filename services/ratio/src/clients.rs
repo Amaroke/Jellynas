@@ -56,10 +56,6 @@ pub struct Torrent {
 pub struct Account {
     pub uploaded: i64,
     pub downloaded: i64,
-    pub actual: Option<i64>,
-    pub credit: Option<i64>,
-    pub zen: f64,
-    pub earned: Option<f64>,
     pub class: Option<String>,
     pub grade: Value,
     pub allowed: bool,
@@ -572,12 +568,6 @@ fn me_account(me: &Value) -> Result<Account, String> {
     Ok(Account {
         uploaded: total("uploaded")?,
         downloaded: total("downloaded")?,
-        actual: None,
-        credit: None,
-        zen: me["bonusPoints"]
-            .as_f64()
-            .ok_or("the profile has no bonus points")?,
-        earned: None,
         class: me["role"].as_str().map(str::to_string),
         grade: if me["level"].is_number() {
             json!([me["prestige"], me["level"]])
@@ -604,16 +594,6 @@ pub fn account_of(profile: &Value) -> Result<Account, String> {
     Ok(Account {
         uploaded: total("uploaded")?,
         downloaded: total("downloaded")?,
-        actual: transfer["uploaded"]["actual"]
-            .as_f64()
-            .map(|value| value as i64),
-        credit: transfer["uploaded"]["credit"]
-            .as_f64()
-            .map(|value| value as i64),
-        zen: profile["zen"]["balance"]
-            .as_f64()
-            .ok_or("the profile has no Zen balance")?,
-        earned: profile["zen"]["totalEarned"].as_f64(),
         class: kind["slug"].as_str().map(str::to_string),
         grade: if grade.is_object() {
             json!([grade["tier"], grade["level"]])
@@ -631,14 +611,12 @@ mod tests {
     #[test]
     fn a_tracker_profile_becomes_an_account() {
         let profile = json!({
-            "transfer": {"uploaded": {"total": 300, "actual": 200, "credit": 100}, "downloaded": {"total": 150}},
-            "zen": {"balance": 1234, "totalEarned": 5000},
+            "transfer": {"uploaded": {"total": 300}, "downloaded": {"total": 150}},
             "class": {"slug": "elite", "progress": {"grade": {"tier": 2, "level": 3}}},
             "download": {"allowed": false},
         });
         let account = account_of(&profile).unwrap();
         assert_eq!(300, account.uploaded);
-        assert_eq!(Some(200), account.actual);
         assert_eq!(json!([2, 3]), account.grade);
         assert!(!account.allowed);
     }
@@ -653,8 +631,6 @@ mod tests {
         let account = account_of(&me).unwrap();
         assert_eq!(161061273600, account.uploaded);
         assert_eq!(1073741824, account.downloaded);
-        assert_eq!(None, account.actual);
-        assert_eq!(870.0, account.zen);
         assert_eq!(Some("user".to_string()), account.class);
         assert_eq!(json!([0, 2]), account.grade);
         assert!(!account.allowed);

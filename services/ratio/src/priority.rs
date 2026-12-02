@@ -1,28 +1,26 @@
 use crate::clients::{Account, Fail, Indexers};
-use crate::state::{GB, Standing};
+use crate::state::Standing;
 use crate::trackers::Site;
 
-pub const FIRST: i64 = 25;
+pub const NYAA: i64 = 1;
+pub const AT_RATIO_ONE: f64 = 25.0;
 pub const LAST: i64 = 50;
 
-pub fn score(account: Option<&Account>, floor: f64) -> Option<f64> {
-    let a = account?;
-    Some((a.uploaded as f64 / floor - a.downloaded as f64) / GB)
-}
+const STEADY: f64 = 0.75;
 
-pub fn priorities(scores: &[Option<f64>]) -> Vec<i64> {
-    let mut ranked: Vec<usize> = (0..scores.len())
-        .filter(|&i| scores[i].is_some_and(|s| s >= 0.0))
-        .collect();
-    ranked.sort_by(|&a, &b| {
-        let of = |i: usize| scores[i].unwrap_or_default();
-        of(b).total_cmp(&of(a)).then(a.cmp(&b))
-    });
-    let mut found = vec![LAST; scores.len()];
-    for (rank, &i) in ranked.iter().enumerate() {
-        found[i] = FIRST + rank as i64;
+pub fn of(account: Option<&Account>, floor: f64, current: Option<i64>) -> i64 {
+    let Some(a) = account.filter(|a| a.downloaded > 0) else {
+        return LAST;
+    };
+    let ratio = a.uploaded as f64 / a.downloaded as f64;
+    if ratio < floor {
+        return LAST;
     }
-    found
+    let exact = AT_RATIO_ONE / ratio;
+    if let Some(kept) = current.filter(|kept| (exact - *kept as f64).abs() < STEADY) {
+        return kept;
+    }
+    (exact.round() as i64).clamp(NYAA + 1, LAST)
 }
 
 pub fn rank(
@@ -66,40 +64,39 @@ mod tests {
     use super::*;
     use crate::farm::fakes::FakeProwlarr;
 
-    fn account(uploaded_gb: f64, downloaded_gb: f64) -> Account {
+    fn account(uploaded: i64, downloaded: i64) -> Account {
         Account {
-            uploaded: (uploaded_gb * GB) as i64,
-            downloaded: (downloaded_gb * GB) as i64,
+            uploaded,
+            downloaded,
             ..Account::default()
         }
     }
 
     #[test]
-    fn the_score_is_the_download_left_above_the_floor() {
-        assert_eq!(Some(50.0), score(Some(&account(120.0, 50.0)), 1.2));
-        assert_eq!(Some(-20.0), score(Some(&account(60.0, 70.0)), 1.2));
-        assert_eq!(None, score(None, 1.2));
+    fn the_priority_falls_as_the_ratio_grows() {
+        assert_eq!(21, of(Some(&account(120, 100)), 1.2, None));
+        assert_eq!(13, of(Some(&account(200, 100)), 1.2, None));
+        assert_eq!(5, of(Some(&account(500, 100)), 1.2, None));
     }
 
     #[test]
-    fn the_tracker_with_the_most_room_comes_first() {
-        assert_eq!(
-            vec![FIRST + 1, FIRST, FIRST + 2],
-            priorities(&[Some(10.0), Some(300.0), Some(0.5)])
-        );
+    fn a_ratio_on_a_rounding_edge_keeps_its_priority() {
+        assert_eq!(12, of(Some(&account(200, 100)), 1.2, Some(12)));
+        assert_eq!(13, of(Some(&account(200, 100)), 1.2, Some(13)));
+        assert_eq!(13, of(Some(&account(200, 100)), 1.2, Some(15)));
+        assert_eq!(LAST, of(Some(&account(110, 100)), 1.2, Some(13)));
+    }
+
+    #[test]
+    fn nyaa_alone_keeps_the_top_priority() {
+        assert_eq!(NYAA + 1, of(Some(&account(10_000, 100)), 1.2, None));
     }
 
     #[test]
     fn a_tracker_under_its_floor_or_unknown_goes_last() {
-        assert_eq!(
-            vec![LAST, FIRST, LAST, FIRST + 1],
-            priorities(&[Some(-4.0), Some(2.0), None, Some(0.0)])
-        );
-    }
-
-    #[test]
-    fn equal_scores_keep_the_order_of_the_env() {
-        assert_eq!(vec![FIRST, FIRST + 1], priorities(&[Some(5.0), Some(5.0)]));
+        assert_eq!(LAST, of(Some(&account(110, 100)), 1.2, None));
+        assert_eq!(LAST, of(None, 1.2, None));
+        assert_eq!(LAST, of(Some(&account(100, 0)), 1.2, None));
     }
 
     #[test]
@@ -108,21 +105,21 @@ mod tests {
         let mut site = crate::state::fakes::site("alpha");
         site.indexers = vec!["3".into(), "4".into()];
         let mut standing = Standing::default();
-        rank(&prowlarr, &site, &mut standing, 2).unwrap();
-        rank(&prowlarr, &site, &mut standing, 2).unwrap();
-        rank(&prowlarr, &site, &mut standing, 1).unwrap();
+        rank(&prowlarr, &site, &mut standing, 21).unwrap();
+        rank(&prowlarr, &site, &mut standing, 21).unwrap();
+        rank(&prowlarr, &site, &mut standing, 13).unwrap();
         assert_eq!(
             vec![
-                ("3".to_string(), 2),
-                ("4".to_string(), 2),
-                ("3".to_string(), 1),
-                ("4".to_string(), 1)
+                ("3".to_string(), 21),
+                ("4".to_string(), 21),
+                ("3".to_string(), 13),
+                ("4".to_string(), 13)
             ],
             *prowlarr.ranks.borrow()
         );
-        assert_eq!(Some(1), standing.priority);
+        assert_eq!(Some(13), standing.priority);
         site.indexers.push("5".into());
-        rank(&prowlarr, &site, &mut standing, 1).unwrap();
+        rank(&prowlarr, &site, &mut standing, 13).unwrap();
         assert_eq!(7, prowlarr.ranks.borrow().len());
     }
 
@@ -135,11 +132,11 @@ mod tests {
         let mut site = crate::state::fakes::site("alpha");
         site.indexers = vec!["3".into()];
         let mut standing = Standing {
-            priority: Some(26),
+            priority: Some(21),
             ranked: site.indexers.clone(),
             ..Standing::default()
         };
-        rank(&prowlarr, &site, &mut standing, 25).unwrap();
+        rank(&prowlarr, &site, &mut standing, 13).unwrap();
         assert_eq!(None, standing.priority);
     }
 
@@ -152,7 +149,7 @@ mod tests {
         let mut site = crate::state::fakes::site("alpha");
         site.indexers = vec!["3".into()];
         let mut standing = Standing::default();
-        assert!(rank(&prowlarr, &site, &mut standing, 1).is_err());
+        assert!(rank(&prowlarr, &site, &mut standing, 21).is_err());
         assert_eq!(None, standing.priority);
     }
 }
