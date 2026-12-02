@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod addresses;
 mod authelia;
 mod backup;
 mod compose;
