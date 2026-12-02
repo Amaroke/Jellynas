@@ -2425,7 +2425,10 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
    Radarr or Sonarr upgraded it, or Tdarr rewrote it, and at least a day after
    it finished, ratio moves the torrent into the `farm` category, files in
    place. It then counts in the Farm budget, 100 GB by default, which the board
-   measures the Farm against. A torrent of the Farm whose files still sit in a
+   measures the Farm against. The board weighs only the disk the Farm alone
+   holds: a file still linked by the Library or by a torrent outside the Farm
+   weighs nothing, and a file two torrents of the Farm share weighs once, so a
+   cross-seed of a file already on the disk adds nothing. A torrent of the Farm whose files still sit in a
    Library folder with a copy in the Library goes back to its category. ratio
    grabs nothing for the Farm, cross-seed adds the private copy of what
    qBittorrent already holds, without downloading it.
