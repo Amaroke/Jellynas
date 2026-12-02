@@ -19,6 +19,47 @@ The user needs passwordless `sudo` on the NAS. To run without a prompt each
 time, `.claude/settings.local.json` allows `Bash(ssh jellynas *)`. That rule is
 for the machine of the Admin only, never in the shared `.claude/settings.json`.
 
+## Running any command
+
+Use the Bash tool, never PowerShell: PowerShell adds a third layer of quoting
+that breaks the commands. The login shell of the NAS is zsh, so a command passed
+as an argument to `ssh` is parsed by the local shell and then by zsh, and Go
+templates such as `{{json .State}}` or nested quotes break on the way.
+
+Send the script on the standard input instead. Nothing is parsed locally, `sh`
+runs it as root on the NAS, and no quote needs escaping:
+
+```sh
+ssh jellynas sudo sh -s <<'NAS'
+docker ps --format '{{.Names}}'
+docker inspect dashboard --format '{{.State.Status}} {{json .State.Health}}'
+docker logs -t --since 24h radarr 2>&1 | grep -i error | tail -20
+sqlite3 -readonly "file:/mnt/tank/appdata/radarr/radarr.db?immutable=1" .tables
+NAS
+```
+
+Keep the delimiter quoted so that `$` is left for the NAS, and name it `NAS`
+rather than `EOF` so that it never clashes with a heredoc nested inside. One
+heredoc can hold a whole investigation: a loop over containers, a `jq` filter,
+a wait with `until ...; do sleep 5; done`.
+
+Facts that save a try:
+
+- The alias is `jellynas`, never `nas`. Docker always needs `sudo`.
+- Containers are named after their service, without prefix: `dashboard`, not
+  `jellynas-dashboard`. List them with `docker ps --format '{{.Names}}'` before
+  guessing.
+- The NAS has `jq`, `python3`, `sqlite3`, `curl` and `git`. The machine of the
+  Admin has no `jq`: filter on the NAS, or parse locally with `python`.
+- The local `python` is a Windows program: give it paths as `C:/Users/...`,
+  not `/c/Users/...`.
+- Many images have no shell, so `docker exec <name> sh` fails. Read their logs,
+  `docker inspect` and the files under `/mnt/tank/appdata/<app>` instead.
+- Look a schema up before querying a database, with `.tables` and
+  `.schema <table>` in `sqlite3`.
+- To wait for a deploy, poll the logs of `doco-cd` inside one heredoc rather
+  than with one call per try.
+
 ## Running a check
 
 Pull the Clone, then run the check of one app. It prints one JSON report:
