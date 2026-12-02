@@ -83,6 +83,10 @@ impl Client {
         }
     }
 
+    pub fn trackers(&self) -> Vec<super::Tracker> {
+        super::trackers(|name| self.env.get(name).cloned().unwrap_or_default())
+    }
+
     fn var(&self, name: &str) -> Result<&str, String> {
         self.env
             .get(name)
@@ -226,7 +230,10 @@ impl Client {
             "qbittorrent" => {
                 let key = self.var("QBITTORRENT_API_KEY")?;
                 let auth = vec![("Authorization", format!("Bearer {key}"))];
-                parse::qbittorrent(&self.fetch("QBITTORRENT", "/api/v2/torrents/info", &auth)?)
+                parse::qbittorrent(
+                    &self.fetch("QBITTORRENT", "/api/v2/torrents/info", &auth)?,
+                    &self.trackers(),
+                )
             }
             "gluetun" => parse::gluetun(&self.fetch(
                 "GLUETUN",
@@ -642,6 +649,7 @@ impl Client {
             links: vec![],
             health: vec![],
             metrics: vec![],
+            uploads: vec![],
         })
     }
 }
