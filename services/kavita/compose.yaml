@@ -1,7 +1,7 @@
 ---
 services:
   kavita:
-    image: lscr.io/linuxserver/kavita:v0.9.1.4-ls133
+    image: lscr.io/linuxserver/kavita:v0.9.1.4-ls134
     container_name: kavita
     restart: unless-stopped
     networks:
