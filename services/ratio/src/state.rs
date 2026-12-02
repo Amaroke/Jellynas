@@ -67,6 +67,7 @@ pub struct State {
     pub zen: BTreeMap<String, (i64, i64)>,
     pub report: Report,
     pub trackers: BTreeMap<String, Standing>,
+    pub farm_disk: BTreeMap<String, f64>,
 }
 
 fn adopt_single_tracker(saved: &mut Value, first: Option<&str>) {

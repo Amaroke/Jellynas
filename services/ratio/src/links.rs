@@ -6,9 +6,17 @@ pub const TORRENTS: &str = "/data/torrents";
 
 pub trait Disk {
     fn in_library(&self, paths: &[String]) -> Option<bool>;
+    fn file(&self, path: &str) -> Option<DiskFile>;
 }
 
-type Inode = (u64, u64);
+pub type Inode = (u64, u64);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DiskFile {
+    pub inode: Inode,
+    pub links: u64,
+    pub size: u64,
+}
 
 pub struct Links {
     root: PathBuf,
@@ -44,15 +52,19 @@ impl Disk for Links {
         let counts = self.counts()?;
         let mut seen = false;
         for path in paths {
-            let Some((inode, links)) = inode_of(Path::new(path)) else {
+            let Some(found) = file_of(Path::new(path)) else {
                 continue;
             };
             seen = true;
-            if links > counts.get(&inode).copied().unwrap_or(0) {
+            if found.links > counts.get(&found.inode).copied().unwrap_or(0) {
                 return Some(true);
             }
         }
         seen.then_some(false)
+    }
+
+    fn file(&self, path: &str) -> Option<DiskFile> {
+        file_of(Path::new(path))
     }
 }
 
@@ -64,25 +76,27 @@ fn walk(folder: &Path, counts: &mut HashMap<Inode, u64>) -> std::io::Result<()> 
         if kind.is_dir() {
             let _ = walk(&entry.path(), counts);
         } else if kind.is_file()
-            && let Some((inode, _)) = inode_of(&entry.path())
+            && let Some(found) = file_of(&entry.path())
         {
-            *counts.entry(inode).or_default() += 1;
+            *counts.entry(found.inode).or_default() += 1;
         }
     }
     Ok(())
 }
 
 #[cfg(unix)]
-fn inode_of(path: &Path) -> Option<(Inode, u64)> {
+fn file_of(path: &Path) -> Option<DiskFile> {
     use std::os::unix::fs::MetadataExt;
     let found = std::fs::symlink_metadata(path).ok()?;
-    found
-        .is_file()
-        .then(|| ((found.dev(), found.ino()), found.nlink()))
+    found.is_file().then(|| DiskFile {
+        inode: (found.dev(), found.ino()),
+        links: found.nlink(),
+        size: found.size(),
+    })
 }
 
 #[cfg(not(unix))]
-fn inode_of(_path: &Path) -> Option<(Inode, u64)> {
+fn file_of(_path: &Path) -> Option<DiskFile> {
     None
 }
 
@@ -117,5 +131,20 @@ mod tests {
             None,
             links.in_library(&[text(&torrents.join("shows/missing.mkv"))])
         );
+    }
+
+    #[test]
+    fn a_file_tells_its_inode_links_and_size() {
+        let folder = tempfile::tempdir().unwrap();
+        let first = folder.path().join("first.mkv");
+        let second = folder.path().join("second.mkv");
+        fs::write(&first, "abc").unwrap();
+        fs::hard_link(&first, &second).unwrap();
+        let links = Links::new(folder.path().to_str().unwrap());
+        let found = links.file(first.to_str().unwrap()).unwrap();
+        assert_eq!(2, found.links);
+        assert_eq!(3, found.size);
+        assert_eq!(found, links.file(second.to_str().unwrap()).unwrap());
+        assert_eq!(None, links.file(folder.path().to_str().unwrap()));
     }
 }
