@@ -636,21 +636,22 @@ Dashboard. The server:
 Jellyfin reads its networking settings when it starts: after a change of them,
 restart it as in [Jellyfin behind Caddy](#jellyfin-behind-caddy). The Accounts:
 
-| Rule                                    | Value                         |
-| --------------------------------------- | ----------------------------- |
-| Live TV                                 | Off                           |
-| Public sharing                          | Off                           |
-| Media conversion                        | Off, it transcodes on the CPU |
-| Media downloading                       | On, for videos, books, manga  |
-| Remote control of other users           | Off                           |
-| Active sessions                         | 3 at a time                   |
-| Failed sign-ins before lockout          | 3                             |
-| SyncPlay                                | Create and join groups        |
-| Libraries                               | Public, plus the Admin's own  |
-| Deletion of media                       | Off, except for the Admin     |
-| Disabled after 30 days without activity | On, except for the Admin      |
-| Next episode plays by itself            | On                            |
-| Account `test` disabled at every pass   | On                            |
+| Rule                                    | Value                                      |
+| --------------------------------------- | ------------------------------------------ |
+| Live TV                                 | Off                                        |
+| Public sharing                          | Off                                        |
+| Media conversion                        | Off, it transcodes on the CPU              |
+| Media downloading                       | On, for videos, books, manga               |
+| Remote control of other users           | Off                                        |
+| Active sessions                         | 3 at a time                                |
+| Failed sign-ins before lockout          | 3                                          |
+| SyncPlay                                | Create and join groups                     |
+| Libraries                               | Public, plus the Admin's own               |
+| Deletion of media                       | Off, except for the Admin                  |
+| Disabled after 30 days without activity | On, except for the Admin                   |
+| Next episode plays by itself            | On                                         |
+| Account `test` disabled at every pass   | On                                         |
+| Blocked tags, every minute              | Its own, see [Hidden items](#hidden-items) |
 
 An Account locked out after 3 failed sign-ins, or disabled after 30 days
 without activity, stays so until the Admin enables it again, in Dashboard >
@@ -682,11 +683,40 @@ them under "Plus" when the header runs out of room. Each link points at
 public or local, so the file holds no domain. The Custom CSS of the theme puts
 them after the libraries, since Jellyfin draws them first.
 
-The JavaScript Injector plugin holds one script, `BACK_TO_SHOW` of
-`services/policy/src/jellyfin.rs`: on the page of a season or an episode, it
-puts a button with an arrow left of "Lire" that leads back to the show. On a
-phone held upright, where "Lire" fills its own row, the arrow opens the row of
-round buttons below it instead. policy removes any script added to it by hand.
+The JavaScript Injector plugin holds two scripts of
+`services/policy/src/jellyfin.rs`. `BACK_TO_SHOW`: on the page of a season or an
+episode, it puts a button with an arrow left of "Lire" that leads back to the
+show. On a phone held upright, where "Lire" fills its own row, the arrow opens
+the row of round buttons below it instead. `HIDE` draws the buttons of
+[Hidden items](#hidden-items). policy removes any script added to it by hand.
+
+### Hidden items
+
+A Friend, or the Admin, can Hide a movie or a show they no longer watch. It
+leaves everything they see in Jellyfin, "Reprendre", "À suivre", the libraries
+and the search included, until they bring it back. Other Accounts still see
+it, and a new episode does not bring it back. A season or a single episode
+cannot be hidden.
+
+How a Friend does it, in the browser or the Jellyfin app on Android:
+
+1. On the page of the movie or the show, press the eye crossed out, right of
+   the other buttons, and confirm.
+2. To bring it back: user icon > Paramètres > Masqués, then "Réafficher".
+
+Either way, the change reaches every device within a minute. Jellyfin for
+Android TV and Swiftfin have no such button: hide from the phone or the
+browser, and the TV follows.
+
+How it works: the `HIDE` script writes the hidden items in a display
+preference of the Account, `jellynas-hidden`, which an Account may write for
+itself only. Every minute, policy reads it for each Account and keeps the tag
+`hidden-<id of the Account>` on exactly those movies and shows, and keeps that
+tag in the blocked tags of the Account, which Jellyfin then hides everywhere for
+it alone. A metadata refresh keeps the tag, and policy puts it back otherwise.
+The script also strips these tags from the page of an item, so no Account sees
+what another one hid. policy logs only how many changes it made, never who hid
+what.
 
 ### Jellyfin behind Caddy
 

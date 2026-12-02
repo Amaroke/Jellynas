@@ -2,6 +2,7 @@ mod accounts;
 mod api;
 mod arr;
 mod aurral;
+mod hiding;
 mod jellyfin;
 mod kavita;
 mod lazylibrarian;
@@ -20,6 +21,7 @@ const PASS_AT: Time = time(4, 30, 0, 0);
 const STALE: Duration = Duration::from_secs(49 * 3600);
 const HEARTBEAT: &str = "/tmp/heartbeat";
 const RETRY: i64 = 30;
+const HIDING_EVERY: Duration = Duration::from_secs(60);
 
 enum App {
     Jellyfin(Http, Option<Watching>),
@@ -177,6 +179,33 @@ fn next_pass(failed: bool, now: &ZonedDateTime) -> Result<ZonedDateTime, String>
         .map_err(|error| error.to_string())
 }
 
+fn hiding_news(
+    last: &mut Option<String>,
+    outcome: Result<usize, String>,
+) -> Option<Result<String, String>> {
+    match outcome {
+        Ok(changed) => {
+            *last = None;
+            (changed > 0).then(|| Ok(format!("Jellyfin hidden items: made {changed} changes")))
+        }
+        Err(error) if last.as_ref() == Some(&error) => None,
+        Err(error) => {
+            *last = Some(error.clone());
+            Some(Err(format!(
+                "Cannot keep the hidden items of Jellyfin: {error}"
+            )))
+        }
+    }
+}
+
+fn keep_hidden(api: Option<&Http>, last: &mut Option<String>) {
+    match api.and_then(|api| hiding_news(last, hiding::sync(api))) {
+        Some(Ok(news)) => println!("{news}"),
+        Some(Err(error)) => eprintln!("{error}"),
+        None => {}
+    }
+}
+
 fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
         let last_pass = fs::metadata(HEARTBEAT)
@@ -201,6 +230,11 @@ fn main() {
             "No webhook for the Playbacks: set DISCORD_PLAYBACK_WEBHOOK_ID and DISCORD_PLAYBACK_WEBHOOK_TOKEN in .env"
         );
     }
+    let jellyfin = apps.iter().find_map(|app| match app {
+        App::Jellyfin(api, _) => Some(api),
+        _ => None,
+    });
+    let mut last_hiding_error = None;
     let mut searched = Some(ZonedDateTime::now().date());
     loop {
         let mut failed = false;
@@ -239,7 +273,15 @@ fn main() {
             process::exit(1);
         });
         println!("Next pass at {next}");
-        thread::sleep(Duration::try_from(now.duration_until(&next)).unwrap_or_default());
+        loop {
+            keep_hidden(jellyfin, &mut last_hiding_error);
+            let left =
+                Duration::try_from(ZonedDateTime::now().duration_until(&next)).unwrap_or_default();
+            if left.is_zero() {
+                break;
+            }
+            thread::sleep(left.min(HIDING_EVERY));
+        }
     }
 }
 
@@ -340,6 +382,28 @@ mod tests {
         let found = directory(vars(&[("LLDAP_POLICY_PASSWORD", "p")])).unwrap();
         assert_eq!("http://lldap:17170", found.base);
         assert_eq!("p", found.password);
+    }
+
+    #[test]
+    fn hiding_speaks_only_when_something_changed() {
+        let mut last = None;
+        assert_eq!(None, hiding_news(&mut last, Ok(0)));
+        assert_eq!(
+            Some(Ok("Jellyfin hidden items: made 2 changes".to_string())),
+            hiding_news(&mut last, Ok(2))
+        );
+    }
+
+    #[test]
+    fn a_hiding_error_is_told_once_until_it_changes() {
+        let mut last = None;
+        let told = Some(Err(
+            "Cannot keep the hidden items of Jellyfin: down".to_string()
+        ));
+        assert_eq!(told, hiding_news(&mut last, Err("down".into())));
+        assert_eq!(None, hiding_news(&mut last, Err("down".into())));
+        assert_eq!(None, hiding_news(&mut last, Ok(0)));
+        assert_eq!(told, hiding_news(&mut last, Err("down".into())));
     }
 
     #[test]
