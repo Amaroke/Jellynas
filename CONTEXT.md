@@ -33,9 +33,9 @@ The movies, shows, anime, music, books and manga served by Jellyfin.
 _Avoid_: media collection, catalog
 
 **Private library**:
-The part of the Library that only one Account sees, in its own folder of the
-Media tree, split into videos and books, where the Admin can send a Request
-instead of the shared Library.
+The part of the Library that only the Admin sees, in the Admin's own folder of
+the Media tree, split into videos and books, where the Admin can send a Request
+instead of the shared Library. Friends have none.
 _Avoid_: personal library, prive
 
 **Media tree**:

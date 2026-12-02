@@ -8,6 +8,6 @@ description: Show the movies of Radarr on the NAS as tables, relaunch the missin
 Follow [the automation check](../../../docs/agents/automation-check.md) with the
 app `radarr`, including its NAS budget.
 
-Radarr files movies into `/data/media/movies` and the Private libraries. A movie
+Radarr files movies into `/data/media/movies` and the Private library of the Admin. A movie
 is missing only once released: weigh `status` and `isAvailable` in the
 `missing` facts.

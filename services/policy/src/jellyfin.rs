@@ -68,6 +68,14 @@ impl Shelves {
         shelves
     }
 
+    pub fn keep_admins(&mut self, accounts: &[Account]) {
+        self.private.retain(|(owner, _)| {
+            accounts
+                .iter()
+                .any(|account| account.admin && account.id == *owner)
+        });
+    }
+
     pub fn of(&self, user: &str) -> Vec<String> {
         let user = user.to_lowercase();
         let mut ids: Vec<String> = self.public.clone();
@@ -131,7 +139,7 @@ fn at(folder: &Value, path: &str) -> bool {
 fn shelve(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     let folders = api.get("/Library/VirtualFolders")?;
     let mut changed = 0;
-    for account in accounts {
+    for account in accounts.iter().filter(|account| account.admin) {
         let name = library_name(account, &folders);
         let current = folders
             .as_array()
@@ -429,7 +437,8 @@ fn pass(api: &impl Api, now: Timestamp, accounts: &[Account]) -> Result<usize, S
     changed += shelve(api, accounts)?;
     let folders = api.get("/Library/VirtualFolders")?;
     changed += fetch(api, &folders)?;
-    let shelves = Shelves::read(&folders);
+    let mut shelves = Shelves::read(&folders);
+    shelves.keep_admins(accounts);
     let plugin = api.get(LDAP_PLUGIN)?;
     let defaults = settle(
         api,
@@ -499,6 +508,18 @@ mod tests {
         Account {
             id: id.into(),
             name: name.into(),
+            admin: true,
+        }
+    }
+
+    fn admins() -> Vec<Account> {
+        vec![account("lena_t", "Léna"), account("moss", "Oscar")]
+    }
+
+    fn friend_account(id: &str, name: &str) -> Account {
+        Account {
+            admin: false,
+            ..account(id, name)
         }
     }
 
@@ -668,7 +689,7 @@ mod tests {
         admin["Policy"]["EnableAllFolders"] = json!(true);
         pages.insert("/Users".into(), json!([admin]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(json!(false), fake.body(0)["EnableAllFolders"]);
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
@@ -679,7 +700,17 @@ mod tests {
         let renee = user("renee", false, json!({"EnabledFolders": [MOVIES, LENA]}));
         pages.insert("/Users".into(), json!([renee]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
+    }
+
+    #[test]
+    fn a_friend_loses_their_own_private_library() {
+        let mut pages = in_line();
+        pages.insert("/Users".into(), json!([user("lena_t", false, json!({}))]));
+        let fake = Fake::new(pages);
+        let accounts = [friend_account("lena_t", "Léna")];
+        assert_eq!(Ok(1), pass(&fake, now(), &accounts));
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
 
@@ -689,7 +720,7 @@ mod tests {
         let lena = user("lena_t", false, json!({"EnabledFolders": [LENA, MOVIES]}));
         pages.insert("/Users".into(), json!([lena]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(0), pass(&fake, now(), &[]));
+        assert_eq!(Ok(0), pass(&fake, now(), &admins()));
     }
 
     #[test]
@@ -700,7 +731,7 @@ mod tests {
             json!({"EnableAllFolders": true, "EnabledFolders": [LENA], "LdapServer": "lldap"}),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(vec![format!("POST {LDAP_PLUGIN}")], fake.paths());
         assert_eq!(
             json!({"EnableAllFolders": false, "EnabledFolders": [MOVIES], "LdapServer": "lldap"}),
@@ -733,7 +764,7 @@ mod tests {
     }
 
     #[test]
-    fn an_account_without_a_private_library_gets_one() {
+    fn an_admin_without_a_private_library_gets_one() {
         let accounts = [
             account("lena_t", "Léna"),
             account("renee", "Renée B"),
@@ -755,13 +786,21 @@ mod tests {
     }
 
     #[test]
+    fn a_friend_gets_no_private_library() {
+        let accounts = [account("lena_t", "Léna"), friend_account("renee", "Renée")];
+        let fake = Fake::new(in_line());
+        assert_eq!(Ok(0), pass(&fake, now(), &accounts));
+        assert!(fake.paths().is_empty());
+    }
+
+    #[test]
     fn an_idle_friend_is_disabled_at_the_pass() {
         let mut pages = in_line();
         let mut gone = user("renee", false, json!({}));
         gone["LastActivityDate"] = json!("2026-09-01T18:00:00.0000000Z");
         pages.insert("/Users".into(), json!([gone]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(vec!["POST /Users/id-renee/Policy"], fake.paths());
         assert_eq!(json!(true), fake.body(0)["IsDisabled"]);
         assert_eq!(json!(false), fake.body(0)["EnableAllFolders"]);
@@ -785,7 +824,7 @@ mod tests {
         fresh["Configuration"]["EnableNextEpisodeAutoPlay"] = json!(false);
         pages.insert("/Users".into(), json!([fresh]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(
             vec![
                 "POST /Users/id-nora/Policy",
@@ -804,7 +843,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut("/System/Configuration/encoding").unwrap()["EnableThrottling"] = json!(false);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(vec!["POST /System/Configuration/encoding"], fake.paths());
         assert_eq!(json!(true), fake.body(0)["EnableThrottling"]);
         assert_eq!(json!("kept"), fake.body(0)["Untouched"]);
@@ -815,7 +854,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut("/System/Configuration/branding").unwrap()["CustomCss"] = json!("");
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(vec!["POST /System/Configuration/branding"], fake.paths());
         assert_eq!(json!(THEME), fake.body(0)["CustomCss"]);
     }
@@ -828,7 +867,7 @@ mod tests {
         added.push(json!({"Name": "Request button"}));
         pages.get_mut(INJECTOR_PLUGIN).unwrap()["CustomJavaScripts"] = json!(added);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(vec![format!("POST {INJECTOR_PLUGIN}")], fake.paths());
         assert_eq!(scripts, fake.body(0)["CustomJavaScripts"]);
         assert_eq!(json!(BACK_TO_SHOW), scripts[0]["Script"]);
@@ -884,7 +923,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut(SKIPPER_PLUGIN).unwrap()["AnalyzeSeasonZero"] = json!(false);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(
             vec![
                 format!("POST {SKIPPER_PLUGIN}"),
@@ -902,6 +941,6 @@ mod tests {
         pages.get_mut(SKIPPER_PLUGIN).unwrap()["ScanRecap"] = json!(false);
         pages.insert("/ScheduledTasks".into(), json!([]));
         let fake = Fake::new(pages);
-        assert!(pass(&fake, now(), &[]).is_err());
+        assert!(pass(&fake, now(), &admins()).is_err());
     }
 }
