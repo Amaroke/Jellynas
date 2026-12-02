@@ -2855,13 +2855,22 @@ outside git. The backup service,
 [docker-volume-backup](https://offen.github.io/docker-volume-backup/), archives
 the whole appdata root every night at 3:30 into `BACKUP_ROOT`, a dataset of its
 own, and deletes the archives older than 30 days. A failed backup sends an alert
-to the [Discord alerts](#discord-alerts) channel. The caches of Jellyfin and
-Tdarr, the logs of Tdarr and the images Jellyfin keeps in `data/metadata` stay
-out of the archive: Jellyfin fetches the images again at its next library scan,
-and keeping them would take gigabytes per archive. The `settings.old.json` of
-Seerr stays out too: Seerr writes it again at each start, and it holds a second
-copy of the API keys that `settings.json` already brings. No copy leaves the NAS for
-now, so a lost pool takes the archives with it. restic or Borg can add a copy
+to the [Discord alerts](#discord-alerts) channel. What a service rebuilds on its
+own stays out of the archive, since keeping it would take gigabytes per archive:
+
+- the caches of Jellyfin, LazyLibrarian and Tdarr, and the logs of Tdarr,
+- the images of Jellyfin in `data/metadata` and the `MediaCover` of Radarr and
+  Sonarr, fetched again at the next library scan or refresh,
+- the `resources` of Recyclarr, the copy of the guides it clones again at its
+  next sync,
+- the `backups` of Kavita, the archive Kavita writes of itself every night,
+  about 2 GB each, which this backup already holds the content of.
+
+The `settings.old.json` of Seerr stays out too: Seerr writes it again at each
+start, and it holds a second copy of the API keys that `settings.json` already
+brings. The covers of Kavita stay in, since a cover the Admin chose by hand
+cannot be rebuilt. No copy leaves the NAS for now, so a lost pool takes the
+archives with it. restic or Borg can add a copy
 elsewhere, and the snapshots and replication of TrueNAS can replace the service.
 
 A service whose database could be copied mid-write is stopped during the backup,
