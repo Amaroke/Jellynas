@@ -100,6 +100,7 @@
   font-size: 12px;
 }
 .track {
+  --cursor: var(--text);
   position: relative;
   padding: 24px 0 18px;
   margin: 0 8px;
@@ -135,9 +136,7 @@
 .cursor {
   position: absolute;
   top: 0;
-  left: calc(var(--at, 50) * 1%);
-  transform: translateX(calc(var(--at, 50) * -1%));
-  color: #a78bfa;
+  transform: translateX(-50%);
   font-weight: 700;
   font-size: 12px;
   line-height: 14px;
@@ -148,9 +147,9 @@
   display: block;
   width: 0;
   height: 0;
+  margin: 0 auto;
   border: 5px solid transparent;
-  margin: 0 0 0 calc(var(--at, 50) * 1% - 5px);
-  border-top-color: #a78bfa;
+  border-top-color: var(--text);
 }
 .tierlist,
 .legend {
@@ -171,8 +170,87 @@
 .tierlist li.ahead {
   color: var(--text);
 }
-.tierlist .amount {
+.track.two {
+  padding: 24px 0 52px;
+}
+.track.two .cursor {
+  transform: translateX(calc(var(--at, 50) * -1%));
+}
+.track.two .cursor::after,
+.track.two .cursor::before {
+  margin: 0 0 0 calc(var(--at, 50) * 1% - 5px);
+}
+.tierlist.two .name {
+  white-space: nowrap;
+  min-width: max-content;
+}
+@media (max-width: 600px) {
+  .tierlist.two li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tierlist.two li > span:nth-child(-n + 2) {
+    flex: none;
+  }
+  .tierlist.two .amount,
+  .tierlist.two .with,
+  .tierlist.two .without {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+    text-align: right;
+  }
+}
+.track.two .tick {
+  bottom: auto;
+  top: 40px;
+}
+.cursor.with {
+  color: var(--cursor);
+}
+.cursor.with::after {
+  border-top-color: var(--cursor);
+}
+.cursor.without {
+  top: auto;
+  bottom: 0;
+  color: var(--cursor);
+}
+.cursor.without::after {
+  display: none;
+}
+.cursor.without::before {
+  content: "";
+  display: block;
+  width: 0;
+  height: 0;
+  margin: 0 auto;
+  border: 5px solid transparent;
+  border-bottom-color: var(--cursor);
+}
+.tierlist.two li {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  column-gap: 16px;
+}
+.tierlist.two li.head {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tierlist.two .with {
+  color: #a78bfa;
+}
+.tierlist.two .without {
+  color: #22d3ee;
+}
+.tierlist.two .amount {
   text-align: right;
+}
+@media (prefers-color-scheme: dark) {
+  .track {
+    --cursor: #fff;
+  }
 }
 .swatch {
   display: inline-block;

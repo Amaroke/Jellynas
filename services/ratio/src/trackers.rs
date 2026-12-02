@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
 pub const SLOTS: usize = 3;
+pub const BLOCKED: f64 = 0.8;
+pub const GOAL: f64 = 2.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Site {
@@ -11,6 +13,8 @@ pub struct Site {
     pub key: String,
     pub indexers: Vec<String>,
     pub floor: f64,
+    pub blocked: f64,
+    pub goal: f64,
 }
 
 fn ids(text: &str) -> Vec<String> {
@@ -61,6 +65,8 @@ pub fn from_env(read: impl Fn(&str) -> String, floor: f64) -> Result<Vec<Site>, 
             key: get("API_KEY"),
             indexers: ids(&get("INDEXER_IDS")),
             floor,
+            blocked: BLOCKED,
+            goal: GOAL,
             name,
         });
     }

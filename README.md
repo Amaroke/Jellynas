@@ -2471,7 +2471,8 @@ sees the VPN address.
 Every switch and setting below lives in the Farm sections of the Dashboard.
 
 1. **Reads each account.** It reads the profile of each tracker once per run
-   with its `API_KEY`: uploaded and downloaded totals, class and grade.
+   with its `API_KEY`: uploaded and downloaded totals with the upload credit
+   bought in its shop, class and grade.
 2. **Holds each Ratio floor.** Under its floor, 1.2 by default, or when its
    profile cannot be read, ratio spends no download on a tracker, whatever the
    switches say. While the "Hold Prowlarr under the floor" switch of that
@@ -2558,13 +2559,14 @@ docker compose logs ratio | grep Origin
 
 ratio also keeps one entry per day and per tracker in its state file, the last
 30 days: the Account ratio, the download left before the floor, the uploaded
-total with the upload of the last 24 hours, the downloaded total with the
-download of the last 24 hours and the Seed count. It serves everything the board shows at
+total with its real upload and the real upload of the last 24 hours, the
+downloaded total with the download of the last 24 hours and the Seed count. It serves everything the board shows at
 `http://ratio:8000/board`, and takes a change of switch or setting at
 `http://ratio:8000/controls`, on the Compose network only. The switches and
 settings live in `${APPDATA_ROOT}/ratio/controls.json`, which drops any control
-ratio no longer knows. The Hold switch and the Ratio floor of a tracker are
-named `hold:<NAME>` and `floor:<NAME>` there. The settings of `.env` only give
+ratio no longer knows. The Hold switch, the Ratio floor and the blocked and
+goal tiers of a tracker are named `hold:<NAME>`, `floor:<NAME>`,
+`blocked:<NAME>` and `goal:<NAME>` there. The settings of `.env` only give
 their first value.
 
 To start the Deficit over, stop ratio, delete its state file and start it again.
@@ -2575,13 +2577,16 @@ Every other limit above is fixed in `services/ratio/src/farm.rs`.
 The Farm section of the Dashboard draws the Farm from
 `http://ratio:8000/board`: its switches and settings, its disk split by Origin
 and what each Origin earned. Below it, one section per tracker shows the
-Account ratio, the upload with the last 24 hours, the download with the last
-24 hours, the Seed count and the priority of the tracker in Prowlarr, then one
-gauge of the ratio tiers with the ratio as cursor, 0.8 where the tracker
-blocks downloads, 1, the floor and 2, each with how much upload reaches each
-tier above and how much download each tier under allows, a curve over 30 days
-of the upload and of
-the download, and the Hold switch and the Ratio floor of the tracker. A switch
+Account ratio with and without the upload credit the tracker sells, the real
+upload with the last 24 hours, the download with the last 24 hours, the Seed
+count and the priority of the tracker in Prowlarr, then one gauge of the ratio
+tiers with two white cursors, the ratio with the upload credit above and
+without it below, the blocked tier, 0.8 by default, 1, the floor and the goal,
+2 by default, each with how much upload reaches each tier above and how much
+download each tier under allows, with and without the credit, a curve over 30
+days of the upload with and without the credit and of the download, and the
+Hold switch, the Ratio floor and the blocked and goal tiers of the tracker. A
+switch
 or a setting goes to ratio, which runs at once.
 
 The Dashboard also posts the account part of the board, in French, one block

@@ -133,7 +133,7 @@ _Avoid_: seeds, torrent count
 
 **Account ratio**:
 The ratio a Tracker shows for the account of the Admin, every torrent ever
-included.
+included, the upload credit bought in its shop counted as upload.
 _Avoid_: real ratio, tracker ratio
 
 **Ratio floor**:
@@ -149,8 +149,9 @@ at 1, and a Tracker under its Ratio floor goes last at 50.
 _Avoid_: score, rank
 
 **Ratio tier**:
-An Account ratio the board of a Tracker marks: 0.8 where the Tracker blocks
-downloads, 1 and the Ratio floor.
+An Account ratio the board of a Tracker marks: where the Tracker blocks
+downloads, 0.8 by default, 1, the Ratio floor and the goal, 2 by default. The
+Dashboard sets each one but 1 for each Tracker.
 _Avoid_: threshold, level
 
 **Origin**:

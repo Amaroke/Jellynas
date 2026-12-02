@@ -18,7 +18,9 @@ const BEHAVIOURS = ["clean_public"];
 const TRACKER_BEHAVIOURS = ["hold"];
 const NUMBERS = {
   farm_size_gb: { step: "1", min: 1, max: 100000 },
+  blocked: { step: "0.05", min: 0.1, max: 5 },
   floor: { step: "0.05", min: 0.5, max: 5 },
+  goal: { step: "0.05", min: 0.5, max: 20 },
 };
 const WORDS = {
   tierNames: { blocked: "blocked", even: "even", floor: "floor", goal: "goal" },
@@ -26,7 +28,12 @@ const WORDS = {
     clean_public: "Clean Public torrents",
     hold: "Hold Prowlarr under the floor",
   },
-  numbers: { farm_size_gb: "Farm budget (GB)", floor: "Ratio floor" },
+  numbers: {
+    farm_size_gb: "Farm budget (GB)",
+    blocked: "Blocked tier",
+    floor: "Ratio floor",
+    goal: "Goal tier",
+  },
   explainSwitches: {
     clean_public:
       "Removes a public torrent after 7 days of seeding or once it uploaded its own size, whether a private tracker copy exists or not. Its files stay while a private tracker copy seeds them.",
@@ -35,8 +42,11 @@ const WORDS = {
   explainNumbers: {
     farm_size_gb:
       "Disk the Farm is measured against. A private tracker torrent enters the Farm once the Library no longer holds its files, and nothing is removed.",
+    blocked:
+      "Account ratio under which this tracker blocks downloads, drawn as the lowest tier.",
     floor:
       "Account ratio under which no paid download happens on this tracker, not even for the Library, and Prowlarr holds it while Hold is on.",
+    goal: "Account ratio to aim for, drawn as the highest tier.",
   },
   explainOrigins: {
     radarr: "Movie of the Library",
@@ -163,14 +173,17 @@ function kpis(board) {
   const today = (board.history || []).at(-1) || {};
   const known = (value) => value !== undefined && value !== null;
   const day = (value) => (known(value) ? `${size(value)} in 24 h` : "");
+  const withoutCredit = known(account.actual_ratio)
+    ? `${number(account.actual_ratio, 2)} without credit`
+    : "";
   return tag(
     "div",
     { class: "kpis" },
-    kpi("ratio", "Account ratio", number(account.ratio, 2)),
+    kpi("ratio", "Account ratio", number(account.ratio, 2), withoutCredit),
     kpi(
       "up",
       "Uploaded",
-      size(account.uploaded_gb),
+      size(account.actual_gb ?? account.uploaded_gb),
       day(today.uploaded_day_gb),
     ),
     kpi(
@@ -193,12 +206,12 @@ function gauges(board) {
   const account = board.account || {};
   const tiers = board.tiers || [];
   if (!tiers.length) return null;
-  return gauge(tiers, account.ratio);
+  return gauge(tiers, account.ratio, account.actual_ratio);
 }
 
-function gauge(tiers, ratio) {
+function gauge(tiers, withCredit, withoutCredit) {
   const known = (value) => value !== undefined && value !== null;
-  const ratios = [ratio].filter(known);
+  const ratios = [withCredit, withoutCredit].filter(known);
   const low = Math.min(0.6, Math.min(1, ...ratios) * 0.9);
   const top = Math.max(
     2.2,
@@ -220,24 +233,36 @@ function gauge(tiers, ratio) {
       number(tier.ratio, 1),
     ),
   );
-  const cursor = known(ratio)
-    ? tag(
-        "span",
-        { class: "cursor", style: `--at:${at(ratio)}` },
-        number(ratio, 2),
-      )
-    : null;
+  const cursor = (ratio, css, label) =>
+    known(ratio)
+      ? tag(
+          "span",
+          {
+            class: `cursor ${css}`,
+            style: `left:${at(ratio)}%;--at:${at(ratio)}`,
+          },
+          `${number(ratio, 2)} ${label}`,
+        )
+      : null;
   const gapText = (gap) =>
     !known(gap)
       ? ""
       : gap > 0
         ? `${size(Math.abs(gap))} to upload`
         : `${size(Math.abs(gap))} of margin`;
+  const head = tag(
+    "li",
+    { class: "head" },
+    tag("span", {}),
+    tag("span", {}),
+    tag("span", { class: "with" }, "with credit"),
+    tag("span", { class: "without" }, "without credit"),
+  );
   const rows = tiers
     .map((tier, index) =>
       tag(
         "li",
-        { class: tier.gap_gb > 0 ? "ahead" : "behind" },
+        { class: (tier.gap_gb ?? tier.actual_gap_gb) > 0 ? "ahead" : "behind" },
         tag("span", {
           class: "swatch",
           style: `background:${TIERS[(index + 1) % TIERS.length]}`,
@@ -248,6 +273,7 @@ function gauge(tiers, ratio) {
           `${number(tier.ratio, 1)} ${WORDS.tierNames[tier.name] || tier.name}`,
         ),
         tag("span", { class: "amount" }, gapText(tier.gap_gb)),
+        tag("span", { class: "amount" }, gapText(tier.actual_gap_gb)),
       ),
     )
     .reverse();
@@ -257,12 +283,13 @@ function gauge(tiers, ratio) {
     tag("figcaption", {}, "Ratio tiers"),
     tag(
       "div",
-      { class: "track" },
-      cursor,
+      { class: "track two" },
+      cursor(withCredit, "with", "with credit"),
       tag("div", { class: "gauge" }, ...bands),
       ...ticks,
+      cursor(withoutCredit, "without", "without credit"),
     ),
-    tag("ul", { class: "tierlist" }, ...rows),
+    tag("ul", { class: "tierlist two" }, head, ...rows),
   );
 }
 
@@ -350,10 +377,18 @@ function trends(board, draws) {
         series: [
           { value: (u, value) => (value === null ? "" : day(u, [value])[0]) },
           {
-            label: "Uploaded",
+            label: "Uploaded with credit",
             stroke: "#60a5fa",
             width: 2,
             fill: "#60a5fa22",
+            points: { show: false },
+            value: shown(" GB", 1),
+          },
+          {
+            label: "Uploaded without credit",
+            stroke: "#22d3ee",
+            width: 2,
+            dash: [6, 4],
             points: { show: false },
             value: shown(" GB", 1),
           },
@@ -370,6 +405,7 @@ function trends(board, draws) {
       [
         days,
         entries.map((entry) => entry.uploaded_gb ?? null),
+        entries.map((entry) => entry.actual_gb ?? null),
         entries.map((entry) => entry.downloaded_gb ?? null),
       ],
     );
@@ -470,7 +506,7 @@ function trackerSettings(controls, tracker) {
       toggle(own(base), switches[own(base)]),
     ),
   );
-  const forms = ["floor"]
+  const forms = ["blocked", "floor", "goal"]
     .filter((base) => own(base) in numbers)
     .map((base) =>
       setting(

@@ -15,6 +15,7 @@ pub struct Day {
     pub ratio: Option<f64>,
     pub left_gb: Option<f64>,
     pub uploaded_gb: Option<f64>,
+    pub actual_gb: Option<f64>,
     pub uploaded_day_gb: Option<f64>,
     pub downloaded_gb: Option<f64>,
     pub downloaded_day_gb: Option<f64>,
@@ -36,7 +37,7 @@ pub struct Standing {
     pub restore: BTreeMap<String, i64>,
     pub account: Vec<(f64, i64, i64)>,
     pub received: Vec<(f64, f64)>,
-    pub sent_total: Vec<(f64, f64)>,
+    pub sent: Vec<(f64, f64)>,
     pub daily: Vec<Day>,
     pub shown_account: Option<crate::clients::Account>,
     pub priority: Option<i64>,
@@ -142,14 +143,32 @@ pub const NUMBERS: [(&str, Number); 1] = [(
     },
 )];
 
-pub const TRACKER_NUMBERS: [(&str, Number); 1] = [(
-    "floor",
-    Number {
-        unit: 1.0,
-        low: 0.5,
-        high: 5.0,
-    },
-)];
+pub const TRACKER_NUMBERS: [(&str, Number); 3] = [
+    (
+        "blocked",
+        Number {
+            unit: 1.0,
+            low: 0.1,
+            high: 5.0,
+        },
+    ),
+    (
+        "floor",
+        Number {
+            unit: 1.0,
+            low: 0.5,
+            high: 5.0,
+        },
+    ),
+    (
+        "goal",
+        Number {
+            unit: 1.0,
+            low: 0.5,
+            high: 20.0,
+        },
+    ),
+];
 
 pub fn of_tracker(control: &str, tracker: &str) -> String {
     format!("{control}:{tracker}")
@@ -174,7 +193,9 @@ impl Settings {
             return self.farm_size;
         }
         match name.split_once(':') {
+            Some(("blocked", tracker)) => self.site(tracker).map_or(0.0, |site| site.blocked),
             Some(("floor", tracker)) => self.site(tracker).map_or(0.0, |site| site.floor),
+            Some(("goal", tracker)) => self.site(tracker).map_or(0.0, |site| site.goal),
             _ => 0.0,
         }
     }
@@ -186,8 +207,14 @@ impl Settings {
             found.farm_size = size;
         }
         for site in &mut found.sites {
+            if let Some(blocked) = value(&of_tracker("blocked", &site.name), 1.0) {
+                site.blocked = blocked;
+            }
             if let Some(floor) = value(&of_tracker("floor", &site.name), 1.0) {
                 site.floor = floor;
+            }
+            if let Some(goal) = value(&of_tracker("goal", &site.name), 1.0) {
+                site.goal = goal;
             }
         }
         found
@@ -255,10 +282,7 @@ fn adopt_single_tracker_controls(saved: &mut Value, first: Option<&str>) {
     let Some(first) = first else {
         return;
     };
-    let groups = [
-        ("switches", TRACKER_SWITCHES.map(|(name, _)| name)),
-        ("numbers", TRACKER_NUMBERS.map(|(name, _)| name)),
-    ];
+    let groups = [("switches", ["hold"]), ("numbers", ["floor"])];
     for (group, names) in groups {
         let Some(found) = saved.get_mut(group).and_then(Value::as_object_mut) else {
             continue;
@@ -393,6 +417,8 @@ pub mod fakes {
             key: String::new(),
             indexers: vec![],
             floor: 2.0,
+            blocked: 0.8,
+            goal: 3.0,
         }
     }
 }
