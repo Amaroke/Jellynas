@@ -1,4 +1,4 @@
-FROM rust:1.100.0-alpine3.24 AS builder
+FROM rust:1.100.1-alpine3.24 AS builder
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY services/check/Cargo.toml services/check/
