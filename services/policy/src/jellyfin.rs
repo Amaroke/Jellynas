@@ -98,7 +98,6 @@ const HIDE: &str = r##"(() => {
     document.body.append(dialog);
   };
   const ask = async (id, name) => {
-    if (!confirm(`Masquer « ${name} » ?\n\nIl disparaît de partout pour toi seul, d'ici une minute.\nPour le réafficher : Paramètres > Masqués.`)) return false;
     try {
       await keep(id, name);
       return true;
@@ -108,9 +107,11 @@ const HIDE: &str = r##"(() => {
     }
   };
   const cards = () => {
-    for (const played of document.querySelectorAll(".cardOverlayButton-br button[is='emby-playstatebutton']")) {
-      if (!["Movie", "Series"].includes(played.dataset.itemtype)) continue;
-      if (played.parentElement.querySelector(".btnCardHide")) continue;
+    for (const card of document.querySelectorAll(".card[data-id]")) {
+      if (!["Movie", "Series"].includes(card.dataset.type)) continue;
+      const row = card.querySelector(".cardOverlayButton-br");
+      const played = row && row.querySelector("button[data-action='none']");
+      if (!played || row.querySelector(".btnCardHide")) continue;
       const hide = document.createElement("button");
       hide.type = "button";
       hide.className = `${played.className} btnCardHide`;
@@ -120,10 +121,10 @@ const HIDE: &str = r##"(() => {
       hide.addEventListener("click", async (event) => {
         event.preventDefault();
         event.stopPropagation();
-        const id = played.dataset.id;
+        const id = card.dataset.id;
         try {
           const item = await ApiClient.getItem(ApiClient.getCurrentUserId(), id);
-          if (await ask(id, item.Name)) for (const card of document.querySelectorAll(`.card[data-id="${id}"]`)) card.remove();
+          if (await ask(id, item.Name)) for (const other of document.querySelectorAll(`.card[data-id="${id}"]`)) other.style.setProperty("display", "none", "important");
         } catch {
           alert("Impossible de masquer, réessaie plus tard.");
         }
