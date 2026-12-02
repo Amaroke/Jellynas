@@ -5,6 +5,7 @@ mod aurral;
 mod jellyfin;
 mod kavita;
 mod lazylibrarian;
+mod watching;
 
 use accounts::{Account, Directory, PRIVATE_ROOT};
 use api::Http;
@@ -13,6 +14,7 @@ use jiff::civil::{Time, time};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 use std::{env, fs, process, thread};
+use watching::Watching;
 
 const PASS_AT: Time = time(4, 30, 0, 0);
 const STALE: Duration = Duration::from_secs(49 * 3600);
@@ -20,7 +22,7 @@ const HEARTBEAT: &str = "/tmp/heartbeat";
 const RETRY: i64 = 30;
 
 enum App {
-    Jellyfin(Http),
+    Jellyfin(Http, Option<Watching>),
     Kavita(Http, String),
     Arr(arr::Arr, Http),
     Aurral(Http),
@@ -30,7 +32,7 @@ enum App {
 impl App {
     fn name(&self) -> &'static str {
         match self {
-            App::Jellyfin(_) => "Jellyfin",
+            App::Jellyfin(..) => "Jellyfin",
             App::Kavita(..) => "Kavita",
             App::Arr(arr, _) => arr.name,
             App::Aurral(_) => "Aurral",
@@ -38,9 +40,23 @@ impl App {
         }
     }
 
-    fn enforce(&self, accounts: &[Account]) -> Result<usize, String> {
+    fn enforce(&self, accounts: Option<&[Account]>) -> Result<usize, String> {
+        let known = accounts;
+        let accounts = accounts.unwrap_or_default();
         match self {
-            App::Jellyfin(api) => jellyfin::enforce(api, accounts),
+            App::Jellyfin(api, watching) => {
+                let settings = jellyfin::enforce(api, accounts);
+                let playbacks = match (watching, known) {
+                    (Some(watching), Some(accounts)) => watching::enforce(api, accounts, watching),
+                    (Some(_), None) => Err("cannot tell the Friends without the Accounts".into()),
+                    (None, _) => Ok(0),
+                };
+                match (settings, playbacks) {
+                    (Ok(settings), Ok(playbacks)) => Ok(settings + playbacks),
+                    (Err(error), Ok(_)) | (Ok(_), Err(error)) => Err(error),
+                    (Err(settings), Err(playbacks)) => Err(format!("{settings}, {playbacks}")),
+                }
+            }
             App::Kavita(api, authority) => kavita::enforce(api, accounts, authority),
             App::Arr(arr, api) => arr::enforce(arr, api, accounts),
             App::Aurral(api) => aurral::enforce(api),
@@ -65,10 +81,21 @@ fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
     let mut apps = vec![];
     let port = read("CADDY_HTTPS_PORT").unwrap_or_else(|| "443".into());
     if let (Some(domain), Some(key)) = (read("DOMAIN"), read("JELLYFIN_API_KEY")) {
-        apps.push(App::Jellyfin(Http {
-            base: format!("https://jellyfin.{domain}:{port}"),
-            header: Some(("Authorization", format!("MediaBrowser Token=\"{key}\""))),
-        }));
+        let base = format!("https://jellyfin.{domain}:{port}");
+        let watching = match (
+            read("DISCORD_PLAYBACK_WEBHOOK_ID"),
+            read("DISCORD_PLAYBACK_WEBHOOK_TOKEN"),
+        ) {
+            (Some(id), Some(token)) => Some(Watching::new(&id, &token, &base)),
+            _ => None,
+        };
+        apps.push(App::Jellyfin(
+            Http {
+                base,
+                header: Some(("Authorization", format!("MediaBrowser Token=\"{key}\""))),
+            },
+            watching,
+        ));
     }
     if let (Some(domain), Some(key)) = (read("DOMAIN"), read("KAVITA_API_KEY")) {
         apps.push(App::Kavita(
@@ -169,19 +196,27 @@ fn main() {
     let directory = directory(|name| env::var(name).ok());
     let names: Vec<&str> = apps.iter().map(App::name).collect();
     println!("Keeping the settings of {}", names.join(", "));
+    if apps.iter().any(|app| matches!(app, App::Jellyfin(_, None))) {
+        println!(
+            "No webhook for the Playbacks: set DISCORD_PLAYBACK_WEBHOOK_ID and DISCORD_PLAYBACK_WEBHOOK_TOKEN in .env"
+        );
+    }
     let mut searched = Some(ZonedDateTime::now().date());
     loop {
         let mut failed = false;
         let accounts = match &directory {
-            Some(directory) => private_accounts(directory).unwrap_or_else(|error| {
-                eprintln!("Cannot prepare the private libraries: {error}");
-                failed = true;
-                vec![]
-            }),
-            None => vec![],
+            Some(directory) => match private_accounts(directory) {
+                Ok(accounts) => Some(accounts),
+                Err(error) => {
+                    eprintln!("Cannot prepare the private libraries: {error}");
+                    failed = true;
+                    None
+                }
+            },
+            None => Some(vec![]),
         };
         for app in &apps {
-            if let Err(error) = app.enforce(&accounts) {
+            if let Err(error) = app.enforce(accounts.as_deref()) {
                 eprintln!("Cannot keep the settings of {}: {error}", app.name());
                 failed = true;
             }
@@ -231,6 +266,8 @@ mod tests {
             ("DOMAIN", "example.org"),
             ("CADDY_HTTPS_PORT", "50000"),
             ("JELLYFIN_API_KEY", "j"),
+            ("DISCORD_PLAYBACK_WEBHOOK_ID", "w"),
+            ("DISCORD_PLAYBACK_WEBHOOK_TOKEN", "t"),
             ("KAVITA_API_KEY", "k"),
             ("RADARR_API_KEY", "r"),
             ("SONARR_API_KEY", "s"),
@@ -247,9 +284,12 @@ mod tests {
             "LazyLibrarian",
         ];
         assert_eq!(expected.to_vec(), names);
-        let App::Jellyfin(api) = &found[0] else {
+        let App::Jellyfin(api, watching) = &found[0] else {
             panic!("Jellyfin comes first")
         };
+        let watching = watching.as_ref().unwrap();
+        assert_eq!("https://discord.com/api/webhooks/w/t", watching.webhook);
+        assert_eq!("https://jellyfin.example.org:50000", watching.server);
         assert_eq!("https://jellyfin.example.org:50000", api.base);
         assert_eq!(Some("MediaBrowser Token=\"j\""), secret(api));
         let App::Kavita(api, authority) = &found[1] else {
@@ -287,10 +327,11 @@ mod tests {
             ("DOMAIN", "example.org"),
             ("JELLYFIN_API_KEY", "j"),
         ]));
-        let App::Jellyfin(api) = &found[0] else {
+        let App::Jellyfin(api, watching) = &found[0] else {
             panic!("Jellyfin is kept")
         };
         assert_eq!("https://jellyfin.example.org:443", api.base);
+        assert!(watching.is_none());
     }
 
     #[test]

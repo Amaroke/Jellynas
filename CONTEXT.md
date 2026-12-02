@@ -52,6 +52,12 @@ The services that find, download, rename, subtitle and normalise media to file
 them into the Library.
 _Avoid_: arr, arr stack
 
+**Playback**:
+A Friend watching one movie or episode in Jellyfin, from its start to its stop.
+Pausing and resuming stays the same Playback, while starting the item again,
+even on another device, makes a new one. Music and books never make a Playback.
+_Avoid_: stream, session, lecture
+
 ### Discord
 
 **Music bot**:
