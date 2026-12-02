@@ -14,19 +14,25 @@
     {
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
-      "matchStrings": ["(?<depName>renovate|markdownlint-cli2)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "matchStrings": [
+        "(?<depName>renovate|markdownlint-cli2)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
       "datasourceTemplate": "npm"
     },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
-      "matchStrings": ["(?<depName>ghcr\\.io/gitleaks/gitleaks|rhysd/actionlint|hadolint/hadolint):(?<currentValue>v?\\d+\\.\\d+\\.\\d+)"],
+      "matchStrings": [
+        "(?<depName>ghcr\\.io/gitleaks/gitleaks|rhysd/actionlint|hadolint/hadolint):(?<currentValue>v?\\d+\\.\\d+\\.\\d+)"
+      ],
       "datasourceTemplate": "docker"
     },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
-      "matchStrings": ["pipx run (?<depName>[a-z-]+)==(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "matchStrings": [
+        "pipx run (?<depName>[a-z-]+)==(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
       "datasourceTemplate": "pypi"
     },
     {
@@ -39,13 +45,17 @@
     {
       "customType": "regex",
       "managerFilePatterns": ["/^services/caddy/Dockerfile$/"],
-      "matchStrings": ["--with (?<depName>\\S+)@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "matchStrings": [
+        "--with (?<depName>\\S+)@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
       "datasourceTemplate": "go"
     },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^services/caddy/Dockerfile$/"],
-      "matchStrings": ["--with (?<depName>\\S+)@(?<currentDigest>[0-9a-f]{7,40})\\s"],
+      "matchStrings": [
+        "--with (?<depName>\\S+)@(?<currentDigest>[0-9a-f]{7,40})\\s"
+      ],
       "datasourceTemplate": "go"
     }
   ],

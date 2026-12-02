@@ -24,8 +24,7 @@ services:
       OIDC_DOMAIN: https://auth.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
       OIDC_CLIENT_ID: aurral
       OIDC_CLIENT_SECRET: ${AURRAL_OIDC_CLIENT_SECRET}
-      OIDC_REDIRECT_URI:
-        https://aurral.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/sso/callback
+      OIDC_REDIRECT_URI: https://aurral.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/sso/callback
       OIDC_SCOPES: openid profile email groups
       OIDC_DEFAULT_ROLE: user
       OIDC_GROUPS_CLAIM: groups
@@ -33,8 +32,7 @@ services:
       OIDC_LOGOUT_URL: https://auth.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/logout
     labels:
       kuma.aurral.http.name: Aurral
-      kuma.aurral.http.url:
-        https://aurral.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/health/live
+      kuma.aurral.http.url: https://aurral.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/health/live
       kuma.aurral.http.expiry_notification: "true"
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Aurral

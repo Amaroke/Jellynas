@@ -17,8 +17,7 @@ services:
       LOG_LEVEL: info
     labels:
       kuma.seerr.http.name: Seerr
-      kuma.seerr.http.url:
-        https://seerr.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/v1/settings/public
+      kuma.seerr.http.url: https://seerr.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/v1/settings/public
       kuma.seerr.http.expiry_notification: "true"
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Seerr

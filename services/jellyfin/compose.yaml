@@ -20,8 +20,7 @@ services:
       TZ: ${TZ}
     labels:
       kuma.jellyfin.http.name: Jellyfin
-      kuma.jellyfin.http.url:
-        https://jellyfin.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/health
+      kuma.jellyfin.http.url: https://jellyfin.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/health
       kuma.jellyfin.http.expiry_notification: "true"
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Jellyfin

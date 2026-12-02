@@ -31,6 +31,7 @@ has no `Closes` line. Done when the branch holds the latest `main`.
    ```
 
    Keep the ones merged after the `mergedAt` of the covered pull request.
+
 3. Leave out Renovate and Dependabot, and anything a Friend does not notice:
    CI, tests, docs for the Admin, internal tooling, services only the Admin
    uses. Keep new or removed services, new features, fixes of what the Friends

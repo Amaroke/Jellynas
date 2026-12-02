@@ -29,7 +29,7 @@ access_control:
   default_policy: one_factor
   rules:
     - domain: '*.{{ env "DOMAIN" }}'
-      subject: 'group:jellynas_admins'
+      subject: "group:jellynas_admins"
       policy: two_factor
     - domain: '*.{{ env "DOMAIN" }}'
       policy: one_factor
@@ -76,7 +76,7 @@ identity_providers:
         default_policy: one_factor
         rules:
           - policy: two_factor
-            subject: 'group:jellynas_admins'
+            subject: "group:jellynas_admins"
     clients:
       - client_id: aurral
         client_name: Aurral

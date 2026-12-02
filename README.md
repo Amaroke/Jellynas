@@ -207,14 +207,14 @@ Jellyfin, Seerr, Aurral, Kavita and Authelia face the internet, so a flaw in one
 of them must not land next to the rest of the NAS. The services sit in six
 Docker networks, apart from the Docker socket proxies:
 
-| Zone            | Services                                                   |
-| --------------- | ---------------------------------------------------------- |
-| `jellyfin-zone` | Caddy, Jellyfin, lldap                                     |
-| `seerr-zone`    | Caddy, Seerr, Radarr, Sonarr                               |
-| `aurral-zone`   | Caddy, Aurral, Gluetun                                     |
-| `kavita-zone`   | Caddy, Kavita                                              |
-| `identity-zone` | Caddy, Authelia, lldap, policy                             |
-| `internal-zone` | every other service, plus Caddy, Radarr, Sonarr, Gluetun   |
+| Zone            | Services                                                 |
+| --------------- | -------------------------------------------------------- |
+| `jellyfin-zone` | Caddy, Jellyfin, lldap                                   |
+| `seerr-zone`    | Caddy, Seerr, Radarr, Sonarr                             |
+| `aurral-zone`   | Caddy, Aurral, Gluetun                                   |
+| `kavita-zone`   | Caddy, Kavita                                            |
+| `identity-zone` | Caddy, Authelia, lldap, policy                           |
+| `internal-zone` | every other service, plus Caddy, Radarr, Sonarr, Gluetun |
 
 Each Docker socket proxy sits apart, in a zone with its readers only, so no
 other service reaches it. [Observation](#observation) lists them.
@@ -287,30 +287,30 @@ nothing else. Set both the external and the internal port of the rule to
 Once [Deploy](#deploy) is done, each tool answers at its own address, with
 `:<CADDY_HTTPS_PORT>` after the name unless it is 443:
 
-| Service       | Address                                | Reached from  |
-| ------------- | -------------------------------------- | ------------- |
-| Jellyfin      | `https://jellyfin.<DOMAIN>`            | Anywhere      |
-| Seerr         | `https://seerr.<DOMAIN>`               | Anywhere      |
-| Aurral        | `https://aurral.<DOMAIN>`              | Anywhere      |
-| Kavita        | `https://kavita.<DOMAIN>`              | Anywhere      |
-| Authelia      | `https://auth.<DOMAIN>`                | Anywhere      |
-| TrueNAS       | `https://truenas.lan.<DOMAIN>`         | Local network |
-| Jellyfin      | `https://jellyfin.lan.<DOMAIN>`        | Local network |
-| Seerr         | `https://seerr.lan.<DOMAIN>`           | Local network |
-| Aurral        | `https://aurral.lan.<DOMAIN>`          | Local network |
-| Kavita        | `https://kavita.lan.<DOMAIN>`          | Local network |
-| lldap         | `https://lldap.lan.<DOMAIN>`           | Local network |
-| qBittorrent   | `https://qbittorrent.lan.<DOMAIN>`     | Local network |
-| Prowlarr      | `https://prowlarr.lan.<DOMAIN>`        | Local network |
-| Radarr        | `https://radarr.lan.<DOMAIN>`          | Local network |
-| Sonarr        | `https://sonarr.lan.<DOMAIN>`          | Local network |
-| slskd         | `https://slskd.lan.<DOMAIN>`           | Local network |
-| Actions       | `https://actions.lan.<DOMAIN>/actions` | Local network |
-| PR radar      | `https://prs.lan.<DOMAIN>/pulls`       | Local network |
-| Beszel        | `https://beszel.lan.<DOMAIN>`          | Local network |
-| Uptime Kuma   | `https://uptime-kuma.lan.<DOMAIN>`     | Local network |
-| Dozzle        | `https://dozzle.lan.<DOMAIN>`          | Local network |
-| Dashboard     | `https://dashboard.lan.<DOMAIN>`       | Local network |
+| Service     | Address                                | Reached from  |
+| ----------- | -------------------------------------- | ------------- |
+| Jellyfin    | `https://jellyfin.<DOMAIN>`            | Anywhere      |
+| Seerr       | `https://seerr.<DOMAIN>`               | Anywhere      |
+| Aurral      | `https://aurral.<DOMAIN>`              | Anywhere      |
+| Kavita      | `https://kavita.<DOMAIN>`              | Anywhere      |
+| Authelia    | `https://auth.<DOMAIN>`                | Anywhere      |
+| TrueNAS     | `https://truenas.lan.<DOMAIN>`         | Local network |
+| Jellyfin    | `https://jellyfin.lan.<DOMAIN>`        | Local network |
+| Seerr       | `https://seerr.lan.<DOMAIN>`           | Local network |
+| Aurral      | `https://aurral.lan.<DOMAIN>`          | Local network |
+| Kavita      | `https://kavita.lan.<DOMAIN>`          | Local network |
+| lldap       | `https://lldap.lan.<DOMAIN>`           | Local network |
+| qBittorrent | `https://qbittorrent.lan.<DOMAIN>`     | Local network |
+| Prowlarr    | `https://prowlarr.lan.<DOMAIN>`        | Local network |
+| Radarr      | `https://radarr.lan.<DOMAIN>`          | Local network |
+| Sonarr      | `https://sonarr.lan.<DOMAIN>`          | Local network |
+| slskd       | `https://slskd.lan.<DOMAIN>`           | Local network |
+| Actions     | `https://actions.lan.<DOMAIN>/actions` | Local network |
+| PR radar    | `https://prs.lan.<DOMAIN>/pulls`       | Local network |
+| Beszel      | `https://beszel.lan.<DOMAIN>`          | Local network |
+| Uptime Kuma | `https://uptime-kuma.lan.<DOMAIN>`     | Local network |
+| Dozzle      | `https://dozzle.lan.<DOMAIN>`          | Local network |
+| Dashboard   | `https://dashboard.lan.<DOMAIN>`       | Local network |
 
 cross-seed has an API only, which the other containers reach at
 `http://cross-seed:2468`. The first certificates take a few minutes, follow them
@@ -419,6 +419,7 @@ and the Dependency Dashboard issue lists every pending update.
 - The Rust version of `rust-toolchain.toml`, in the same pull request as the
   `rust` image of the root `Dockerfile`
 - The GitHub Actions and the pre-commit hook
+- Prettier, pinned in `package.json` and locked in `package-lock.json`
 - The tools pinned in `.github/workflows/ci.yml`: gitleaks, hadolint,
   actionlint, yamllint, ruff, zizmor, markdownlint-cli2 and
   Renovate itself
@@ -581,44 +582,44 @@ Account gets them at the next pass. Change a rule in the `server`, `policy` or
 `configuration` function of `services/policy/src/jellyfin.rs`, never in the
 Dashboard. The server:
 
-| Rule                               | Value                                  |
-| ---------------------------------- | -------------------------------------- |
-| Server name                        | Jellynas                               |
-| Language of the interface          | French                                 |
-| Language and country of metadata   | French, France                         |
-| Quick Connect                      | On                                     |
-| Upload of the logs of the clients  | On, to debug a Friend's player         |
-| Metrics                            | Off                                    |
-| Kept logs                          | 3 days                                 |
-| Kept activity                      | 30 days                                |
-| Bitrate limit of remote clients    | None                                   |
-| Hardware acceleration              | None, the NAS has no GPU               |
-| Throttle transcodes                | On, the CPU stops once it is ahead     |
-| Delete segments                    | On, so transcodes do not fill the disk |
-| Tone mapping                       | Off, too heavy for the CPU             |
-| Known proxies                      | `caddy`                                |
-| Remote access                      | On                                     |
-| UPnP                               | Off                                    |
-| Custom CSS                         | ElegantFin, see [Theme](#theme)        |
+| Rule                              | Value                                  |
+| --------------------------------- | -------------------------------------- |
+| Server name                       | Jellynas                               |
+| Language of the interface         | French                                 |
+| Language and country of metadata  | French, France                         |
+| Quick Connect                     | On                                     |
+| Upload of the logs of the clients | On, to debug a Friend's player         |
+| Metrics                           | Off                                    |
+| Kept logs                         | 3 days                                 |
+| Kept activity                     | 30 days                                |
+| Bitrate limit of remote clients   | None                                   |
+| Hardware acceleration             | None, the NAS has no GPU               |
+| Throttle transcodes               | On, the CPU stops once it is ahead     |
+| Delete segments                   | On, so transcodes do not fill the disk |
+| Tone mapping                      | Off, too heavy for the CPU             |
+| Known proxies                     | `caddy`                                |
+| Remote access                     | On                                     |
+| UPnP                              | Off                                    |
+| Custom CSS                        | ElegantFin, see [Theme](#theme)        |
 
 Jellyfin reads its networking settings when it starts: after a change of them,
 restart it as in [Jellyfin behind Caddy](#jellyfin-behind-caddy). The Accounts:
 
-| Rule                                     | Value                         |
-| ---------------------------------------- | ----------------------------- |
-| Live TV                                  | Off                           |
-| Public sharing                           | Off                           |
-| Media conversion                         | Off, it transcodes on the CPU |
-| Media downloading                        | On, for videos, books, manga  |
-| Remote control of other users            | Off                           |
-| Active sessions                          | 3 at a time                   |
-| Failed sign-ins before lockout           | 3                             |
-| SyncPlay                                 | Create and join groups        |
-| Libraries                                | Public and their Private one  |
-| Deletion of media                        | Off, except for the Admin     |
-| Disabled after 30 days without activity  | On, except for the Admin      |
-| Next episode plays by itself             | On                            |
-| Account `test` disabled at every pass    | On                            |
+| Rule                                    | Value                         |
+| --------------------------------------- | ----------------------------- |
+| Live TV                                 | Off                           |
+| Public sharing                          | Off                           |
+| Media conversion                        | Off, it transcodes on the CPU |
+| Media downloading                       | On, for videos, books, manga  |
+| Remote control of other users           | Off                           |
+| Active sessions                         | 3 at a time                   |
+| Failed sign-ins before lockout          | 3                             |
+| SyncPlay                                | Create and join groups        |
+| Libraries                               | Public and their Private one  |
+| Deletion of media                       | Off, except for the Admin     |
+| Disabled after 30 days without activity | On, except for the Admin      |
+| Next episode plays by itself            | On                            |
+| Account `test` disabled at every pass   | On                            |
 
 An Account locked out after 3 failed sign-ins, or disabled after 30 days
 without activity, stays so until the Admin enables it again, in Dashboard >
@@ -751,24 +752,24 @@ and `LLDAP_ADMIN_PASSWORD`. Then:
    restart Jellyfin.
 2. In Dashboard > Plugins > LDAP Authentication, set:
 
-   | Setting | Value |
-   | --- | --- |
-   | LDAP Server | `lldap` |
-   | LDAP Port | `3890` |
-   | Secure LDAP, StartTLS | unchecked, lldap stays in the zone of Jellyfin |
-   | LDAP Bind User | `uid=jellyfin,ou=people,dc=jellynas` |
-   | LDAP Bind User Password | the password of `jellyfin` |
-   | LDAP Base DN for searches | `ou=people,dc=jellynas` |
-   | LDAP Search Filter | `(memberof=cn=jellynas_users,ou=groups,dc=jellynas)` |
-   | LDAP Search Attributes | `uid, mail` |
-   | LDAP Uid Attribute | `uid` |
-   | LDAP Username Attribute | `uid` |
-   | LDAP Admin Base DN | `ou=people,dc=jellynas` |
-   | LDAP Admin Filter | `(memberof=cn=jellynas_admins,ou=groups,dc=jellynas)` |
-   | Enable User Creation | checked |
-   | Enable access to all libraries | unchecked, policy keeps the list |
-   | Allow Password Change | checked |
-   | LDAP Password Attribute | `userPassword` |
+   | Setting                        | Value                                                 |
+   | ------------------------------ | ----------------------------------------------------- |
+   | LDAP Server                    | `lldap`                                               |
+   | LDAP Port                      | `3890`                                                |
+   | Secure LDAP, StartTLS          | unchecked, lldap stays in the zone of Jellyfin        |
+   | LDAP Bind User                 | `uid=jellyfin,ou=people,dc=jellynas`                  |
+   | LDAP Bind User Password        | the password of `jellyfin`                            |
+   | LDAP Base DN for searches      | `ou=people,dc=jellynas`                               |
+   | LDAP Search Filter             | `(memberof=cn=jellynas_users,ou=groups,dc=jellynas)`  |
+   | LDAP Search Attributes         | `uid, mail`                                           |
+   | LDAP Uid Attribute             | `uid`                                                 |
+   | LDAP Username Attribute        | `uid`                                                 |
+   | LDAP Admin Base DN             | `ou=people,dc=jellynas`                               |
+   | LDAP Admin Filter              | `(memberof=cn=jellynas_admins,ou=groups,dc=jellynas)` |
+   | Enable User Creation           | checked                                               |
+   | Enable access to all libraries | unchecked, policy keeps the list                      |
+   | Allow Password Change          | checked                                               |
+   | LDAP Password Attribute        | `userPassword`                                        |
 
 3. Click "Save and Test LDAP Server Settings", then "Save and Test LDAP Filter
    Settings".
@@ -1374,16 +1375,16 @@ any.
 
 [policy](#policy) puts these back every night:
 
-| Setting                | Value                                    |
-| ---------------------- | ---------------------------------------- |
-| slskd                  | on, `http://gluetun:5030`, priority 10   |
-| yt-dlp                 | on, priority 1000                        |
-| Quality                | cutoff FLAC, automatic upgrades on       |
-| Permissions of Friends | add artist, add album, playlists         |
-| Following an artist    | new releases only                        |
-| Every playlist         | scrobble tracks, show availability       |
-| Name of a playlist     | `<Username> - <name>`, from its owner    |
-| Imported playlist      | no auto-sync, keep removed tracks        |
+| Setting                | Value                                  |
+| ---------------------- | -------------------------------------- |
+| slskd                  | on, `http://gluetun:5030`, priority 10 |
+| yt-dlp                 | on, priority 1000                      |
+| Quality                | cutoff FLAC, automatic upgrades on     |
+| Permissions of Friends | add artist, add album, playlists       |
+| Following an artist    | new releases only                      |
+| Every playlist         | scrobble tracks, show availability     |
+| Name of a playlist     | `<Username> - <name>`, from its owner  |
+| Imported playlist      | no auto-sync, keep removed tracks      |
 
 The permissions of Friends are also the default ones, every delete stays off,
 and an admin keeps every right.
@@ -1561,28 +1562,28 @@ docker restart doco-cd
 
 [policy](#policy) puts these back every night:
 
-| Setting                        | Value                             |
-| ------------------------------ | --------------------------------- |
-| Authentication type            | Basic (Browser Popup)             |
-| Enable user accounts           | off                               |
-| Telemetry                      | off                               |
-| eBook Library Folder           | `/data/media/books`               |
-| Processing directory           | `/data/torrents/books`            |
-| Keep original files            | on                                |
-| eBook folder                   | `{$SerName\|$Title}`              |
-| eBook filename                 | `$Title{ ($SerName, #$PadNum)}`   |
-| Comics tab                     | on                                |
-| Comic folder relative          | off                               |
-| Comic folder                   | `/data/media/manga/$Title`        |
-| qBitTorrent                    | on, host `gluetun`, port `8080`   |
-| qBitTorrent Label/Category     | `books`                           |
-| Download directory             | `/data/torrents/books`            |
-| Keep seeding after processing  | on                                |
-| Do not delete if still seeding | on                                |
-| Add books of new authors       | on                                |
-| Hardcover                      | on                                |
-| Book source                    | HardCover                         |
-| ComicVine web search           | on                                |
+| Setting                        | Value                           |
+| ------------------------------ | ------------------------------- |
+| Authentication type            | Basic (Browser Popup)           |
+| Enable user accounts           | off                             |
+| Telemetry                      | off                             |
+| eBook Library Folder           | `/data/media/books`             |
+| Processing directory           | `/data/torrents/books`          |
+| Keep original files            | on                              |
+| eBook folder                   | `{$SerName\|$Title}`            |
+| eBook filename                 | `$Title{ ($SerName, #$PadNum)}` |
+| Comics tab                     | on                              |
+| Comic folder relative          | off                             |
+| Comic folder                   | `/data/media/manga/$Title`      |
+| qBitTorrent                    | on, host `gluetun`, port `8080` |
+| qBitTorrent Label/Category     | `books`                         |
+| Download directory             | `/data/torrents/books`          |
+| Keep seeding after processing  | on                              |
+| Do not delete if still seeding | on                              |
+| Add books of new authors       | on                              |
+| Hardcover                      | on                              |
+| Book source                    | HardCover                       |
+| ComicVine web search           | on                              |
 
 Each import is a copy, so the torrent keeps seeding from the torrents tree, and
 LazyLibrarian never removes a torrent before qBittorrent stops it at its seeding
@@ -1933,14 +1934,20 @@ flowchart LR
 - `renovate.json` is the config of Renovate, as [Renovate](#renovate) sets out.
 - `.pre-commit-config.yaml` runs gitleaks and markdownlint before each commit,
   so a secret or a Markdown error never gets into git.
-- `.vscode` saves each file when the editor loses focus, fixes the Markdown on
-  save, and wraps the lines at 80 characters, with Alt+Q on a paragraph. It
-  recommends the extensions of the repo, shows the tests in the Testing view,
-  and holds tasks to test, lint, verify the NAS, deploy now and follow the logs
+- `package.json` pins Prettier. Run `npm ci` once, then `npm run format` to
+  format the repo, or `npm run format:check` to check it as the CI does.
+- `.prettierrc.json` is the config of Prettier, the one formatter of the
+  Markdown, YAML, JSON, HTML, CSS and JavaScript of the repo.
+- `.yamllint.yaml` and `.markdownlint-cli2.jsonc` turn off the rules of
+  yamllint and markdownlint that Prettier owns, such as the line length and the
+  space before a comment, so whatever Prettier writes passes both linters.
+- `.vscode` formats with Prettier on save and fixes the Markdown on save. It
+  recommends the extensions of the repo and holds tasks to test, lint, verify the NAS, deploy now and follow the logs
   of a service. The NAS tasks read two environment variables of the computer:
   `JELLYNAS_SSH`, the SSH login of the NAS such as `truenas_admin@<ip>`, and
   `JELLYNAS_CLONE`, the path of the Clone such as `/mnt/tank/jellynas`.
-- `.gitignore` keeps `.env` and the caches of Python and ruff out of git.
+- `.gitignore` keeps `.env`, `node_modules` and the caches of Python and ruff
+  out of git.
 - `.gitattributes` stores every text file with LF line endings, so a script
   edited on Windows still runs on the NAS.
 - `CONTEXT.md` defines the words of the project, such as Friend, Library or
@@ -1954,19 +1961,20 @@ flowchart LR
 to `main`, and by hand. Its jobs run in parallel and every tool version is
 pinned, so Renovate keeps them up to date:
 
-| Job | Checks |
-| --- | --- |
-| Secrets | gitleaks scans the whole git history for a committed secret |
-| Compose | both compose files parse with `.env.example` |
-| Images | hadolint, every `build` image builds, Caddy validates its config |
-| YAML | yamllint passes in strict mode |
-| JSON | every tracked `.json` file parses |
-| Python | the `unittest` tests pass |
-| Rust | rustfmt, clippy and the workspace tests pass, `tests/repo` included |
-| Lint | shellcheck passes on the shell scripts and ruff on the Python |
-| Renovate | `renovate.json` is a valid Renovate config |
-| Markdown | markdownlint passes on every `.md` file |
-| Actions | actionlint checks the workflows, then zizmor audits their security |
+| Job      | Checks                                                              |
+| -------- | ------------------------------------------------------------------- |
+| Secrets  | gitleaks scans the whole git history for a committed secret         |
+| Compose  | both compose files parse with `.env.example`                        |
+| Images   | hadolint, every `build` image builds, Caddy validates its config    |
+| YAML     | yamllint passes in strict mode                                      |
+| Prettier | every file Prettier knows is formatted                              |
+| JSON     | every tracked `.json` file parses                                   |
+| Python   | the `unittest` tests pass                                           |
+| Rust     | rustfmt, clippy and the workspace tests pass, `tests/repo` included |
+| Lint     | shellcheck passes on the shell scripts and ruff on the Python       |
+| Renovate | `renovate.json` is a valid Renovate config                          |
+| Markdown | markdownlint passes on every `.md` file                             |
+| Actions  | actionlint checks the workflows, then zizmor audits their security  |
 
 ## Music bot
 
@@ -2360,7 +2368,7 @@ tracker of [Trackers in .env](#trackers-in-env).
    ```
 
 2. Recreate cross-seed with `docker restart doco-cd`. Its logs end with `Server
-   is running on port 2468` once it reaches qBittorrent and Prowlarr.
+is running on port 2468` once it reaches qBittorrent and Prowlarr.
 
    ```sh
    docker compose logs cross-seed
@@ -3194,7 +3202,7 @@ Then in Bazarr, Settings > Languages:
 
 1. Add French and English to "Languages Filter".
 2. Under "Languages Profile", click "Add New Profile", name it `French and
-   English`, add French and English, and save the profile.
+English`, add French and English, and save the profile.
 3. Check "Series" and "Movies" under "Tag-Based Automatic Language Profile
    Selection", and enter `french-original` under "Remove Profile Tags".
 4. Under "Default Language Profiles For Newly Added Shows", check "Series" and
@@ -3208,11 +3216,11 @@ with French subtitles needs no download.
 In Settings > Providers, click "+" for each provider, fill in what it asks for,
 and save:
 
-| Provider | Sign-up | Covers |
-| --- | --- | --- |
+| Provider          | Sign-up                                                                                         | Covers                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | OpenSubtitles.com | Free account on [opensubtitles.com](https://www.opensubtitles.com), with a daily download limit | Movies and shows, the widest French catalogue |
-| Podnapisi | None | Movies and shows |
-| Gestdown | None | Shows, from the Addic7ed catalogue |
+| Podnapisi         | None                                                                                            | Movies and shows                              |
+| Gestdown          | None                                                                                            | Shows, from the Addic7ed catalogue            |
 
 #### Sonarr and Radarr
 
