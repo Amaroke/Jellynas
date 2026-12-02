@@ -497,6 +497,9 @@ fn tracker_board(site: &Site, standing: &Standing, seeds: Option<usize>) -> Valu
         "display_name": site.display,
         "account": account_board(account, standing, site.floor),
         "tiers": tiers_of(account, site.floor),
+        "score_gb": crate::priority::score(account, site.floor).map(|gb| (gb * 100.0).round() / 100.0),
+        "priority": standing.priority,
+        "rank": standing.priority.filter(|p| *p < crate::priority::LAST).map(|p| p - crate::priority::FIRST + 1),
         "history": standing.daily,
         "seeds": seeds,
     })

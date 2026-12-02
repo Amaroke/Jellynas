@@ -3,6 +3,7 @@ mod farm;
 mod http;
 mod ledger;
 mod links;
+mod priority;
 mod state;
 mod trackers;
 mod unblock;
@@ -110,6 +111,28 @@ fn run_once(
             println!("Cannot reach Prowlarr: {error}");
         }
         unblock::lift(apps, site, account.is_some(), now);
+    }
+    let scores: Vec<Option<f64>> = settings
+        .sites
+        .iter()
+        .map(|site| {
+            if site.indexers.is_empty() {
+                return None;
+            }
+            let shown = state
+                .trackers
+                .get(&site.name)
+                .and_then(|standing| standing.shown_account.as_ref());
+            priority::score(shown, site.floor)
+        })
+        .collect();
+    for (site, wanted) in settings.sites.iter().zip(priority::priorities(&scores)) {
+        let standing = state.trackers.entry(site.name.clone()).or_default();
+        if let Err(error) = farm::use_prowlarr(standing, |standing| {
+            priority::rank(prowlarr, site, standing, wanted)
+        }) {
+            println!("Cannot reach Prowlarr: {error}");
+        }
     }
     let filing = now - state.filed_at >= FILING;
     if filing {
@@ -366,6 +389,18 @@ mod tests {
             ],
             *prowlarr.holds.borrow()
         );
+        assert_eq!(
+            vec![
+                ("3".to_string(), priority::FIRST),
+                ("9".to_string(), priority::LAST)
+            ],
+            *prowlarr.ranks.borrow()
+        );
+        assert_eq!(priority::FIRST, board["trackers"][0]["priority"]);
+        assert_eq!(priority::LAST, board["trackers"][1]["priority"]);
+        assert_eq!(1, board["trackers"][0]["rank"]);
+        assert_eq!(Value::Null, board["trackers"][1]["rank"]);
+        assert!(board["trackers"][0]["score_gb"].as_f64().is_some());
         assert!(state.transfers.contains_key("a"));
         assert_eq!(1, state.trackers["alpha"].daily.len());
         assert_eq!(1, state.trackers["beta"].daily.len());

@@ -43,6 +43,8 @@ pub struct Standing {
     pub sent: Vec<(f64, f64)>,
     pub daily: Vec<Day>,
     pub shown_account: Option<crate::clients::Account>,
+    pub priority: Option<i64>,
+    pub ranked: Vec<String>,
 }
 
 const STANDING: [&str; 8] = [

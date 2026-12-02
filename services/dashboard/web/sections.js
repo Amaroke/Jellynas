@@ -158,6 +158,11 @@ function kpi(css, label, value, sub) {
   );
 }
 
+function rank(board) {
+  if (board.priority === null || board.priority === undefined) return "-";
+  return board.rank ? `#${board.rank}` : "Last";
+}
+
 function kpis(board) {
   const account = board.account || {};
   const today = (board.history || []).at(-1) || {};
@@ -185,6 +190,12 @@ function kpis(board) {
     kpi("zen", "Zen", number(account.zen, 0)),
     kpi("seeds", "Seeds", number(board.seeds, 0)),
     kpi("available", "Effective GB", size(account.available_gb, 0)),
+    kpi(
+      "priority",
+      "Priority",
+      rank(board),
+      known(board.score_gb) ? `Score ${size(board.score_gb, 0)}` : "",
+    ),
   );
 }
 

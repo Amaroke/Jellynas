@@ -92,6 +92,7 @@ pub trait Indexers {
         profile: &str,
         restore: Option<i64>,
     ) -> Result<Option<i64>, Fail>;
+    fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail>;
 }
 
 pub trait Tracker {
@@ -440,6 +441,16 @@ impl Indexers for Prowlarr {
         }
         self.api(&format!("/indexer/{indexer}"), "PUT", Some(definition))?;
         Ok(Some(before))
+    }
+
+    fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail> {
+        let mut definition = self.api(&format!("/indexer/{indexer}"), "GET", None)?;
+        if definition["priority"].as_i64() == Some(priority) {
+            return Ok(());
+        }
+        definition["priority"] = json!(priority);
+        self.api(&format!("/indexer/{indexer}"), "PUT", Some(definition))?;
+        Ok(())
     }
 }
 

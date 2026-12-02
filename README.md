@@ -2377,10 +2377,11 @@ French anime groups post there and on the private trackers alike.
 1. In Prowlarr, Indexers, click "Add Indexer", pick Nyaa.si, set "Indexer
    Priority" to `1`, the highest, leave the tags empty, click "Test", then
    "Save".
-2. Edit each indexer of a private tracker, click "Show Advanced", and set
-   "Indexer Priority" to `25`. At equal quality and score, Radarr and Sonarr
-   then take Nyaa. A better release on a private tracker still wins, as the
-   profiles of [Recyclarr](#recyclarr) rank them.
+2. Leave the "Indexer Priority" of each indexer of a private tracker alone:
+   [ratio](#ratio) sets it from 25 upward by the Score of the tracker. At equal
+   quality and score, Radarr and Sonarr then take Nyaa. A better release on a
+   private tracker still wins, as the profiles of [Recyclarr](#recyclarr) rank
+   them.
 
 Prowlarr syncs Nyaa to Radarr and Sonarr like any indexer. It returns almost
 only anime, so it costs nothing to search it for the other works.
@@ -2481,14 +2482,25 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
    Full Sync, so they stop downloading from that tracker. Every torrent keeps
    seeding. Once the Account ratio is back over the floor, ratio puts the
    indexers back on their former profile. Each tracker holds on its own.
-3. **Counts.** It keeps the Ledger in `${APPDATA_ROOT}/ratio/state.json`, which
+3. **Ranks the trackers.** The Score of a tracker is the download its account
+   still allows above its Ratio floor: its upload divided by the floor, minus
+   its download, in GB, from the last profile it read. The tracker with the
+   highest Score gets the "Indexer Priority" 25 in Prowlarr for each of its
+   `INDEXER_IDS`, the next 26, and so on. A tracker under its floor, or whose
+   profile ratio never read, gets 50 and goes last. A tracker without
+   `INDEXER_IDS` takes no rank. Prowlarr pushes the
+   priority to Radarr and Sonarr, so at equal quality and score they grab the
+   release of the tracker with the most room, after Nyaa at 1. ratio writes to
+   Prowlarr only when the order or the `INDEXER_IDS` change, and does not reorder the downloads
+   qBittorrent already runs.
+4. **Counts.** It keeps the Ledger in `${APPDATA_ROOT}/ratio/state.json`, which
    counts every torrent under its Origin, with its tracker, the `NAME` of a
    tracker, nyaa or other, for the Library, and gives the Deficit or the
    Surplus of each account. A torrent belongs to a tracker when its announce
    URL holds its `ANNOUNCE`. A state file it cannot read stops ratio instead
    of being wiped. A state file written before the trackers were numbered goes
    to `TRACKER_1`.
-4. **Lets the Library go into the Farm.** A torrent of a tracker in the Library
+5. **Lets the Library go into the Farm.** A torrent of a tracker in the Library
    stays in its category, out of the Farm budget, as long as the Library holds
    its files as hardlinks. Once an hour, ratio counts the links of each file
    under `/data/torrents`, mounted read-only: a file with more links than that
@@ -2504,13 +2516,13 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
    Library folder with a copy in the Library goes back to its category. ratio
    grabs nothing for the Farm, cross-seed adds the private copy of what
    qBittorrent already holds, without downloading it.
-5. **Never removes a torrent of the Farm** that seeds on a tracker.
-6. **Cleans the public torrents.** While its switch is on, a public torrent of
+6. **Never removes a torrent of the Farm** that seeds on a tracker.
+7. **Cleans the public torrents.** While its switch is on, a public torrent of
    one of the five categories leaves after 7 days of seeding, or once it
    uploaded its own size, at least one hour after it finished so Radarr and
    Sonarr can import it, whether a private copy exists or not. Its files stay
    while a private copy seeds them.
-7. **Files every torrent.** qBittorrent holds five categories: `movies`,
+8. **Files every torrent.** qBittorrent holds five categories: `movies`,
    `shows` and `books` for Radarr, Sonarr and LazyLibrarian, `music`,
    which nothing uses since Aurral downloads from Soulseek, and `farm` for the
    cross-seeds and the torrents the Library let go. ratio gives each torrent one
@@ -2571,13 +2583,13 @@ The Farm section of the Dashboard draws the Farm from
 and what each Origin earned. Below it, one section per tracker shows the
 Account ratio with and without the upload credit the tracker sells for Zen, the
 real upload with the last 24 hours, the download with the last 24 hours, the
-Zen, the Seed count and the effective GB available, the download left before
+Zen, the Seed count, the effective GB available, the download left before
 the block at 0.8 once every Zen is traded for upload, 1 GB each or 1024 GB for
-1000, then one gauge of the ratio tiers with two cursors, the ratio with the
-upload credit above and without it below, 0.8 where the tracker blocks
-downloads, 1, the floor and 2, each with how much upload reaches each tier
-above and how much download each tier under allows, with and without the
-credit, a curve over 30 days of the upload with and without the credit and of
+1000, and the rank of the tracker in Prowlarr with its Score, then one gauge
+of the ratio tiers with two cursors, the ratio with the upload credit above
+and without it below, 0.8 where the tracker blocks downloads, 1, the floor and
+2, each with how much upload reaches each tier above and how much download
+each tier under allows, with and without the credit, a curve over 30 days of the upload with and without the credit and of
 the download, and the Hold switch and the Ratio floor of the tracker. A switch
 or a setting goes to ratio, which runs at once.
 

@@ -146,6 +146,12 @@ Tracker, under which the NAS spends no download on the Tracker, not even for
 the Library.
 _Avoid_: margin, buffer
 
+**Score**:
+The download a Tracker still allows above its Ratio floor, by which ratio
+ranks the Trackers in Prowlarr, the most room first and every Tracker under
+its floor last.
+_Avoid_: room, priority score
+
 **Ratio tier**:
 An Account ratio the board of a Tracker marks: 0.8 where the Tracker blocks
 downloads, 1 and the Ratio floor.

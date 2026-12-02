@@ -80,6 +80,9 @@
 .kpi.available {
   --tone: #f97316;
 }
+.kpi.priority {
+  --tone: #22d3ee;
+}
 .charts,
 .pair {
   display: grid;
