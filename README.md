@@ -669,7 +669,8 @@ theme hides on each card, such as the one that marks an item as played, and
 hides the original title of an item. On the page of a season with a logo, only
 the logo names it: the name of the season is hidden. On the page of a show, the
 column of "À suivre" shrinks to its card, so the seasons take the rest of the
-row.
+row. That card takes its width from the window rather than from its column, so
+the column can fit it.
 
 The header of the web client shows three links after the libraries: "Livres"
 opens Kavita, "Musiques" opens Aurral and "Faire une requête" opens Seerr. They
@@ -682,8 +683,9 @@ them after the libraries, since Jellyfin draws them first.
 
 The JavaScript Injector plugin holds one script, `BACK_TO_SHOW` of
 `services/policy/src/jellyfin.rs`: on the page of a season or an episode, it
-puts a button with an arrow left of "Lire" that leads back to the show. policy
-removes any script added to it by hand.
+puts a button with an arrow left of "Lire" that leads back to the show. On a
+phone held upright, where "Lire" fills its own row, the arrow opens the row of
+round buttons below it instead. policy removes any script added to it by hand.
 
 ### Jellyfin behind Caddy
 
@@ -2704,14 +2706,25 @@ it, with far more to set up.
 
 ### Alerts
 
-In `.env`, set `BESZEL_DISK_ALERT_PERCENT` and
-`BESZEL_TEMPERATURE_ALERT_CELSIUS`, or leave them empty for their defaults.
-Apply them, and the Discord webhook, to every system of Beszel:
+Beszel sends four alerts to Discord, for every system:
+
+| Alert         | Fires when                                | Threshold in `.env`                |
+| ------------- | ----------------------------------------- | ---------------------------------- |
+| `Disk`        | a disk fills over 85 %                    | `BESZEL_DISK_ALERT_PERCENT`        |
+| `Temperature` | the hottest sensor goes over 80 °C        | `BESZEL_TEMPERATURE_ALERT_CELSIUS` |
+| `Memory`      | the memory in use goes over 90 %          | `BESZEL_MEMORY_ALERT_PERCENT`      |
+| `Status`      | the agent stops answering, and comes back | none                               |
+
+Leave a threshold empty for its default. The NAS uses about 70 % of its memory
+on average and up to 85 % for a few minutes, with no swap, so 90 % held for 10
+minutes means it is about to run out. Apply the alerts, and the Discord webhook,
+to every system of Beszel:
 
 ```bash
 set -a
 . <(grep -E -e '^BESZEL_(EMAIL|PASSWORD)=' \
-  -e '^BESZEL_(DISK_ALERT_PERCENT|TEMPERATURE_ALERT_CELSIUS)=' \
+  -e '^BESZEL_(DISK|MEMORY)_ALERT_PERCENT=' \
+  -e '^BESZEL_TEMPERATURE_ALERT_CELSIUS=' \
   -e '^DISCORD_ALERTS_WEBHOOK_(ID|TOKEN)=' .env)
 set +a
 networks='{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
@@ -2719,8 +2732,10 @@ python3 scripts/beszel_alerts.py \
   "http://$(docker inspect -f "$networks" beszel):8090"
 ```
 
-An alert fires once a value stays over its threshold for 10 minutes. Run the
-same command after changing one of these values. The disk alert watches the data
+An alert fires once a value stays over its threshold for 10 minutes, and the
+`Status` alert once the agent stays silent for 10 minutes. Run the same command
+after changing one of these values, or to bring back an alert removed by hand:
+it updates the alerts in place and never makes a second one. The disk alert watches the data
 disk and the disk of Docker, and fires for the fuller of both. A virtual machine
 shows no temperature sensor to the agent, so the temperature alert only works
 with TrueNAS on its own machine.
