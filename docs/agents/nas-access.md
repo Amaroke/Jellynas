@@ -131,11 +131,78 @@ of [the automation check](automation-check.md).
 
 ## Reading further
 
-For a fact the report lacks, read it in place, never a secret:
+For a fact the report lacks, read it in place, read only, and print only the
+fields you need. Secrets stay on the NAS:
+
+- Name each key, column or row you print. A whole file, `SELECT *` or a whole
+  table can carry a secret along with the rest.
+- Leave out every key, column or row whose name holds `key`, `token`,
+  `secret`, `pass`, `hash`, `salt`, `cookie`, `session` or `private`. List key
+  and column names first to pick them out.
+- Open neither the `asp/` folders of Radarr, Sonarr and Prowlarr, the
+  `users.yml`, `session_secret` and `admin/` of Dozzle, nor any table of users
+  or tokens.
+
+Besides the settings below:
 
 - `sudo docker logs -t --since 24h <container>` for logs.
-- `sudo sqlite3 -readonly "file:/mnt/tank/appdata/<app>/<app>.db?immutable=1" "<query>"`
-  for the databases of Radarr, Sonarr and Prowlarr, and
-  `/mnt/tank/appdata/lazylibrarian/lazylibrarian.db` for LazyLibrarian.
 - `services/<app>/compose.yaml` and the README of this repo for how each
   service is meant to be set up.
+
+### Reading a setting
+
+Run these inside the heredoc of [Running any command](#running-any-command).
+Each line lists names first, then reads one value:
+
+```sh
+A=/mnt/tank/appdata
+sqlite3 -readonly "file:$A/radarr/radarr.db?immutable=1" ".tables"
+sqlite3 -readonly "file:$A/radarr/radarr.db?immutable=1" ".schema Config"
+sqlite3 -readonly "file:$A/radarr/radarr.db?immutable=1" \
+  "select Value from Config where Key='recyclebin'"
+python3 -c 'import sys,xml.etree.ElementTree as E; print([c.tag for c in E.parse(sys.argv[1]).getroot()])' \
+  $A/jellyfin/network.xml
+xmllint --xpath 'string(//Port)' $A/sonarr/config.xml
+jq -c 'keys' $A/seerr/settings.json
+jq -c '[.radarr[] | {name, hostname, port}]' $A/seerr/settings.json
+cut -d= -f1 $A/qbittorrent/qBittorrent/qBittorrent.conf
+grep -F 'Session\DefaultSavePath=' $A/qbittorrent/qBittorrent/qBittorrent.conf
+python3 -c 'import configparser,sys; c=configparser.RawConfigParser(); c.read(sys.argv[1]); print(c.get("GENERAL","ebook_dir"))' \
+  $A/lazylibrarian/config.ini
+python3 -c 'import sys,yaml; print([s["name"] for s in yaml.safe_load(open(sys.argv[1]))["systems"]])' \
+  $A/beszel/config.yml
+python3 -c 'import sys,tomllib; print(list(tomllib.load(open(sys.argv[1],"rb"))))' \
+  $A/discord-posts/friends.toml
+```
+
+The NAS has `sqlite3`, `xmllint`, `jq` and `python3` with `yaml` and `tomllib`.
+
+### Where each service keeps its settings
+
+Paths are under `/mnt/tank/appdata`. Policy, FlareSolverr, Shelver, UPS and
+Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
+
+| Service       | Settings                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aurral        | `aurral/aurral.db`, table `settings` of `key` and `value`. `check.sh api aurral` also reads them                                                  |
+| Authelia      | `services/authelia/configuration.yml` in the repo. `authelia/db.sqlite3` holds sessions, second factors and bans only                             |
+| Beszel        | `beszel/config.yml`, written from `services/beszel/compose.yaml`, then tables `systems` and `alerts` of `beszel/data.db`                          |
+| Caddy         | `services/caddy/Caddyfile` in the repo. `caddy/data` and `caddy/config` hold certificates and state only                                          |
+| cross-seed    | `services/cross-seed/config.js` in the repo, mounted over the empty `cross-seed/config.js`. `cross-seed/cross-seed.db` holds its state            |
+| Dashboard     | `dashboard/speeds.json`, `farm-discord.json` and `shutdown.json`, its state                                                                       |
+| discord-posts | `discord-posts/friends.toml`, then `state.json`, `arrivals.json` and `issues.json` for what it posted                                             |
+| Dozzle        | `services/dozzle/compose.yaml`. `dozzle/` holds its users and sessions only                                                                       |
+| Gluetun       | `services/gluetun/compose.yaml` and the `.env`. `gluetun/servers.json` is the server list of each VPN provider                                    |
+| Jellyfin      | `jellyfin/system.xml`, `network.xml`, `encoding.xml`, `branding.xml` and `database.xml`, then `jellyfin/data/data/jellyfin.db`                    |
+| Kavita        | `kavita/appsettings.json`, then tables `ServerSetting` and `Library` of `kavita/kavita.db`. `ServerSetting.Key` is a number                       |
+| LazyLibrarian | `lazylibrarian/config.ini`, then `lazylibrarian/lazylibrarian.db`. `check.sh api lazylibrarian` with `cmd=readCFG` also reads them                |
+| LLDAP         | `services/lldap/compose.yaml`. Tables `groups` and `memberships` of `lldap/users.db` for the groups. `lldap_config.toml` holds secrets only       |
+| PR Radar      | `pr-radar/state.json`, its state                                                                                                                  |
+| Prowlarr      | `prowlarr/config.xml`, then `prowlarr/prowlarr.db`. `prowlarr/Definitions/` holds the indexer definitions                                         |
+| qBittorrent   | `qbittorrent/qBittorrent/qBittorrent.conf` and `categories.json`                                                                                  |
+| Radarr        | `radarr/config.xml`, then `radarr/radarr.db`                                                                                                      |
+| Ratio         | `ratio/controls.json`, then `state.json` for its state                                                                                            |
+| Seerr         | `seerr/settings.json`, then `seerr/db/db.sqlite3`                                                                                                 |
+| slskd         | `services/slskd/compose.yaml`. `slskd/slskd.yml` is empty and `slskd/data/` holds searches and transfers                                          |
+| Sonarr        | `sonarr/config.xml`, then `sonarr/sonarr.db`                                                                                                      |
+| Uptime Kuma   | Tables `monitor`, `notification` and `setting` of `uptime-kuma/kuma.db`. AutoKuma makes the monitors from the `kuma.` labels of the compose files |
