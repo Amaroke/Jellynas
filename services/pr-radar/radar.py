@@ -42,19 +42,36 @@ KINDS = {
     "merged": ("mergée", 0xA371F7),
     "closed": ("fermée sans merge", 0x8B949E),
 }
-CI = {"SUCCESS": "verte", "FAILURE": "en échec", "ERROR": "en échec", "PENDING": "en cours", "EXPECTED": "en attente"}
+CI = {
+    "SUCCESS": "verte",
+    "FAILURE": "en échec",
+    "ERROR": "en échec",
+    "PENDING": "en cours",
+    "EXPECTED": "en attente",
+}
 
 
 def request(url, payload, headers=None, method="POST"):
     body = json.dumps(payload).encode()
-    headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT, **(headers or {})}
-    with urllib.request.urlopen(urllib.request.Request(url, data=body, method=method, headers=headers), timeout=30) as response:
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+        **(headers or {}),
+    }
+    with urllib.request.urlopen(
+        urllib.request.Request(url, data=body, method=method, headers=headers),
+        timeout=30,
+    ) as response:
         text = response.read()
     return json.loads(text) if text else None
 
 
 def graphql(token, query, variables=None, api=GITHUB):
-    answer = request(api, {"query": query, "variables": variables or {}}, {"Authorization": f"Bearer {token}"})
+    answer = request(
+        api,
+        {"query": query, "variables": variables or {}},
+        {"Authorization": f"Bearer {token}"},
+    )
     if answer.get("errors"):
         raise ValueError(f"GitHub answered {answer['errors'][0].get('message')}")
     return answer["data"]
@@ -72,7 +89,9 @@ def queries(login, since):
 
 def summarize(node):
     commits = (node.get("commits") or {}).get("nodes") or []
-    rollup = (commits[0].get("commit") or {}).get("statusCheckRollup") if commits else None
+    rollup = (
+        (commits[0].get("commit") or {}).get("statusCheckRollup") if commits else None
+    )
     return {
         "repo": node["repository"]["nameWithOwner"],
         "number": node["number"],
@@ -89,7 +108,11 @@ def summarize(node):
         "files": node.get("changedFiles", 0),
         "merge": node.get("mergeStateStatus"),
         "review": node.get("reviewDecision"),
-        "labels": [label["name"] for label in (node.get("labels") or {}).get("nodes") or [] if label],
+        "labels": [
+            label["name"]
+            for label in (node.get("labels") or {}).get("nodes") or []
+            if label
+        ],
     }
 
 
@@ -112,7 +135,9 @@ def events(previous, current):
         if pull["state"] == "OPEN":
             if old is None or old["state"] != "OPEN":
                 found.append(("opened", pull))
-            elif pull["ci"] in FAILED and (old["ci"] not in FAILED or old["sha"] != pull["sha"]):
+            elif pull["ci"] in FAILED and (
+                old["ci"] not in FAILED or old["sha"] != pull["sha"]
+            ):
                 found.append(("failed", pull))
         elif old is None or old["state"] == "OPEN":
             found.append(("merged" if pull["state"] == "MERGED" else "closed", pull))
@@ -124,12 +149,16 @@ def embed(kind, pull):
     title = f"#{pull['number']} {pull['title']}"
     fields = [{"name": "Auteur", "value": pull["author"], "inline": True}]
     if kind in ("opened", "failed"):
-        fields.append({"name": "CI", "value": CI.get(pull["ci"], "aucune"), "inline": True})
+        fields.append(
+            {"name": "CI", "value": CI.get(pull["ci"], "aucune"), "inline": True}
+        )
     if pull["draft"] and kind == "opened":
         fields.append({"name": "Brouillon", "value": "oui", "inline": True})
     return {
         "author": {"name": f"{pull['repo']} · {label}"},
-        "title": title if len(title) <= TITLE_LENGTH else title[: TITLE_LENGTH - 1] + "…",
+        "title": title
+        if len(title) <= TITLE_LENGTH
+        else title[: TITLE_LENGTH - 1] + "…",
         "url": pull["url"],
         "color": color,
         "fields": fields,
@@ -138,7 +167,11 @@ def embed(kind, pull):
 
 def post(hook, embeds, api=DISCORD):
     for start in range(0, len(embeds), EMBEDS_PER_MESSAGE):
-        payload = {"content": "", "embeds": embeds[start : start + EMBEDS_PER_MESSAGE], "allowed_mentions": {"parse": []}}
+        payload = {
+            "content": "",
+            "embeds": embeds[start : start + EMBEDS_PER_MESSAGE],
+            "allowed_mentions": {"parse": []},
+        }
         request(f"{api}/{hook}", payload)
 
 
@@ -146,7 +179,10 @@ def stats(pulls):
     open_pulls = [pull for pull in pulls.values() if pull["state"] == "OPEN"]
     return {
         "open": len(open_pulls),
-        "bots": sum(pull["author"] in BOTS or pull["author"].endswith("[bot]") for pull in open_pulls),
+        "bots": sum(
+            pull["author"] in BOTS or pull["author"].endswith("[bot]")
+            for pull in open_pulls
+        ),
         "failing": sum(pull["ci"] in FAILED for pull in open_pulls),
     }
 
@@ -160,8 +196,18 @@ MERGE = {
     "DIRTY": ("conflits", "bad"),
     "DRAFT": ("brouillon", "muted"),
 }
-REVIEW = {"APPROVED": "approuvée", "CHANGES_REQUESTED": "changements demandés", "REVIEW_REQUIRED": "review requise"}
-CI_TONE = {"SUCCESS": "ok", "FAILURE": "bad", "ERROR": "bad", "PENDING": "wait", "EXPECTED": "wait"}
+REVIEW = {
+    "APPROVED": "approuvée",
+    "CHANGES_REQUESTED": "changements demandés",
+    "REVIEW_REQUIRED": "review requise",
+}
+CI_TONE = {
+    "SUCCESS": "ok",
+    "FAILURE": "bad",
+    "ERROR": "bad",
+    "PENDING": "wait",
+    "EXPECTED": "wait",
+}
 PAGE = """<!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
@@ -216,7 +262,10 @@ def readiness(pull):
         return "muted"
     if pull.get("ci") in FAILED or pull.get("merge") == "DIRTY":
         return "bad"
-    if pull.get("merge") in ("CLEAN", "HAS_HOOKS", "UNSTABLE") and pull.get("ci") in ("SUCCESS", None):
+    if pull.get("merge") in ("CLEAN", "HAS_HOOKS", "UNSTABLE") and pull.get("ci") in (
+        "SUCCESS",
+        None,
+    ):
         return "ok"
     return "wait"
 
@@ -224,14 +273,21 @@ def readiness(pull):
 def row(pull, now):
     escape = html.escape
     tone = readiness(pull)
-    chips = [f'<span class="chip">{escape(pull["repo"])}</span>', f'<span class="chip">{escape(pull["author"])}</span>']
-    chips.append(f'<span class="chip {CI_TONE.get(pull.get("ci"), "")}">CI {CI.get(pull.get("ci"), "aucune")}</span>')
+    chips = [
+        f'<span class="chip">{escape(pull["repo"])}</span>',
+        f'<span class="chip">{escape(pull["author"])}</span>',
+    ]
+    chips.append(
+        f'<span class="chip {CI_TONE.get(pull.get("ci"), "")}">CI {CI.get(pull.get("ci"), "aucune")}</span>'
+    )
     merge = MERGE.get(pull.get("merge"))
     if merge:
         chips.append(f'<span class="chip {merge[1]}">{merge[0]}</span>')
     if pull.get("review") in REVIEW:
         chips.append(f'<span class="chip">{REVIEW[pull["review"]]}</span>')
-    chips += [f'<span class="chip">{escape(label)}</span>' for label in pull.get("labels", [])]
+    chips += [
+        f'<span class="chip">{escape(label)}</span>' for label in pull.get("labels", [])
+    ]
     chips.append(
         f'<span class="size"><span class="add">+{pull.get("additions", 0)}</span> '
         f'<span class="del">−{pull.get("deletions", 0)}</span> · {pull.get("files", 0)} fichier(s)</span>'
@@ -269,10 +325,17 @@ def pulls_page(pulls, now=None, updated=None):
     now = now or datetime.datetime.now(datetime.UTC)
     open_pulls = open_sorted(pulls)
     tones = [readiness(pull) for pull in open_pulls]
-    summary = f'{tones.count("ok")} prête(s) · {tones.count("wait")} en attente · {tones.count("bad")} à corriger'
-    rows = "".join(row(pull, now) for pull in open_pulls) or '<p class="empty">Aucune pull request ouverte</p>'
-    stamp = f"mis à jour à {updated:%H:%M}" if updated else "en attente du premier passage"
-    return PAGE.format(count=f"{len(open_pulls)} ouverte(s)", summary=summary, updated=stamp, rows=rows)
+    summary = f"{tones.count('ok')} prête(s) · {tones.count('wait')} en attente · {tones.count('bad')} à corriger"
+    rows = (
+        "".join(row(pull, now) for pull in open_pulls)
+        or '<p class="empty">Aucune pull request ouverte</p>'
+    )
+    stamp = (
+        f"mis à jour à {updated:%H:%M}" if updated else "en attente du premier passage"
+    )
+    return PAGE.format(
+        count=f"{len(open_pulls)} ouverte(s)", summary=summary, updated=stamp, rows=rows
+    )
 
 
 def load(path):
@@ -286,7 +349,9 @@ def save(path, pulls):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(pulls, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.write_text(
+        json.dumps(pulls, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     temporary.replace(path)
 
 
@@ -309,11 +374,19 @@ class Radar:
         return stats(load(self.state_path) or {})
 
     def page(self):
-        updated = datetime.datetime.fromtimestamp(self.last_success).astimezone() if self.last_success else None
+        updated = (
+            datetime.datetime.fromtimestamp(self.last_success).astimezone()
+            if self.last_success
+            else None
+        )
         return pulls_page(load(self.state_path) or {}, updated=updated)
 
     def json(self):
-        updated = datetime.datetime.fromtimestamp(self.last_success, datetime.UTC) if self.last_success else None
+        updated = (
+            datetime.datetime.fromtimestamp(self.last_success, datetime.UTC)
+            if self.last_success
+            else None
+        )
         return pulls_json(load(self.state_path) or {}, updated)
 
     def healthy(self, now=None):
@@ -330,10 +403,14 @@ def serve(radar, port=8000):
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/status":
-                self.answer(200, json.dumps(radar.status()).encode(), "application/json")
+                self.answer(
+                    200, json.dumps(radar.status()).encode(), "application/json"
+                )
             elif self.path == "/health":
                 ok = radar.healthy()
-                self.answer(200 if ok else 503, b"ok" if ok else b"no recent poll", "text/plain")
+                self.answer(
+                    200 if ok else 503, b"ok" if ok else b"no recent poll", "text/plain"
+                )
             elif self.path == "/pulls.json":
                 self.answer(200, json.dumps(radar.json()).encode(), "application/json")
             elif self.path == "/pulls":
@@ -346,7 +423,10 @@ def serve(radar, port=8000):
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
             if kind.startswith("text/html"):
-                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'none'; style-src 'unsafe-inline'",
+                )
             self.end_headers()
             self.wfile.write(body)
 
@@ -360,11 +440,15 @@ def serve(radar, port=8000):
 
 def settings(env):
     token = env.get("PR_RADAR_GITHUB_TOKEN", "").strip()
-    hook = "/".join(env.get(f"DISCORD_PR_WEBHOOK_{part}", "").strip() for part in ("ID", "TOKEN"))
+    hook = "/".join(
+        env.get(f"DISCORD_PR_WEBHOOK_{part}", "").strip() for part in ("ID", "TOKEN")
+    )
     if not token:
         sys.exit("PR_RADAR_GITHUB_TOKEN must be set in .env")
     if hook.startswith("/") or hook.endswith("/"):
-        sys.exit("DISCORD_PR_WEBHOOK_ID and DISCORD_PR_WEBHOOK_TOKEN must be set in .env")
+        sys.exit(
+            "DISCORD_PR_WEBHOOK_ID and DISCORD_PR_WEBHOOK_TOKEN must be set in .env"
+        )
     return token, hook
 
 
@@ -374,7 +458,9 @@ def main():
     serve(radar)
     while True:
         try:
-            found = radar.run_once(lambda: fetch(token), lambda embeds: post(hook, embeds))
+            found = radar.run_once(
+                lambda: fetch(token), lambda embeds: post(hook, embeds)
+            )
             print(f"Polled GitHub, {len(found)} event(s) sent to Discord", flush=True)
         except urllib.error.HTTPError as error:
             error.close()
