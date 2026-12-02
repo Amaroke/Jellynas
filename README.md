@@ -2858,7 +2858,9 @@ own, and deletes the archives older than 30 days. A failed backup sends an alert
 to the [Discord alerts](#discord-alerts) channel. The caches of Jellyfin and
 Tdarr, the logs of Tdarr and the images Jellyfin keeps in `data/metadata` stay
 out of the archive: Jellyfin fetches the images again at its next library scan,
-and keeping them would take gigabytes per archive. No copy leaves the NAS for
+and keeping them would take gigabytes per archive. The `settings.old.json` of
+Seerr stays out too: Seerr writes it again at each start, and it holds a second
+copy of the API keys that `settings.json` already brings. No copy leaves the NAS for
 now, so a lost pool takes the archives with it. restic or Borg can add a copy
 elsewhere, and the snapshots and replication of TrueNAS can replace the service.
 
