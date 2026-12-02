@@ -2210,6 +2210,35 @@ The channel takes its webhook from `DISCORD_ISSUES_WEBHOOK_ID` and
 `DISCORD_ISSUES_WEBHOOK_TOKEN` in `.env`. Without them, the issues stay off
 Discord.
 
+### Arrivals on Discord
+
+The Nouveautés channel of the Discord server of the Friends announces each
+Arrival: a movie, or episodes of a show or anime, specials included, that a
+Friend can play in the Library for the first time. Every ten minutes,
+`discord-posts` reads the movies and episodes of Jellyfin with
+`JELLYFIN_API_KEY`, through the Public name of Jellyfin, and leaves out the
+Private library of the Admin, music and books.
+
+Each movie gets its own message. The episodes of a show share one message per
+day, Paris time: those that arrive later the same day edit it, and the next day
+starts a new one. A message shows the poster, the title, the episodes, such as
+`S02E01 à S02E24`, or a lone episode with its title, and links to the item on
+Jellyfin. A movie waits for Jellyfin to match it, and an episode for the name
+of its show, an hour at most, so that the title and poster are right.
+
+The service keeps every item it has seen in
+`${APPDATA_ROOT}/discord-posts/arrivals.json`, by its Jellyfin id and by what
+it is: the ids of the movie at TMDB, IMDb or TVDB and its folder, or the show,
+season and number of the episode. An upgrade, a replaced file or a re-encode by Tdarr is therefore
+never announced again, and neither a full rescan nor a redeploy floods the
+channel. On its first run, without that file, the service records the whole
+Library and announces nothing. The Seerr notification of an available Request
+stays as it is.
+
+The channel takes its webhook, named `Nouveautés`, from
+`DISCORD_ARRIVALS_WEBHOOK_ID` and `DISCORD_ARRIVALS_WEBHOOK_TOKEN` in `.env`.
+Without them, nothing is posted, but the service still records what it sees.
+
 ### Publishing on demand
 
 To publish without waiting for the night, ask Claude with the

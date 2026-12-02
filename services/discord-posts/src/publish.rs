@@ -26,6 +26,10 @@ const MONTHS: [&str; 12] = [
 
 pub trait Discord {
     fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<(u16, Value), String>;
+
+    fn get(&self, url: &str, _authorization: &str) -> Result<(u16, Value), String> {
+        self.send("GET", url, None)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
