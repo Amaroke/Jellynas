@@ -353,6 +353,7 @@ pub fn tag(qbt: &dyn Qbt, torrents: &Torrents) -> Result<(), String> {
 pub mod fakes {
     use super::*;
     use crate::clients::{Account, Tracker};
+    pub use crate::links::DiskFile;
     use crate::state::GB;
     use std::cell::RefCell;
     use std::collections::HashMap;
@@ -364,6 +365,7 @@ pub mod fakes {
         pub preferences: RefCell<Value>,
         pub tags: RefCell<Vec<String>>,
         pub files: HashMap<String, Vec<String>>,
+        pub unlisted: BTreeSet<String>,
     }
 
     impl FakeQbt {
@@ -412,6 +414,9 @@ pub mod fakes {
             Ok(vec![])
         }
         fn files(&self, hash: &str) -> Result<Vec<String>, String> {
+            if self.unlisted.contains(hash) {
+                return Err("down".into());
+            }
             Ok(self.files.get(hash).cloned().unwrap_or_default())
         }
         fn keep_in_place(&self, hashes: &[String]) -> Result<(), String> {
@@ -470,6 +475,7 @@ pub mod fakes {
     #[derive(Default)]
     pub struct FakeDisk {
         pub linked: BTreeSet<String>,
+        pub files: HashMap<String, DiskFile>,
     }
 
     impl Disk for FakeDisk {
@@ -478,6 +484,9 @@ pub mod fakes {
                 return None;
             }
             Some(paths.iter().any(|path| self.linked.contains(path)))
+        }
+        fn file(&self, path: &str) -> Option<DiskFile> {
+            self.files.get(path).copied()
         }
     }
 
@@ -661,6 +670,7 @@ mod tests {
         };
         let disk = FakeDisk {
             linked: ["/data/torrents/shows/kept.mkv".to_string()].into(),
+            ..FakeDisk::default()
         };
         let mut torrents = by_hash(vec![gone, kept, fresh, public]);
         file_library(&qbt, &disk, &settings(), &State::default(), &mut torrents).unwrap();
@@ -695,6 +705,7 @@ mod tests {
             ]
             .map(str::to_string)
             .into(),
+            ..FakeDisk::default()
         };
         let mut torrents = by_hash(vec![adopted, left, grabbed, cross]);
         file_library(&qbt, &disk, &settings(), &State::default(), &mut torrents).unwrap();
