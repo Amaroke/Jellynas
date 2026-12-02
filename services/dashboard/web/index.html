@@ -721,6 +721,11 @@
         overflow: visible;
         border-bottom: 1px solid var(--line);
       }
+      .healths {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 14px 20px;
+      }
       .throughput .keys {
         display: flex;
         flex-wrap: wrap;
@@ -1007,7 +1012,7 @@
         return found;
       }
 
-      function plot(series) {
+      function plot(series, floor = 1) {
         const svg = document.createElementNS(
           "http://www.w3.org/2000/svg",
           "svg",
@@ -1016,7 +1021,7 @@
         svg.setAttribute("preserveAspectRatio", "none");
         svg.setAttribute("aria-hidden", "true");
         const top = Math.max(
-          1,
+          floor,
           ...series.flatMap(([points]) => points.filter(Number.isFinite)),
         );
         for (const [points, stroke] of series) {
@@ -1102,7 +1107,13 @@
         );
       }
 
-      function speed(label, points, stroke) {
+      function speed(
+        label,
+        points,
+        stroke,
+        format = (value) => `${bytes(value)}/s`,
+        floor = 1,
+      ) {
         const known = points.filter(Number.isFinite);
         const average = known.length
           ? known.reduce((sum, point) => sum + point, 0) / known.length
@@ -1116,10 +1127,68 @@
             element(
               "span",
               { style: `color: ${stroke}` },
-              `${label} ${bytes(average)}/s`,
+              `${label} ${format(average)}`,
             ),
           ),
-          plot([[points, stroke]]),
+          plot([[points, stroke]], floor),
+        );
+      }
+
+      const HEALTH_PERIODS = [
+        ["day", "24 h"],
+        ["week", "7 d"],
+      ];
+      let healthPeriod = "day";
+      try {
+        healthPeriod = localStorage.getItem("health-period") || "day";
+      } catch {}
+
+      function healthBlock(panel) {
+        if (
+          !panel ||
+          (!panel.reading && /BESZEL_\w+ is not set/.test(panel.error || ""))
+        )
+          return null;
+        const series = ((panel && panel.reading) || {}).series || [];
+        const tabs = element(
+          "div",
+          { class: "periods", role: "group", "aria-label": "Period" },
+          ...HEALTH_PERIODS.map(([key, label]) => {
+            const button = element(
+              "button",
+              { type: "button", "aria-pressed": String(key === healthPeriod) },
+              label,
+            );
+            button.onclick = () => {
+              healthPeriod = key;
+              try {
+                localStorage.setItem("health-period", key);
+              } catch {}
+              refresh();
+            };
+            return button;
+          }),
+        );
+        const charts = series.map((found) =>
+          speed(
+            found.label,
+            found[healthPeriod] || [],
+            found.unit === "°C" ? "var(--restarting)" : "var(--status)",
+            (value) =>
+              found.unit === "°C"
+                ? `${value.toFixed(0)} °C`
+                : `${value.toFixed(1)}%`,
+            100,
+          ),
+        );
+        return tag(
+          "div",
+          { class: "native health" },
+          note(panel),
+          tabs,
+          charts.length
+            ? element("div", { class: "healths" }, ...charts)
+            : element("p", { class: "empty" }, "No history yet"),
         );
       }
 
@@ -1903,7 +1972,8 @@
                   })),
                 ]
               : [section],
-          );
+          )
+          .concat([{ slug: "health", title: "Health", accent: "status" }]);
         return shown.flatMap((section) => {
           const extra = native(section.slug);
           if (!extra) return [];

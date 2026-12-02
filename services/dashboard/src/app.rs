@@ -215,8 +215,9 @@ impl App {
                 .join()
                 .unwrap_or_else(|_| Err("the reading crashed".to_string()))
         }
-        let (host, readings, usage, uptime) = thread::scope(|scope| {
+        let (host, readings, usage, uptime, health) = thread::scope(|scope| {
             let uptime = scope.spawn(|| self.client.uptime());
+            let health = scope.spawn(|| self.client.health(now));
             let measured: Vec<_> = services
                 .iter()
                 .filter(|service| !service.shutdown && service.state != State::Stopped)
@@ -253,7 +254,13 @@ impl App {
                 .into_iter()
                 .map(|(name, id, stats)| (name, id, joined(stats)))
                 .collect();
-            (joined(host), readings, usage, joined(uptime))
+            (
+                joined(host),
+                readings,
+                usage,
+                joined(uptime),
+                joined(health),
+            )
         });
         let history = self.remember(&usage, &readings);
         let mut widgets: BTreeMap<String, Panel> = readings
@@ -280,6 +287,10 @@ impl App {
             eprintln!("Cannot read the Host: {error}");
         }
         let host = Some(widgets::settle(previous.host.as_ref(), host, now));
+        if let Err(error) = &health {
+            eprintln!("Cannot read the health history: {error}");
+        }
+        let health = Some(widgets::settle(previous.health.as_ref(), health, now));
         let uptime = uptime.unwrap_or_else(|error| {
             eprintln!("Cannot read the uptimes: {error}");
             previous.uptime.clone()
@@ -317,6 +328,7 @@ impl App {
                             .map(|tracker| tracker.display)
                             .collect::<Vec<_>>(),
                     ),
+                health,
                 uptime,
             });
         });

@@ -1127,6 +1127,15 @@ fn system<'a>(systems: &'a Value, name: &str) -> Result<&'a Value, String> {
         .ok_or_else(|| format!("no system {name}"))
 }
 
+pub fn system_id(systems: &Value, name: &str) -> Result<String, String> {
+    let id = text(system(systems, name)?, "id")?;
+    if id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        Ok(id)
+    } else {
+        Err(format!("odd system id {id}"))
+    }
+}
+
 pub fn beszel(systems: &Value, name: &str) -> Parsed {
     let system = system(systems, name)?;
     let info = field(system, "info")?;
@@ -1866,6 +1875,14 @@ mod tests {
             Err("no system NAS".to_string()),
             beszel(&json!({"items": []}), "NAS")
         );
+    }
+
+    #[test]
+    fn the_system_of_the_nas_is_found_by_its_name_or_its_id() {
+        assert_eq!(Ok("6oy4".to_string()), system_id(&systems(), "NAS"));
+        assert_eq!(Ok("6oy4".to_string()), system_id(&systems(), "6oy4"));
+        let odd = json!({"items": [{"id": "a' || 1", "name": "NAS"}]});
+        assert!(system_id(&odd, "NAS").is_err());
     }
 
     #[test]
