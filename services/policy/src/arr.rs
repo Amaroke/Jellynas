@@ -1,3 +1,4 @@
+use crate::accounts::Account;
 use crate::api::{Api, report, rules, settle};
 use serde_json::{Map, Value, json};
 
@@ -108,7 +109,7 @@ fn client_changes(client: &Value, wanted: &Map<String, Value>) -> (Map<String, V
     (changes, whole)
 }
 
-pub fn enforce(arr: &Arr, api: &impl Api, private: &[String]) -> Result<usize, String> {
+pub fn enforce(arr: &Arr, api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     let mut changed = 0;
     for (page, path, wanted) in arr.pages() {
         let current = api.get(path)?;
@@ -125,6 +126,11 @@ pub fn enforce(arr: &Arr, api: &impl Api, private: &[String]) -> Result<usize, S
                 .collect()
         })
         .unwrap_or_default();
+    let private: Vec<String> = accounts
+        .iter()
+        .filter(|account| account.admin)
+        .map(Account::videos)
+        .collect();
     let wanted = arr
         .roots
         .iter()
@@ -293,25 +299,39 @@ mod tests {
         assert_eq!(json!({"path": "/data/media/anime"}), fake.body(0));
     }
 
+    fn account(id: &str, admin: bool) -> Account {
+        Account {
+            id: id.into(),
+            name: id.into(),
+            admin,
+        }
+    }
+
     #[test]
-    fn each_private_videos_folder_becomes_a_root_folder() {
+    fn the_videos_folder_of_each_admin_becomes_a_root_folder() {
         for arr in [radarr(), sonarr()] {
             let mut pages = in_line(&arr);
             let mut roots: Vec<Value> =
                 arr.roots.iter().map(|path| json!({"path": path})).collect();
             roots.push(json!({"path": "/data/media/private/elea_t/videos"}));
             pages.insert("/rootfolder".into(), json!(roots));
-            let private = [
-                "/data/media/private/elea_t/videos".to_string(),
-                "/data/media/private/moutondu/videos".to_string(),
-            ];
+            let accounts = [account("elea_t", true), account("amaroke", true)];
             let fake = Fake::new(pages);
-            enforce(&arr, &fake, &private).unwrap();
+            enforce(&arr, &fake, &accounts).unwrap();
             assert_eq!(vec!["POST /rootfolder"], fake.paths()[..1].to_vec());
             assert_eq!(
-                json!({"path": "/data/media/private/moutondu/videos"}),
+                json!({"path": "/data/media/private/amaroke/videos"}),
                 fake.body(0)
             );
+        }
+    }
+
+    #[test]
+    fn a_friend_gets_no_root_folder() {
+        for arr in [radarr(), sonarr()] {
+            let fake = Fake::new(in_line(&arr));
+            assert_eq!(Ok(0), enforce(&arr, &fake, &[account("theo", false)]));
+            assert!(fake.paths().is_empty());
         }
     }
 
@@ -322,9 +342,8 @@ mod tests {
             "/rootfolder".into(),
             json!([{"path": "/data/media/movies"}, {"path": "/data/media/private/elea_t"}]),
         );
-        let private = ["/data/media/private/elea_t/videos".to_string()];
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), enforce(&radarr(), &fake, &private));
+        assert_eq!(Ok(1), enforce(&radarr(), &fake, &[account("elea_t", true)]));
         assert_eq!(
             json!({"path": "/data/media/private/elea_t/videos"}),
             fake.body(0)
