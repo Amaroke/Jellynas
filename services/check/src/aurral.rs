@@ -1,14 +1,17 @@
 use crate::api::{Api, fetch};
 use crate::input::Input;
 use crate::report::{Report, Severity, trimmed};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 const LIMIT: usize = 200;
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub enum Problem {
     Id3BeforeFlac,
     PictureWithoutType,
@@ -165,6 +168,51 @@ fn flacs(root: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
+#[derive(Clone, Deserialize, PartialEq, Serialize)]
+struct Stamp {
+    size: u64,
+    modified_seconds: Option<u64>,
+    modified_nanoseconds: Option<u32>,
+}
+
+#[derive(Clone, Deserialize, PartialEq, Serialize)]
+struct CachedFile {
+    stamp: Stamp,
+    problems: Vec<Problem>,
+}
+
+#[derive(Default, Deserialize, PartialEq, Serialize)]
+struct ScanCache {
+    files: BTreeMap<String, CachedFile>,
+}
+
+fn stamp(path: &Path) -> std::io::Result<Stamp> {
+    let metadata = fs::metadata(path)?;
+    let modified = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok());
+    Ok(Stamp {
+        size: metadata.len(),
+        modified_seconds: modified.map(|duration| duration.as_secs()),
+        modified_nanoseconds: modified.map(|duration| duration.subsec_nanos()),
+    })
+}
+
+fn read_cache(path: &Path) -> ScanCache {
+    fs::read(path)
+        .ok()
+        .and_then(|text| serde_json::from_slice(&text).ok())
+        .unwrap_or_default()
+}
+
+fn write_cache(path: &Path, cache: &ScanCache) {
+    let Ok(text) = serde_json::to_vec(cache) else {
+        return;
+    };
+    let _ = fs::write(path, text);
+}
+
 pub fn scan(root: &Path) -> Vec<(PathBuf, Vec<Problem>)> {
     let mut paths = vec![];
     flacs(root, &mut paths);
@@ -176,6 +224,51 @@ pub fn scan(root: &Path) -> Vec<(PathBuf, Vec<Problem>)> {
             (!found.is_empty()).then_some((path, found))
         })
         .collect()
+}
+
+fn scan_cached(root: &Path, cache_path: &Path) -> Vec<(PathBuf, Vec<Problem>)> {
+    let cached = read_cache(cache_path);
+    let mut paths = vec![];
+    flacs(root, &mut paths);
+    paths.sort();
+    let mut files = BTreeMap::new();
+    let mut broken = vec![];
+
+    for path in paths {
+        let Ok(stamp) = stamp(&path) else {
+            continue;
+        };
+        let key = path
+            .strip_prefix(root)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .into_owned();
+        let Some(problems) = cached
+            .files
+            .get(&key)
+            .filter(|file| file.stamp == stamp)
+            .map(|file| file.problems.clone())
+            .or_else(|| file_problems(&path).ok())
+        else {
+            continue;
+        };
+        files.insert(
+            key,
+            CachedFile {
+                stamp,
+                problems: problems.clone(),
+            },
+        );
+        if !problems.is_empty() {
+            broken.push((path, problems));
+        }
+    }
+
+    let next = ScanCache { files };
+    if next != cached {
+        write_cache(cache_path, &next);
+    }
+    broken
 }
 
 fn exact(file: &mut fs::File, size: usize) -> Option<Vec<u8>> {
@@ -264,7 +357,13 @@ fn job(line: &str) -> Value {
     })
 }
 
-pub fn check(report: &mut Report, api: &impl Api, input: &Input, library: &Path) {
+pub fn check(
+    report: &mut Report,
+    api: &impl Api,
+    input: &Input,
+    library: &Path,
+    cache_path: &Path,
+) {
     if let Some(status) = fetch(report, api, "/playlists/status") {
         let worker = &status["worker"]["settings"];
         if worker["paused"] == json!(true) {
@@ -309,7 +408,7 @@ pub fn check(report: &mut Report, api: &impl Api, input: &Input, library: &Path)
     }
     report.fact("failed", trimmed(&json!(failed), LIMIT));
     report.fact("lossy", trimmed(&json!(lossy), LIMIT));
-    let broken: Vec<Value> = scan(library)
+    let broken: Vec<Value> = scan_cached(library, cache_path)
         .into_iter()
         .map(|(path, found)| {
             json!({
@@ -377,6 +476,36 @@ mod tests {
     fn a_clean_file_has_no_problem() {
         assert!(problems(&flac(b"image/jpeg")).is_empty());
         assert_eq!(None, repaired(&flac(b"image/jpeg")));
+    }
+
+    #[test]
+    fn cached_scan_reuses_clean_results_and_rescans_changed_files() {
+        let root = std::env::temp_dir().join(format!("check-aurral-cache-{}", std::process::id()));
+        let cache = root.join("cache.json");
+        fs::create_dir_all(&root).unwrap();
+        let track = root.join("track.flac");
+        fs::write(&track, flac(b"image/jpeg")).unwrap();
+
+        assert!(scan_cached(&root, &cache).is_empty());
+
+        let modified = fs::metadata(&track).unwrap().modified().unwrap();
+        let mut invalid = fs::read(&track).unwrap();
+        invalid[0] = b'x';
+        fs::write(&track, invalid).unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&track)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+        assert!(scan_cached(&root, &cache).is_empty());
+
+        fs::write(&track, flac(b"")).unwrap();
+        assert_eq!(1, scan_cached(&root, &cache).len());
+
+        fs::write(&track, flac(b"image/jpeg")).unwrap();
+        assert!(scan_cached(&root, &cache).is_empty());
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -470,7 +599,7 @@ mod tests {
             "job|aurral|failed|j1|Artist|Song|Album||no match\njob|aurral|lossy|j2|Artist|Other|Album|mp3|\n",
         );
         let mut report = Report::default();
-        check(&mut report, &api, &input, &root);
+        check(&mut report, &api, &input, &root, &root.join("cache.json"));
         assert!(report.flagged(Severity::Medium, "1 tracks failed"));
         assert!(report.flagged(Severity::High, "1 files of the Library"));
         assert_eq!(report.facts["failed"]["items"][0]["track"], "Song");
