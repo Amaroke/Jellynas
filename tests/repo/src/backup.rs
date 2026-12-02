@@ -187,3 +187,28 @@ fn the_backup_still_leaves_out_the_caches() {
     }
     assert!(!exclude.is_match("/backup/appdata/jellyfin/data/jellyfin.db"));
 }
+
+#[test]
+fn the_backup_leaves_out_what_the_services_rebuild() {
+    let exclude = re(&backup_setting("BACKUP_EXCLUDE_REGEXP").unwrap());
+    for left_out in [
+        "/backup/appdata/kavita/backups/kavita_backup.zip",
+        "/backup/appdata/radarr/MediaCover/12/poster.jpg",
+        "/backup/appdata/sonarr/MediaCover/7/fanart.jpg",
+        "/backup/appdata/lazylibrarian/cache/book/1.jpg",
+        "/backup/appdata/recyclarr/resources/trash-guides/a.json",
+    ] {
+        assert!(exclude.is_match(left_out), "{left_out}");
+    }
+    for kept in [
+        "/backup/appdata/kavita/kavita.db",
+        "/backup/appdata/kavita/covers/v129.png",
+        "/backup/appdata/radarr/radarr.db",
+        "/backup/appdata/radarr/Backups/radarr_backup.zip",
+        "/backup/appdata/sonarr/sonarr.db",
+        "/backup/appdata/lazylibrarian/lazylibrarian.db",
+        "/backup/appdata/recyclarr/recyclarr.yml",
+    ] {
+        assert!(!exclude.is_match(kept), "{kept}");
+    }
+}
