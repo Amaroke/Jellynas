@@ -1962,6 +1962,10 @@ flowchart LR
 - `CLAUDE.md` holds the instructions for coding agents working in the repo.
   `.claude/settings.json` lets Claude Code run the checks, and runs prek on
   every file it edits, so its changes are formatted as by hand.
+- `.git-blame-ignore-revs` lists the commits that only reformat the repo, so
+  `git blame` and GitHub skip them. Run
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs` once for a local
+  `git blame` to skip them too.
 - `LICENSE` is the MIT license of the project.
 
 ## CI
