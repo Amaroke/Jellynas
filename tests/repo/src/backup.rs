@@ -158,3 +158,32 @@ fn doco_cd_waits_for_the_end_of_the_backup() {
     let doco_cd = service_blocks(&doco_cd()).remove("doco-cd").unwrap();
     assert_eq!(Some("true".to_string()), setting(&doco_cd, STOP_LABEL));
 }
+
+#[test]
+fn the_backup_leaves_out_the_old_settings_of_seerr_only() {
+    let exclude = re(&backup_setting("BACKUP_EXCLUDE_REGEXP").unwrap());
+    assert!(exclude.is_match("/backup/appdata/seerr/settings.old.json"));
+    for kept in [
+        "/backup/appdata/seerr/settings.json",
+        "/backup/appdata/seerr/db/db.sqlite3",
+        "/backup/appdata/seerr/settings.old.json.bak",
+        "/backup/appdata/radarr/settings.old.json",
+    ] {
+        assert!(!exclude.is_match(kept), "{kept}");
+    }
+}
+
+#[test]
+fn the_backup_still_leaves_out_the_caches() {
+    let exclude = re(&backup_setting("BACKUP_EXCLUDE_REGEXP").unwrap());
+    for left_out in [
+        "/backup/appdata/jellyfin/cache/images/a.jpg",
+        "/backup/appdata/jellyfin/data/metadata/a.jpg",
+        "/backup/appdata/jellyfin/data/transcodes/a.ts",
+        "/backup/appdata/tdarr/cache/a",
+        "/backup/appdata/tdarr/logs/a.log",
+    ] {
+        assert!(exclude.is_match(left_out), "{left_out}");
+    }
+    assert!(!exclude.is_match("/backup/appdata/jellyfin/data/jellyfin.db"));
+}
