@@ -6,7 +6,7 @@ description: Show the shows and anime of Sonarr on the NAS as tables, relaunch t
 # Check Sonarr
 
 Follow [the automation check](../../../docs/agents/automation-check.md) with the
-app `sonarr`.
+app `sonarr`, including its NAS budget.
 
 Sonarr files shows into `/data/media/shows`, anime into `/data/media/anime`, and
 both into the Private libraries. The `missing` facts count the aired episodes

@@ -21,6 +21,7 @@ const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral < facts
        check repair-aurral|clean-slskd
        check api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts METHOD PATH [JSON|-]";
 const LIBRARY: &str = "/data/media/aurral";
+const AURRAL_SCAN_CACHE: &str = "/cache/aurral-scan.json";
 const SOULSEEK: &str = "/data/torrents/soulseek";
 const QBITTORRENT: &str = "http://gluetun:8080/api/v2/app/version";
 
@@ -70,7 +71,13 @@ fn check(app: &str) -> Result<(), String> {
     let mut report = Report::default();
     if app == "aurral" {
         upstream::containers(&mut report, &input, &["aurral", "slskd", "gluetun"]);
-        aurral::check(&mut report, &http(app)?, &input, Path::new(LIBRARY));
+        aurral::check(
+            &mut report,
+            &http(app)?,
+            &input,
+            Path::new(LIBRARY),
+            Path::new(AURRAL_SCAN_CACHE),
+        );
         report.fact(
             "slskdLeftovers",
             slskd::leftovers(Path::new(SOULSEEK), SystemTime::now(), false),

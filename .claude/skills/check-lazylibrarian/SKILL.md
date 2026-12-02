@@ -6,7 +6,7 @@ description: Show the books and manga of LazyLibrarian on the NAS as tables, rel
 # Check LazyLibrarian
 
 Follow [the automation check](../../../docs/agents/automation-check.md) with the
-app `lazylibrarian`.
+app `lazylibrarian`, including its NAS budget.
 
 LazyLibrarian searches through its providers: the Torznab ones come from
 Prowlarr, the direct ones (LibGen and others) are its own, and an empty

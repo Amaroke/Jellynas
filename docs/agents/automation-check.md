@@ -9,6 +9,22 @@ technical diagnosis. The check relaunches the missing items on its own, then the
 report leads with tables of the library and offers what is left, and it names
 only the problems that stop downloads or lose files.
 
+## NAS budget
+
+Use one check report as the snapshot for the whole request. Keep its facts and
+each later API reply in the conversation cache. Reuse them instead of rerunning
+the check or rereading an endpoint. A snapshot younger than 15 minutes remains
+current unless the Admin asks for a fresh check or a change needs a readback.
+
+Run one NAS command at a time and wait for it before starting the next. Do not
+fan out checks, log reads, API calls, agents, or retries. Read an extra endpoint
+only when the snapshot cannot answer a report question. Fetch the smallest
+resource that answers it, then reuse that reply.
+
+A completed search, repair, cleanup, or fix invalidates only the facts it can
+change. Read back that state once before reporting, and keep the rest of the
+snapshot.
+
 ## 1. Run the check
 
 Run the check of the app as [nas-access.md](nas-access.md) shows. Done when you
@@ -48,8 +64,10 @@ The report holds `findings` (most severe first), `errors` (endpoints that did
 not answer) and the rest of the `facts`. Trace each finding and error to a cause
 you can name, upstream when needed: a symptom in the app often starts in
 Prowlarr, ratio, Gluetun or qBittorrent, whose state the report carries too.
-Read further with `check.sh api` or the logs as [nas-access.md](nas-access.md)
-shows, and with the README of this repo for how each service is meant to work.
+Use the cached report before reading further with `check.sh api` or the logs as
+[nas-access.md](nas-access.md) shows. Read one narrow resource at a time, and
+reuse its reply for every finding it explains. Use the README of this repo for
+how each service is meant to work.
 
 These are how the stack is meant to run. Leave them out of the problems, and
 mention them in one line only when they explain why something is not
@@ -101,11 +119,12 @@ Sonarr  POST /api/v3/command {"name": "EpisodeSearch", "episodeIds": [1, 2]}
 LazyLibrarian  GET cmd=searchBook&id=<BookID>, once per book
 ```
 
-Send the body as [nas-access.md](nas-access.md) shows for a JSON body. The reply
-names the command: read it again with `GET /api/v3/command/<id>` until its
-`status` is `completed`, then read what it grabbed from
-`GET '/api/v3/history/since?date=<start>&eventType=1'`, or
-`GET 'cmd=getSnatched'`.
+Send one search command at a time, with five seconds between dispatches. Keep
+each reply in the conversation cache. The reply names the command: wait 30
+seconds, then read it with `GET /api/v3/command/<id>` at most twice, 30 seconds
+apart, until its `status` is `completed`. Once it completes, read what it grabbed
+from `GET '/api/v3/history/since?date=<start>&eventType=1'`, or
+`GET 'cmd=getSnatched'`, once for the whole batch.
 
 When a target grabs nothing, find why on three of them at most. An interactive
 search lists every release the indexers return and why the app refused each:
