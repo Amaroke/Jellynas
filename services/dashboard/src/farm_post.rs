@@ -357,13 +357,6 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
             day("downloaded_day_gb"),
         ),
         (
-            "#fbbf24",
-            "Zen",
-            figure(account["zen"].as_f64(), 0),
-            "#fbbf24",
-            String::new(),
-        ),
-        (
             "#34d399",
             "Seeds",
             figure(board["seeds"].as_f64(), 0),
@@ -371,11 +364,15 @@ fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
             String::new(),
         ),
         (
-            "#fb923c",
-            "Go effectifs",
-            size(account["available_gb"].as_f64(), 0),
-            "#fb923c",
-            String::new(),
+            "#22d3ee",
+            "Priorité Prowlarr",
+            figure(board["priority"].as_f64(), 0),
+            "#22d3ee",
+            if board["priority"].is_number() {
+                "Nyaa à 1, dernier à 50".to_string()
+            } else {
+                String::new()
+            },
         ),
     ];
     let width = (WIDTH - 2.0 * PAD - 2.0 * GAP) / 3.0;
@@ -402,8 +399,8 @@ fn tier_name(name: &str) -> &str {
     }
 }
 
-const WITH_CREDIT: &str = "#a78bfa";
-const WITHOUT_CREDIT: &str = "#22d3ee";
+const CURSOR: &str = "#ffffff";
+const CURSOR_TEXT: &str = "#111827";
 
 fn gauge(svg: &mut Svg, board: &Value, top: f64, id: usize) -> f64 {
     let tiers = board["tiers"].as_array().cloned().unwrap_or_default();
@@ -421,25 +418,11 @@ fn gauge(svg: &mut Svg, board: &Value, top: f64, id: usize) -> f64 {
     let highest = with.into_iter().chain(without).fold(0.0_f64, f64::max);
     let low = 0.6_f64.min(lowest * 0.9);
     let high = 2.2_f64.max(last * 1.1).max(highest * 1.05);
-    let height = 150.0 + 18.0 * tiers.len() as f64;
+    let height = 114.0 + 18.0 * tiers.len() as f64;
     svg.card(x, top, width, height);
     svg.label(x + 12.0, top + 22.0, "Paliers");
     let (left, span, bar) = (x + 20.0, width - 40.0, top + 58.0);
     let at = |value: f64| left + span * ((value - low) / (high - low)).clamp(0.0, 1.0);
-    let label_anchor = |x: f64| {
-        if x < left + 90.0 {
-            "start"
-        } else if x > left + span - 90.0 {
-            "end"
-        } else {
-            "middle"
-        }
-    };
-    let label_x = |x: f64| match label_anchor(x) {
-        "start" => x - 10.0,
-        "end" => x + 10.0,
-        _ => x,
-    };
     let _ = write!(
         svg.0,
         r#"<clipPath id="gauge-{id}"><rect x="{left:.2}" y="{bar:.2}" width="{span:.2}" height="12" rx="6"/></clipPath><g clip-path="url(#gauge-{id})" opacity="0.8">"#
@@ -480,68 +463,39 @@ fn gauge(svg: &mut Svg, board: &Value, top: f64, id: usize) -> f64 {
             &figure(Some(value), 1),
         );
     }
-    if let Some(ratio) = with {
+    let pill = |svg: &mut Svg, ratio: f64, above: bool| {
         let x = at(ratio);
-        svg.text(
-            label_x(x),
-            bar - 14.0,
-            12.0,
-            700,
-            WITH_CREDIT,
-            label_anchor(x),
-            &format!("{} avec crédit", figure(Some(ratio), 2)),
-        );
+        let (w, h) = (60.0, 22.0);
+        let px = (x - w / 2.0).clamp(left - 8.0, left + span + 8.0 - w);
+        let (py, tip, base) = if above {
+            (bar - 13.0 - h, bar - 3.0, bar - 13.0)
+        } else {
+            (bar + 21.0, bar + 15.0, bar + 21.0)
+        };
         let _ = write!(
             svg.0,
-            r#"<path d="M{:.2} {:.2} L{:.2} {:.2} L{x:.2} {:.2} Z" fill="{WITH_CREDIT}"/>"#,
-            x - 5.0,
-            bar - 9.0,
-            x + 5.0,
-            bar - 9.0,
-            bar - 3.0
+            r#"<path d="M{:.2} {base:.2} L{:.2} {base:.2} L{x:.2} {tip:.2} Z" fill="{CURSOR}"/>"#,
+            x - 6.0,
+            x + 6.0,
         );
+        svg.rect(px, py, w, h, h / 2.0, CURSOR);
+        svg.text(
+            px + w / 2.0,
+            py + 16.0,
+            13.0,
+            700,
+            CURSOR_TEXT,
+            "middle",
+            &figure(Some(ratio), 2),
+        );
+    };
+    if let Some(ratio) = with {
+        pill(svg, ratio, true);
     }
     if let Some(ratio) = without {
-        let x = at(ratio);
-        let _ = write!(
-            svg.0,
-            r#"<path d="M{:.2} {:.2} L{:.2} {:.2} L{x:.2} {:.2} Z" fill="{WITHOUT_CREDIT}"/>"#,
-            x - 5.0,
-            bar + 45.0,
-            x + 5.0,
-            bar + 45.0,
-            bar + 39.0
-        );
-        svg.text(
-            label_x(x),
-            bar + 58.0,
-            12.0,
-            700,
-            WITHOUT_CREDIT,
-            label_anchor(x),
-            &format!("{} sans crédit", figure(Some(ratio), 2)),
-        );
+        pill(svg, ratio, false);
     }
-    let mut y = bar + 84.0;
-    svg.text(
-        x + width - 160.0,
-        y,
-        10.0,
-        500,
-        WITH_CREDIT,
-        "end",
-        "AVEC CRÉDIT",
-    );
-    svg.text(
-        x + width - 12.0,
-        y,
-        10.0,
-        500,
-        WITHOUT_CREDIT,
-        "end",
-        "SANS CRÉDIT",
-    );
-    y += 18.0;
+    let mut y = bar + 66.0;
     let gap_text = |gap: Option<f64>| match gap {
         Some(gap) if gap > 0.0 => format!("{} à envoyer", size(Some(gap), 1)),
         Some(gap) => format!("{} de marge", size(Some(-gap), 1)),
@@ -803,7 +757,8 @@ mod tests {
         json!({
             "name": name,
             "display_name": name.to_uppercase(),
-            "account": {"ratio": 1.53, "actual_ratio": 0.93, "floor": 2.0, "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "available_gb": 220.4, "paused": false},
+            "priority": 16,
+            "account": {"ratio": 1.53, "actual_ratio": 0.93, "floor": 2.0, "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "paused": false},
             "tiers": [
                 {"name": "blocked", "ratio": 0.6, "gap_gb": -800.0, "actual_gap_gb": -550.3},
                 {"name": "even", "ratio": 1.0, "gap_gb": -530.0, "actual_gap_gb": 69.8},
@@ -811,9 +766,9 @@ mod tests {
                 {"name": "goal", "ratio": 2.0, "gap_gb": 470.0, "actual_gap_gb": 1069.8}
             ],
             "history": [
-                {"day": "2026-11-20", "uploaded_gb": 1500.0, "actual_gb": 910.0, "downloaded_gb": 990.0, "zen": 12000, "zen_paid": 300},
-                {"day": "2026-11-21", "uploaded_gb": 1520.0, "actual_gb": 920.0, "downloaded_gb": 995.0, "zen": 12200, "zen_paid": 200},
-                {"day": "2026-11-22", "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "zen": 12345, "uploaded_day_gb": 10.2,"downloaded_day_gb": 5.0}
+                {"day": "2026-11-20", "uploaded_gb": 1500.0, "actual_gb": 910.0, "downloaded_gb": 990.0},
+                {"day": "2026-11-21", "uploaded_gb": 1520.0, "actual_gb": 920.0, "downloaded_gb": 995.0},
+                {"day": "2026-11-22", "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "uploaded_day_gb": 10.2,"downloaded_day_gb": 5.0}
             ],
             "seeds": 117
         })
@@ -834,7 +789,6 @@ mod tests {
     fn the_board_renders_into_a_png_with_its_figures() {
         let svg = svg_of(&board());
         assert!(svg.contains(">1,53<"));
-        assert!(svg.contains(">0,93 sans crédit<"));
         assert!(svg.contains(">930,2 Go<"));
         assert!(svg.contains(">10,2 Go en 24 h<"));
         assert!(svg.contains(">470,0 Go à envoyer<"));
@@ -842,12 +796,19 @@ mod tests {
         assert!(svg.contains(">24/10<"));
         assert!(svg.contains(">22/11<"));
         assert!(svg.contains(">ALPHA<"));
-        assert!(svg.contains(">1,53 avec crédit<"));
+        assert!(svg.contains(">1,53<"));
+        assert!(svg.contains(">0,93<"));
+        assert!(!svg.contains(">AVEC CRÉDIT<"));
+        assert!(svg.contains(">16<"));
+        assert!(!svg.contains("Zen"));
         assert_eq!(
             1,
             svg.matches(">Paliers<").count() + svg.matches(">PALIERS<").count()
         );
         let png = png_of(&svg).unwrap();
+        if let Some(path) = std::env::var_os("FARM_POST_PNG") {
+            std::fs::write(path, &png).unwrap();
+        }
         assert_eq!(b"\x89PNG", &png[..4]);
         assert_eq!(1800, u32::from_be_bytes(png[16..20].try_into().unwrap()));
     }

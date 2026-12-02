@@ -129,6 +129,7 @@ pub struct Board {
     pub pulls: Option<Panel<Value>>,
     pub history: History,
     pub speeds: crate::speeds::View,
+    pub health: Option<Panel<crate::health::View>>,
     pub uptime: BTreeMap<String, Uptime>,
 }
 
