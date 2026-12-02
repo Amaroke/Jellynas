@@ -15,7 +15,7 @@
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
       "matchStrings": [
-        "(?<depName>renovate|markdownlint-cli2)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+        "(?<depName>renovate)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
       ],
       "datasourceTemplate": "npm"
     },
@@ -23,17 +23,17 @@
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
       "matchStrings": [
-        "(?<depName>ghcr\\.io/gitleaks/gitleaks|rhysd/actionlint|hadolint/hadolint):(?<currentValue>v?\\d+\\.\\d+\\.\\d+)"
+        "(?<depName>ghcr\\.io/gitleaks/gitleaks):(?<currentValue>v?\\d+\\.\\d+\\.\\d+)"
       ],
       "datasourceTemplate": "docker"
     },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
-      "matchStrings": [
-        "pipx run (?<depName>[a-z-]+)==(?<currentValue>\\d+\\.\\d+\\.\\d+)"
-      ],
-      "datasourceTemplate": "pypi"
+      "matchStrings": ["prek-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "j178/prek",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v?(?<version>.*)$"
     },
     {
       "customType": "regex",

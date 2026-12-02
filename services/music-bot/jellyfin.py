@@ -26,7 +26,12 @@ def artist_of(item):
 
 def track_of(item):
     return Track(
-        item["Id"], item.get("Name", ""), artist_of(item), item.get("Album", ""), item["Path"], item.get("AlbumId", "")
+        item["Id"],
+        item.get("Name", ""),
+        artist_of(item),
+        item.get("Album", ""),
+        item["Path"],
+        item.get("AlbumId", ""),
     )
 
 
@@ -39,7 +44,10 @@ def hit_of(kind, item):
     elif kind == "Playlist":
         detail = "Playlist"
     else:
-        detail = ", ".join(part for part in (artist_of(item), item.get("Album", "")) if part) or "Track"
+        detail = (
+            ", ".join(part for part in (artist_of(item), item.get("Album", "")) if part)
+            or "Track"
+        )
     return Hit(kind, item["Id"], name, detail)
 
 
@@ -51,7 +59,8 @@ class Jellyfin:
     def fetch(self, path, **params):
         query = urllib.parse.urlencode(params)
         request = urllib.request.Request(
-            f"{self.url}{path}?{query}", headers={"Authorization": f'MediaBrowser Token="{self.key}"'}
+            f"{self.url}{path}?{query}",
+            headers={"Authorization": f'MediaBrowser Token="{self.key}"'},
         )
         with urllib.request.urlopen(request, timeout=30) as response:
             return response.read()
@@ -64,7 +73,11 @@ class Jellyfin:
             if not item_id:
                 continue
             try:
-                return self.fetch(f"/Items/{item_id}/Images/Primary", maxWidth=COVER_SIZE, format="Jpg")
+                return self.fetch(
+                    f"/Items/{item_id}/Images/Primary",
+                    maxWidth=COVER_SIZE,
+                    format="Jpg",
+                )
             except urllib.error.HTTPError as error:
                 if error.code != 404:
                     raise
@@ -105,12 +118,24 @@ class Jellyfin:
                 Fields="Path",
             )
         elif hit.kind == "MusicArtist":
-            items = self.items("/Items", ArtistIds=hit.id, IncludeItemTypes="Audio", Recursive="true", Fields="Path")
+            items = self.items(
+                "/Items",
+                ArtistIds=hit.id,
+                IncludeItemTypes="Audio",
+                Recursive="true",
+                Fields="Path",
+            )
         else:
             items = self.items(f"/Playlists/{hit.id}/Items", Fields="Path")
         return self.tracks_of(items)
 
     def library(self):
         return self.tracks_of(
-            self.items("/Items", IncludeItemTypes="Audio", Recursive="true", Fields="Path", EnableImages="false")
+            self.items(
+                "/Items",
+                IncludeItemTypes="Audio",
+                Recursive="true",
+                Fields="Path",
+                EnableImages="false",
+            )
         )

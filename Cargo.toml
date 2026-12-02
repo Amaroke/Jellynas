@@ -1,13 +1,13 @@
 [workspace]
 resolver = "3"
 members = [
-    "services/check",
-    "services/dashboard",
-    "services/discord-posts",
-    "services/policy",
-    "services/ratio",
-    "services/ups",
-    "tests/repo",
+  "services/check",
+  "services/dashboard",
+  "services/discord-posts",
+  "services/policy",
+  "services/ratio",
+  "services/ups",
+  "tests/repo",
 ]
 
 [workspace.package]

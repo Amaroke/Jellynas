@@ -50,7 +50,9 @@ class FakeHub:
                 if self.path == "/api/collections/users/auth-with-password":
                     body = self.body()
                     if body == {"identity": "admin@example.com", "password": "secret"}:
-                        return self.reply(200, {"token": "token-1", "record": {"id": "user-1"}})
+                        return self.reply(
+                            200, {"token": "token-1", "record": {"id": "user-1"}}
+                        )
                     return self.reply(400, {"message": "Failed to authenticate."})
                 if not self.authorized():
                     return self.reply(401, {})
@@ -60,14 +62,22 @@ class FakeHub:
                 if self.path == "/api/collections/user_settings/records":
                     body = self.body()
                     settings = {"chartTime": "1h", "emails": ["admin@example.com"]}
-                    hub.settings = {"id": "settings-1", "user": body["user"], "settings": settings}
+                    hub.settings = {
+                        "id": "settings-1",
+                        "user": body["user"],
+                        "settings": settings,
+                    }
                     return self.reply(200, hub.settings)
                 return self.reply(404, {})
 
             def do_PATCH(self):
                 if not self.authorized():
                     return self.reply(401, {})
-                if hub.settings and self.path == f"/api/collections/user_settings/records/{hub.settings['id']}":
+                if (
+                    hub.settings
+                    and self.path
+                    == f"/api/collections/user_settings/records/{hub.settings['id']}"
+                ):
                     hub.settings = {**hub.settings, **self.body()}
                     return self.reply(200, hub.settings)
                 return self.reply(404, {})
@@ -76,9 +86,13 @@ class FakeHub:
                 if not self.authorized():
                     return self.reply(401, {})
                 if self.path.startswith("/api/collections/systems/records"):
-                    return self.reply(200, {"items": [{"id": "sys-1"}, {"id": "sys-2"}]})
+                    return self.reply(
+                        200, {"items": [{"id": "sys-1"}, {"id": "sys-2"}]}
+                    )
                 if self.path.startswith("/api/collections/user_settings/records"):
-                    return self.reply(200, {"items": [hub.settings] if hub.settings else []})
+                    return self.reply(
+                        200, {"items": [hub.settings] if hub.settings else []}
+                    )
                 return self.reply(404, {})
 
         return Handler
@@ -93,15 +107,40 @@ class ApplyAlertsTest(unittest.TestCase):
     def test_sets_disk_and_temperature_alerts_on_every_system_with_defaults(self):
         hub = self.hub()
         apply_alerts(hub.url, ENV)
-        self.assertEqual(hub.alerts, [
-            {"name": "Disk", "value": 85, "min": 10, "systems": ["sys-1", "sys-2"], "overwrite": True},
-            {"name": "Temperature", "value": 80, "min": 10, "systems": ["sys-1", "sys-2"], "overwrite": True},
-        ])
+        self.assertEqual(
+            hub.alerts,
+            [
+                {
+                    "name": "Disk",
+                    "value": 85,
+                    "min": 10,
+                    "systems": ["sys-1", "sys-2"],
+                    "overwrite": True,
+                },
+                {
+                    "name": "Temperature",
+                    "value": 80,
+                    "min": 10,
+                    "systems": ["sys-1", "sys-2"],
+                    "overwrite": True,
+                },
+            ],
+        )
 
     def test_thresholds_come_from_the_environment(self):
         hub = self.hub()
-        apply_alerts(hub.url, {**ENV, "BESZEL_DISK_ALERT_PERCENT": "90", "BESZEL_TEMPERATURE_ALERT_CELSIUS": "65"})
-        self.assertEqual([(a["name"], a["value"]) for a in hub.alerts], [("Disk", 90), ("Temperature", 65)])
+        apply_alerts(
+            hub.url,
+            {
+                **ENV,
+                "BESZEL_DISK_ALERT_PERCENT": "90",
+                "BESZEL_TEMPERATURE_ALERT_CELSIUS": "65",
+            },
+        )
+        self.assertEqual(
+            [(a["name"], a["value"]) for a in hub.alerts],
+            [("Disk", 90), ("Temperature", 65)],
+        )
 
     def test_creates_the_user_settings_with_the_discord_webhook(self):
         hub = self.hub()
@@ -110,17 +149,32 @@ class ApplyAlertsTest(unittest.TestCase):
         self.assertEqual(hub.settings["settings"]["webhooks"], ["discord://abcd@1234"])
 
     def test_replaces_older_discord_webhooks_and_keeps_other_settings(self):
-        hub = self.hub({"id": "settings-1", "user": "user-1", "settings": {
-            "chartTime": "1h",
-            "emails": ["admin@example.com"],
-            "webhooks": ["discord://old@9", "telegram://token@telegram?chats=1"],
-        }})
+        hub = self.hub(
+            {
+                "id": "settings-1",
+                "user": "user-1",
+                "settings": {
+                    "chartTime": "1h",
+                    "emails": ["admin@example.com"],
+                    "webhooks": [
+                        "discord://old@9",
+                        "telegram://token@telegram?chats=1",
+                    ],
+                },
+            }
+        )
         apply_alerts(hub.url, ENV)
-        self.assertEqual(hub.settings["settings"], {
-            "chartTime": "1h",
-            "emails": ["admin@example.com"],
-            "webhooks": ["telegram://token@telegram?chats=1", "discord://abcd@1234"],
-        })
+        self.assertEqual(
+            hub.settings["settings"],
+            {
+                "chartTime": "1h",
+                "emails": ["admin@example.com"],
+                "webhooks": [
+                    "telegram://token@telegram?chats=1",
+                    "discord://abcd@1234",
+                ],
+            },
+        )
 
     def test_refuses_an_empty_webhook_id(self):
         hub = self.hub()

@@ -15,7 +15,12 @@ from status import Status, serve, summary
 STATUS_PORT = 8000
 TICK_SECONDS = 15
 QUEUE_SHOWN = 10
-KIND_NAMES = {"MusicArtist": "artist", "MusicAlbum": "album", "Playlist": "playlist", "Audio": "track"}
+KIND_NAMES = {
+    "MusicArtist": "artist",
+    "MusicAlbum": "album",
+    "Playlist": "playlist",
+    "Audio": "track",
+}
 
 log = logging.getLogger("music-bot")
 
@@ -28,7 +33,9 @@ def required(name):
 
 
 def is_dj(member):
-    return isinstance(member, discord.Member) and any(role.name == ROLE for role in member.roles)
+    return isinstance(member, discord.Member) and any(
+        role.name == ROLE for role in member.roles
+    )
 
 
 def voice_channel(member):
@@ -79,13 +86,25 @@ class MusicBot(discord.Client):
         return self.connected() and self.voice.is_paused()
 
     def busy(self):
-        return self.playing() or self.paused() or bool(self.player.queue) or self.player.shuffle
+        return (
+            self.playing()
+            or self.paused()
+            or bool(self.player.queue)
+            or self.player.shuffle
+        )
 
     def play_refusal(self, member):
-        return play_refusal(is_dj(member), channel_id(voice_channel(member)), channel_id(self.channel()), self.busy())
+        return play_refusal(
+            is_dj(member),
+            channel_id(voice_channel(member)),
+            channel_id(self.channel()),
+            self.busy(),
+        )
 
     def control_refusal(self, member):
-        return control_refusal(is_dj(member), channel_id(voice_channel(member)), channel_id(self.channel()))
+        return control_refusal(
+            is_dj(member), channel_id(voice_channel(member)), channel_id(self.channel())
+        )
 
     async def join(self, channel):
         if self.connected():
@@ -101,7 +120,11 @@ class MusicBot(discord.Client):
 
     async def play_next(self):
         async with self.lock:
-            if not self.connected() or self.voice.is_playing() or self.voice.is_paused():
+            if (
+                not self.connected()
+                or self.voice.is_playing()
+                or self.voice.is_paused()
+            ):
                 return
             if self.player.needs_library():
                 try:
@@ -113,7 +136,9 @@ class MusicBot(discord.Client):
             if track is None:
                 await self.show(None)
                 return
-            source = discord.PCMVolumeTransformer(discord.FFmpegPCMAudio(track.path, options="-vn"), self.volume)
+            source = discord.PCMVolumeTransformer(
+                discord.FFmpegPCMAudio(track.path, options="-vn"), self.volume
+            )
             self.voice.play(source, after=self.finished)
             await self.show(track)
 
@@ -133,7 +158,11 @@ class MusicBot(discord.Client):
 
     async def listen(self, track):
         name = activity(track)
-        listening = discord.Activity(type=discord.ActivityType.listening, name=name) if name else None
+        listening = (
+            discord.Activity(type=discord.ActivityType.listening, name=name)
+            if name
+            else None
+        )
         try:
             await self.change_presence(activity=listening)
         except Exception:
@@ -158,7 +187,9 @@ class MusicBot(discord.Client):
             embed = discord.Embed(title=track.title, description=track.artist or None)
             if track.album:
                 embed.set_footer(text=track.album)
-            source = "Queue" if self.player.queue or not self.player.shuffle else "Shuffle"
+            source = (
+                "Queue" if self.player.queue or not self.player.shuffle else "Shuffle"
+            )
             embed.set_author(name=f"Now playing, from the {source}")
             image = await self.cover(track)
             files = []
@@ -166,7 +197,9 @@ class MusicBot(discord.Client):
                 files.append(discord.File(io.BytesIO(image), filename="cover.jpg"))
                 embed.set_thumbnail(url="attachment://cover.jpg")
             try:
-                self.now_playing = await self.text_channel.send(embed=embed, files=files, view=Controls(self))
+                self.now_playing = await self.text_channel.send(
+                    embed=embed, files=files, view=Controls(self)
+                )
             except discord.HTTPException:
                 log.exception("Could not post the track now playing")
 
@@ -199,7 +232,12 @@ class MusicBot(discord.Client):
 
     def snapshot(self):
         channel = self.channel()
-        return summary(self.player, self.playing(), self.paused(), channel.name if channel else None)
+        return summary(
+            self.player,
+            self.playing(),
+            self.paused(),
+            channel.name if channel else None,
+        )
 
     async def watch(self):
         await self.wait_until_ready()
@@ -215,9 +253,13 @@ class MusicBot(discord.Client):
         if self.voice and not self.voice.is_connected():
             await self.halt()
         if self.connected():
-            listeners = [member for member in self.voice.channel.members if not member.bot]
+            listeners = [
+                member for member in self.voice.channel.members if not member.bot
+            ]
             self.alone_since = None if listeners else self.alone_since or now
-            self.idle_since = None if self.voice.is_playing() else self.idle_since or now
+            self.idle_since = (
+                None if self.voice.is_playing() else self.idle_since or now
+            )
             if should_leave(now, self.alone_since, self.idle_since):
                 await self.halt()
         self.report.update(self.is_ready() and not self.is_closed(), self.snapshot())
@@ -235,15 +277,32 @@ class Controls(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="Pause", emoji="⏯️", style=discord.ButtonStyle.secondary, custom_id="music-bot:pause")
+    @discord.ui.button(
+        label="Pause",
+        emoji="⏯️",
+        style=discord.ButtonStyle.secondary,
+        custom_id="music-bot:pause",
+    )
     async def pause(self, interaction, button):
-        await interaction.response.send_message(await self.bot.toggle_pause(), ephemeral=True)
+        await interaction.response.send_message(
+            await self.bot.toggle_pause(), ephemeral=True
+        )
 
-    @discord.ui.button(label="Skip", emoji="⏭️", style=discord.ButtonStyle.primary, custom_id="music-bot:skip")
+    @discord.ui.button(
+        label="Skip",
+        emoji="⏭️",
+        style=discord.ButtonStyle.primary,
+        custom_id="music-bot:skip",
+    )
     async def skip(self, interaction, button):
         await interaction.response.send_message(self.bot.skip(), ephemeral=True)
 
-    @discord.ui.button(label="Stop", emoji="⏹️", style=discord.ButtonStyle.danger, custom_id="music-bot:stop")
+    @discord.ui.button(
+        label="Stop",
+        emoji="⏹️",
+        style=discord.ButtonStyle.danger,
+        custom_id="music-bot:stop",
+    )
     async def stop_playing(self, interaction, button):
         await interaction.response.send_message("Stopped.", ephemeral=True)
         await self.bot.halt()
@@ -258,7 +317,11 @@ class Results(discord.ui.View):
         menu = discord.ui.Select(
             placeholder="Pick what to play",
             options=[
-                discord.SelectOption(label=cut(hit.name or "Untitled"), description=cut(hit.detail), value=value)
+                discord.SelectOption(
+                    label=cut(hit.name or "Untitled"),
+                    description=cut(hit.detail),
+                    value=value,
+                )
                 for value, hit in self.hits.items()
             ],
         )
@@ -274,28 +337,44 @@ class Results(discord.ui.View):
         if refusal:
             await interaction.response.edit_message(content=refusal, view=None)
             return
-        await interaction.response.edit_message(content=f"Loading {cut(hit.name, 80)}…", view=None)
+        await interaction.response.edit_message(
+            content=f"Loading {cut(hit.name, 80)}…", view=None
+        )
         try:
             tracks = await asyncio.to_thread(self.bot.jellyfin.tracks, hit)
         except Exception:
             log.exception("Jellyfin did not list the tracks of %s", hit.id)
-            await interaction.edit_original_response(content="Jellyfin does not answer, try again.")
+            await interaction.edit_original_response(
+                content="Jellyfin does not answer, try again."
+            )
             return
         if not tracks:
-            await interaction.edit_original_response(content=f"{hit.name} has no track to play.")
+            await interaction.edit_original_response(
+                content=f"{hit.name} has no track to play."
+            )
             return
         count = self.bot.player.add(tracks, shuffled=hit.kind == "MusicArtist")
         kind = KIND_NAMES[hit.kind]
-        await interaction.edit_original_response(content=f"Added the {kind} {hit.name}, {count} track(s).")
-        await interaction.channel.send(f"{interaction.user.mention} added the {kind} **{hit.name}** to the Queue.")
+        await interaction.edit_original_response(
+            content=f"Added the {kind} {hit.name}, {count} track(s)."
+        )
+        await interaction.channel.send(
+            f"{interaction.user.mention} added the {kind} **{hit.name}** to the Queue."
+        )
         await self.bot.begin(interaction)
 
 
 def register(bot):
     tree, guild = bot.tree, bot.guild
 
-    @tree.command(name="play", description="Play the whole Library in Shuffle, or search the Library", guild=guild)
-    @app_commands.describe(search="Artist, album, playlist or track to search, empty for the Shuffle")
+    @tree.command(
+        name="play",
+        description="Play the whole Library in Shuffle, or search the Library",
+        guild=guild,
+    )
+    @app_commands.describe(
+        search="Artist, album, playlist or track to search, empty for the Shuffle"
+    )
     async def play(interaction: discord.Interaction, search: str | None = None):
         refusal = bot.play_refusal(interaction.user)
         if refusal:
@@ -304,7 +383,9 @@ def register(bot):
         if not search or not search.strip():
             started = bot.player.start_shuffle()
             await interaction.response.send_message(
-                "Shuffle of the whole Library is on." if started else "Shuffle is already on."
+                "Shuffle of the whole Library is on."
+                if started
+                else "Shuffle is already on."
             )
             await bot.begin(interaction)
             return
@@ -313,14 +394,24 @@ def register(bot):
             hits, hidden = await asyncio.to_thread(bot.jellyfin.search, search.strip())
         except Exception:
             log.exception("Jellyfin did not search %r", search)
-            await interaction.followup.send("Jellyfin does not answer, try again.", ephemeral=True)
+            await interaction.followup.send(
+                "Jellyfin does not answer, try again.", ephemeral=True
+            )
             return
         if not hits:
-            await interaction.followup.send(f"Nothing in the Library matches {search}.", ephemeral=True)
+            await interaction.followup.send(
+                f"Nothing in the Library matches {search}.", ephemeral=True
+            )
             return
-        note = f"\n{hidden} more result(s), refine the search to see them." if hidden else ""
+        note = (
+            f"\n{hidden} more result(s), refine the search to see them."
+            if hidden
+            else ""
+        )
         await interaction.followup.send(
-            f"Results for **{search}**:{note}", view=Results(bot, interaction.user.id, hits), ephemeral=True
+            f"Results for **{search}**:{note}",
+            view=Results(bot, interaction.user.id, hits),
+            ephemeral=True,
         )
 
     async def control(interaction, action):
@@ -337,11 +428,17 @@ def register(bot):
 
         await control(interaction, action)
 
-    @tree.command(name="pause", description="Pause or resume the track playing", guild=guild)
+    @tree.command(
+        name="pause", description="Pause or resume the track playing", guild=guild
+    )
     async def pause(interaction: discord.Interaction):
         await control(interaction, bot.toggle_pause)
 
-    @tree.command(name="stop", description="Empty the Queue, end the Shuffle and leave the voice channel", guild=guild)
+    @tree.command(
+        name="stop",
+        description="Empty the Queue, end the Shuffle and leave the voice channel",
+        guild=guild,
+    )
     async def stop(interaction: discord.Interaction):
         async def action():
             await bot.halt()
@@ -349,9 +446,13 @@ def register(bot):
 
         await control(interaction, action)
 
-    @tree.command(name="volume", description="Set the volume of the music bot", guild=guild)
+    @tree.command(
+        name="volume", description="Set the volume of the music bot", guild=guild
+    )
     @app_commands.describe(percent="From 0 to 100")
-    async def volume(interaction: discord.Interaction, percent: app_commands.Range[int, 0, 100]):
+    async def volume(
+        interaction: discord.Interaction, percent: app_commands.Range[int, 0, 100]
+    ):
         async def action():
             bot.volume = percent / 100
             if isinstance(bot.voice.source, discord.PCMVolumeTransformer):
@@ -360,32 +461,51 @@ def register(bot):
 
         await control(interaction, action)
 
-    @tree.command(name="queue", description="Show the track playing and the Queue", guild=guild)
+    @tree.command(
+        name="queue", description="Show the track playing and the Queue", guild=guild
+    )
     async def queue(interaction: discord.Interaction):
         if not is_dj(interaction.user):
-            await interaction.response.send_message(f"Only a member with the {ROLE} role can command the music bot.",
-                                                    ephemeral=True)
+            await interaction.response.send_message(
+                f"Only a member with the {ROLE} role can command the music bot.",
+                ephemeral=True,
+            )
             return
         player = bot.player
         lines = []
         if player.current and (bot.playing() or bot.paused()):
             lines.append(f"Now: **{player.current.label}**")
-        lines += [f"{number}. {track.label}" for number, track in enumerate(list(player.queue)[:QUEUE_SHOWN], 1)]
+        lines += [
+            f"{number}. {track.label}"
+            for number, track in enumerate(list(player.queue)[:QUEUE_SHOWN], 1)
+        ]
         if len(player.queue) > QUEUE_SHOWN:
             lines.append(f"And {len(player.queue) - QUEUE_SHOWN} more.")
         lines.append(f"Shuffle: {'on' if player.shuffle else 'off'}.")
-        await interaction.response.send_message(cut("\n".join(lines), 2000), ephemeral=True)
+        await interaction.response.send_message(
+            cut("\n".join(lines), 2000), ephemeral=True
+        )
 
 
 def main():
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+    )
     token = required("DISCORD_TOKEN")
     guild = required("DISCORD_GUILD_ID")
     if not guild.isdigit():
-        sys.exit(f"DISCORD_GUILD_ID must be the number of the Discord server, got {guild!r}")
+        sys.exit(
+            f"DISCORD_GUILD_ID must be the number of the Discord server, got {guild!r}"
+        )
     status = Status()
     serve(status, "0.0.0.0", STATUS_PORT)
-    bot = MusicBot(int(guild), Jellyfin(required("MUSIC_BOT_JELLYFIN_URL"), required("MUSIC_BOT_JELLYFIN_API_KEY")), status)
+    bot = MusicBot(
+        int(guild),
+        Jellyfin(
+            required("MUSIC_BOT_JELLYFIN_URL"), required("MUSIC_BOT_JELLYFIN_API_KEY")
+        ),
+        status,
+    )
     bot.run(token, log_handler=None)
 
 

@@ -11,30 +11,26 @@
     },
     {
       "label": "Lint",
-      "dependsOn": ["Lint: ruff", "Lint: yamllint", "Lint: markdownlint"],
-      "dependsOrder": "sequence",
+      "type": "process",
+      "command": "prek",
+      "args": ["run", "--all-files"],
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     },
     {
-      "label": "Lint: ruff",
+      "label": "Rust: clippy",
       "type": "process",
-      "command": "python",
-      "args": ["-m", "ruff", "check", "."],
-      "problemMatcher": []
-    },
-    {
-      "label": "Lint: yamllint",
-      "type": "process",
-      "command": "python",
-      "args": ["-m", "yamllint", "--strict", "."],
-      "problemMatcher": []
-    },
-    {
-      "label": "Lint: markdownlint",
-      "type": "shell",
-      "command": "npx --yes markdownlint-cli2@0.24.1 \"**/*.md\"",
-      "problemMatcher": []
+      "command": "cargo",
+      "args": [
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "problemMatcher": ["$rustc"]
     },
     {
       "label": "NAS: verify",

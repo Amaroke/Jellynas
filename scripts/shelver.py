@@ -32,7 +32,9 @@ def rewrite(path, changed, extra=None):
                 target.writestr(entry, data, compress_type=entry.compress_type)
             if extra:
                 name, text = extra
-                target.writestr(name, text.encode("utf-8"), compress_type=zipfile.ZIP_DEFLATED)
+                target.writestr(
+                    name, text.encode("utf-8"), compress_type=zipfile.ZIP_DEFLATED
+                )
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
@@ -90,7 +92,7 @@ def shelve_book(path):
             ("calibre:title_sort", sort_key(series, index)),
         )
     )
-    text = text[: closing.start()] + lines + text[closing.start():]
+    text = text[: closing.start()] + lines + text[closing.start() :]
     os.replace(rewrite(path, {inside: text}), path)
     return True
 
@@ -119,7 +121,9 @@ def shelve_volume(path):
     raw = found.group("number")
     whole, _, decimals = raw.partition(".")
     number = str(int(whole)) + (f".{decimals}" if decimals else "")
-    target = path.with_name(f"Tome {number} ({series}, #{whole.zfill(2)}{'.' + decimals if decimals else ''}).cbz")
+    target = path.with_name(
+        f"Tome {number} ({series}, #{whole.zfill(2)}{'.' + decimals if decimals else ''}).cbz"
+    )
     if target.exists():
         return None
     temporary = rewrite(path, {}, ("ComicInfo.xml", comic_info(series, number)))
@@ -134,7 +138,13 @@ def shelve_books(root):
         try:
             if shelve_book(path):
                 done.append(path)
-        except (OSError, ValueError, KeyError, zipfile.BadZipFile, ElementTree.ParseError) as error:
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            zipfile.BadZipFile,
+            ElementTree.ParseError,
+        ) as error:
             print(f"Cannot shelve {path}: {error}", file=sys.stderr)
     return done
 
@@ -160,7 +170,9 @@ def shelve(books=BOOKS, manga=MANGA):
 
 
 def main(arguments):
-    every = int(arguments[arguments.index("--every") + 1]) if "--every" in arguments else 0
+    every = (
+        int(arguments[arguments.index("--every") + 1]) if "--every" in arguments else 0
+    )
     while True:
         shelve()
         if not every:
