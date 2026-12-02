@@ -848,6 +848,9 @@ mod tests {
             svg.matches(">Paliers<").count() + svg.matches(">PALIERS<").count()
         );
         let png = png_of(&svg).unwrap();
+        if let Some(path) = std::env::var_os("FARM_POST_PNG") {
+            std::fs::write(path, &png).unwrap();
+        }
         assert_eq!(b"\x89PNG", &png[..4]);
         assert_eq!(1800, u32::from_be_bytes(png[16..20].try_into().unwrap()));
     }
