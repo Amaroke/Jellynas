@@ -284,33 +284,34 @@ nothing else. Set both the external and the internal port of the rule to
 
 ### Addresses
 
-Once [Deploy](#deploy) is done, each tool answers at its own address, with
-`:<CADDY_HTTPS_PORT>` after the name unless it is 443:
+Once [Deploy](#deploy) is done, each tool answers at its own address. Type and
+bookmark it with its port: without one, the browser opens port 443 or 80 of the
+NAS, where the TrueNAS UI answers whatever the name.
 
-| Service     | Address                                | Reached from  |
-| ----------- | -------------------------------------- | ------------- |
-| Jellyfin    | `https://jellyfin.<DOMAIN>`            | Anywhere      |
-| Seerr       | `https://seerr.<DOMAIN>`               | Anywhere      |
-| Aurral      | `https://aurral.<DOMAIN>`              | Anywhere      |
-| Kavita      | `https://kavita.<DOMAIN>`              | Anywhere      |
-| Authelia    | `https://auth.<DOMAIN>`                | Anywhere      |
-| TrueNAS     | `https://truenas.lan.<DOMAIN>`         | Local network |
-| Jellyfin    | `https://jellyfin.lan.<DOMAIN>`        | Local network |
-| Seerr       | `https://seerr.lan.<DOMAIN>`           | Local network |
-| Aurral      | `https://aurral.lan.<DOMAIN>`          | Local network |
-| Kavita      | `https://kavita.lan.<DOMAIN>`          | Local network |
-| lldap       | `https://lldap.lan.<DOMAIN>`           | Local network |
-| qBittorrent | `https://qbittorrent.lan.<DOMAIN>`     | Local network |
-| Prowlarr    | `https://prowlarr.lan.<DOMAIN>`        | Local network |
-| Radarr      | `https://radarr.lan.<DOMAIN>`          | Local network |
-| Sonarr      | `https://sonarr.lan.<DOMAIN>`          | Local network |
-| slskd       | `https://slskd.lan.<DOMAIN>`           | Local network |
-| Actions     | `https://actions.lan.<DOMAIN>/actions` | Local network |
-| PR radar    | `https://prs.lan.<DOMAIN>/pulls`       | Local network |
-| Beszel      | `https://beszel.lan.<DOMAIN>`          | Local network |
-| Uptime Kuma | `https://uptime-kuma.lan.<DOMAIN>`     | Local network |
-| Dozzle      | `https://dozzle.lan.<DOMAIN>`          | Local network |
-| Dashboard   | `https://dashboard.lan.<DOMAIN>`       | Local network |
+| Service     | Address                                                   | Reached from  |
+| ----------- | --------------------------------------------------------- | ------------- |
+| Jellyfin    | `https://jellyfin.<DOMAIN>:<CADDY_HTTPS_PORT>`            | Anywhere      |
+| Seerr       | `https://seerr.<DOMAIN>:<CADDY_HTTPS_PORT>`               | Anywhere      |
+| Aurral      | `https://aurral.<DOMAIN>:<CADDY_HTTPS_PORT>`              | Anywhere      |
+| Kavita      | `https://kavita.<DOMAIN>:<CADDY_HTTPS_PORT>`              | Anywhere      |
+| Authelia    | `https://auth.<DOMAIN>:<CADDY_HTTPS_PORT>`                | Anywhere      |
+| TrueNAS     | `https://truenas.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`         | Local network |
+| Jellyfin    | `https://jellyfin.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`        | Local network |
+| Seerr       | `https://seerr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`           | Local network |
+| Aurral      | `https://aurral.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
+| Kavita      | `https://kavita.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
+| lldap       | `https://lldap.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`           | Local network |
+| qBittorrent | `https://qbittorrent.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`     | Local network |
+| Prowlarr    | `https://prowlarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`        | Local network |
+| Radarr      | `https://radarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
+| Sonarr      | `https://sonarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
+| slskd       | `https://slskd.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`           | Local network |
+| Actions     | `https://actions.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/actions` | Local network |
+| PR radar    | `https://prs.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/pulls`       | Local network |
+| Beszel      | `https://beszel.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
+| Uptime Kuma | `https://uptime-kuma.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`     | Local network |
+| Dozzle      | `https://dozzle.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
+| Dashboard   | `https://dashboard.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`       | Local network |
 
 cross-seed has an API only, which the other containers reach at
 `http://cross-seed:2468`. The first certificates take a few minutes, follow them
@@ -635,21 +636,22 @@ Dashboard. The server:
 Jellyfin reads its networking settings when it starts: after a change of them,
 restart it as in [Jellyfin behind Caddy](#jellyfin-behind-caddy). The Accounts:
 
-| Rule                                    | Value                         |
-| --------------------------------------- | ----------------------------- |
-| Live TV                                 | Off                           |
-| Public sharing                          | Off                           |
-| Media conversion                        | Off, it transcodes on the CPU |
-| Media downloading                       | On, for videos, books, manga  |
-| Remote control of other users           | Off                           |
-| Active sessions                         | 3 at a time                   |
-| Failed sign-ins before lockout          | 3                             |
-| SyncPlay                                | Create and join groups        |
-| Libraries                               | Public, plus the Admin's own  |
-| Deletion of media                       | Off, except for the Admin     |
-| Disabled after 30 days without activity | On, except for the Admin      |
-| Next episode plays by itself            | On                            |
-| Account `test` disabled at every pass   | On                            |
+| Rule                                    | Value                                      |
+| --------------------------------------- | ------------------------------------------ |
+| Live TV                                 | Off                                        |
+| Public sharing                          | Off                                        |
+| Media conversion                        | Off, it transcodes on the CPU              |
+| Media downloading                       | On, for videos, books, manga               |
+| Remote control of other users           | Off                                        |
+| Active sessions                         | 3 at a time                                |
+| Failed sign-ins before lockout          | 3                                          |
+| SyncPlay                                | Create and join groups                     |
+| Libraries                               | Public, plus the Admin's own               |
+| Deletion of media                       | Off, except for the Admin                  |
+| Disabled after 30 days without activity | On, except for the Admin                   |
+| Next episode plays by itself            | On                                         |
+| Account `test` disabled at every pass   | On                                         |
+| Blocked tags, every minute              | Its own, see [Hidden items](#hidden-items) |
 
 An Account locked out after 3 failed sign-ins, or disabled after 30 days
 without activity, stays so until the Admin enables it again, in Dashboard >
@@ -681,11 +683,41 @@ them under "Plus" when the header runs out of room. Each link points at
 public or local, so the file holds no domain. The Custom CSS of the theme puts
 them after the libraries, since Jellyfin draws them first.
 
-The JavaScript Injector plugin holds one script, `BACK_TO_SHOW` of
-`services/policy/src/jellyfin.rs`: on the page of a season or an episode, it
-puts a button with an arrow left of "Lire" that leads back to the show. On a
-phone held upright, where "Lire" fills its own row, the arrow opens the row of
-round buttons below it instead. policy removes any script added to it by hand.
+The JavaScript Injector plugin holds two scripts of
+`services/policy/src/jellyfin.rs`. `BACK_TO_SHOW`: on the page of a season or an
+episode, it puts a button with an arrow left of "Lire" that leads back to the
+show. On a phone held upright, where "Lire" fills its own row, the arrow opens
+the row of round buttons below it instead. `HIDE` draws the buttons of
+[Hidden items](#hidden-items). policy removes any script added to it by hand.
+
+### Hidden items
+
+A Friend, or the Admin, can Hide a movie or a show they no longer watch. It
+leaves everything they see in Jellyfin, "Reprendre", "À suivre", the libraries
+and the search included, until they bring it back. Other Accounts still see
+it, and a new episode does not bring it back. A season or a single episode
+cannot be hidden.
+
+How a Friend does it, in the browser or the Jellyfin app on Android:
+
+1. On the page of the movie or the show, press the eye crossed out, right of
+   the other buttons, and confirm. On a poster, the same eye shows next to the
+   check mark when the pointer is over it, and the poster leaves at once.
+2. To bring it back: user icon > Paramètres > Masqués, then "Réafficher".
+
+Either way, the change reaches every device within a minute. Jellyfin for
+Android TV and Swiftfin have no such button: hide from the phone or the
+browser, and the TV follows.
+
+How it works: the `HIDE` script writes the hidden items in a display
+preference of the Account, `jellynas-hidden`, which an Account may write for
+itself only. Every minute, policy reads it for each Account and keeps the tag
+`hidden-<id of the Account>` on exactly those movies and shows, and keeps that
+tag in the blocked tags of the Account, which Jellyfin then hides everywhere for
+it alone. A metadata refresh keeps the tag, and policy puts it back otherwise.
+The script also strips these tags from the page of an item, so no Account sees
+what another one hid. policy logs only how many changes it made, never who hid
+what.
 
 ### Jellyfin behind Caddy
 
@@ -2281,7 +2313,7 @@ The first run only remembers what is open, so it posts nothing. The state lives
 in `${APPDATA_ROOT}/pr-radar/state.json`.
 
 The Pull requests section of the Dashboard, and
-`https://prs.lan.<DOMAIN>/pulls`, show the open pull requests, ready ones first,
+`https://prs.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/pulls`, show the open pull requests, ready ones first,
 then those waiting on their CI or on an update, then those to fix, then the
 drafts. Each one gives its repo, author, CI, merge state, review, labels, size
 and age, and links to its files, its checks and its merge box on GitHub.
@@ -2863,7 +2895,7 @@ Each row comes from the `dashboard.*` labels of its service in its
 `compose.yaml`, which hold no key. The Dashboard reads the keys from `.env` and
 calls the APIs itself, so no key ever reaches the browser. `./scripts/verify.sh`
 checks that it mounts neither the Media tree nor the torrents tree. The old name
-`https://homepage.lan.<DOMAIN>` redirects to it.
+`https://homepage.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` redirects to it.
 
 ### API keys of the Dashboard
 
