@@ -19,9 +19,6 @@ pub struct Day {
     pub uploaded_day_gb: Option<f64>,
     pub downloaded_gb: Option<f64>,
     pub downloaded_day_gb: Option<f64>,
-    pub zen: Option<f64>,
-    pub earned: Option<f64>,
-    pub zen_paid: Option<f64>,
     pub seeds: Option<i64>,
 }
 
@@ -38,11 +35,13 @@ pub struct Standing {
     pub paused: bool,
     pub held: Option<bool>,
     pub restore: BTreeMap<String, i64>,
-    pub account: Vec<(f64, i64, i64, f64)>,
+    pub account: Vec<(f64, i64, i64)>,
     pub received: Vec<(f64, f64)>,
     pub sent: Vec<(f64, f64)>,
     pub daily: Vec<Day>,
     pub shown_account: Option<crate::clients::Account>,
+    pub priority: Option<i64>,
+    pub ranked: Vec<String>,
 }
 
 const STANDING: [&str; 8] = [
@@ -86,6 +85,21 @@ fn adopt_single_tracker(saved: &mut Value, first: Option<&str>) {
     }
 }
 
+fn drop_zen(saved: &mut Value) {
+    let Some(trackers) = saved["trackers"].as_object_mut() else {
+        return;
+    };
+    for standing in trackers.values_mut() {
+        if let Some(readings) = standing["account"].as_array_mut() {
+            for reading in readings {
+                if let Some(fields) = reading.as_array_mut() {
+                    fields.truncate(3);
+                }
+            }
+        }
+    }
+}
+
 pub fn load_state(path: &Path, first: Option<&str>) -> Result<State, String> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
@@ -97,6 +111,7 @@ pub fn load_state(path: &Path, first: Option<&str>) -> Result<State, String> {
     let broken = |error: serde_json::Error| format!("Cannot read {}: {error}", path.display());
     let mut saved: Value = serde_json::from_slice(&bytes).map_err(broken)?;
     adopt_single_tracker(&mut saved, first);
+    drop_zen(&mut saved);
     serde_json::from_value(saved).map_err(broken)
 }
 
@@ -128,14 +143,40 @@ pub const NUMBERS: [(&str, Number); 1] = [(
     },
 )];
 
-pub const TRACKER_NUMBERS: [(&str, Number); 1] = [(
-    "floor",
-    Number {
-        unit: 1.0,
-        low: 0.5,
-        high: 5.0,
-    },
-)];
+pub const TRACKER_NUMBERS: [(&str, Number); 4] = [
+    (
+        "blocked",
+        Number {
+            unit: 1.0,
+            low: 0.1,
+            high: 5.0,
+        },
+    ),
+    (
+        "even",
+        Number {
+            unit: 1.0,
+            low: 0.1,
+            high: 5.0,
+        },
+    ),
+    (
+        "floor",
+        Number {
+            unit: 1.0,
+            low: 0.5,
+            high: 5.0,
+        },
+    ),
+    (
+        "goal",
+        Number {
+            unit: 1.0,
+            low: 0.5,
+            high: 20.0,
+        },
+    ),
+];
 
 pub fn of_tracker(control: &str, tracker: &str) -> String {
     format!("{control}:{tracker}")
@@ -160,7 +201,10 @@ impl Settings {
             return self.farm_size;
         }
         match name.split_once(':') {
+            Some(("blocked", tracker)) => self.site(tracker).map_or(0.0, |site| site.blocked),
+            Some(("even", tracker)) => self.site(tracker).map_or(0.0, |site| site.even),
             Some(("floor", tracker)) => self.site(tracker).map_or(0.0, |site| site.floor),
+            Some(("goal", tracker)) => self.site(tracker).map_or(0.0, |site| site.goal),
             _ => 0.0,
         }
     }
@@ -172,8 +216,17 @@ impl Settings {
             found.farm_size = size;
         }
         for site in &mut found.sites {
+            if let Some(blocked) = value(&of_tracker("blocked", &site.name), 1.0) {
+                site.blocked = blocked;
+            }
+            if let Some(even) = value(&of_tracker("even", &site.name), 1.0) {
+                site.even = even;
+            }
             if let Some(floor) = value(&of_tracker("floor", &site.name), 1.0) {
                 site.floor = floor;
+            }
+            if let Some(goal) = value(&of_tracker("goal", &site.name), 1.0) {
+                site.goal = goal;
             }
         }
         found
@@ -241,10 +294,7 @@ fn adopt_single_tracker_controls(saved: &mut Value, first: Option<&str>) {
     let Some(first) = first else {
         return;
     };
-    let groups = [
-        ("switches", TRACKER_SWITCHES.map(|(name, _)| name)),
-        ("numbers", TRACKER_NUMBERS.map(|(name, _)| name)),
-    ];
+    let groups = [("switches", ["hold"]), ("numbers", ["floor"])];
     for (group, names) in groups {
         let Some(found) = saved.get_mut(group).and_then(Value::as_object_mut) else {
             continue;
@@ -379,6 +429,9 @@ pub mod fakes {
             key: String::new(),
             indexers: vec![],
             floor: 2.0,
+            blocked: 0.8,
+            even: 1.0,
+            goal: 3.0,
         }
     }
 }
@@ -432,6 +485,23 @@ mod tests {
         );
         write_json(&path, &state).unwrap();
         assert_eq!(state, load_state(&path, Some("alpha")).unwrap());
+    }
+
+    #[test]
+    fn a_state_with_zen_in_its_readings_loads_without_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("state.json");
+        fs::write(
+            &path,
+            r#"{"trackers": {"alpha": {"account": [[1700000000.0, 300, 100, 1500.0]], "daily": [{"day": "2026-12-01", "zen": 1500.0, "zen_paid": 3.0}]}}}"#,
+        )
+        .unwrap();
+        let state = load_state(&path, None).unwrap();
+        assert_eq!(
+            vec![(1_700_000_000.0, 300, 100)],
+            state.trackers["alpha"].account
+        );
+        assert_eq!("2026-12-01", state.trackers["alpha"].daily[0].day);
     }
 
     #[test]

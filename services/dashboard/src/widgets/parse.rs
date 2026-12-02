@@ -9,6 +9,7 @@ pub type Linked = Result<(Vec<Link>, Vec<Health>), String>;
 const ROWS: usize = 8;
 const POSTERS: usize = 8;
 const NOTHING_PLAYING: &str = "Nothing playing";
+const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 fn artwork(images: &str, id: &str, height: u32) -> Option<String> {
     let plain = !id.is_empty()
@@ -46,7 +47,7 @@ fn items(value: &Value) -> Result<&Vec<Value>, String> {
     value.as_array().ok_or_else(|| "not a list".to_string())
 }
 
-fn reading(figures: Vec<(&str, String)>) -> Reading {
+fn reading<L: Into<String>>(figures: Vec<(L, String)>) -> Reading {
     Reading {
         figures: figures
             .into_iter()
@@ -1127,15 +1128,36 @@ fn system<'a>(systems: &'a Value, name: &str) -> Result<&'a Value, String> {
         .ok_or_else(|| format!("no system {name}"))
 }
 
+pub fn system_id(systems: &Value, name: &str) -> Result<String, String> {
+    let id = text(system(systems, name)?, "id")?;
+    if id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        Ok(id)
+    } else {
+        Err(format!("odd system id {id}"))
+    }
+}
+
+fn memory(system: &Value) -> Result<Vec<(String, String)>, String> {
+    let mut figures = vec![(
+        "RAM".to_string(),
+        percent(number(field(system, "info")?, "mp")?),
+    )];
+    if let Some(arc) = system["stats"]["mz"].as_f64().filter(|arc| *arc > 0.0) {
+        figures.push(("ZFS cache".into(), bytes(arc * GIB)));
+    }
+    Ok(figures)
+}
+
 pub fn beszel(systems: &Value, name: &str) -> Parsed {
     let system = system(systems, name)?;
     let info = field(system, "info")?;
-    Ok(reading(vec![
-        ("Status", text(system, "status")?),
-        ("CPU", percent(number(info, "cpu")?)),
-        ("Memory", percent(number(info, "mp")?)),
-        ("Network", rate(number(info, "bb")?)),
-    ]))
+    let mut figures = vec![
+        ("Status".to_string(), text(system, "status")?),
+        ("CPU".to_string(), percent(number(info, "cpu")?)),
+    ];
+    figures.extend(memory(system)?);
+    figures.push(("Network".into(), rate(number(info, "bb")?)));
+    Ok(reading(figures))
 }
 
 pub fn with_stats(mut systems: Value, stats: &Value) -> Value {
@@ -1163,10 +1185,8 @@ fn network(system: &Value) -> Option<String> {
 pub fn host(systems: &Value, name: &str) -> Parsed {
     let system = system(systems, name)?;
     let info = field(system, "info")?;
-    let mut figures = vec![
-        ("CPU".to_string(), percent(number(info, "cpu")?)),
-        ("RAM".to_string(), percent(number(info, "mp")?)),
-    ];
+    let mut figures = vec![("CPU".to_string(), percent(number(info, "cpu")?))];
+    figures.extend(memory(system)?);
     if let Ok(temperature) = number(info, "dt") {
         figures.push(("Temperature".into(), format!("{temperature:.0} °C")));
     }
@@ -1179,20 +1199,7 @@ pub fn host(systems: &Value, name: &str) -> Parsed {
             figures.push((format!("{disk} disk"), percent(used)));
         }
     }
-    Ok(Reading {
-        figures: figures
-            .into_iter()
-            .map(|(label, value)| Figure { label, value })
-            .collect(),
-        rows: vec![],
-        posters: vec![],
-        shelf: None,
-        idle: None,
-        links: vec![],
-        health: vec![],
-        metrics: vec![],
-        uploads: vec![],
-    })
+    Ok(reading(figures))
 }
 
 #[cfg(test)]
@@ -1857,7 +1864,7 @@ mod tests {
             vec![
                 ("Status", "up"),
                 ("CPU", "6.4%"),
-                ("Memory", "76.6%"),
+                ("RAM", "76.6%"),
                 ("Network", "41.1 KiB/s")
             ],
             figures(&reading)
@@ -1866,6 +1873,14 @@ mod tests {
             Err("no system NAS".to_string()),
             beszel(&json!({"items": []}), "NAS")
         );
+    }
+
+    #[test]
+    fn the_system_of_the_nas_is_found_by_its_name_or_its_id() {
+        assert_eq!(Ok("6oy4".to_string()), system_id(&systems(), "NAS"));
+        assert_eq!(Ok("6oy4".to_string()), system_id(&systems(), "6oy4"));
+        let odd = json!({"items": [{"id": "a' || 1", "name": "NAS"}]});
+        assert!(system_id(&odd, "NAS").is_err());
     }
 
     #[test]
@@ -1889,6 +1904,32 @@ mod tests {
         warm["items"][1]["info"]["dt"] = json!(47.6);
         let reading = host(&warm, "6oy4").unwrap();
         assert_eq!(("Temperature", "48 °C"), figures(&reading)[2]);
+    }
+
+    fn arc_heavy() -> Value {
+        let stats = json!({"items": [
+            {"system": "6oy4", "stats": {"m": 7.53, "mu": 2.1, "mp": 27.89, "mz": 4.6, "b": [1, 1]}}
+        ]});
+        let mut systems = systems();
+        systems["items"][1]["info"]["mp"] = json!(27.89);
+        with_stats(systems, &stats)
+    }
+
+    #[test]
+    fn the_ram_leaves_out_the_zfs_cache_and_shows_it_apart() {
+        let heavy = arc_heavy();
+        for reading in [host(&heavy, "NAS"), beszel(&heavy, "NAS")] {
+            let reading = reading.unwrap();
+            let shown = figures(&reading);
+            assert!(shown.contains(&("RAM", "27.9%")));
+            assert!(shown.contains(&("ZFS cache", "4.6 GiB")));
+        }
+        let plain = host(&systems(), "NAS").unwrap();
+        assert!(
+            !figures(&plain)
+                .iter()
+                .any(|(label, _)| *label == "ZFS cache")
+        );
     }
 
     #[test]
