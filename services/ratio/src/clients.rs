@@ -450,8 +450,12 @@ pub struct Profile {
     spacing: Duration,
     last: Cell<Option<Instant>>,
     calls_left: Cell<Option<u32>>,
+    path: Cell<&'static str>,
     agent: ureq::Agent,
 }
+
+const PROFILE: &str = "/api/user/profile";
+const ME: &str = "/api/me";
 
 impl Profile {
     pub fn new(
@@ -467,6 +471,7 @@ impl Profile {
             spacing: Duration::from_secs(6),
             last: Cell::new(None),
             calls_left: Cell::new(None),
+            path: Cell::new(PROFILE),
             agent: http::agent(proxy, 30)?,
         })
     }
@@ -534,11 +539,48 @@ impl Tracker for Profile {
     }
 
     fn account(&self) -> Result<Account, Fail> {
-        account_of(&self.json("/api/user/profile", &self.profile_key, "")?).map_err(Fail::Other)
+        let profile = match self.json(self.path.get(), &self.profile_key, "") {
+            Err(Fail::Refused(_)) if self.path.get() == PROFILE => {
+                let profile = self.json(ME, &self.profile_key, "")?;
+                self.path.set(ME);
+                profile
+            }
+            other => other?,
+        };
+        account_of(&profile).map_err(Fail::Other)
     }
 }
 
+fn me_account(me: &Value) -> Result<Account, String> {
+    let total = |side: &str| {
+        me[side]
+            .as_f64()
+            .map(|value| value as i64)
+            .ok_or_else(|| format!("the profile has no {side} total"))
+    };
+    Ok(Account {
+        uploaded: total("uploaded")?,
+        downloaded: total("downloaded")?,
+        actual: None,
+        credit: None,
+        zen: me["bonusPoints"]
+            .as_f64()
+            .ok_or("the profile has no bonus points")?,
+        earned: None,
+        class: me["role"].as_str().map(str::to_string),
+        grade: if me["level"].is_number() {
+            json!([me["prestige"], me["level"]])
+        } else {
+            Value::Null
+        },
+        allowed: me["ratioFloor"]["level"] != "limited",
+    })
+}
+
 pub fn account_of(profile: &Value) -> Result<Account, String> {
+    if profile.get("transfer").is_none() && profile.get("uploaded").is_some() {
+        return me_account(profile);
+    }
     let transfer = &profile["transfer"];
     let total = |side: &str| {
         transfer[side]["total"]
@@ -588,6 +630,29 @@ mod tests {
         assert_eq!(Some(200), account.actual);
         assert_eq!(json!([2, 3]), account.grade);
         assert!(!account.allowed);
+    }
+
+    #[test]
+    fn a_flat_me_profile_becomes_an_account() {
+        let me = json!({
+            "role": "user", "uploaded": 161061273600_i64, "downloaded": 1073741824,
+            "ratio": 150, "bonusPoints": 870, "level": 2, "prestige": 0,
+            "ratioFloor": {"floor": 0.5, "warnAt": 0.7, "level": "limited"},
+        });
+        let account = account_of(&me).unwrap();
+        assert_eq!(161061273600, account.uploaded);
+        assert_eq!(1073741824, account.downloaded);
+        assert_eq!(None, account.actual);
+        assert_eq!(870.0, account.zen);
+        assert_eq!(Some("user".to_string()), account.class);
+        assert_eq!(json!([0, 2]), account.grade);
+        assert!(!account.allowed);
+    }
+
+    #[test]
+    fn a_me_profile_without_floor_level_is_allowed() {
+        let me = json!({"uploaded": 10, "downloaded": 5, "bonusPoints": 0});
+        assert!(account_of(&me).unwrap().allowed);
     }
 
     #[test]
