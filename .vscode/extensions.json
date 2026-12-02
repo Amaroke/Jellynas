@@ -11,7 +11,10 @@
     "timonwong.shellcheck",
     "github.vscode-github-actions",
     "matthewpi.caddyfile-support",
-    "esbenp.prettier-vscode"
+    "esbenp.prettier-vscode",
+    "rust-lang.rust-analyzer",
+    "tamasfe.even-better-toml",
+    "editorconfig.editorconfig"
   ],
   "unwantedRecommendations": ["ms-python.black-formatter"]
 }

@@ -14,7 +14,13 @@ from rules import (
 
 
 def track(number):
-    return Track(str(number), f"Song {number}", "Artist", "Album", f"/data/media/music/{number}.flac")
+    return Track(
+        str(number),
+        f"Song {number}",
+        "Artist",
+        "Album",
+        f"/data/media/music/{number}.flac",
+    )
 
 
 LIBRARY = [track(number) for number in range(10)]
@@ -78,7 +84,10 @@ class PlayerTest(unittest.TestCase):
         self.player.start_shuffle()
         self.player.advance()
         self.player.stop()
-        self.assertEqual((0, False, None), (len(self.player.queue), self.player.shuffle, self.player.current))
+        self.assertEqual(
+            (0, False, None),
+            (len(self.player.queue), self.player.shuffle, self.player.current),
+        )
 
 
 class RulesTest(unittest.TestCase):

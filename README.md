@@ -418,14 +418,13 @@ and the Dependency Dashboard issue lists every pending update.
 - The Rust crates of the Cargo workspace, locked once in `Cargo.lock`
 - The Rust version of `rust-toolchain.toml`, in the same pull request as the
   `rust` image of the root `Dockerfile`
-- The GitHub Actions and the pre-commit hook
+- The GitHub Actions and the hooks of `.pre-commit-config.yaml`
 - Prettier, pinned in `package.json` and locked in `package-lock.json`
-- The tools pinned in `.github/workflows/ci.yml`: gitleaks, hadolint,
-  actionlint, yamllint, ruff, zizmor, markdownlint-cli2 and
-  Renovate itself
+- The tools pinned in `.github/workflows/ci.yml`: prek, gitleaks and Renovate
+  itself
 
-Renovate does not follow `ubuntu-latest`, the tools that runner ships such as
-shellcheck, the plugins installed by hand inside an app, or TrueNAS.
+Renovate does not follow `ubuntu-latest`, the tools that runner ships, the
+plugins installed by hand inside an app, or TrueNAS.
 
 #### What merges by itself
 
@@ -1932,20 +1931,28 @@ flowchart LR
 - `.env` holds the settings and the secrets of the NAS. It lives only in the
   Clone and never in git.
 - `renovate.json` is the config of Renovate, as [Renovate](#renovate) sets out.
-- `.pre-commit-config.yaml` runs gitleaks and markdownlint before each commit,
-  so a secret or a Markdown error never gets into git.
-- `package.json` pins Prettier. Run `npm ci` once, then `npm run format` to
-  format the repo, or `npm run format:check` to check it as the CI does.
+- `.pre-commit-config.yaml` lists every formatter and linter of the repo with
+  its version: gitleaks, Prettier, markdownlint, yamllint, a JSON check, ruff,
+  shellcheck, taplo, rustfmt, hadolint, actionlint and zizmor.
+  [prek](https://github.com/j178/prek) runs them before each commit on the
+  changed files, the Lint job of the CI runs them on every file, and so does
+  `prek run --all-files`.
+- `package.json` pins Prettier. Run `npm ci` once so prek and the editor use
+  that version.
 - `.prettierrc.json` is the config of Prettier, the one formatter of the
   Markdown, YAML, JSON, HTML, CSS and JavaScript of the repo.
 - `.yamllint.yaml` and `.markdownlint-cli2.jsonc` turn off the rules of
   yamllint and markdownlint that Prettier owns, such as the line length and the
   space before a comment, so whatever Prettier writes passes both linters.
-- `.vscode` formats with Prettier on save and fixes the Markdown on save. It
-  recommends the extensions of the repo and holds tasks to test, lint, verify the NAS, deploy now and follow the logs
-  of a service. The NAS tasks read two environment variables of the computer:
-  `JELLYNAS_SSH`, the SSH login of the NAS such as `truenas_admin@<ip>`, and
-  `JELLYNAS_CLONE`, the path of the Clone such as `/mnt/tank/jellynas`.
+- `.editorconfig` sets the line endings, the final newline and the indent of
+  every file, for any editor.
+- `.vscode` formats on save every language the CI checks, with the same tools:
+  Prettier, ruff, rustfmt and taplo. It recommends the extensions of the repo
+  and holds tasks to test, lint, run clippy, verify the NAS, deploy now and
+  follow the logs of a service. The NAS tasks read two environment variables of
+  the computer: `JELLYNAS_SSH`, the SSH login of the NAS such as
+  `truenas_admin@<ip>`, and `JELLYNAS_CLONE`, the path of the Clone such as
+  `/mnt/tank/jellynas`.
 - `.gitignore` keeps `.env`, `node_modules` and the caches of Python and ruff
   out of git.
 - `.gitattributes` stores every text file with LF line endings, so a script
@@ -1953,6 +1960,8 @@ flowchart LR
 - `CONTEXT.md` defines the words of the project, such as Friend, Library or
   Farm.
 - `CLAUDE.md` holds the instructions for coding agents working in the repo.
+  `.claude/settings.json` lets Claude Code run the checks, and runs prek on
+  every file it edits, so its changes are formatted as by hand.
 - `LICENSE` is the MIT license of the project.
 
 ## CI
@@ -1961,20 +1970,15 @@ flowchart LR
 to `main`, and by hand. Its jobs run in parallel and every tool version is
 pinned, so Renovate keeps them up to date:
 
-| Job      | Checks                                                              |
-| -------- | ------------------------------------------------------------------- |
-| Secrets  | gitleaks scans the whole git history for a committed secret         |
-| Compose  | both compose files parse with `.env.example`                        |
-| Images   | hadolint, every `build` image builds, Caddy validates its config    |
-| YAML     | yamllint passes in strict mode                                      |
-| Prettier | every file Prettier knows is formatted                              |
-| JSON     | every tracked `.json` file parses                                   |
-| Python   | the `unittest` tests pass                                           |
-| Rust     | rustfmt, clippy and the workspace tests pass, `tests/repo` included |
-| Lint     | shellcheck passes on the shell scripts and ruff on the Python       |
-| Renovate | `renovate.json` is a valid Renovate config                          |
-| Markdown | markdownlint passes on every `.md` file                             |
-| Actions  | actionlint checks the workflows, then zizmor audits their security  |
+| Job      | Checks                                                          |
+| -------- | --------------------------------------------------------------- |
+| Secrets  | gitleaks scans the whole git history for a committed secret     |
+| Lint     | prek runs every hook of `.pre-commit-config.yaml` on every file |
+| Compose  | both compose files parse with `.env.example`                    |
+| Images   | every `build` image builds, Caddy validates its config          |
+| Python   | the `unittest` tests pass                                       |
+| Rust     | clippy and the workspace tests pass, `tests/repo` included      |
+| Renovate | `renovate.json` is a valid Renovate config                      |
 
 ## Music bot
 
@@ -3310,11 +3314,15 @@ through the VPN, as for Radarr and Sonarr.
 
 ## Contributing
 
-Before committing to this repo, enable the secret hook with
-[pre-commit](https://pre-commit.com):
+Before committing to this repo, install [prek](https://github.com/j178/prek),
+for example with `winget install j178.Prek` or `cargo install prek`, then
+enable its hooks:
 
 ```sh
-pre-commit install
+npm ci
+prek install
 ```
 
-gitleaks then scans every commit and refuses it if it finds a secret.
+Every commit then goes through the hooks of `.pre-commit-config.yaml`: gitleaks
+refuses a secret, the formatters fix the changed files, and the linters refuse
+an error. When a formatter changes a file, add it again and commit.

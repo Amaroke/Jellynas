@@ -40,7 +40,9 @@ def epub(path, extra=""):
     with zipfile.ZipFile(path, "w") as book:
         book.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip")
         book.writestr("META-INF/container.xml", CONTAINER)
-        book.writestr("OEBPS/content.opf", PACKAGE.format(extra=extra), zipfile.ZIP_DEFLATED)
+        book.writestr(
+            "OEBPS/content.opf", PACKAGE.format(extra=extra), zipfile.ZIP_DEFLATED
+        )
         book.writestr("OEBPS/text.xhtml", "<html/>", zipfile.ZIP_DEFLATED)
 
 
@@ -64,7 +66,9 @@ class ShelveBooksTest(unittest.TestCase):
     def test_an_epub_without_series_gets_the_series_of_its_opf(self):
         book = self.root / "Dune" / "Dune (Dune, #01).epub"
         epub(book)
-        (book.parent / "Dune (Dune, #01).opf").write_text(SIDECAR.format(extra=SERIES), encoding="utf-8")
+        (book.parent / "Dune (Dune, #01).opf").write_text(
+            SIDECAR.format(extra=SERIES), encoding="utf-8"
+        )
         self.assertEqual([book], shelve_books(self.root))
         inside = package(book)
         self.assertIn('<meta name="calibre:series" content="Dune"/>', inside)
@@ -81,7 +85,9 @@ class ShelveBooksTest(unittest.TestCase):
     def test_an_epub_that_holds_its_series_is_left_alone(self):
         book = self.root / "Dune" / "Dune (Dune, #01).epub"
         epub(book, extra='    <meta name="calibre:series" content="Dune"/>\n')
-        (book.parent / "Dune (Dune, #01).opf").write_text(SIDECAR.format(extra=SERIES), encoding="utf-8")
+        (book.parent / "Dune (Dune, #01).opf").write_text(
+            SIDECAR.format(extra=SERIES), encoding="utf-8"
+        )
         before = book.read_bytes()
         self.assertEqual([], shelve_books(self.root))
         self.assertEqual(before, book.read_bytes())
@@ -89,7 +95,9 @@ class ShelveBooksTest(unittest.TestCase):
     def test_an_epub_without_series_anywhere_is_left_alone(self):
         book = self.root / "L'Étranger" / "L'Étranger.epub"
         epub(book)
-        (book.parent / "L'Étranger.opf").write_text(SIDECAR.format(extra=""), encoding="utf-8")
+        (book.parent / "L'Étranger.opf").write_text(
+            SIDECAR.format(extra=""), encoding="utf-8"
+        )
         self.assertEqual([], shelve_books(self.root))
 
     def test_an_epub_without_opf_beside_it_is_left_alone(self):
@@ -99,14 +107,18 @@ class ShelveBooksTest(unittest.TestCase):
     def test_the_recycle_bin_is_skipped(self):
         book = self.root / ".recycle" / "Dune" / "Dune.epub"
         epub(book)
-        (book.parent / "Dune.opf").write_text(SIDECAR.format(extra=SERIES), encoding="utf-8")
+        (book.parent / "Dune.opf").write_text(
+            SIDECAR.format(extra=SERIES), encoding="utf-8"
+        )
         self.assertEqual([], shelve_books(self.root))
 
     def test_a_decimal_index_keeps_its_decimals_in_the_sort(self):
         book = self.root / "Dune" / "Dune.epub"
         epub(book)
         extra = SERIES.replace('content="1"', 'content="1.5"')
-        (book.parent / "Dune.opf").write_text(SIDECAR.format(extra=extra), encoding="utf-8")
+        (book.parent / "Dune.opf").write_text(
+            SIDECAR.format(extra=extra), encoding="utf-8"
+        )
         shelve_books(self.root)
         self.assertIn('content="Dune 01.5"', package(book))
 
@@ -138,8 +150,12 @@ class ShelveMangaTest(unittest.TestCase):
         volume = self.root / "Tom & Jerry" / "Tom & Jerry 12.cbz"
         cbz(volume)
         shelve_manga(self.root)
-        with zipfile.ZipFile(self.root / "Tom & Jerry" / "Tome 12 (Tom & Jerry, #12).cbz") as done:
-            self.assertIn("<Series>Tom &amp; Jerry</Series>", done.read("ComicInfo.xml").decode())
+        with zipfile.ZipFile(
+            self.root / "Tom & Jerry" / "Tome 12 (Tom & Jerry, #12).cbz"
+        ) as done:
+            self.assertIn(
+                "<Series>Tom &amp; Jerry</Series>", done.read("ComicInfo.xml").decode()
+            )
 
     def test_a_volume_with_comic_info_is_left_alone(self):
         volume = self.root / "Naruto" / "Celui qui sait (Naruto, #43).cbz"
