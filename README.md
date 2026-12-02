@@ -2278,9 +2278,10 @@ without any tracker when all three are empty.
 - `DISPLAY_NAME`: the name the Dashboard and Discord show, `NAME` when empty.
 - `ANNOUNCE`: a word of the announce URL that tells the torrents of the tracker
   apart, `NAME` when empty.
-- `URL`: the address of the site. ratio reads the profile at
-  `<URL>/api/user/profile`.
-- `API_KEY`: an API key of the account with the scope `profile:read`.
+- `URL`: the address of the API of the site. ratio reads the profile at
+  `<URL>/api/user/profile`, or at `<URL>/api/me` when the tracker refuses the
+  first one.
+- `API_KEY`: an API key of the account that may only read its profile.
 - `INDEXER_IDS`: the ids of its indexers in Prowlarr, comma separated. Prowlarr
   shows the id of an indexer in its Torznab URL,
   `http://prowlarr:9696/<id>/api`, in Indexers when you edit it.
