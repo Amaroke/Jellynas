@@ -65,7 +65,7 @@ with the `Asked by` line, then says what is asked and what to check.
 ```sh
 gh issue create --title "<title>" \
   --label needs-triage --label from:friend --label enhancement \
-  --body "Asked by Niixe. <what is asked and what to check>"
+  --body "Asked by <Friend>. <what is asked and what to check>"
 ```
 
 Use `from:admin` and `Asked by the Admin.` for a request of the Admin, and

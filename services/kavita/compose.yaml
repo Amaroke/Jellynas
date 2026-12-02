@@ -20,8 +20,7 @@ services:
       TZ: ${TZ}
     labels:
       kuma.kavita.http.name: Kavita
-      kuma.kavita.http.url:
-        https://kavita.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/health
+      kuma.kavita.http.url: https://kavita.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/health
       kuma.kavita.http.expiry_notification: "true"
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Kavita
