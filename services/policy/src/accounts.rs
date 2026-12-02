@@ -5,12 +5,15 @@ use std::path::Path;
 
 pub const PRIVATE_ROOT: &str = "/data/media/private";
 const SERVICE_ACCOUNT: &str = "policy";
-const QUERY: &str = "{ users(filters: {memberOf: \"jellynas_users\"}) { id displayName } }";
+const ADMINS: &str = "jellynas_admins";
+const QUERY: &str =
+    "{ users(filters: {memberOf: \"jellynas_users\"}) { id displayName groups { displayName } } }";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Account {
     pub id: String,
     pub name: String,
+    pub admin: bool,
 }
 
 impl Account {
@@ -82,9 +85,15 @@ fn account(user: &Value) -> Option<Account> {
         .map(str::trim)
         .filter(|name| !name.is_empty())
         .unwrap_or(id);
+    let admin = user["groups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|group| group["displayName"] == json!(ADMINS));
     Some(Account {
         id: id.to_string(),
         name: name.to_string(),
+        admin,
     })
 }
 
@@ -98,7 +107,7 @@ fn safe(id: &str) -> bool {
 
 pub fn shelve(root: &Path, accounts: &[Account]) -> Result<usize, String> {
     let mut created = 0;
-    for account in accounts {
+    for account in accounts.iter().filter(|account| account.admin) {
         let home = root.join(&account.id);
         for folder in [home.clone(), home.join("videos"), home.join("books")] {
             if folder.is_dir() {
@@ -135,6 +144,7 @@ mod tests {
         Account {
             id: "elea_t".into(),
             name: "Eléa".into(),
+            admin: true,
         }
     }
 
@@ -176,11 +186,37 @@ mod tests {
     }
 
     #[test]
+    fn only_members_of_jellynas_admins_are_admins() {
+        let mut pages = BTreeMap::new();
+        pages.insert(
+            "/api/graphql".into(),
+            json!({"data": {"users": [
+                {"id": "amaroke", "displayName": "Hugo", "groups": [
+                    {"displayName": "jellynas_users"},
+                    {"displayName": "jellynas_admins"},
+                ]},
+                {"id": "elea_t", "displayName": "Eléa", "groups": [{"displayName": "jellynas_users"}]},
+                {"id": "theo", "displayName": "Théo"},
+            ]}}),
+        );
+        let fake = Fake::new(pages);
+        let accounts = members(&fake).unwrap();
+        assert_eq!(
+            vec![("amaroke", true), ("elea_t", false), ("theo", false)],
+            accounts
+                .iter()
+                .map(|a| (a.id.as_str(), a.admin))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
     fn an_account_without_display_name_is_named_after_its_id() {
         assert_eq!(
             Some(Account {
                 id: "theo".into(),
-                name: "theo".into()
+                name: "theo".into(),
+                admin: false,
             }),
             account(&json!({"id": "theo", "displayName": " "}))
         );
@@ -206,6 +242,18 @@ mod tests {
         assert!(root.join("elea_t/videos").is_dir());
         assert!(root.join("elea_t/books").is_dir());
         assert_eq!(Ok(0), shelve(&root, &[eléa()]));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_friend_gets_no_private_folder() {
+        let root = scratch("friend");
+        let friend = Account {
+            admin: false,
+            ..eléa()
+        };
+        assert_eq!(Ok(0), shelve(&root, &[friend]));
+        assert!(!root.join("elea_t").exists());
         fs::remove_dir_all(&root).unwrap();
     }
 

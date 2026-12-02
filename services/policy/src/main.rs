@@ -42,10 +42,7 @@ impl App {
         match self {
             App::Jellyfin(api) => jellyfin::enforce(api, accounts),
             App::Kavita(api, authority) => kavita::enforce(api, accounts, authority),
-            App::Arr(arr, api) => {
-                let private: Vec<String> = accounts.iter().map(Account::videos).collect();
-                arr::enforce(arr, api, &private)
-            }
+            App::Arr(arr, api) => arr::enforce(arr, api, accounts),
             App::Aurral(api) => aurral::enforce(api),
             App::LazyLibrarian(api) => lazylibrarian::enforce(api),
         }
@@ -121,6 +118,9 @@ fn directory(vars: impl Fn(&str) -> Option<String>) -> Option<Directory> {
 
 fn private_accounts(directory: &Directory) -> Result<Vec<Account>, String> {
     let accounts = directory.accounts()?;
+    if !accounts.iter().any(|account| account.admin) {
+        eprintln!("No Account of jellynas_users belongs to jellynas_admins in lldap");
+    }
     accounts::shelve(Path::new(PRIVATE_ROOT), &accounts)?;
     Ok(accounts)
 }

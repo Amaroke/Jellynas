@@ -119,7 +119,7 @@ fn shelve(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
             created += 1;
         }
     }
-    for account in accounts {
+    for account in accounts.iter().filter(|account| account.admin) {
         let shelf = private(account);
         if !held(&libraries, &shelf.folder) {
             create(api, &libraries, &shelf, &account.id)?;
@@ -154,6 +154,14 @@ impl Shelves {
         shelves
     }
 
+    fn keep_admins(&mut self, accounts: &[Account]) {
+        self.private.retain(|(owner, _)| {
+            accounts
+                .iter()
+                .any(|account| account.admin && account.id == *owner)
+        });
+    }
+
     fn of(&self, user: &str) -> Vec<i64> {
         let user = user.to_lowercase();
         let mut ids = self.public.clone();
@@ -185,7 +193,8 @@ fn unrestricted() -> Value {
 }
 
 fn grant(api: &impl Api, accounts: &[Account], libraries: &Value) -> Result<usize, String> {
-    let shelves = Shelves::read(libraries);
+    let mut shelves = Shelves::read(libraries);
+    shelves.keep_admins(accounts);
     let users = api.get("/users")?;
     let mut changed = 0;
     for user in users.as_array().ok_or("Kavita sent no list of users")? {
@@ -282,6 +291,14 @@ mod tests {
         Account {
             id: id.into(),
             name: name.into(),
+            admin: true,
+        }
+    }
+
+    fn friend_account(id: &str, name: &str) -> Account {
+        Account {
+            admin: false,
+            ..account(id, name)
         }
     }
 
@@ -362,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn an_account_without_a_private_library_gets_one_on_its_books_folder() {
+    fn an_admin_without_a_private_library_gets_one_on_its_books_folder() {
         let fake = Fake::new(in_line());
         let found = [
             account("elea_t", "Eléa"),
@@ -378,11 +395,29 @@ mod tests {
     }
 
     #[test]
+    fn a_friend_gets_no_private_library() {
+        let fake = Fake::new(in_line());
+        let found = [account("elea_t", "Eléa"), friend_account("nima", "Nima")];
+        assert_eq!(Ok(0), shelve(&fake, &found));
+        assert!(fake.paths().is_empty());
+    }
+
+    #[test]
     fn a_private_library_belongs_to_the_account_named_by_its_folder() {
         let shelves = Shelves::read(&libraries());
         assert_eq!(vec![1, 2], shelves.public);
         assert_eq!(vec![1, 2, 3], shelves.of("Elea_T"));
         assert_eq!(vec![1, 2], shelves.of("nima"));
+    }
+
+    #[test]
+    fn a_friend_loses_their_own_private_library() {
+        let mut pages = in_line();
+        pages.insert("/users".into(), json!([user("elea_t", &[1, 2, 3])]));
+        let fake = Fake::new(pages);
+        let found = [friend_account("elea_t", "Eléa"), account("theo", "Théo")];
+        assert_eq!(Ok(1), enforce(&fake, &found, AUTHORITY));
+        assert_eq!(json!([1, 2]), fake.body(0)["libraries"]);
     }
 
     #[test]
