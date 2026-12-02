@@ -104,7 +104,7 @@ class ApplyAlertsTest(unittest.TestCase):
         self.addCleanup(hub.close)
         return hub
 
-    def test_sets_disk_and_temperature_alerts_on_every_system_with_defaults(self):
+    def test_sets_the_four_alerts_on_every_system_with_defaults(self):
         hub = self.hub()
         apply_alerts(hub.url, ENV)
         self.assertEqual(
@@ -124,6 +124,20 @@ class ApplyAlertsTest(unittest.TestCase):
                     "systems": ["sys-1", "sys-2"],
                     "overwrite": True,
                 },
+                {
+                    "name": "Memory",
+                    "value": 90,
+                    "min": 10,
+                    "systems": ["sys-1", "sys-2"],
+                    "overwrite": True,
+                },
+                {
+                    "name": "Status",
+                    "value": 0,
+                    "min": 10,
+                    "systems": ["sys-1", "sys-2"],
+                    "overwrite": True,
+                },
             ],
         )
 
@@ -135,11 +149,12 @@ class ApplyAlertsTest(unittest.TestCase):
                 **ENV,
                 "BESZEL_DISK_ALERT_PERCENT": "90",
                 "BESZEL_TEMPERATURE_ALERT_CELSIUS": "65",
+                "BESZEL_MEMORY_ALERT_PERCENT": "95",
             },
         )
         self.assertEqual(
             [(a["name"], a["value"]) for a in hub.alerts],
-            [("Disk", 90), ("Temperature", 65)],
+            [("Disk", 90), ("Temperature", 65), ("Memory", 95), ("Status", 0)],
         )
 
     def test_creates_the_user_settings_with_the_discord_webhook(self):
