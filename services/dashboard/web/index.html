@@ -1144,6 +1144,11 @@
       } catch {}
 
       function healthBlock(panel) {
+        if (
+          !panel ||
+          (!panel.reading && /BESZEL_\w+ is not set/.test(panel.error || ""))
+        )
+          return null;
         const series = ((panel && panel.reading) || {}).series || [];
         const tabs = element(
           "div",

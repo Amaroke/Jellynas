@@ -33,49 +33,66 @@ pub struct View {
     pub series: Vec<Series>,
 }
 
-type Key = (u8, String);
+type Key = (u8, u32, String);
 
-fn sensor(name: &str) -> Option<Key> {
-    if name.starts_with("coretemp_package") || name.starts_with("k10temp") {
-        return Some((0, "CPU temperature".into()));
-    }
+const CPU: [&str; 2] = ["coretemp_package_id_0", "k10temp_tctl"];
+
+fn cpu_sensor(sensors: &serde_json::Map<String, Value>) -> Option<f64> {
+    CPU.iter()
+        .filter_map(|name| sensors.get(*name))
+        .chain(
+            sensors
+                .iter()
+                .filter(|(name, _)| {
+                    name.starts_with("coretemp_package") || name.starts_with("k10temp")
+                })
+                .map(|(_, value)| value),
+        )
+        .find_map(Value::as_f64)
+}
+
+fn disk_sensor(name: &str) -> Option<Key> {
     let (kind, rest) = match name.strip_prefix("drivetemp") {
         Some(rest) => ("Drive", rest),
         None => ("NVMe", name.strip_prefix("nvme_composite")?),
     };
     let number = rest.trim_start_matches('_');
+    let rank = if kind == "Drive" { 1 } else { 2 };
     Some(if number.is_empty() {
-        (1, format!("{kind} temperature"))
+        (rank, 0, format!("{kind} temperature"))
     } else {
-        (1, format!("{kind} {number} temperature"))
+        (
+            rank,
+            number.parse().ok()?,
+            format!("{kind} {number} temperature"),
+        )
     })
 }
 
 fn readings(stats: &Value) -> Vec<(Key, &'static str, f64)> {
     let mut found = Vec::new();
-    let mut cpu = false;
-    for (name, value) in stats["t"].as_object().into_iter().flatten() {
-        let (Some(key), Some(value)) = (sensor(name), value.as_f64()) else {
-            continue;
-        };
-        if key.0 == 0 {
-            if cpu {
-                continue;
-            }
-            cpu = true;
-        }
-        found.push((key, "°C", value));
+    let sensors = stats["t"].as_object();
+    if let Some(value) = sensors.and_then(cpu_sensor) {
+        found.push(((0, 0, "CPU temperature".into()), "°C", value));
     }
-    for (label, field) in [("CPU", "cpu"), ("RAM", "mp")] {
+    for (name, value) in sensors.into_iter().flatten() {
+        if let (Some(key), Some(value)) = (disk_sensor(name), value.as_f64()) {
+            found.push((key, "°C", value));
+        }
+    }
+    for (index, (label, field)) in [("CPU", "cpu"), ("RAM", "mp"), ("System disk", "dp")]
+        .into_iter()
+        .enumerate()
+    {
         if let Some(value) = stats[field].as_f64() {
-            found.push(((2, label.into()), "%", value));
+            found.push(((3, index as u32, label.into()), "%", value));
         }
     }
     for (disk, usage) in stats["efs"].as_object().into_iter().flatten() {
         if let (Some(used), Some(size)) = (usage["du"].as_f64(), usage["d"].as_f64())
             && size > 0.0
         {
-            found.push(((3, format!("{disk} disk")), "%", used / size * 100.0));
+            found.push(((4, 0, format!("{disk} disk")), "%", used / size * 100.0));
         }
     }
     found
@@ -106,7 +123,7 @@ fn slots(
         let index = (window.points - 1 - back) as usize;
         for (key, unit, value) in readings(stats) {
             let series = lines.entry(key.clone()).or_insert_with(|| Series {
-                label: key.1,
+                label: key.2,
                 unit,
                 day: vec![None; DAY.points as usize],
                 week: vec![None; WEEK.points as usize],
@@ -142,6 +159,7 @@ mod tests {
                 "coretemp_package_id_0": 62.8,
                 "drivetemp": 36.35,
                 "drivetemp_14": 38.9,
+                "drivetemp_2": 37.0,
                 "enp1s0_mac_temperature": 49.05,
                 "nvme_composite": 43.65,
                 "nvme_sensor_1": 43.65
@@ -177,11 +195,13 @@ mod tests {
         assert_eq!(
             vec![
                 ("CPU temperature", "°C"),
-                ("Drive 14 temperature", "°C"),
                 ("Drive temperature", "°C"),
+                ("Drive 2 temperature", "°C"),
+                ("Drive 14 temperature", "°C"),
                 ("NVMe temperature", "°C"),
                 ("CPU", "%"),
                 ("RAM", "%"),
+                ("System disk", "%"),
                 ("Data disk", "%"),
             ],
             labels
@@ -193,6 +213,17 @@ mod tests {
         assert_eq!(vec![25.0], known(&series(&view, "Data disk").day));
         assert_eq!(72, series(&view, "RAM").day.len());
         assert_eq!(84, series(&view, "RAM").week.len());
+    }
+
+    #[test]
+    fn an_amd_cpu_is_read_from_its_control_temperature() {
+        let amd = json!({"t": {"k10temp_tccd1": 48.0, "k10temp_tctl": 62.0}});
+        let day = json!({"items": [record("2026-12-02 19:40:00.131Z", amd)]});
+        let view = view(&day, &json!({"items": []}), NOW).unwrap();
+        assert_eq!(
+            Some(62.0),
+            *series(&view, "CPU temperature").day.last().unwrap()
+        );
     }
 
     #[test]

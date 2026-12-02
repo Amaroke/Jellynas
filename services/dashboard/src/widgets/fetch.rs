@@ -16,6 +16,7 @@ const TITLES: usize = 500;
 const PENDING: &str = "/api/v1/request?take=8&filter=pending&sort=added";
 const SYSTEMS: Duration = Duration::from_secs(10);
 const HEALTH: Duration = Duration::from_secs(300);
+const RETRY: Duration = Duration::from_secs(30);
 
 pub struct Client {
     agent: ureq::Agent,
@@ -647,9 +648,9 @@ impl Client {
             .health
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let fresh = cached
-            .as_ref()
-            .is_some_and(|(read, _)| read.elapsed() < HEALTH);
+        let fresh = cached.as_ref().is_some_and(|(read, found)| {
+            read.elapsed() < if found.is_ok() { HEALTH } else { RETRY }
+        });
         if !fresh {
             *cached = Some((Instant::now(), self.history()));
         }
