@@ -4,14 +4,12 @@ pub mod parse;
 
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub use fetch::Client;
 pub use format::epoch;
 
 use crate::stats::History;
-
-const TRACKER_SLOTS: usize = 3;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tracker {
@@ -19,10 +17,21 @@ pub struct Tracker {
     pub announce: String,
 }
 
-pub fn trackers(read: impl Fn(&str) -> String) -> Vec<Tracker> {
+pub fn trackers(env: &HashMap<String, String>) -> Vec<Tracker> {
+    let slots: BTreeSet<u32> = env
+        .keys()
+        .filter_map(|name| {
+            let slot = name.strip_prefix("TRACKER_")?.strip_suffix("_NAME")?;
+            slot.parse().ok()
+        })
+        .collect();
     let mut found: Vec<Tracker> = vec![];
-    for slot in 1..=TRACKER_SLOTS {
-        let get = |field: &str| read(&format!("TRACKER_{slot}_{field}")).trim().to_string();
+    for slot in slots {
+        let get = |field: &str| {
+            env.get(&format!("TRACKER_{slot}_{field}"))
+                .map(|value| value.trim().to_string())
+                .unwrap_or_default()
+        };
         let name = get("NAME").to_lowercase();
         if name.is_empty() {
             continue;
@@ -180,14 +189,17 @@ mod tests {
 
     #[test]
     fn trackers_come_from_the_filled_slots_of_the_env() {
-        let env: std::collections::HashMap<&str, &str> = [
+        let env = [
             ("TRACKER_1_NAME", "Alpha"),
+            ("TRACKER_2_NAME", ""),
+            ("TRACKER_12_NAME", "gamma"),
             ("TRACKER_3_NAME", "beta"),
             ("TRACKER_3_DISPLAY_NAME", "Beta Club"),
             ("TRACKER_3_ANNOUNCE", "BETA-TRACK"),
         ]
+        .map(|(name, value)| (name.to_string(), value.to_string()))
         .into();
-        let found = trackers(|name| env.get(name).copied().unwrap_or_default().to_string());
+        let found = trackers(&env);
         assert_eq!(
             vec![
                 Tracker {
@@ -198,10 +210,14 @@ mod tests {
                     display: "Beta Club".into(),
                     announce: "beta-track".into()
                 },
+                Tracker {
+                    display: "gamma".into(),
+                    announce: "gamma".into()
+                },
             ],
             found
         );
-        assert!(trackers(|_| String::new()).is_empty());
+        assert!(trackers(&HashMap::new()).is_empty());
     }
 
     fn reading(value: &str) -> Reading {

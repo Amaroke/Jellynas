@@ -1,6 +1,5 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-pub const SLOTS: usize = 3;
 pub const BLOCKED: f64 = 0.8;
 pub const EVEN: f64 = 1.0;
 pub const GOAL: f64 = 2.0;
@@ -19,6 +18,21 @@ pub struct Site {
     pub goal: f64,
 }
 
+impl Site {
+    pub fn by_hand(&self) -> bool {
+        self.key.is_empty()
+    }
+}
+
+fn slots(env: &BTreeMap<String, String>) -> BTreeSet<u32> {
+    env.keys()
+        .filter_map(|name| {
+            let slot = name.strip_prefix("TRACKER_")?.strip_suffix("_NAME")?;
+            slot.parse().ok()
+        })
+        .collect()
+}
+
 fn ids(text: &str) -> Vec<String> {
     text.split(',')
         .map(str::trim)
@@ -35,11 +49,15 @@ fn or(text: String, fallback: &str) -> String {
     }
 }
 
-pub fn from_env(read: impl Fn(&str) -> String, floor: f64) -> Result<Vec<Site>, String> {
+pub fn from_env(env: &BTreeMap<String, String>, floor: f64) -> Result<Vec<Site>, String> {
     let mut sites: Vec<Site> = vec![];
     let mut names = BTreeSet::new();
-    for slot in 1..=SLOTS {
-        let get = |field: &str| read(&format!("TRACKER_{slot}_{field}")).trim().to_string();
+    for slot in slots(env) {
+        let get = |field: &str| {
+            env.get(&format!("TRACKER_{slot}_{field}"))
+                .map(|value| value.trim().to_string())
+                .unwrap_or_default()
+        };
         let name = get("NAME").to_lowercase();
         if name.is_empty() {
             continue;
@@ -55,16 +73,17 @@ pub fn from_env(read: impl Fn(&str) -> String, floor: f64) -> Result<Vec<Site>, 
             ));
         }
         let url = get("URL").trim_end_matches('/').to_string();
-        if url.is_empty() {
+        let key = get("API_KEY");
+        if url.is_empty() && !key.is_empty() {
             return Err(format!(
-                "Set TRACKER_{slot}_URL in .env to the address of {name}"
+                "Set TRACKER_{slot}_URL in .env to the address of {name}, which has an API_KEY"
             ));
         }
         sites.push(Site {
             display: or(get("DISPLAY_NAME"), &name),
             announce: or(get("ANNOUNCE").to_lowercase(), &name),
             url,
-            key: get("API_KEY"),
+            key,
             indexers: ids(&get("INDEXER_IDS")),
             floor,
             blocked: BLOCKED,
@@ -79,20 +98,18 @@ pub fn from_env(read: impl Fn(&str) -> String, floor: f64) -> Result<Vec<Site>, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
 
-    fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> String {
-        let found: HashMap<String, String> = pairs
+    fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string()))
-            .collect();
-        move |name| found.get(name).cloned().unwrap_or_default()
+            .collect()
     }
 
     #[test]
     fn each_filled_slot_becomes_a_tracker() {
         let sites = from_env(
-            env(&[
+            &env(&[
                 ("TRACKER_1_NAME", "Alpha"),
                 ("TRACKER_1_URL", "https://alpha.example/"),
                 ("TRACKER_1_API_KEY", "k1"),
@@ -114,29 +131,48 @@ mod tests {
         assert_eq!(1.2, sites[0].floor);
         assert_eq!("Beta Club", sites[1].display);
         assert_eq!("beta-track", sites[1].announce);
-        assert!(sites[1].key.is_empty());
+        assert!(!sites[0].by_hand());
+        assert!(sites[1].by_hand());
+    }
+
+    #[test]
+    fn any_number_of_trackers_comes_in_the_order_of_their_slots() {
+        let sites = from_env(
+            &env(&[
+                ("TRACKER_12_NAME", "epsilon"),
+                ("TRACKER_2_NAME", "alpha"),
+                ("TRACKER_3_NAME", ""),
+                ("TRACKER_4_NAME", "beta"),
+                ("TRACKER_5_NAME", "gamma"),
+                ("TRACKER_9_NAME", "delta"),
+            ]),
+            1.2,
+        )
+        .unwrap();
+        let names: Vec<&str> = sites.iter().map(|site| site.name.as_str()).collect();
+        assert_eq!(vec!["alpha", "beta", "gamma", "delta", "epsilon"], names);
     }
 
     #[test]
     fn no_tracker_is_a_valid_setup() {
-        assert!(from_env(env(&[]), 1.2).unwrap().is_empty());
+        assert!(from_env(&env(&[]), 1.2).unwrap().is_empty());
     }
 
     #[test]
     fn a_broken_tracker_is_refused() {
-        let missing_url = env(&[("TRACKER_1_NAME", "alpha")]);
-        assert!(from_env(missing_url, 1.2).is_err());
+        let missing_url = env(&[("TRACKER_1_NAME", "alpha"), ("TRACKER_1_API_KEY", "k1")]);
+        assert!(from_env(&missing_url, 1.2).is_err());
         let twice = env(&[
             ("TRACKER_1_NAME", "alpha"),
             ("TRACKER_1_URL", "https://a.example"),
             ("TRACKER_2_NAME", "ALPHA"),
             ("TRACKER_2_URL", "https://b.example"),
         ]);
-        assert!(from_env(twice, 1.2).is_err());
+        assert!(from_env(&twice, 1.2).is_err());
         let odd = env(&[
             ("TRACKER_1_NAME", "al:pha"),
             ("TRACKER_1_URL", "https://a.example"),
         ]);
-        assert!(from_env(odd, 1.2).is_err());
+        assert!(from_env(&odd, 1.2).is_err());
     }
 }

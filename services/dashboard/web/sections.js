@@ -35,6 +35,7 @@ const WORDS = {
     even: "Even tier",
     floor: "Ratio floor",
     goal: "Goal tier",
+    totals: "Account totals",
   },
   explainSwitches: {
     clean_public:
@@ -78,6 +79,7 @@ const CI = {
 };
 
 const unsaved = new Map();
+const drafts = new Map();
 
 function number(value, digits) {
   if (value === null || value === undefined) return "-";
@@ -480,6 +482,56 @@ function numberForm(
   return form;
 }
 
+function totals(tracker) {
+  if (!tracker.by_hand) return null;
+  const name = `totals:${tracker.name}`;
+  const account = tracker.account || {};
+  const input = (key, label) => {
+    const draft = `${name} ${key}`;
+    const field = tag("input", {
+      type: "number",
+      step: "any",
+      min: "0",
+      required: "",
+      value: String(drafts.get(draft) ?? account[key] ?? ""),
+      "data-focus": draft,
+    });
+    field.oninput = () => drafts.set(draft, field.value);
+    return [draft, field, tag("label", {}, label, field)];
+  };
+  const fields = {
+    uploaded_gb: input("uploaded_gb", "Uploaded (GB)"),
+    downloaded_gb: input("downloaded_gb", "Downloaded (GB)"),
+  };
+  const save = tag("button", { type: "submit", class: "save" }, "Save");
+  const form = tag(
+    "form",
+    { class: "number totals" },
+    ...Object.values(fields).map(([, , label]) => label),
+    save,
+  );
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const value = {};
+    for (const [key, [draft, field]] of Object.entries(fields)) {
+      value[key] = Number(field.value);
+      drafts.delete(draft);
+    }
+    farmControl(save, name, value);
+  };
+  return tag(
+    "figure",
+    { class: "panel" },
+    tag("figcaption", {}, WORDS.numbers.totals),
+    tag(
+      "div",
+      { class: "hint" },
+      "Copy them from your profile on the site, 1 TB is 1024 GB. What qBittorrent transfers from then on is added.",
+    ),
+    form,
+  );
+}
+
 function settings(board) {
   const controls = board.controls || {};
   const switches = controls.switches || {};
@@ -708,6 +760,7 @@ function trackerBlock(panel, name, draws) {
         { class: "empty" },
         "No history yet, ratio records its first day after its first run.",
       ),
+      totals(tracker),
       gauge(board.controls, tracker),
     );
   }
@@ -717,8 +770,17 @@ function trackerBlock(panel, name, draws) {
     note(panel),
     ...failures(),
     kpis(tracker),
-    gauge(board.controls, tracker),
-    trends(tracker, draws),
+    tag(
+      "div",
+      { class: "pair" },
+      tag(
+        "div",
+        { class: "stack" },
+        gauge(board.controls, tracker),
+        totals(tracker),
+      ),
+      trends(tracker, draws),
+    ),
   );
 }
 
