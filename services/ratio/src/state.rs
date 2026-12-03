@@ -16,7 +16,6 @@ pub struct Day {
     pub ratio: Option<f64>,
     pub left_gb: Option<f64>,
     pub uploaded_gb: Option<f64>,
-    pub actual_gb: Option<f64>,
     pub uploaded_day_gb: Option<f64>,
     pub downloaded_gb: Option<f64>,
     pub downloaded_day_gb: Option<f64>,
@@ -53,7 +52,7 @@ pub struct Standing {
     pub restore: BTreeMap<String, i64>,
     pub account: Vec<(f64, i64, i64)>,
     pub received: Vec<(f64, f64)>,
-    pub sent: Vec<(f64, f64)>,
+    pub uploaded: Vec<(f64, f64)>,
     pub daily: Vec<Day>,
     pub shown_account: Option<crate::clients::Account>,
     pub priority: Option<i64>,
@@ -61,13 +60,12 @@ pub struct Standing {
     pub tally: Option<Tally>,
 }
 
-const STANDING: [&str; 8] = [
+const STANDING: [&str; 7] = [
     "paused",
     "held",
     "restore",
     "account",
     "received",
-    "sent",
     "daily",
     "shown_account",
 ];

@@ -332,7 +332,7 @@ pub fn count_by_hand(
         .is_none_or(|tally| tally.since != totals.at)
     {
         standing.received.clear();
-        standing.sent.clear();
+        standing.uploaded.clear();
         standing.tally = None;
     }
     let tally = standing.tally.get_or_insert_with(|| Tally {
@@ -405,10 +405,6 @@ fn base_of(samples: &mut Vec<(f64, f64)>, now: f64, value: f64) -> f64 {
     samples[0].1
 }
 
-fn real_upload(account: &Account) -> f64 {
-    account.actual.unwrap_or(account.uploaded) as f64
-}
-
 pub fn record_day(
     standing: &mut Standing,
     floor: f64,
@@ -431,10 +427,9 @@ pub fn record_day(
         let (up, down) = (account.uploaded as f64, account.downloaded as f64);
         with_account(&mut entry, up, down, floor);
         let received = base_of(&mut standing.received, now, down);
-        let sent = base_of(&mut standing.sent, now, real_upload(account));
+        let uploaded = base_of(&mut standing.uploaded, now, up);
         entry.downloaded_day_gb = Some(gigabytes(down - received));
-        entry.uploaded_day_gb = Some(gigabytes(real_upload(account) - sent));
-        entry.actual_gb = account.actual.map(|actual| gigabytes(actual as f64));
+        entry.uploaded_day_gb = Some(gigabytes(up - uploaded));
     }
     standing.daily.push(entry);
     let oldest = today
@@ -453,22 +448,15 @@ fn tiers_of(account: Option<&Account>, site: &Site) -> Vec<Value> {
     ]
     .into_iter()
     .map(|(name, ratio)| {
-        let gap_of = |up: f64, down: f64| {
+        let gap = account.map(|a| {
+            let (up, down) = (a.uploaded as f64, a.downloaded as f64);
             if up < ratio * down {
                 gigabytes(ratio * down - up)
             } else {
                 -gigabytes(up / ratio - down)
             }
-        };
-        let gap = account.map(|a| gap_of(a.uploaded as f64, a.downloaded as f64));
-        let actual_gap = account.and_then(|a| {
-            a.actual
-                .map(|actual| gap_of(actual as f64, a.downloaded as f64))
         });
-        (
-            ratio,
-            json!({"name": name, "ratio": ratio, "gap_gb": gap, "actual_gap_gb": actual_gap}),
-        )
+        (ratio, json!({"name": name, "ratio": ratio, "gap_gb": gap}))
     })
     .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -482,14 +470,11 @@ fn account_board(account: Option<&Account>, standing: &Standing, floor: f64) -> 
     let (up, down) = (a.uploaded as f64, a.downloaded as f64);
     json!({
         "ratio": share(up, down),
-        "actual_ratio": a.actual.and_then(|actual| share(actual as f64, down)),
         "floor": floor,
         "paused": standing.paused,
         "allowed": a.allowed,
         "uploaded_gb": gigabytes(up),
         "downloaded_gb": gigabytes(down),
-        "actual_gb": a.actual.map(|v| gigabytes(v as f64)),
-        "credit_gb": a.credit.map(|v| gigabytes(v as f64)),
         "class": a.class,
         "grade": a.grade,
     })
@@ -783,14 +768,12 @@ mod tests {
             Some(&account(300 * GB as i64, 100 * GB as i64)),
             now - DAY,
         );
-        let mut later = account(400 * GB as i64, 120 * GB as i64);
-        later.actual = Some(380 * GB as i64);
+        let later = account(400 * GB as i64, 120 * GB as i64);
         record_day(&mut standing, 2.0, 5, Some(&later), now);
         let today = standing.daily.last().unwrap();
         assert_eq!(2, standing.daily.len());
         assert_eq!(Some(3.33), today.ratio);
-        assert_eq!(Some(80.0), today.uploaded_day_gb);
-        assert_eq!(Some(380.0), today.actual_gb);
+        assert_eq!(Some(100.0), today.uploaded_day_gb);
         assert_eq!(Some(20.0), today.downloaded_day_gb);
         assert_eq!(Some(80.0), today.left_gb);
         assert_eq!(Some(5), today.seeds);
@@ -807,21 +790,14 @@ mod tests {
     }
 
     #[test]
-    fn the_tiers_and_the_account_tell_the_ratio_without_the_upload_credit() {
-        let mut held = account(300 * GB as i64, 100 * GB as i64);
-        held.actual = Some(80 * GB as i64);
+    fn the_tiers_and_the_account_tell_the_ratio() {
+        let held = account(300 * GB as i64, 100 * GB as i64);
         let site = crate::state::fakes::site("alpha");
         let tiers = tiers_of(Some(&held), &site);
         let even = tiers.iter().find(|t| t["name"] == "even").unwrap();
         assert_eq!(json!(-200.0), even["gap_gb"]);
-        assert_eq!(json!(20.0), even["actual_gap_gb"]);
         let board = account_board(Some(&held), &Standing::default(), 2.0);
         assert_eq!(json!(3.0), board["ratio"]);
-        assert_eq!(json!(0.8), board["actual_ratio"]);
-        assert_eq!(
-            Value::Null,
-            tiers_of(Some(&account(1, 1)), &site)[0]["actual_gap_gb"]
-        );
     }
 
     #[test]
