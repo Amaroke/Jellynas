@@ -63,7 +63,7 @@ fn read(link: &str, domain: &str) -> Option<Link> {
             ["album", reference] | ["library", "album", reference] if plain(reference) => {
                 Some(Link::Album {
                     reference: reference.into(),
-                    track: param("track"),
+                    track: param("track").filter(|track| !track.is_empty()),
                 })
             }
             ["library", "playlists", id] if plain(id) => {
@@ -269,10 +269,16 @@ impl Links {
             group = text(&album, "releaseGroupMbid");
             if group.is_empty() {
                 let query = format!("{} {}", text(&album, "title"), text(&album, "artistName"));
-                return self
+                let mut found = self
                     .aurral
                     .open(Kind::Album, &query)?
-                    .ok_or_else(|| "Aurral has no such album".into());
+                    .ok_or("Aurral has no such album")?;
+                if let Some(wanted) = wanted {
+                    found.tracks.retain(|track| {
+                        matches!(&track.source, Source::Aurral { id, .. } if id.ends_with(wanted))
+                    });
+                }
+                return Ok(found);
             }
         }
         let path = format!("/artists/release-group/{group}");
@@ -461,5 +467,7 @@ mod tests {
         assert_eq!(vec!["Air - One", "Air, Beck - Two"], open("g1", None));
         assert_eq!(vec!["Air, Beck - Two"], open("12", Some("t2")));
         assert_eq!(vec!["Artist - Song 1"], open("13", None));
+        assert_eq!(vec!["Artist - Song 1"], open("13", Some("song:1")));
+        assert_eq!(Vec::<String>::new(), open("13", Some("song:2")));
     }
 }

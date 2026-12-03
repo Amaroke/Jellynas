@@ -40,15 +40,12 @@ pub fn same(wanted: &Track, found: &Track) -> bool {
 }
 
 pub fn from_video(title: &str, channel: &str) -> (String, String) {
-    let title = plain(title);
+    if let Some(artist) = channel.strip_suffix(" - Topic") {
+        return (plain(title), artist.trim().into());
+    }
     match title.split_once(" - ") {
-        Some((artist, title)) => (title.trim().into(), artist.trim().into()),
-        None => {
-            let artist = channel
-                .trim_end_matches(" - Topic")
-                .trim_end_matches("VEVO");
-            (title, artist.trim().into())
-        }
+        Some((artist, title)) => (plain(title), plain(artist)),
+        None => (plain(title), channel.trim_end_matches("VEVO").trim().into()),
     }
 }
 
@@ -117,6 +114,14 @@ mod tests {
         assert_eq!(
             pair("Aerodynamic", "Daft Punk"),
             from_video("Aerodynamic", "Daft Punk - Topic")
+        );
+        assert_eq!(
+            pair("Sexy Boy - Radio Edit", "Air"),
+            from_video("Sexy Boy - Radio Edit", "Air - Topic")
+        );
+        assert_eq!(
+            pair("Love The Way You Lie", "Eminem"),
+            from_video("Eminem ft. Rihanna - Love The Way You Lie", "EminemVEVO")
         );
     }
 }

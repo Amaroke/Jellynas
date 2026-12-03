@@ -156,9 +156,9 @@ pub async fn command(bot: &Arc<Bot>, context: &Context, command: &CommandInterac
 }
 
 async fn look_up(bot: &Bot, kind: Kind, wanted: &str) -> Result<Found, String> {
-    let failed = |error: String| {
+    let failed = |error: String, answer: &str| {
         eprintln!("Cannot read {wanted}: {error}");
-        format!("Cannot read {wanted}, try again.")
+        answer.to_string()
     };
     if kind == Kind::Song && is_link(wanted) {
         let found = match parse(wanted, &bot.domain)? {
@@ -169,12 +169,17 @@ async fn look_up(bot: &Bot, kind: Kind, wanted: &str) -> Result<Found, String> {
                 blocking(move || links.open(link, &domain)).await
             }
         };
-        return found.map_err(failed);
+        return found.map_err(|error| {
+            failed(
+                error,
+                "Cannot read this link. It may be private or gone, or its site does not answer.",
+            )
+        });
     }
     let (aurral, query) = (bot.aurral.clone(), wanted.to_string());
     blocking(move || aurral.open(kind, &query))
         .await
-        .map_err(failed)?
+        .map_err(|error| failed(error, "Aurral does not answer, try again."))?
         .ok_or_else(|| format!("No {} of Aurral matches {wanted}.", kind.name()))
 }
 

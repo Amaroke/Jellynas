@@ -4,6 +4,7 @@ pub const ROLE: &str = "MusicDJ";
 pub const NICKNAME: &str = "MusicBot by Amaroke";
 const ALONE_SECONDS: u64 = 60;
 const IDLE_SECONDS: u64 = 300;
+const LOST_SECONDS: u64 = 30;
 const ACTIVITY_SIZE: usize = 128;
 
 pub fn dj_refusal(dj: bool) -> Option<String> {
@@ -28,9 +29,16 @@ pub fn control_refusal(dj: bool, user: Option<u64>, bot: Option<u64>) -> Option<
     })
 }
 
-pub fn should_leave(now: u64, alone_since: Option<u64>, idle_since: Option<u64>) -> bool {
+pub fn should_leave(
+    now: u64,
+    alone_since: Option<u64>,
+    idle_since: Option<u64>,
+    lost_since: Option<u64>,
+) -> bool {
     let over = |since: Option<u64>, limit| since.is_some_and(|since| now - since >= limit);
-    over(alone_since, ALONE_SECONDS) || over(idle_since, IDLE_SECONDS)
+    over(alone_since, ALONE_SECONDS)
+        || over(idle_since, IDLE_SECONDS)
+        || over(lost_since, LOST_SECONDS)
 }
 
 pub fn activity(track: Option<&Track>) -> Option<String> {
@@ -80,14 +88,20 @@ mod tests {
 
     #[test]
     fn it_leaves_after_a_minute_alone() {
-        assert!(!should_leave(100, Some(101 - ALONE_SECONDS), None));
-        assert!(should_leave(100, Some(100 - ALONE_SECONDS), None));
+        assert!(!should_leave(100, Some(101 - ALONE_SECONDS), None, None));
+        assert!(should_leave(100, Some(100 - ALONE_SECONDS), None, None));
     }
 
     #[test]
     fn it_leaves_after_five_minutes_idle() {
-        assert!(!should_leave(1000, None, Some(1001 - IDLE_SECONDS)));
-        assert!(should_leave(1000, None, Some(1000 - IDLE_SECONDS)));
+        assert!(!should_leave(1000, None, Some(1001 - IDLE_SECONDS), None));
+        assert!(should_leave(1000, None, Some(1000 - IDLE_SECONDS), None));
+    }
+
+    #[test]
+    fn it_leaves_when_the_voice_connection_stays_down() {
+        assert!(!should_leave(100, None, None, Some(101 - LOST_SECONDS)));
+        assert!(should_leave(100, None, None, Some(100 - LOST_SECONDS)));
     }
 
     #[test]

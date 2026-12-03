@@ -14,9 +14,10 @@ use serenity::all::{
 };
 use serenity::async_trait;
 use songbird::events::EventData;
+use songbird::events::context_data::DisconnectReason;
 use songbird::input::{HttpRequest, Input};
 use songbird::tracks::{PlayMode, TrackHandle};
-use songbird::{Event, EventContext, Songbird, TrackEvent};
+use songbird::{CoreEvent, Event, EventContext, Songbird, TrackEvent};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as Lock, OnceLock};
 use std::time::{Duration, Instant};
@@ -37,6 +38,7 @@ pub struct State {
     text: Option<ChannelId>,
     alone_since: Option<u64>,
     idle_since: Option<u64>,
+    lost_since: Option<u64>,
 }
 
 impl State {
@@ -52,6 +54,7 @@ impl State {
             text: None,
             alone_since: None,
             idle_since: None,
+            lost_since: None,
         }
     }
 
@@ -90,6 +93,7 @@ pub struct Bot {
     client: reqwest::Client,
     context: Lock<Option<Context>>,
     connected: AtomicBool,
+    linked: AtomicBool,
     started: OnceLock<()>,
     voice: Mutex<()>,
     panel: Mutex<Option<Panel>>,
@@ -139,6 +143,7 @@ impl Bot {
             client: reqwest::Client::new(),
             context: Lock::default(),
             connected: AtomicBool::new(false),
+            linked: AtomicBool::new(true),
             started: OnceLock::new(),
             voice: Mutex::default(),
             panel: Mutex::default(),
@@ -155,11 +160,9 @@ impl Bot {
         channel.map(|channel| channel.0.get())
     }
 
-    pub async fn join(&self, channel: u64) -> Result<(), String> {
+    pub async fn join(self: &Arc<Self>, channel: u64) -> Result<(), String> {
         let _voice = self.voice.lock().await;
-        if self.channel().await == Some(channel) {
-            return Ok(());
-        }
+        let known = self.songbird.get(self.guild).is_some();
         let joined = self
             .songbird
             .join(self.guild, ChannelId::new(channel))
@@ -172,7 +175,19 @@ impl Bot {
                 return Err("The music bot cannot join your voice channel.".into());
             }
         };
-        if let Err(error) = call.lock().await.deafen(true).await {
+        self.linked.store(true, Ordering::Relaxed);
+        if known {
+            return Ok(());
+        }
+        let mut call = call.lock().await;
+        for event in [
+            CoreEvent::DriverConnect,
+            CoreEvent::DriverReconnect,
+            CoreEvent::DriverDisconnect,
+        ] {
+            call.add_global_event(event.into(), Linked(self.clone()));
+        }
+        if let Err(error) = call.deafen(true).await {
             eprintln!("Cannot deafen the music bot: {error}");
         }
         Ok(())
@@ -302,6 +317,9 @@ impl Bot {
         if !state.active() {
             return "Nothing is playing.".into();
         }
+        if state.playing.is_some() {
+            state.failures = 0;
+        }
         state.drop_track();
         drop(state);
         tokio::spawn(self.clone().play_next());
@@ -340,6 +358,7 @@ impl Bot {
             state.failures = 0;
             state.alone_since = None;
             state.idle_since = None;
+            state.lost_since = None;
         }
         {
             let _voice = self.voice.lock().await;
@@ -409,6 +428,11 @@ impl Bot {
                 Ok(_) => return,
                 Err(error) => eprintln!("Cannot update the playing panel: {error}"),
             }
+            let _ = context
+                .http
+                .delete_message(old.channel, old.message, None)
+                .await;
+            *panel = None;
         }
         let post = CreateMessage::new()
             .embed(embed)
@@ -503,7 +527,9 @@ impl Bot {
             let idle = !state.active() || state.paused;
             state.alone_since = alone.then(|| state.alone_since.unwrap_or(now));
             state.idle_since = idle.then(|| state.idle_since.unwrap_or(now));
-            leave |= should_leave(now, state.alone_since, state.idle_since);
+            let lost = !self.linked.load(Ordering::Relaxed);
+            state.lost_since = lost.then(|| state.lost_since.unwrap_or(now));
+            leave |= should_leave(now, state.alone_since, state.idle_since, state.lost_since);
         }
         if leave {
             self.halt().await;
@@ -542,6 +568,26 @@ impl songbird::EventHandler for Finished {
             let (bot, handle) = (self.0.clone(), (*handle).clone());
             tokio::spawn(async move { bot.finished(&handle, failed).await });
         }
+        None
+    }
+}
+
+struct Linked(Arc<Bot>);
+
+#[async_trait]
+impl songbird::EventHandler for Linked {
+    async fn act(&self, context: &EventContext<'_>) -> Option<Event> {
+        let linked = match context {
+            EventContext::DriverConnect(_) | EventContext::DriverReconnect(_) => true,
+            EventContext::DriverDisconnect(lost)
+                if !matches!(lost.reason, None | Some(DisconnectReason::Requested)) =>
+            {
+                eprintln!("The voice connection dropped: {:?}", lost.reason);
+                false
+            }
+            _ => return None,
+        };
+        self.0.linked.store(linked, Ordering::Relaxed);
         None
     }
 }
