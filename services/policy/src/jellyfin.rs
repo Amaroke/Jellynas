@@ -1,5 +1,5 @@
 use crate::accounts::{Account, PRIVATE_ROOT, owner};
-use crate::api::{Api, encode, keys, merged, report, rules, settle};
+use crate::api::{Api, drift, encode, keys, merged, report, rules, settle};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Map, Value, json};
 
@@ -563,6 +563,45 @@ fn skip(api: &impl Api) -> Result<usize, String> {
     Ok(1)
 }
 
+const MINUTE: i64 = 600_000_000;
+const NIGHTLY: [(&str, i64); 7] = [
+    ("RefreshLibrary", 5 * 60),
+    ("CheckForMetadataUpdatesTask", 5 * 60 + 15),
+    ("TaskExtractMediaSegments", 5 * 60 + 20),
+    ("DeleteCacheFiles", 5 * 60 + 40),
+    ("CleanLogFiles", 5 * 60 + 40),
+    ("CleanActivityLog", 5 * 60 + 40),
+    ("OptimizeDatabaseTask", 5 * 60 + 45),
+];
+
+fn daily(minute: i64) -> Map<String, Value> {
+    rules(json!({"Type": "DailyTrigger", "TimeOfDayTicks": minute * MINUTE}))
+}
+
+fn schedule(api: &impl Api) -> Result<usize, String> {
+    let mut changed = 0;
+    for task in api.get("/ScheduledTasks")?.as_array().into_iter().flatten() {
+        let Some((key, minute)) = NIGHTLY.iter().find(|(key, _)| task["Key"] == json!(key)) else {
+            continue;
+        };
+        let wanted = daily(*minute);
+        if let Some([trigger]) = task["Triggers"].as_array().map(Vec::as_slice)
+            && drift(trigger, &wanted).is_empty()
+        {
+            continue;
+        }
+        let id = task["Id"].as_str().ok_or("a task of Jellyfin has no Id")?;
+        api.send(
+            "POST",
+            &format!("/ScheduledTasks/{id}/Triggers"),
+            &json!([wanted]),
+        )?;
+        println!("Jellyfin tasks: set the time of {key}");
+        changed += 1;
+    }
+    Ok(changed)
+}
+
 pub fn policy() -> Map<String, Value> {
     rules(json!({
         "EnableLiveTvAccess": false,
@@ -614,6 +653,7 @@ fn pass(api: &impl Api, now: Timestamp, accounts: &[Account]) -> Result<usize, S
         changed += report("Jellyfin", page, &[&changes]);
     }
     changed += skip(api)?;
+    changed += schedule(api)?;
     changed += shelve(api, accounts)?;
     let folders = api.get("/Library/VirtualFolders")?;
     changed += fetch(api, &folders)?;
@@ -729,7 +769,10 @@ mod tests {
         pages.insert(SKIPPER_PLUGIN.into(), Value::Object(skipper));
         pages.insert(
             "/ScheduledTasks".into(),
-            json!([{"Id": "other", "Key": "RefreshLibrary"}, {"Id": "segments", "Key": SKIPPER_TASK}]),
+            json!([
+                {"Id": "scan", "Key": "RefreshLibrary", "Triggers": [daily(5 * 60)]},
+                {"Id": "segments", "Key": SKIPPER_TASK},
+            ]),
         );
         pages.insert("/Library/VirtualFolders".into(), libraries());
         pages.insert(
@@ -1128,6 +1171,32 @@ mod tests {
         assert_eq!(json!(false), fake.body(0)["AutoDetectIntros"]);
         assert_eq!(json!(1), fake.body(0)["MaxParallelism"]);
         assert_eq!(json!(2), fake.body(0)["ProcessThreads"]);
+    }
+
+    #[test]
+    fn a_task_counted_from_the_start_of_jellyfin_moves_to_the_night() {
+        let mut pages = in_line();
+        pages.insert(
+            "/ScheduledTasks".into(),
+            json!([
+                {"Id": "scan", "Key": "RefreshLibrary", "Triggers": [{"Type": "IntervalTrigger", "IntervalTicks": 432_000_000_000_i64}]},
+                {"Id": "log", "Key": "CleanActivityLog", "Triggers": []},
+                {"Id": "lyrics", "Key": "DownloadLyrics", "Triggers": []},
+            ]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(2), pass(&fake, now(), &admins()));
+        assert_eq!(
+            vec![
+                "POST /ScheduledTasks/scan/Triggers",
+                "POST /ScheduledTasks/log/Triggers",
+            ],
+            fake.paths()
+        );
+        assert_eq!(
+            json!([{"Type": "DailyTrigger", "TimeOfDayTicks": 180_000_000_000_i64}]),
+            fake.body(0)
+        );
     }
 
     #[test]

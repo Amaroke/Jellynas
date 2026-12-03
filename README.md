@@ -558,6 +558,22 @@ browser or the app, not on the server, so policy cannot set it. The web client
 asks to skip the intros and credits by default. Each Friend chooses the rest in
 Settings > Playback > Media segments.
 
+### Scheduled tasks
+
+Jellyfin counts a task that runs every 6, 12 or 24 hours from its own start, and
+the [backup](#backup) restarts it every night. The 24 hour ones would never run
+and the others would run in the daytime, so policy gives these a fixed time:
+
+| Task                                     | Time |
+| ---------------------------------------- | ---- |
+| Scan of the libraries                    | 5:00 |
+| Check for metadata updates               | 5:15 |
+| Media segments                           | 5:20 |
+| Cleaning of the cache, logs and activity | 5:40 |
+| Optimization of the database             | 5:45 |
+
+New files do not wait for the scan: Jellyfin watches the folders of its libraries.
+
 ### Playbacks on Discord
 
 Each time a Friend starts a movie or an episode, the Webhook plugin posts a
