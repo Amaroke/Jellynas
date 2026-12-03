@@ -2,5 +2,14 @@
   "gitignore": true,
   "config": {
     "extends": "markdownlint/style/prettier"
-  }
+  },
+  "overrides": [
+    {
+      "filter": ["discord-posts/patch/*.md"],
+      "combine": "merge",
+      "config": {
+        "first-line-heading": false
+      }
+    }
+  ]
 }

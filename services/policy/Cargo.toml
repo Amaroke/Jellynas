@@ -6,5 +6,12 @@ publish.workspace = true
 
 [dependencies]
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
+roxmltree = "0.21"
 serde_json.workspace = true
 ureq = { workspace = true, features = ["json"] }
+zip = { version = "9.9", default-features = false, features = [
+  "deflate-flate2-zlib-rs",
+] }
+
+[dev-dependencies]
+tempfile.workspace = true
