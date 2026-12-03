@@ -1881,6 +1881,7 @@
           {
             class: "block",
             "data-state": stateOf(service),
+            "data-service": service.service,
             style: `--accent: var(--${service.section})`,
           },
           element("h4", {}, element("span", { class: "dot" }), heading),
@@ -2025,6 +2026,35 @@
         }
       }
 
+      function shelfScroll() {
+        const shelves = () =>
+          [...main.querySelectorAll(".posters")].map((shelf) => [
+            shelf.closest("[data-service]").dataset.service,
+            shelf,
+          ]);
+        const offsets = new Map(
+          shelves().map(([service, shelf]) => [service, shelf.scrollLeft]),
+        );
+        return () => {
+          for (const [service, shelf] of shelves())
+            shelf.scrollLeft = offsets.get(service) || 0;
+        };
+      }
+
+      main.addEventListener(
+        "wheel",
+        (event) => {
+          const shelf = event.target.closest(".posters");
+          if (!shelf || event.ctrlKey || event.shiftKey) return;
+          if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+          const before = shelf.scrollLeft;
+          const line = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+          shelf.scrollLeft += event.deltaY * line;
+          if (shelf.scrollLeft !== before) event.preventDefault();
+        },
+        { passive: false },
+      );
+
       function refresh() {
         const wanted = trackerSections(board.farm)
           .map((section) => section.slug)
@@ -2042,9 +2072,11 @@
           document.activeElement && document.activeElement.dataset
             ? document.activeElement.dataset.focus
             : null;
+        const restoreShelves = shelfScroll();
         document.getElementById("status")?.replaceWith(status());
         main.querySelector(".table")?.replaceWith(table(current));
         main.querySelector(".rail")?.replaceWith(rail(current));
+        restoreShelves();
         tick();
         for (const block of main.querySelectorAll(".native")) {
           const typing =
@@ -2084,6 +2116,7 @@
           ? fresh.findIndex((node) => node.dataset.slug === typing.dataset.slug)
           : -1;
         const kept = place < 0 ? null : typing;
+        const restoreShelves = shelfScroll();
         for (const node of [...main.children]) {
           if (node === kept) continue;
           node.querySelectorAll(".native").forEach(unmount);
@@ -2093,6 +2126,7 @@
           kept.before(...fresh.slice(0, place));
           kept.after(...fresh.slice(place + 1));
         } else main.append(...fresh);
+        restoreShelves();
         tick();
         for (const block of main.querySelectorAll(".native"))
           if (!kept || !kept.contains(block)) mount(block);
