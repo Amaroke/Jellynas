@@ -1,5 +1,4 @@
 use jiff::ZonedDateTime;
-use jiff::civil::Date;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -11,18 +10,18 @@ const API: &str = "https://discord.com/api/v10/webhooks";
 const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
 const VIOLET: u32 = 0xA78BFA;
 const ROSE: u32 = 0xFB7185;
-const HISTORY_DAYS: i64 = 30;
-const WIDTH: f64 = 900.0;
-const PAD: f64 = 24.0;
-const GAP: f64 = 10.0;
-const SCALE: f32 = 2.0;
+const CELL: f64 = 143.0;
+const GAP: f64 = 5.0;
+const COLUMNS: usize = 2;
+const INSET: f64 = 9.0;
+const SCALE: f32 = 4.0;
 const TEXT: &str = "#e2e8f0";
 const MUTED: &str = "#94a3b8";
-const LINE: &str = "rgba(148,163,184,0.22)";
+const BACK: &str = "#0f172a";
 const TIER_COLORS: [&str; 5] = ["#fb7185", "#fbbf24", "#facc15", "#34d399", "#a78bfa"];
 const REGULAR: &[u8] = include_bytes!("fonts/plex-sans-regular.ttf");
 const SEMIBOLD: &[u8] = include_bytes!("fonts/plex-sans-semibold.ttf");
-const MOST_PICTURES: usize = 10;
+const PICTURE: &str = "farm.png";
 
 pub type Send<'a> = dyn Fn(&str, &str, Vec<u8>, &str) -> Result<(u16, Value), String> + 'a;
 
@@ -85,12 +84,9 @@ impl Poster {
         now: &ZonedDateTime,
         send: &Send,
     ) -> Result<String, String> {
-        let pages = pages(board);
-        let images = pages
-            .iter()
-            .map(|page| png_of(&svg_of(page)))
-            .collect::<Result<Vec<_>, _>>()?;
-        let (body, kind) = multipart(&payload(&pages, now), &images);
+        let trackers = shown_trackers(board);
+        let image = png_of(&svg_of(&trackers))?;
+        let (body, kind) = multipart(&payload(&trackers, now), &image);
         let day = now.date().to_string();
         let mut last = self
             .last
@@ -177,59 +173,39 @@ pub fn crossed(before: &Tiers, after: &Tiers) -> bool {
     })
 }
 
-fn pages(board: &Value) -> Vec<Vec<&Value>> {
-    let found: Vec<&Value> = trackers(board)
+fn shown_trackers(board: &Value) -> Vec<&Value> {
+    trackers(board)
         .into_iter()
         .filter(|tracker| shown(tracker))
-        .collect();
-    let size = found.len().div_ceil(MOST_PICTURES).max(1);
-    found.chunks(size).map(<[&Value]>::to_vec).collect()
+        .collect()
 }
 
-fn file_of(index: usize) -> String {
-    format!("farm-{index}.png")
-}
-
-fn payload(pages: &[Vec<&Value>], now: &ZonedDateTime) -> Value {
+fn payload(trackers: &[&Value], now: &ZonedDateTime) -> Value {
     let time = now
         .timestamp()
         .strftime("%Y-%m-%dT%H:%M:%S+00:00")
         .to_string();
-    let embeds: Vec<Value> = pages
+    let paused = trackers
         .iter()
-        .enumerate()
-        .map(|(index, page)| {
-            let paused = page
-                .iter()
-                .any(|tracker| tracker["account"]["paused"].as_bool().unwrap_or(false));
-            json!({
-                "color": if paused { ROSE } else { VIOLET },
-                "image": {"url": format!("attachment://{}", file_of(index))},
-                "timestamp": time,
-            })
-        })
-        .collect();
-    let attachments: Vec<Value> = (0..pages.len())
-        .map(|index| json!({"id": index, "filename": file_of(index)}))
-        .collect();
-    json!({"embeds": embeds, "attachments": attachments})
+        .any(|tracker| tracker["account"]["paused"].as_bool().unwrap_or(false));
+    json!({
+        "embeds": [{
+            "color": if paused { ROSE } else { VIOLET },
+            "image": {"url": format!("attachment://{PICTURE}")},
+            "timestamp": time,
+        }],
+        "attachments": [{"id": 0, "filename": PICTURE}],
+    })
 }
 
-pub fn multipart(payload: &Value, images: &[Vec<u8>]) -> (Vec<u8>, String) {
-    let boundary = format!("{:032x}", boundary_of(&images.concat()));
+pub fn multipart(payload: &Value, image: &[u8]) -> (Vec<u8>, String) {
+    let boundary = format!("{:032x}", boundary_of(image));
     let mut body = Vec::new();
     let _ = write!(
         Bytes(&mut body),
-        "--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}"
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{PICTURE}\"\r\nContent-Type: image/png\r\n\r\n"
     );
-    for (index, image) in images.iter().enumerate() {
-        let _ = write!(
-            Bytes(&mut body),
-            "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"files[{index}]\"; filename=\"{}\"\r\nContent-Type: image/png\r\n\r\n",
-            file_of(index)
-        );
-        body.extend_from_slice(image);
-    }
+    body.extend_from_slice(image);
     let _ = write!(Bytes(&mut body), "\r\n--{boundary}--\r\n");
     (body, format!("multipart/form-data; boundary={boundary}"))
 }
@@ -306,7 +282,8 @@ pub fn figure(value: Option<f64>, digits: usize) -> String {
     }
 }
 
-fn size(value: Option<f64>, digits: usize) -> String {
+fn size(value: Option<f64>) -> String {
+    let digits = usize::from(value.is_none_or(|value| value.abs() < 999.95));
     format!("{} Go", figure(value, digits))
 }
 
@@ -331,17 +308,6 @@ impl Svg {
         );
     }
 
-    fn label(&mut self, x: f64, y: f64, text: &str) {
-        self.text(x, y, 11.0, 500, MUTED, "start", &text.to_uppercase());
-    }
-
-    fn card(&mut self, x: f64, y: f64, w: f64, h: f64) {
-        let _ = write!(
-            self.0,
-            r#"<rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="10" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.07)"/>"#
-        );
-    }
-
     fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, rx: f64, fill: &str) {
         let _ = write!(
             self.0,
@@ -350,430 +316,110 @@ impl Svg {
     }
 }
 
-fn kpis(svg: &mut Svg, board: &Value, top: f64) -> f64 {
-    let account = &board["account"];
-    let today = board["history"]
-        .as_array()
-        .and_then(|days| days.last())
-        .cloned()
-        .unwrap_or(Value::Null);
-    let day = |key: &str| {
-        today[key]
-            .as_f64()
-            .map(|value| format!("{} en 24 h", size(Some(value), 1)))
-            .unwrap_or_default()
+fn place(ratio: f64, tiers: &[f64]) -> f64 {
+    let passed = tiers.iter().filter(|tier| **tier <= ratio).count();
+    let from = if passed > 0 { tiers[passed - 1] } else { 0.0 };
+    let part = match tiers.get(passed) {
+        Some(next) => (ratio - from) / (next - from),
+        None => 0.6 * (1.0 - from / ratio),
     };
-    let actual = account["actual_gb"].as_f64();
-    let without_credit = account["actual_ratio"]
-        .as_f64()
-        .map(|ratio| format!("{} sans crédit", figure(Some(ratio), 2)))
-        .unwrap_or_default();
-    let cards = [
-        (
-            "#a78bfa",
-            "Ratio du compte",
-            figure(account["ratio"].as_f64(), 2),
-            "#a78bfa",
-            without_credit,
-        ),
-        (
-            "#60a5fa",
-            "Envoyé",
-            size(actual.or(account["uploaded_gb"].as_f64()), 1),
-            TEXT,
-            day("uploaded_day_gb"),
-        ),
-        (
-            "#fb7185",
-            "Reçu",
-            size(account["downloaded_gb"].as_f64(), 1),
-            TEXT,
-            day("downloaded_day_gb"),
-        ),
-        (
-            "#34d399",
-            "Seeds",
-            figure(board["seeds"].as_f64(), 0),
-            "#34d399",
-            String::new(),
-        ),
-        (
-            "#22d3ee",
-            "Priorité Prowlarr",
-            figure(board["priority"].as_f64(), 0),
-            "#22d3ee",
-            if board["priority"].is_number() {
-                "Nyaa à 1, dernier à 50".to_string()
-            } else {
-                String::new()
-            },
-        ),
-    ];
-    let width = (WIDTH - 2.0 * PAD - 2.0 * GAP) / 3.0;
-    let height = 80.0;
-    for (index, (accent, label, value, color, sub)) in cards.iter().enumerate() {
-        let x = PAD + (index % 3) as f64 * (width + GAP);
-        let y = top + (index / 3) as f64 * (height + GAP);
-        svg.card(x, y, width, height);
-        svg.rect(x, y + 10.0, 3.0, height - 20.0, 1.5, accent);
-        svg.label(x + 14.0, y + 22.0, label);
-        svg.text(x + 14.0, y + 52.0, 26.0, 700, color, "start", value);
-        svg.text(x + 14.0, y + 70.0, 12.0, 400, MUTED, "start", sub);
-    }
-    top + 2.0 * height + GAP
+    (passed as f64 + part) / (tiers.len() + 1) as f64
 }
 
-fn tier_name(name: &str) -> &str {
-    match name {
-        "blocked" => "bloqué",
-        "even" => "équilibre",
-        "floor" => "plancher",
-        "goal" => "objectif",
-        other => other,
-    }
-}
-
-const CURSOR: &str = "#ffffff";
-const CURSOR_TEXT: &str = "#111827";
-
-fn gauge(svg: &mut Svg, board: &Value, top: f64, id: usize) -> f64 {
-    let tiers = board["tiers"].as_array().cloned().unwrap_or_default();
+fn gauge(svg: &mut Svg, tracker: &Value, top: f64) {
+    let tiers: Vec<f64> = tracker["tiers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|tier| tier["ratio"].as_f64())
+        .collect();
     if tiers.is_empty() {
-        return top - GAP;
+        return;
     }
-    let (x, width) = (PAD, WIDTH - 2.0 * PAD);
-    let with = board["account"]["ratio"].as_f64();
-    let without = board["account"]["actual_ratio"].as_f64();
-    let last = tiers
-        .last()
-        .and_then(|tier| tier["ratio"].as_f64())
-        .unwrap_or(2.0);
-    let lowest = with.into_iter().chain(without).fold(1.0_f64, f64::min);
-    let highest = with.into_iter().chain(without).fold(0.0_f64, f64::max);
-    let low = 0.6_f64.min(lowest * 0.9);
-    let high = 2.2_f64.max(last * 1.1).max(highest * 1.05);
-    let height = 114.0 + 18.0 * tiers.len() as f64;
-    svg.card(x, top, width, height);
-    svg.label(x + 12.0, top + 22.0, "Paliers");
-    let (left, span, bar) = (x + 20.0, width - 40.0, top + 58.0);
-    let at = |value: f64| left + span * ((value - low) / (high - low)).clamp(0.0, 1.0);
-    let _ = write!(
-        svg.0,
-        r#"<clipPath id="gauge-{id}"><rect x="{left:.2}" y="{bar:.2}" width="{span:.2}" height="12" rx="6"/></clipPath><g clip-path="url(#gauge-{id})" opacity="0.8">"#
-    );
-    let mut edges = vec![low];
-    edges.extend(tiers.iter().filter_map(|tier| tier["ratio"].as_f64()));
-    edges.push(high);
-    for (index, pair) in edges.windows(2).enumerate() {
-        let (start, end) = (at(pair[0]), at(pair[1]));
-        svg.rect(
-            start,
-            bar,
-            (end - start).max(0.0),
-            12.0,
-            0.0,
-            TIER_COLORS[index % 5],
-        );
+    let width = CELL - 2.0 * INSET;
+    let band = width / (tiers.len() + 1) as f64;
+    svg.0.push_str(r#"<g clip-path="url(#bar)">"#);
+    for index in 0..=tiers.len() {
+        let color = TIER_COLORS[index % TIER_COLORS.len()];
+        svg.rect(INSET + band * index as f64, top, band, 8.0, 0.0, color);
     }
     svg.0.push_str("</g>");
-    for tier in &tiers {
-        let Some(value) = tier["ratio"].as_f64() else {
-            continue;
-        };
-        let x = at(value);
-        let _ = write!(
-            svg.0,
-            r#"<line x1="{x:.2}" y1="{:.2}" x2="{x:.2}" y2="{:.2}" stroke="rgba(226,232,240,0.6)"/>"#,
-            bar - 2.0,
-            bar + 16.0
-        );
-        svg.text(
-            x,
-            bar + 30.0,
-            10.0,
-            400,
-            MUTED,
-            "middle",
-            &figure(Some(value), 1),
-        );
-    }
-    let pill = |svg: &mut Svg, ratio: f64, above: bool| {
-        let x = at(ratio);
-        let (w, h) = (60.0, 22.0);
-        let px = (x - w / 2.0).clamp(left - 8.0, left + span + 8.0 - w);
-        let (py, tip, base) = if above {
-            (bar - 13.0 - h, bar - 3.0, bar - 13.0)
-        } else {
-            (bar + 21.0, bar + 15.0, bar + 21.0)
-        };
-        let _ = write!(
-            svg.0,
-            r#"<path d="M{:.2} {base:.2} L{:.2} {base:.2} L{x:.2} {tip:.2} Z" fill="{CURSOR}"/>"#,
-            x - 6.0,
-            x + 6.0,
-        );
-        svg.rect(px, py, w, h, h / 2.0, CURSOR);
-        svg.text(
-            px + w / 2.0,
-            py + 16.0,
-            13.0,
-            700,
-            CURSOR_TEXT,
-            "middle",
-            &figure(Some(ratio), 2),
-        );
-    };
-    if let Some(ratio) = with {
-        pill(svg, ratio, true);
-    }
-    if let Some(ratio) = without {
-        pill(svg, ratio, false);
-    }
-    let mut y = bar + 66.0;
-    let gap_text = |gap: Option<f64>| match gap {
-        Some(gap) if gap > 0.0 => format!("{} à envoyer", size(Some(gap), 1)),
-        Some(gap) => format!("{} de marge", size(Some(-gap), 1)),
-        None => String::new(),
-    };
-    for (index, tier) in tiers.iter().enumerate().rev() {
-        let gap = tier["gap_gb"].as_f64();
-        let actual = tier["actual_gap_gb"].as_f64();
-        let ahead = |gap: Option<f64>| gap.is_some_and(|gap| gap > 0.0);
-        let tone = |gap: Option<f64>| if ahead(gap) { TEXT } else { MUTED };
-        let name = format!(
-            "{} {}",
-            figure(tier["ratio"].as_f64(), 1),
-            tier_name(tier["name"].as_str().unwrap_or_default())
-        );
-        svg.rect(
-            x + 12.0,
-            y - 8.0,
-            8.0,
-            8.0,
-            2.0,
-            TIER_COLORS[(index + 1) % 5],
-        );
-        svg.text(x + 28.0, y, 12.0, 400, tone(gap.or(actual)), "start", &name);
-        svg.text(
-            x + width - 160.0,
-            y,
-            12.0,
-            600,
-            tone(gap),
-            "end",
-            &gap_text(gap),
-        );
-        svg.text(
-            x + width - 12.0,
-            y,
-            12.0,
-            600,
-            tone(actual),
-            "end",
-            &gap_text(actual),
-        );
-        y += 18.0;
-    }
-    top + height
-}
-
-struct Plot {
-    x: f64,
-    y: f64,
-    w: f64,
-    h: f64,
-}
-
-impl Plot {
-    fn x_of(&self, offset: i64) -> f64 {
-        self.x + (offset as f64 + 0.5) * self.w / HISTORY_DAYS as f64
-    }
-
-    fn y_of(&self, value: f64, top: f64) -> f64 {
-        self.y + self.h - 0.9 * self.h * value / top
-    }
-}
-
-fn top_of(values: &[Option<f64>]) -> f64 {
-    let found = values.iter().flatten().fold(0.0_f64, |a, b| a.max(*b));
-    if found > 0.0 { found } else { 1.0 }
-}
-
-fn lines(svg: &mut Svg, plot: &Plot, color: &str, points: &[(i64, Option<f64>)], top: f64) {
-    let mut runs: Vec<Vec<(i64, f64)>> = vec![];
-    for (offset, value) in points {
-        match value {
-            Some(value) => match runs.last_mut() {
-                Some(run) if run.last().is_some_and(|(at, _)| *at + 1 == *offset) => {
-                    run.push((*offset, *value));
-                }
-                _ => runs.push(vec![(*offset, *value)]),
-            },
-            None => runs.push(vec![]),
+    for key in ["ratio", "actual_ratio"] {
+        if let Some(ratio) = tracker["account"][key].as_f64() {
+            let x = INSET + width * place(ratio, &tiers);
+            svg.rect(x - 2.0, top - 4.0, 4.0, 16.0, 2.0, BACK);
+            svg.rect(x - 1.25, top - 3.25, 2.5, 14.5, 1.25, "#ffffff");
         }
     }
-    for run in runs.iter().filter(|run| !run.is_empty()) {
-        if run.len() == 1 {
-            let (x, y) = (plot.x_of(run[0].0), plot.y_of(run[0].1, top));
-            let _ = write!(
-                svg.0,
-                r#"<circle cx="{x:.2}" cy="{y:.2}" r="3" fill="{color}"/>"#
-            );
-            continue;
-        }
-        let path: Vec<String> = run
-            .iter()
-            .map(|(at, value)| format!("{:.2},{:.2}", plot.x_of(*at), plot.y_of(*value, top)))
-            .collect();
-        let base = plot.y + plot.h;
+    for (index, tier) in tiers.iter().enumerate() {
+        let text = figure(Some(*tier), 2);
+        let text = text.strip_suffix('0').unwrap_or(&text);
+        let x = INSET + band * (index + 1) as f64;
+        svg.text(x, top + 23.0, 10.0, 400, MUTED, "middle", text);
+    }
+}
+
+fn transfers(svg: &mut Svg, tracker: &Value, top: f64) {
+    let account = &tracker["account"];
+    let today = tracker["history"].as_array().and_then(|days| days.last());
+    let day = |key: &str| {
+        today
+            .and_then(|today| today[key].as_f64())
+            .map(|value| size(Some(value)))
+            .unwrap_or_default()
+    };
+    let right = CELL - INSET;
+    svg.text(right, top, 10.0, 400, MUTED, "end", "24 h");
+    let uploaded = account["actual_gb"]
+        .as_f64()
+        .or(account["uploaded_gb"].as_f64());
+    let rows = [
+        ("#60a5fa", "M0 8 L4 0 L8 8 Z", uploaded, "uploaded_day_gb"),
+        (
+            "#fb7185",
+            "M0 0 L4 8 L8 0 Z",
+            account["downloaded_gb"].as_f64(),
+            "downloaded_day_gb",
+        ),
+    ];
+    for (index, (color, arrow, total, key)) in rows.into_iter().enumerate() {
+        let y = top + 15.0 * (index + 1) as f64;
         let _ = write!(
             svg.0,
-            r#"<polygon points="{} {:.2},{base:.2} {:.2},{base:.2}" fill="{color}" fill-opacity="0.14"/><polyline points="{}" fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>"#,
-            path.join(" "),
-            plot.x_of(run[run.len() - 1].0),
-            plot.x_of(run[0].0),
-            path.join(" ")
+            r#"<path transform="translate({INSET} {})" d="{arrow}" fill="{color}"/>"#,
+            y - 8.0
         );
+        svg.text(INSET + 12.0, y, 12.0, 600, TEXT, "start", &size(total));
+        svg.text(right, y, 10.0, 400, MUTED, "end", &day(key));
     }
 }
 
-fn chart(
-    svg: &mut Svg,
-    frame: (f64, f64, f64, f64),
-    caption: &str,
-    keys: &[(&str, &str)],
-    span: (Date, Date),
-    draw: impl FnOnce(&mut Svg, &Plot),
-) {
-    let (x, y, w, h) = frame;
-    svg.card(x, y, w, h);
-    svg.label(x + 12.0, y + 22.0, caption);
-    let mut key_x = x + 12.0 + 7.5 * caption.chars().count() as f64 + 10.0;
-    for (color, text) in keys {
-        svg.rect(key_x, y + 14.0, 8.0, 8.0, 2.0, color);
-        svg.text(key_x + 12.0, y + 22.0, 11.0, 400, color, "start", text);
-        key_x += 12.0 + 6.0 * text.chars().count() as f64 + 14.0;
-    }
-    let plot = Plot {
-        x: x + 12.0,
-        y: y + 36.0,
-        w: w - 24.0,
-        h: h - 66.0,
-    };
-    for step in 0..4 {
-        let line = plot.y + plot.h * step as f64 / 4.0;
-        let _ = write!(
-            svg.0,
-            r#"<line x1="{:.2}" y1="{line:.2}" x2="{:.2}" y2="{line:.2}" stroke="rgba(148,163,184,0.07)"/>"#,
-            plot.x,
-            plot.x + plot.w
-        );
-    }
-    let bottom = plot.y + plot.h;
-    let _ = write!(
-        svg.0,
-        r#"<line x1="{:.2}" y1="{bottom:.2}" x2="{:.2}" y2="{bottom:.2}" stroke="{LINE}"/>"#,
-        plot.x,
-        plot.x + plot.w
-    );
-    draw(svg, &plot);
-    let day = |date: Date| date.strftime("%d/%m").to_string();
-    svg.text(
-        plot.x,
-        bottom + 16.0,
-        10.0,
-        400,
-        MUTED,
-        "start",
-        &day(span.0),
-    );
-    svg.text(
-        plot.x + plot.w,
-        bottom + 16.0,
-        10.0,
-        400,
-        MUTED,
-        "end",
-        &day(span.1),
-    );
-}
-
-fn trends(svg: &mut Svg, board: &Value, top: f64) -> f64 {
-    let history = board["history"].as_array().cloned().unwrap_or_default();
-    let dated: Vec<(Date, &Value)> = history
-        .iter()
-        .filter_map(|entry| Some((entry["day"].as_str()?.parse::<Date>().ok()?, entry)))
-        .collect();
-    let Some(end) = dated.last().map(|(day, _)| *day) else {
-        return top - GAP;
-    };
-    let start = end
-        .checked_sub(jiff::Span::new().days(HISTORY_DAYS - 1))
-        .unwrap_or(end);
-    let window: Vec<(i64, &Value)> = dated
-        .iter()
-        .filter(|(day, _)| *day >= start)
-        .filter_map(|(day, entry)| Some((i64::from(start.until(*day).ok()?.get_days()), *entry)))
-        .collect();
-    let series = |key: &str| -> Vec<(i64, Option<f64>)> {
-        window
-            .iter()
-            .map(|(at, entry)| (*at, entry[key].as_f64()))
-            .collect()
-    };
-    let values = |points: &[(i64, Option<f64>)]| points.iter().map(|(_, v)| *v).collect::<Vec<_>>();
-    let height = 210.0;
-    let up = series("uploaded_gb");
-    let actual = series("actual_gb");
-    let down = series("downloaded_gb");
-    let both = top_of(&[values(&up), values(&actual), values(&down)].concat());
-    chart(
-        svg,
-        (PAD, top, WIDTH - 2.0 * PAD, height),
-        "Envoi et réception",
-        &[
-            ("#60a5fa", "Envoyé avec crédit"),
-            ("#22d3ee", "Envoyé sans crédit"),
-            ("#fb7185", "Reçu"),
-        ],
-        (start, end),
-        |svg, plot| {
-            lines(svg, plot, "#60a5fa", &up, both);
-            lines(svg, plot, "#22d3ee", &actual, both);
-            lines(svg, plot, "#fb7185", &down, both);
-            svg.text(
-                plot.x,
-                plot.y + 0.1 * plot.h - 3.0,
-                10.0,
-                400,
-                MUTED,
-                "start",
-                &size(Some(both), 0),
-            );
-        },
-    );
-    top + height
-}
-
-pub fn svg_of(page: &[&Value]) -> String {
+fn svg_of(trackers: &[&Value]) -> String {
+    let side = |cells: usize| GAP + cells as f64 * (CELL + GAP);
+    let width = side(trackers.len().clamp(1, COLUMNS));
+    let height = side(trackers.len().div_ceil(COLUMNS));
     let mut body = Svg(String::new());
-    let mut y = PAD;
-    for (index, tracker) in page.iter().enumerate() {
-        if index > 0 {
-            y += 2.0 * GAP;
-        }
+    for (index, tracker) in trackers.iter().enumerate() {
+        let (x, y) = (side(index % COLUMNS), side(index / COLUMNS));
+        let _ = write!(
+            body.0,
+            r#"<svg x="{x}" y="{y}" width="{CELL}" height="{CELL}">"#
+        );
+        body.rect(0.0, 0.0, CELL, CELL, 8.0, "rgba(255,255,255,0.06)");
         let name = tracker["display_name"]
             .as_str()
             .or(tracker["name"].as_str())
             .unwrap_or_default();
-        body.text(PAD, y + 18.0, 20.0, 700, TEXT, "start", name);
-        y = kpis(&mut body, tracker, y + 32.0) + GAP;
-        y = gauge(&mut body, tracker, y, index) + GAP;
-        y = trends(&mut body, tracker, y);
+        body.text(INSET, 17.0, 12.0, 600, TEXT, "start", name);
+        let ratio = figure(tracker["account"]["ratio"].as_f64(), 2);
+        body.text(INSET, 46.0, 30.0, 600, "#a78bfa", "start", &ratio);
+        gauge(&mut body, tracker, 59.0);
+        transfers(&mut body, tracker, 103.0);
+        body.0.push_str("</svg>");
     }
-    y += PAD;
     format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{y:.0}" viewBox="0 0 {WIDTH} {y:.0}" font-family="IBM Plex Sans"><defs><radialGradient id="glow" cx="0.2" cy="0" r="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#2e1065"/><stop offset="0.6" stop-color="#0f172a"/></radialGradient></defs><rect width="100%" height="100%" fill="#0f172a"/><rect width="100%" height="100%" fill="url(#glow)"/>{}</svg>"##,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" font-family="IBM Plex Sans"><clipPath id="bar"><rect x="{INSET}" y="59" width="{}" height="8" rx="4"/></clipPath><rect width="100%" height="100%" fill="{BACK}"/>{}</svg>"#,
+        CELL - 2.0 * INSET,
         body.0
     )
 }
@@ -815,63 +461,79 @@ mod tests {
         "2026-11-22T11:00:00+01:00[Europe/Paris]".parse().unwrap()
     }
 
+    fn farm(names: &[&str]) -> Value {
+        let mut found = board();
+        found["trackers"] = names.iter().map(|name| tracker(name)).collect();
+        found
+    }
+
+    fn pixels(svg: &str) -> (u32, u32) {
+        let png = png_of(svg).unwrap();
+        let side = |from: usize| u32::from_be_bytes(png[from..from + 4].try_into().unwrap());
+        (side(16), side(20))
+    }
+
     #[test]
     fn the_board_renders_into_a_png_with_its_figures() {
-        let svg = svg_of(&pages(&board())[0]);
-        assert!(svg.contains(">1,53<"));
-        assert!(svg.contains(">930,2 Go<"));
-        assert!(svg.contains(">10,2 Go en 24 h<"));
-        assert!(svg.contains(">470,0 Go à envoyer<"));
-        assert!(svg.contains(">1 069,8 Go à envoyer<"));
-        assert!(svg.contains(">24/10<"));
-        assert!(svg.contains(">22/11<"));
-        assert!(svg.contains(">ALPHA<"));
-        assert!(svg.contains(">1,53<"));
-        assert!(svg.contains(">0,93<"));
-        assert!(!svg.contains(">AVEC CRÉDIT<"));
-        assert!(svg.contains(">16<"));
-        assert!(!svg.contains("Zen"));
-        assert_eq!(
-            1,
-            svg.matches(">Paliers<").count() + svg.matches(">PALIERS<").count()
-        );
+        let four = farm(&["alpha", "beta", "gamma", "delta"]);
+        let svg = svg_of(&shown_trackers(&four));
+        for text in [
+            "ALPHA", "DELTA", "1,53", "0,6", "1,0", "2,0", "930,2 Go", "10,2 Go", "1 000 Go",
+            "5,0 Go",
+        ] {
+            assert!(svg.contains(&format!(">{text}<")), "{text}");
+        }
+        for gone in ["117", "16", "22/11", "470,0 Go à envoyer"] {
+            assert!(!svg.contains(&format!(">{gone}<")), "{gone}");
+        }
         let png = png_of(&svg).unwrap();
         if let Some(path) = std::env::var_os("FARM_POST_PNG") {
             std::fs::write(path, &png).unwrap();
         }
         assert_eq!(b"\x89PNG", &png[..4]);
-        assert_eq!(1800, u32::from_be_bytes(png[16..20].try_into().unwrap()));
     }
 
     #[test]
-    fn each_tracker_gets_its_own_picture() {
-        let mut five = board();
-        five["trackers"] = json!(["alpha", "beta", "gamma", "delta", "epsilon"].map(tracker));
-        five["trackers"][1]["account"]["paused"] = json!(true);
-        let found = pages(&five);
-        assert_eq!(5, found.len());
-        assert!(svg_of(&found[0]).contains(">ALPHA<"));
-        assert!(!svg_of(&found[0]).contains(">BETA<"));
-        let sent = payload(&found, &now());
+    fn an_unknown_day_stays_blank() {
+        let mut unread = board();
+        unread["trackers"][0]["history"] = json!([{"day": "2026-11-22"}]);
+        assert!(!svg_of(&shown_trackers(&unread)).contains(">- Go<"));
+    }
+
+    #[test]
+    fn four_trackers_make_a_square_and_more_add_rows() {
+        let size = |names: &[&str]| pixels(&svg_of(&shown_trackers(&farm(names))));
+        let (width, height) = size(&["a", "b", "c", "d"]);
+        assert_eq!(width, height);
+        let (wide, tall) = size(&["a", "b", "c", "d", "e"]);
+        assert_eq!(width, wide);
+        assert!(tall > height);
+        assert_eq!((wide, tall), size(&["a", "b", "c", "d", "e", "f"]));
+    }
+
+    #[test]
+    fn a_ratio_sits_on_the_gauge_where_the_dashboard_puts_it() {
+        let at = |ratio: f64| (place(ratio, &[0.8, 1.0, 1.2, 2.0]) * 1000.0).round() / 10.0;
+        assert_eq!(0.0, at(0.0));
+        assert_eq!(10.0, at(0.4));
+        assert_eq!(20.0, at(0.8));
+        assert_eq!(50.0, at(1.1));
+        assert_eq!(70.0, at(1.6));
+        assert_eq!(86.0, at(4.0));
+    }
+
+    #[test]
+    fn the_message_holds_one_picture_framed_in_rose_once_a_tracker_is_paused() {
+        let mut five = farm(&["alpha", "beta", "gamma", "delta", "epsilon"]);
+        let sent = payload(&shown_trackers(&five), &now());
+        assert_eq!(1, sent["embeds"].as_array().unwrap().len());
+        assert_eq!(1, sent["attachments"].as_array().unwrap().len());
         assert_eq!(json!(VIOLET), sent["embeds"][0]["color"]);
-        assert_eq!(json!(ROSE), sent["embeds"][1]["color"]);
-        assert_eq!("attachment://farm-4.png", sent["embeds"][4]["image"]["url"]);
-        assert_eq!("farm-4.png", sent["attachments"][4]["filename"]);
-        let (body, _) = multipart(&sent, &vec![vec![1, 2, 3]; 5]);
-        assert!(String::from_utf8_lossy(&body).contains("name=\"files[4]\""));
+        five["trackers"][3]["account"]["paused"] = json!(true);
+        let sent = payload(&shown_trackers(&five), &now());
+        assert_eq!(json!(ROSE), sent["embeds"][0]["color"]);
         five["trackers"][1]["account"]["ratio"] = Value::Null;
-        assert_eq!(4, pages(&five).len());
-    }
-
-    #[test]
-    fn many_trackers_share_the_ten_pictures_of_a_message() {
-        let mut many = board();
-        many["trackers"] = json!(vec![tracker("alpha"); 12]);
-        let found = pages(&many);
-        assert_eq!(6, found.len());
-        let svg = svg_of(&found[0]);
-        assert_eq!(2, svg.matches(">PALIERS<").count());
-        assert!(png_of(&svg).is_ok());
+        assert_eq!(4, shown_trackers(&five).len());
     }
 
     #[test]
@@ -919,7 +581,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             "2026-11-22T10:00:00+00:00",
-            payload(&pages(&board()), &at)["embeds"][0]["timestamp"]
+            payload(&shown_trackers(&board()), &at)["embeds"][0]["timestamp"]
         );
     }
 
@@ -974,7 +636,7 @@ mod tests {
         let calls = RefCell::new(vec![]);
         let send = |method: &str, path: &str, body: Vec<u8>, kind: &str| {
             assert!(kind.starts_with("multipart/form-data; boundary="));
-            assert!(String::from_utf8_lossy(&body).contains("attachment://farm-0.png"));
+            assert!(String::from_utf8_lossy(&body).contains("attachment://farm.png"));
             calls.borrow_mut().push(format!("{method} {path}"));
             Ok(match method {
                 "POST" => (200, json!({"id": "m1"})),
