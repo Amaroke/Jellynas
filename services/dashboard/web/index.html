@@ -453,12 +453,9 @@
       .rail {
         display: grid;
         gap: 14px;
-        position: sticky;
-        top: calc(12px + env(safe-area-inset-top));
       }
       @media (max-width: 1100px) {
         .rail {
-          position: static;
           grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
           align-items: start;
         }
