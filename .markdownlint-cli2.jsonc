@@ -1,6 +1,6 @@
 {
   "gitignore": true,
   "config": {
-    "extends": "markdownlint/style/prettier",
-  },
+    "extends": "markdownlint/style/prettier"
+  }
 }
