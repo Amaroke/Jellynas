@@ -1,6 +1,7 @@
 {
   "permissions": {
     "allow": [
+      "Bash(ssh jellynas *)",
       "Bash(prek run *)",
       "Bash(npx prettier *)",
       "Bash(npm run format*)",
