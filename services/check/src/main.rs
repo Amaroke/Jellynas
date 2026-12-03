@@ -143,7 +143,8 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some(app @ ("radarr" | "sonarr" | "lazylibrarian" | "aurral")) => check(app),
-        Some("repair-aurral") => aurral::repair(Path::new(LIBRARY)).map(|out| println!("{out:#}")),
+        Some("repair-aurral") => aurral::repair(Path::new(LIBRARY), Path::new(AURRAL_SCAN_CACHE))
+            .map(|out| println!("{out:#}")),
         Some("clean-slskd") => {
             let out = slskd::leftovers(Path::new(SOULSEEK), SystemTime::now(), true);
             println!("{out:#}");
