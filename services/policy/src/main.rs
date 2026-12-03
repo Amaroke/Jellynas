@@ -3,6 +3,7 @@ mod alerts;
 mod api;
 mod arr;
 mod aurral;
+mod beszel;
 mod hiding;
 mod jellyfin;
 mod kavita;
@@ -31,6 +32,7 @@ enum App {
     Prowlarr(Http, Option<String>),
     Aurral(Http),
     LazyLibrarian(Http),
+    Beszel(beszel::Beszel),
 }
 
 impl App {
@@ -42,6 +44,7 @@ impl App {
             App::Prowlarr(..) => "Prowlarr",
             App::Aurral(_) => "Aurral",
             App::LazyLibrarian(_) => "LazyLibrarian",
+            App::Beszel(_) => "Beszel",
         }
     }
 
@@ -71,6 +74,7 @@ impl App {
             App::Prowlarr(_, None) => Ok(0),
             App::Aurral(api) => aurral::enforce(api),
             App::LazyLibrarian(api) => lazylibrarian::enforce(api),
+            App::Beszel(beszel) => beszel.enforce(),
         }
     }
 
@@ -162,6 +166,22 @@ fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
         apps.push(App::LazyLibrarian(Http {
             base: format!("http://lazylibrarian:5299/api?apikey={key}"),
             header: None,
+        }));
+    }
+    if let (Some(email), Some(password), Some(id), Some(token)) = (
+        read("BESZEL_EMAIL"),
+        read("BESZEL_PASSWORD"),
+        read("DISCORD_ALERTS_WEBHOOK_ID"),
+        read("DISCORD_ALERTS_WEBHOOK_TOKEN"),
+    ) {
+        apps.push(App::Beszel(beszel::Beszel {
+            base: "http://beszel:8090/api".into(),
+            email,
+            password,
+            webhook: beszel::webhook(&id, &token),
+            disk: read("BESZEL_DISK_ALERT_PERCENT"),
+            temperature: read("BESZEL_TEMPERATURE_ALERT_CELSIUS"),
+            memory: read("BESZEL_MEMORY_ALERT_PERCENT"),
         }));
     }
     apps
@@ -358,6 +378,10 @@ mod tests {
             ("DISCORD_ALERTS_WEBHOOK_TOKEN", "secret"),
             ("AURRAL_API_KEY", "a"),
             ("LAZYLIBRARIAN_API_KEY", "l"),
+            ("BESZEL_EMAIL", "admin@example.org"),
+            ("BESZEL_PASSWORD", "b"),
+            ("BESZEL_DISK_ALERT_PERCENT", "90"),
+            ("BESZEL_MEMORY_ALERT_PERCENT", ""),
         ]));
         let names: Vec<&str> = found.iter().map(App::name).collect();
         let expected = [
@@ -368,6 +392,7 @@ mod tests {
             "Prowlarr",
             "Aurral",
             "LazyLibrarian",
+            "Beszel",
         ];
         assert_eq!(expected.to_vec(), names);
         let App::Jellyfin(api, watching) = &found[0] else {
@@ -407,6 +432,13 @@ mod tests {
         };
         assert_eq!("http://lazylibrarian:5299/api?apikey=l", api.base);
         assert_eq!(None, secret(api));
+        let App::Beszel(beszel) = &found[7] else {
+            panic!("Beszel comes eighth")
+        };
+        assert_eq!("http://beszel:8090/api", beszel.base);
+        assert_eq!("discord://secret@1", beszel.webhook);
+        assert_eq!(Some("90"), beszel.disk.as_deref());
+        assert_eq!(None, beszel.memory);
     }
 
     #[test]
@@ -421,6 +453,12 @@ mod tests {
         let names: Vec<&str> = found.iter().map(App::name).collect();
         assert_eq!(vec!["Radarr", "Prowlarr"], names);
         assert_eq!(Ok(0), found[1].enforce(Some(&[])));
+    }
+
+    #[test]
+    fn beszel_needs_the_alerts_webhook() {
+        let found = apps(vars(&[("BESZEL_EMAIL", "e"), ("BESZEL_PASSWORD", "p")]));
+        assert!(found.is_empty());
     }
 
     #[test]

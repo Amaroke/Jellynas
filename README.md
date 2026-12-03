@@ -1774,8 +1774,9 @@ It keeps the settings listed in
 [Settings of Sonarr kept by policy](#settings-of-sonarr-kept-by-policy),
 [Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr),
 [Settings of Aurral kept by policy](#settings-of-aurral-kept-by-policy),
-[Settings of Kavita kept by policy](#settings-of-kavita-kept-by-policy) and
-[Settings of LazyLibrarian kept by policy](#settings-of-lazylibrarian-kept-by-policy).
+[Settings of Kavita kept by policy](#settings-of-kavita-kept-by-policy),
+[Settings of LazyLibrarian kept by policy](#settings-of-lazylibrarian-kept-by-policy)
+and the [Alerts](#alerts) of Beszel.
 
 Radarr and Sonarr only search an item when it is added or shows up in the RSS.
 So after its nightly pass, once a day, policy starts "Search All" of Wanted >
@@ -1788,7 +1789,8 @@ It keeps an app once its API key is in `.env`: `JELLYFIN_API_KEY`,
 `KAVITA_API_KEY`, `RADARR_API_KEY`, `SONARR_API_KEY`, `AURRAL_API_KEY` or
 `LAZYLIBRARIAN_API_KEY`. It keeps Prowlarr, with `PROWLARR_API_KEY`, only for
 its [Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr).
-It reaches Radarr, Sonarr, Prowlarr and LazyLibrarian in the internal zone, and
+It keeps the alerts of Beszel with `BESZEL_EMAIL` and `BESZEL_PASSWORD`.
+It reaches Radarr, Sonarr, Prowlarr, LazyLibrarian and Beszel in the internal zone, and
 Jellyfin, Kavita and Aurral through Caddy. Aurral takes
 `AURRAL_API_KEY` as its own API key in place of the one it generates. Its logs
 name each setting it puts back:
@@ -2842,25 +2844,16 @@ Beszel sends four alerts to Discord, for every system:
 
 Leave a threshold empty for its default. The NAS uses about 70 % of its memory
 on average and up to 85 % for a few minutes, with no swap, so 90 % held for 10
-minutes means it is about to run out. Apply the alerts, and the Discord webhook,
-to every system of Beszel:
+minutes means it is about to run out.
 
-```bash
-set -a
-. <(grep -E -e '^BESZEL_(EMAIL|PASSWORD)=' \
-  -e '^BESZEL_(DISK|MEMORY)_ALERT_PERCENT=' \
-  -e '^BESZEL_TEMPERATURE_ALERT_CELSIUS=' \
-  -e '^DISCORD_ALERTS_WEBHOOK_(ID|TOKEN)=' .env)
-set +a
-networks='{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
-python3 scripts/beszel_alerts.py \
-  "http://$(docker inspect -f "$networks" beszel):8090"
-```
+[policy](#policy) keeps the alerts, and the Discord webhook, on every system of
+Beszel, once `BESZEL_EMAIL`, `BESZEL_PASSWORD` and the webhook of
+[Discord alerts](#discord-alerts) are in `.env`. It puts back an alert changed
+or removed by hand at its next pass. After changing a threshold in `.env`,
+restart doco-cd to apply it.
 
 An alert fires once a value stays over its threshold for 10 minutes, and the
-`Status` alert once the agent stays silent for 10 minutes. Run the same command
-after changing one of these values, or to bring back an alert removed by hand:
-it updates the alerts in place and never makes a second one. The disk alert watches the data
+`Status` alert once the agent stays silent for 10 minutes. The disk alert watches the data
 disk and the disk of Docker, and fires for the fuller of both. A virtual machine
 shows no temperature sensor to the agent, so the temperature alert only works
 with TrueNAS on its own machine.
