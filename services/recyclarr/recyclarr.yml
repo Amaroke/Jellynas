@@ -122,6 +122,10 @@ radarr:
         score: 20
         assign_scores_to: *radarr_profiles
       - trash_ids:
+          - 0d91270a7255a1e388fa85e959f359d8
+        score: 500
+        assign_scores_to: *radarr_profiles
+      - trash_ids:
           - b6ace47331a1d3b77942fc18156f6df6
           - 95aa50f71a01c82354a7a2b385f1c4d8
         score: -10000
@@ -310,6 +314,10 @@ sonarr:
       - trash_ids:
           - 7510fa4c9efc491c2b8cda723ece2135
         score: 20
+        assign_scores_to: *sonarr_profiles
+      - trash_ids:
+          - d7c747094a7c65f4c2de083c24899e8b
+        score: 500
         assign_scores_to: *sonarr_profiles
       - trash_ids:
           - 7a7f4e4f58bd1058440236d033a90b67
