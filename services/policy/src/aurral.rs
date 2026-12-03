@@ -208,8 +208,50 @@ fn playlists(api: &impl Api) -> Result<usize, String> {
     Ok(fixed)
 }
 
+fn sharing(api: &impl Api) -> Result<usize, String> {
+    let users = api.get("/users")?;
+    let friends: Vec<(i64, &str)> = users
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|user| user["role"] != "admin" && user["status"] == "active")
+        .filter_map(|user| Some((user["id"].as_i64()?, user["username"].as_str()?)))
+        .collect();
+    let status = api.get("/playlists/status")?;
+    let mut fixed = 0;
+    for playlist in status["staticPlaylists"].as_array().into_iter().flatten() {
+        let Some(owner) = playlist["ownerUserId"].as_i64() else {
+            continue;
+        };
+        if playlist["importSource"]["syncEnabled"] == true {
+            continue;
+        }
+        let id = playlist["id"].as_str().ok_or("a playlist has no id")?;
+        let mut invited = Map::new();
+        for (friend, username) in &friends {
+            let joined = playlist["members"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|member| member["id"] == *friend);
+            if *friend == owner || joined {
+                continue;
+            }
+            api.send(
+                "POST",
+                &format!("/playlists/static-playlists/{id}/members"),
+                &json!({ "username": username }),
+            )?;
+            invited.insert(username.to_string(), json!(true));
+        }
+        let name = playlist["name"].as_str().unwrap_or("?");
+        fixed += report("Aurral", &format!("members of {name}"), &[&invited]);
+    }
+    Ok(fixed)
+}
+
 pub fn enforce(api: &impl Api) -> Result<usize, String> {
-    Ok(settings(api)? + following(api)? + users(api)? + playlists(api)?)
+    Ok(settings(api)? + following(api)? + users(api)? + playlists(api)? + sharing(api)?)
 }
 
 #[cfg(test)]
@@ -396,6 +438,43 @@ mod tests {
         assert_eq!(Ok(1), enforce(&fake));
         assert_eq!(vec!["PUT /playlists/static-playlists/a"], fake.paths());
         assert_eq!(json!({"name": "Friend - Road trip"}), fake.body(0));
+    }
+
+    #[test]
+    fn every_active_friend_joins_every_playlist_of_the_others() {
+        let friend = |id: i64, username: &str, role: &str, status: &str| json!({"id": id, "username": username, "role": role, "status": status, "permissions": permissions()});
+        let owned = |id: &str, source: Value, members: Value| {
+            let mut owned = playlist(id, source);
+            owned["name"] = json!("Theo - Mix");
+            owned["ownerUserId"] = json!(3);
+            owned["members"] = members;
+            owned
+        };
+        let mut syncing = imported();
+        syncing["syncEnabled"] = json!(true);
+        let mut fake = api(
+            kept(),
+            json!([
+                friend(1, "admin", "admin", "active"),
+                friend(3, "theo", "user", "active"),
+                friend(4, "vivien", "user", "active"),
+                friend(5, "gone", "user", "disabled"),
+            ]),
+        );
+        fake.pages.insert(
+            "/playlists/status".to_string(),
+            json!({"staticPlaylists": [
+                owned("a", imported(), Value::Null),
+                owned("b", Value::Null, json!([{"id": 4, "username": "vivien"}])),
+                owned("c", syncing, Value::Null),
+            ]}),
+        );
+        assert_eq!(Ok(1), sharing(&fake));
+        assert_eq!(
+            vec!["POST /playlists/static-playlists/a/members"],
+            fake.paths()
+        );
+        assert_eq!(json!({"username": "vivien"}), fake.body(0));
     }
 
     #[test]
