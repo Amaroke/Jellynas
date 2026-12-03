@@ -62,16 +62,23 @@ jobs() {
       or (status = 'done' and quality_format in ('mp3', 'm4a', 'aac', 'ogg', 'opus'))"
 }
 
+history_folder() {
+  value() { sed -n "s/^$1=//p" "$env_file" | tr -d "\"'"; }
+  install -d -o "$(value PUID)" -g "$(value PGID)" "$(value APPDATA_ROOT)/check"
+}
+
 case "${1:-}" in
   radarr | sonarr | lazylibrarian)
     compose pull --quiet check
     facts "$1" prowlarr gluetun qbittorrent ratio | compose run --rm -T check "$1"
     ;;
   aurral)
+    history_folder
     compose pull --quiet check
     { facts aurral slskd gluetun; jobs; } | compose run --rm -T check aurral
     ;;
   repair-aurral | clean-slskd)
+    history_folder
     compose --profile repair pull --quiet repair
     compose --profile repair run --rm -T repair "$1"
     ;;
