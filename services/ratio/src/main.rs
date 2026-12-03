@@ -100,7 +100,7 @@ fn run_once(
         if standing.tally.take().is_some() {
             standing.shown_account = None;
             standing.received.clear();
-            standing.sent.clear();
+            standing.uploaded.clear();
         }
         let account = ledger::read_account(site, *tracker, standing, now);
         if let Some(read) = &account {

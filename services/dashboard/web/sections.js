@@ -16,7 +16,6 @@ const ORIGINS = {
 const TIERS = ["#fb7185", "#fbbf24", "#facc15", "#34d399", "#a78bfa"];
 const BEHAVIOURS = ["clean_public"];
 const TRACKER_TIERS = ["blocked", "even", "floor", "goal"];
-const APART = 12;
 const NUMBERS = {
   farm_size_gb: { step: "1", min: 1, max: 100000 },
   blocked: { step: "0.05", min: 0.1, max: 5 },
@@ -177,17 +176,14 @@ function kpis(board) {
   const today = (board.history || []).at(-1) || {};
   const known = (value) => value !== undefined && value !== null;
   const day = (value) => (known(value) ? `${size(value)} in 24 h` : "");
-  const withoutCredit = known(account.actual_ratio)
-    ? `${number(account.actual_ratio, 2)} without credit`
-    : "";
   return tag(
     "div",
     { class: "kpis" },
-    kpi("ratio", "Account ratio", number(account.ratio, 2), withoutCredit),
+    kpi("ratio", "Account ratio", number(account.ratio, 2)),
     kpi(
       "up",
       "Uploaded",
-      size(account.actual_gb ?? account.uploaded_gb),
+      size(account.uploaded_gb),
       day(today.uploaded_day_gb),
     ),
     kpi(
@@ -254,13 +250,7 @@ function gauge(controls, tracker) {
     .sort((a, b) => a.ratio - b.ratio);
   if (!tiers.length) return null;
   const account = tracker.account || {};
-  const ratios = [
-    ["Account ratio", account.ratio],
-    ["Ratio without credit", account.actual_ratio],
-  ]
-    .filter(([, ratio]) => ratio !== undefined && ratio !== null)
-    .sort((a, b) => a[1] - b[1]);
-  const values = ratios.map(([, ratio]) => ratio);
+  const ratio = account.ratio ?? null;
   const band = 100 / (tiers.length + 1);
   const at = (value) => {
     const passed = tiers.filter((tier) => tier.ratio <= value).length;
@@ -274,18 +264,18 @@ function gauge(controls, tracker) {
   const bands = [...tiers, null].map((_, index) =>
     tag("span", { style: `background:${TIERS[index]}` }),
   );
-  const close = values.length === 2 && at(values[1]) - at(values[0]) < APART;
-  const cursors = ratios.map(([title, ratio], index) =>
-    tag(
-      "span",
-      {
-        class: `cursor${close ? [" left", " right"][index] : ""}`,
-        style: `left:${at(ratio)}%`,
-        title,
-      },
-      tag("b", {}, number(ratio, 2)),
-    ),
-  );
+  const cursor =
+    ratio === null
+      ? null
+      : tag(
+          "span",
+          {
+            class: "cursor",
+            style: `left:${at(ratio)}%`,
+            title: "Account ratio",
+          },
+          tag("b", {}, number(ratio, 2)),
+        );
   const marks = tiers.map((tier, index) => {
     const value = tierValue(tier);
     value.style.left = `${band * (index + 1)}%`;
@@ -311,7 +301,7 @@ function gauge(controls, tracker) {
     tag(
       "div",
       { class: "track" },
-      ...cursors,
+      cursor,
       tag("div", { class: "gauge" }, ...bands),
       tag("div", { class: "tiers" }, ...marks),
     ),
@@ -402,18 +392,10 @@ function trends(board, draws) {
         series: [
           { value: (u, value) => (value === null ? "" : day(u, [value])[0]) },
           {
-            label: "Uploaded with credit",
+            label: "Uploaded",
             stroke: "#60a5fa",
             width: 2,
             fill: "#60a5fa22",
-            points: { show: false },
-            value: shown(" GB", 1),
-          },
-          {
-            label: "Uploaded without credit",
-            stroke: "#22d3ee",
-            width: 2,
-            dash: [6, 4],
             points: { show: false },
             value: shown(" GB", 1),
           },
@@ -430,7 +412,6 @@ function trends(board, draws) {
       [
         days,
         entries.map((entry) => entry.uploaded_gb ?? null),
-        entries.map((entry) => entry.actual_gb ?? null),
         entries.map((entry) => entry.downloaded_gb ?? null),
       ],
     );
