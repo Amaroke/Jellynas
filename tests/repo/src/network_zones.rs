@@ -245,10 +245,10 @@ fn only_caddy_names_the_public_services_directly() {
         .into_iter()
         .filter(|path| path.parent().unwrap().file_name().unwrap() != "caddy")
         .collect();
-    let mut scripts: Vec<PathBuf> = fs::read_dir(root().join("services/music-bot"))
+    let mut scripts: Vec<PathBuf> = fs::read_dir(root().join("services/music-bot/src"))
         .unwrap()
         .map(|entry| entry.unwrap().path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "py"))
+        .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
         .collect();
     scripts.sort();
     paths.extend(scripts);

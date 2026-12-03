@@ -1,10 +1,16 @@
 FROM rust:1.100.1-alpine3.24 AS builder
+# renovate: datasource=repology depName=alpine_3_24/cmake versioning=loose
+ARG CMAKE_VERSION=4.2.3-r0
+# renovate: datasource=repology depName=alpine_3_24/make versioning=loose
+ARG MAKE_VERSION=4.4.1-r4
+RUN apk add --no-cache cmake="${CMAKE_VERSION}" make="${MAKE_VERSION}"
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY services/aurral-guard/Cargo.toml services/aurral-guard/
 COPY services/check/Cargo.toml services/check/
 COPY services/dashboard/Cargo.toml services/dashboard/
 COPY services/discord-posts/Cargo.toml services/discord-posts/
+COPY services/music-bot/Cargo.toml services/music-bot/
 COPY services/policy/Cargo.toml services/policy/
 COPY services/ratio/Cargo.toml services/ratio/
 COPY services/ups/Cargo.toml services/ups/
@@ -35,6 +41,20 @@ ENTRYPOINT ["/dashboard"]
 FROM scratch AS discord-posts
 COPY --from=builder /src/target/release/discord-posts /discord-posts
 ENTRYPOINT ["/discord-posts"]
+
+FROM node:26.13.1-alpine3.24 AS music-bot
+# renovate: datasource=github-releases depName=yt-dlp/yt-dlp versioning=loose
+ARG YT_DLP_VERSION=2026.11.23
+ADD https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp_musllinux.zip /tmp/yt-dlp.zip
+RUN unzip -q /tmp/yt-dlp.zip -d /opt/yt-dlp && \
+    rm /tmp/yt-dlp.zip && \
+    mv /opt/yt-dlp/yt-dlp_musllinux /opt/yt-dlp/yt-dlp && \
+    chmod -R a+rX /opt/yt-dlp && \
+    chmod a+x /opt/yt-dlp/yt-dlp && \
+    /opt/yt-dlp/yt-dlp --version
+ENV PATH="/opt/yt-dlp:${PATH}"
+COPY --from=builder /src/target/release/music-bot /music-bot
+ENTRYPOINT ["/music-bot"]
 
 FROM scratch AS policy
 COPY --from=builder /src/target/release/policy /policy
