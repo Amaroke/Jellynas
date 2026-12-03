@@ -2443,7 +2443,10 @@ power button per tracker.
    and original audio: the MULTi 1080p profile wants the original language and
    refuses a release read as French only. Prowlarr keeps both choices on each
    sync, unless the indexer is removed from Radarr and added again.
-3. Do the same in Sonarr.
+3. Set the "Download Client" of the Nyaa indexer to the first client,
+   `qBittorrent`. Without one, Radarr spreads its grabs over every client, and
+   some would wait stopped.
+4. Do the same in Sonarr.
 
 The qBittorrent widget of the Dashboard counts the torrents to approve, the
 stopped ones that downloaded nothing, and leaves them out of the leeches.
