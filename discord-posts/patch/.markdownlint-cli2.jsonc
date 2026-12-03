@@ -1,6 +1,0 @@
-{
-  "config": {
-    "extends": "markdownlint/style/prettier",
-    "first-line-heading": false
-  }
-}
