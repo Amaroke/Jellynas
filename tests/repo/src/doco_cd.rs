@@ -1,4 +1,4 @@
-use crate::compose::{doco_cd, re, read};
+use crate::compose::{all_services, doco_cd, has, re, read, root, section};
 use std::collections::BTreeMap;
 
 const REPO: &str = "https://github.com/Amaroke/Jellynas.git";
@@ -31,6 +31,19 @@ fn poll_targets() -> Vec<BTreeMap<String, String>> {
             .insert(found[2].to_string(), found[3].trim().to_string());
     }
     targets
+}
+
+#[test]
+fn the_services_of_the_trackers_receive_the_env_file_doco_cd_reads() {
+    let env = "/jellynas/.env";
+    assert!(read(&doco_cd()).contains(&format!(":{env}:ro")));
+    assert!(read(&root().join(".doco-cd.yml")).contains(&format!("- {env}")));
+    let services = all_services();
+    for service in ["ratio", "dashboard", "cross-seed"] {
+        let files = section(&services[service], "env_file");
+        assert!(has(&files, &format!("      - path: {env}")), "{service}");
+        assert!(has(&files, "        required: false"), "{service}");
+    }
 }
 
 #[test]

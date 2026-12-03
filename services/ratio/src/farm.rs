@@ -145,12 +145,16 @@ pub fn use_prowlarr(
     }
 }
 
+pub fn under_floor(site: &Site, account: Option<&crate::clients::Account>) -> bool {
+    account.is_none_or(|a| (a.uploaded as f64) < site.floor * a.downloaded as f64)
+}
+
 pub fn weigh_floor(
     site: &Site,
     standing: &mut Standing,
     account: Option<&crate::clients::Account>,
 ) {
-    let paused = account.is_none_or(|a| (a.uploaded as f64) < site.floor * a.downloaded as f64);
+    let paused = under_floor(site, account);
     if paused && !standing.paused {
         println!(
             "Paused: the Account ratio of {} is unknown or under {}, ratio spends no download on it",

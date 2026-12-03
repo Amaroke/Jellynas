@@ -52,10 +52,11 @@ fn positive(name: &str, fallback: f64) -> f64 {
 }
 
 fn settings_from_env() -> Settings {
-    let sites = trackers::from_env(read, positive("RATIO_FLOOR", 1.2)).unwrap_or_else(|error| {
-        eprintln!("{error}");
-        std::process::exit(1);
-    });
+    let sites = trackers::from_env(&env::vars().collect(), positive("RATIO_FLOOR", 1.2))
+        .unwrap_or_else(|error| {
+            eprintln!("{error}");
+            std::process::exit(1);
+        });
     Settings {
         sites,
         cross_seed_key: read("CROSS_SEED_API_KEY"),
@@ -90,8 +91,17 @@ fn run_once(
     farm::prepare(qbt, &settings)?;
     let mut accounts = vec![];
     for (site, tracker) in settings.sites.iter().zip(trackers) {
+        if site.by_hand() {
+            accounts.push(None);
+            continue;
+        }
         tracker.allow(TRACKER_CALLS);
         let standing = state.trackers.entry(site.name.clone()).or_default();
+        if standing.tally.take().is_some() {
+            standing.shown_account = None;
+            standing.received.clear();
+            standing.sent.clear();
+        }
         let account = ledger::read_account(site, *tracker, standing, now);
         if let Some(read) = &account {
             standing.shown_account = Some(read.clone());
@@ -102,6 +112,16 @@ fn run_once(
     let mut torrents = listed(qbt)?;
     ledger::record(qbt, state, &torrents, &settings, now);
     ledger::report(state, now);
+    for (site, account) in settings.sites.iter().zip(&mut accounts) {
+        if !site.by_hand() {
+            continue;
+        }
+        let totals = controls.totals.get(&of_tracker("totals", &site.name));
+        *account = ledger::count_by_hand(state, &settings, &torrents, site, totals);
+        let standing = state.trackers.entry(site.name.clone()).or_default();
+        standing.shown_account = account.clone();
+        farm::weigh_floor(site, standing, account.as_ref());
+    }
     for (site, account) in settings.sites.iter().zip(&accounts) {
         let standing = state.trackers.entry(site.name.clone()).or_default();
         let hold = standing.paused && controls.on(&of_tracker("hold", &site.name));
@@ -110,7 +130,8 @@ fn run_once(
         }) {
             println!("Cannot reach Prowlarr: {error}");
         }
-        unblock::lift(apps, site, account.is_some(), now);
+        let answers = account.is_some() && !site.by_hand();
+        unblock::lift(apps, site, answers, now);
     }
     for site in &settings.sites {
         let standing = state.trackers.entry(site.name.clone()).or_default();
@@ -184,10 +205,24 @@ fn handle(shared: &Shared, mut request: tiny_http::Request) {
                 answer(request, 400, &json!({"error": error}));
                 return;
             }
-            let snapshot =
-                serde_json::to_value(controls.snapshot(&shared.settings)).unwrap_or(Value::Null);
+            let snapshot = controls.snapshot(&shared.settings);
             drop(controls);
-            shared.board.lock().expect("board lock")["controls"] = snapshot.clone();
+            let mut board = shared.board.lock().expect("board lock");
+            if let Some(totals) = snapshot.totals.get(name) {
+                let settings = shared.settings.with(&snapshot);
+                for (site, tracker) in settings
+                    .sites
+                    .iter()
+                    .zip(board["trackers"].as_array_mut().into_iter().flatten())
+                {
+                    if of_tracker("totals", &site.name) == name {
+                        ledger::show_entry(tracker, site, totals);
+                    }
+                }
+            }
+            let snapshot = json!(snapshot);
+            board["controls"] = snapshot.clone();
+            drop(board);
             let _ = shared.wake.lock().expect("wake lock").send(());
             answer(request, 200, &snapshot);
         }
@@ -298,6 +333,7 @@ fn main() {
                     .expect("controls lock")
                     .snapshot(&settings);
                 let mut board = board;
+                ledger::show_entries(&mut board, &settings.with(&current), &current, &state);
                 board["controls"] = serde_json::to_value(current).unwrap_or(Value::Null);
                 *shared.board.lock().expect("board lock") = board;
             }
@@ -306,6 +342,7 @@ fn main() {
                 let waiting = ledger::waiting_board(&state, &settings.with(&snapshot), &snapshot);
                 let mut board = shared.board.lock().expect("board lock");
                 board["trackers"] = waiting["trackers"].clone();
+                ledger::show_entries(&mut board, &settings.with(&snapshot), &snapshot, &state);
                 board["controls"] = serde_json::to_value(&snapshot).unwrap_or(Value::Null);
             }
         }
@@ -438,6 +475,52 @@ mod tests {
         run(&read, &mut state, 1_800_000_000.0);
         let board = run(&FakeTracker::default(), &mut state, 1_800_000_060.0);
         assert_eq!(3.0, board["trackers"][0]["account"]["ratio"]);
+        assert!(state.trackers["alpha"].paused);
+    }
+
+    #[test]
+    fn a_tracker_without_a_key_lives_on_the_totals_entered_by_hand() {
+        let folder = tempfile::tempdir().unwrap();
+        let qbt = FakeQbt::default();
+        let mut settings = settings();
+        settings.sites[0].key.clear();
+        let mut controls = Controls::load(&folder.path().join("controls.json"), &settings);
+        let mut state = State::default();
+        let app = unblock::fakes::FakeApp {
+            held: vec![json!({"name": "Alpha (Prowlarr)"})],
+            ..Default::default()
+        };
+        let run = |settings: &Settings, controls: &Controls, state: &mut State| {
+            run_once(
+                &qbt,
+                &FakeProwlarr::default(),
+                &[&app],
+                &[&FakeTracker::default()],
+                &FakeDisk::default(),
+                settings,
+                &controls.snapshot(settings),
+                state,
+                1_800_000_000.0,
+            )
+            .unwrap()
+        };
+        let board = run(&settings, &controls, &mut state);
+        assert_eq!(true, board["trackers"][0]["by_hand"]);
+        assert_eq!(Value::Null, board["trackers"][0]["account"]["ratio"]);
+        assert!(state.trackers["alpha"].paused);
+        let entry = json!({"uploaded_gb": 300, "downloaded_gb": 100});
+        controls.change("totals:alpha", &entry).unwrap();
+        let entered = controls.snapshot(&settings);
+        let mut waiting = ledger::waiting_board(&state, &settings, &entered);
+        ledger::show_entries(&mut waiting, &settings, &entered, &state);
+        assert_eq!(3.0, waiting["trackers"][0]["account"]["ratio"]);
+        let board = run(&settings, &controls, &mut state);
+        assert_eq!(3.0, board["trackers"][0]["account"]["ratio"]);
+        assert!(!state.trackers["alpha"].paused);
+        assert!(app.tested.borrow().is_empty());
+        settings.sites[0].key = "key".into();
+        let board = run(&settings, &controls, &mut state);
+        assert_eq!(Value::Null, board["trackers"][0]["account"]["ratio"]);
         assert!(state.trackers["alpha"].paused);
     }
 

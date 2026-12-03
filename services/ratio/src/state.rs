@@ -1,4 +1,5 @@
 use crate::trackers::Site;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -30,6 +31,21 @@ pub struct Report {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct Totals {
+    pub uploaded_gb: f64,
+    pub downloaded_gb: f64,
+    pub at: f64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct Tally {
+    pub since: f64,
+    pub uploaded: i64,
+    pub downloaded: i64,
+    pub seen: BTreeMap<String, (i64, i64, i64)>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct Standing {
     pub paused: bool,
@@ -42,6 +58,7 @@ pub struct Standing {
     pub shown_account: Option<crate::clients::Account>,
     pub priority: Option<i64>,
     pub ranked: Vec<String>,
+    pub tally: Option<Tally>,
 }
 
 const STANDING: [&str; 8] = [
@@ -178,11 +195,30 @@ pub const TRACKER_NUMBERS: [(&str, Number); 4] = [
     ),
 ];
 
+const MOST_GB: f64 = 1e9;
+
+fn totals_of(value: &Value) -> Option<Totals> {
+    let total = |side: &str| {
+        value[side]
+            .as_f64()
+            .filter(|found| (0.0..=MOST_GB).contains(found))
+    };
+    Some(Totals {
+        uploaded_gb: total("uploaded_gb")?,
+        downloaded_gb: total("downloaded_gb")?,
+        at: crate::now().floor(),
+    })
+}
+
 pub fn of_tracker(control: &str, tracker: &str) -> String {
     format!("{control}:{tracker}")
 }
 
-type Known = (Vec<(String, bool)>, Vec<(String, Number)>);
+struct Known {
+    switches: Vec<(String, bool)>,
+    numbers: Vec<(String, Number)>,
+    totals: Vec<String>,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -253,7 +289,17 @@ impl Settings {
                     .map(|(name, number)| (of_tracker(name, &site.name), *number)),
             );
         }
-        (switches, numbers)
+        let totals = self
+            .sites
+            .iter()
+            .filter(|site| site.by_hand())
+            .map(|site| of_tracker("totals", &site.name))
+            .collect();
+        Known {
+            switches,
+            numbers,
+            totals,
+        }
     }
 }
 
@@ -261,6 +307,7 @@ impl Settings {
 pub struct Snapshot {
     pub switches: BTreeMap<String, bool>,
     pub numbers: BTreeMap<String, f64>,
+    pub totals: BTreeMap<String, Totals>,
 }
 
 impl Snapshot {
@@ -269,25 +316,32 @@ impl Snapshot {
     }
 }
 
-pub struct Controls {
-    path: PathBuf,
+#[derive(Clone, Serialize)]
+struct Chosen {
     switches: Map<String, Value>,
     numbers: Map<String, Value>,
-    known_switches: Vec<(String, bool)>,
-    known_numbers: Vec<(String, Number)>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    totals: BTreeMap<String, Totals>,
 }
 
-fn kept(saved: &Value, group: &str, known: &[&str]) -> Map<String, Value> {
+pub struct Controls {
+    path: PathBuf,
+    chosen: Chosen,
+    known: Known,
+}
+
+fn kept<'a, T: DeserializeOwned, C: FromIterator<(String, T)>>(
+    saved: &Value,
+    group: &str,
+    known: impl Iterator<Item = &'a String> + Clone,
+) -> C {
     saved[group]
         .as_object()
-        .map(|found| {
-            found
-                .iter()
-                .filter(|(name, _)| known.contains(&name.as_str()))
-                .map(|(name, value)| (name.clone(), value.clone()))
-                .collect()
-        })
-        .unwrap_or_default()
+        .into_iter()
+        .flatten()
+        .filter(|(name, _)| known.clone().any(|found| found == *name))
+        .filter_map(|(name, value)| Some((name.clone(), T::deserialize(value).ok()?)))
+        .collect()
 }
 
 fn adopt_single_tracker_controls(saved: &mut Value, first: Option<&str>) {
@@ -318,24 +372,27 @@ impl Controls {
             &mut adopted,
             settings.sites.first().map(|site| site.name.as_str()),
         );
-        let (known_switches, known_numbers) = settings.known();
-        let switch_names: Vec<&str> = known_switches
-            .iter()
-            .map(|(name, _)| name.as_str())
-            .collect();
-        let number_names: Vec<&str> = known_numbers
-            .iter()
-            .map(|(name, _)| name.as_str())
-            .collect();
+        let known = settings.known();
+        let chosen = Chosen {
+            switches: kept(
+                &adopted,
+                "switches",
+                known.switches.iter().map(|(name, _)| name),
+            ),
+            numbers: kept(
+                &adopted,
+                "numbers",
+                known.numbers.iter().map(|(name, _)| name),
+            ),
+            totals: kept(&adopted, "totals", known.totals.iter()),
+        };
         let controls = Controls {
             path: path.into(),
-            switches: kept(&adopted, "switches", &switch_names),
-            numbers: kept(&adopted, "numbers", &number_names),
-            known_switches,
-            known_numbers,
+            chosen,
+            known,
         };
-        if !saved.is_null() && saved != controls.saved() {
-            match controls.save() {
+        if !saved.is_null() && saved != json!(controls.chosen) {
+            match write_json(path, &controls.chosen) {
                 Ok(()) => println!("ratio dropped or moved the controls it no longer knows"),
                 Err(error) => println!("{error}"),
             }
@@ -343,20 +400,14 @@ impl Controls {
         controls
     }
 
-    fn saved(&self) -> Value {
-        json!({"switches": self.switches, "numbers": self.numbers})
-    }
-
-    fn save(&self) -> Result<(), String> {
-        write_json(&self.path, &self.saved())
-    }
-
     pub fn snapshot(&self, settings: &Settings) -> Snapshot {
         let switches = self
-            .known_switches
+            .known
+            .switches
             .iter()
             .map(|(name, on)| {
                 let value = self
+                    .chosen
                     .switches
                     .get(name)
                     .and_then(Value::as_bool)
@@ -365,11 +416,13 @@ impl Controls {
             })
             .collect();
         let numbers = self
-            .known_numbers
+            .known
+            .numbers
             .iter()
             .map(|(name, number)| {
                 let fallback = (settings.number(name) / number.unit * 100.0).round() / 100.0;
                 let value = self
+                    .chosen
                     .numbers
                     .get(name)
                     .and_then(Value::as_f64)
@@ -377,24 +430,27 @@ impl Controls {
                 (name.clone(), value)
             })
             .collect();
-        Snapshot { switches, numbers }
+        Snapshot {
+            switches,
+            numbers,
+            totals: self.chosen.totals.clone(),
+        }
     }
 
     pub fn change(&mut self, name: &str, value: &Value) -> Result<(), String> {
-        let mut switches = self.switches.clone();
-        let mut numbers = self.numbers.clone();
-        if self.known_switches.iter().any(|(known, _)| known == name) {
+        let mut chosen = self.chosen.clone();
+        if self.known.switches.iter().any(|(known, _)| known == name) {
             if !value.is_boolean() {
                 return Err(format!("{name} takes true or false"));
             }
-            switches.insert(name.into(), value.clone());
-        } else if let Some((_, number)) = self.known_numbers.iter().find(|(known, _)| known == name)
+            chosen.switches.insert(name.into(), value.clone());
+        } else if let Some((_, number)) = self.known.numbers.iter().find(|(known, _)| known == name)
         {
             match value.as_f64() {
                 Some(found)
                     if !value.is_boolean() && (number.low..=number.high).contains(&found) =>
                 {
-                    numbers.insert(name.into(), value.clone());
+                    chosen.numbers.insert(name.into(), value.clone());
                 }
                 _ => {
                     return Err(format!(
@@ -403,15 +459,16 @@ impl Controls {
                     ));
                 }
             }
+        } else if self.known.totals.iter().any(|known| known == name) {
+            let totals = totals_of(value).ok_or_else(|| {
+                format!("{name} takes uploaded_gb and downloaded_gb, from 0 to {MOST_GB}")
+            })?;
+            chosen.totals.insert(name.into(), totals);
         } else {
             return Err(format!("{name} is not a control"));
         }
-        write_json(
-            &self.path,
-            &json!({"switches": switches, "numbers": numbers}),
-        )?;
-        self.switches = switches;
-        self.numbers = numbers;
+        write_json(&self.path, &chosen)?;
+        self.chosen = chosen;
         Ok(())
     }
 }
@@ -426,7 +483,7 @@ pub mod fakes {
             display: name.to_uppercase(),
             announce: name.into(),
             url: format!("https://{name}.example"),
-            key: String::new(),
+            key: "key".into(),
             indexers: vec![],
             floor: 2.0,
             blocked: 0.8,
@@ -560,6 +617,32 @@ mod tests {
         assert!(controls.change("free", &json!(true)).is_err());
         assert!(controls.change("floor:beta", &json!(2.5)).is_ok());
         assert_eq!(2.5, controls.snapshot(&settings()).numbers["floor:beta"]);
+    }
+
+    #[test]
+    fn totals_entered_by_hand_survive_a_restart_for_a_tracker_without_a_key_only() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("controls.json");
+        let mut settings = settings();
+        settings.sites[1].key.clear();
+        let mut controls = Controls::load(&path, &settings);
+        let entry = json!({"uploaded_gb": 300.5, "downloaded_gb": 100});
+        assert!(controls.change("totals:alpha", &entry).is_err());
+        assert!(
+            controls
+                .change("totals:beta", &json!({"uploaded_gb": 3}))
+                .is_err()
+        );
+        let negative = json!({"uploaded_gb": 3, "downloaded_gb": -1});
+        assert!(controls.change("totals:beta", &negative).is_err());
+        controls.change("totals:beta", &entry).unwrap();
+        let entered = controls.snapshot(&settings).totals;
+        assert_eq!(300.5, entered["totals:beta"].uploaded_gb);
+        let restarted = Controls::load(&path, &settings);
+        assert_eq!(entered, restarted.snapshot(&settings).totals);
+        settings.sites[1].key = "key".into();
+        let keyed = Controls::load(&path, &settings);
+        assert!(keyed.snapshot(&settings).totals.is_empty());
     }
 
     #[test]

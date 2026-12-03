@@ -431,7 +431,9 @@ impl App {
 
     pub fn farm_control(&self, control: &Value) -> Outcome {
         let valid = control["name"].is_string()
-            && (control["value"].is_boolean() || control["value"].is_number());
+            && (control["value"].is_boolean()
+                || control["value"].is_number()
+                || control["value"].is_object());
         if !valid {
             return Outcome::Invalid;
         }
