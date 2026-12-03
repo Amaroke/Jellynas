@@ -2461,9 +2461,12 @@ French anime groups post there and on the private trackers alike.
    "Save".
 2. Leave the "Indexer Priority" of each indexer of a private tracker alone:
    [ratio](#ratio) sets it from the Account ratio of the tracker. At equal
-   quality and score, Radarr and Sonarr then take Nyaa. A better release on a
-   private tracker still wins, as the profiles of [Recyclarr](#recyclarr) rank
-   them.
+   quality and score, Radarr and Sonarr then take Nyaa.
+
+The profiles of [Recyclarr](#recyclarr) also give 500 points to a freeleech
+release, and Nyaa flags all of its releases freeleech. A release on a private
+tracker only wins when it is of a better quality or scores over 500 points more,
+or when it is freeleech too.
 
 Prowlarr syncs Nyaa to Radarr and Sonarr like any indexer. It returns almost
 only anime, so it costs nothing to search it for the other works.
