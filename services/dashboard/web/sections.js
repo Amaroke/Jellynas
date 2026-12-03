@@ -149,6 +149,7 @@ function toggle(name, on) {
       class: `pill${on ? " on" : ""}`,
       "aria-pressed": String(on),
       "aria-label": WORDS.switches[baseOf(name)],
+      "data-focus": name,
     },
     on ? "on" : "off",
   );
@@ -203,7 +204,12 @@ function tierValue(tier) {
   });
   const button = tag(
     "button",
-    { type: "button", title, "aria-label": `${title} ${value}` },
+    {
+      type: "button",
+      title,
+      "aria-label": `${title} ${value}`,
+      "data-focus": tier.name,
+    },
     value,
   );
   const holder = tag("span", { class: "tier" }, button);
@@ -224,6 +230,7 @@ function tierValue(tier) {
       button.focus();
     };
     form.addEventListener("submit", () => {
+      if (!input.disabled) return;
       input.onblur = null;
       input.blur();
     });
@@ -455,6 +462,7 @@ function numberForm(
     "aria-label": WORDS.numbers[baseOf(name)],
   });
   const form = tag("form", { class: "number" }, input, save);
+  input.oninput = () => input.setCustomValidity("");
   form.onsubmit = (event) => {
     event.preventDefault();
     const parsed = Number(input.value);

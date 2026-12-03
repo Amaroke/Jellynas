@@ -9,7 +9,6 @@ pub type Linked = Result<(Vec<Link>, Vec<Health>), String>;
 const ROWS: usize = 8;
 const POSTERS: usize = 8;
 const NOTHING_PLAYING: &str = "Nothing playing";
-const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 fn artwork(images: &str, id: &str, height: u32) -> Option<String> {
     let plain = !id.is_empty()

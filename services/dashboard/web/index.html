@@ -2045,12 +2045,6 @@
         document.getElementById("status")?.replaceWith(status());
         main.querySelector(".table")?.replaceWith(table(current));
         main.querySelector(".rail")?.replaceWith(rail(current));
-        if (focused) {
-          const again = [...main.querySelectorAll("[data-focus]")].find(
-            (node) => node.dataset.focus === focused,
-          );
-          if (again) again.focus();
-        }
         tick();
         for (const block of main.querySelectorAll(".native")) {
           const typing =
@@ -2063,6 +2057,12 @@
           unmount(block);
           block.replaceWith(fresh);
           mount(fresh);
+        }
+        if (focused) {
+          const again = [...main.querySelectorAll("[data-focus]")].find(
+            (node) => node.dataset.focus === focused,
+          );
+          if (again) again.focus({ preventScroll: true });
         }
       }
 
@@ -2077,7 +2077,9 @@
           element("div", { class: "room" }, table(services), rail(services)),
           ...natives(),
         ];
-        const typing = main.querySelector("section:has(.native input:focus)");
+        const active = document.activeElement;
+        const typing =
+          active && active.tagName === "INPUT" && active.closest("section");
         const place = typing
           ? fresh.findIndex((node) => node.dataset.slug === typing.dataset.slug)
           : -1;
@@ -2092,8 +2094,8 @@
           kept.after(...fresh.slice(place + 1));
         } else main.append(...fresh);
         tick();
-        for (const node of fresh)
-          node.querySelectorAll(".native").forEach(mount);
+        for (const block of main.querySelectorAll(".native"))
+          if (!kept || !kept.contains(block)) mount(block);
       }
 
       render(current);
