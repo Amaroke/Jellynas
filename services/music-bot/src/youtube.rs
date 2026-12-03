@@ -1,0 +1,132 @@
+use crate::aurral::{Found, items, text};
+use crate::matching::from_video;
+use crate::player::{Source, Track};
+use serde_json::Value;
+use std::time::Duration;
+use tokio::process::Command;
+
+const TIMEOUT: Duration = Duration::from_secs(90);
+const FORMAT: &str = "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio";
+const VIDEO: &str = "https://www.youtube.com/watch?v=";
+
+pub struct Audio {
+    pub id: String,
+    pub url: String,
+    pub size: Option<u64>,
+    pub headers: Vec<(String, String)>,
+}
+
+async fn run(args: &[&str], target: &str) -> Result<Value, String> {
+    let output = Command::new("yt-dlp")
+        .args([
+            "--ignore-config",
+            "--no-cache-dir",
+            "--no-warnings",
+            "--js-runtimes",
+            "node",
+        ])
+        .args(args)
+        .args(["--", target])
+        .kill_on_drop(true)
+        .output();
+    let output = tokio::time::timeout(TIMEOUT, output)
+        .await
+        .map_err(|_| "yt-dlp took too long")?
+        .map_err(|error| format!("cannot run yt-dlp: {error}"))?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().into());
+    }
+    serde_json::from_slice(&output.stdout).map_err(|_| "YouTube has no such track".into())
+}
+
+async fn single(target: &str) -> Result<Value, String> {
+    run(&["--no-playlist", "-j", "-f", FORMAT], target).await
+}
+
+fn track(entry: &Value) -> Track {
+    let channel = ["channel", "uploader"]
+        .map(|key| text(entry, key))
+        .into_iter()
+        .find(|name| !name.is_empty())
+        .unwrap_or_default();
+    let (title, artist) = from_video(&text(entry, "title"), &channel);
+    Track {
+        title,
+        artist,
+        album: String::new(),
+        source: Source::YouTube(text(entry, "id")),
+    }
+}
+
+pub async fn video(id: &str) -> Result<Found, String> {
+    let track = track(&single(&format!("{VIDEO}{id}")).await?);
+    Ok(Found {
+        name: track.label(),
+        tracks: vec![track],
+    })
+}
+
+pub async fn list(id: &str) -> Result<Found, String> {
+    let url = format!("https://www.youtube.com/playlist?list={id}");
+    let list = run(&["--flat-playlist", "-J"], &url).await?;
+    Ok(Found {
+        name: text(&list, "title"),
+        tracks: items(&list, "entries").iter().map(track).collect(),
+    })
+}
+
+fn audio_of(found: &Value) -> Audio {
+    Audio {
+        id: text(found, "id"),
+        url: text(found, "url"),
+        size: found["filesize"].as_u64(),
+        headers: found["http_headers"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.into())))
+            .collect(),
+    }
+}
+
+pub async fn audio(track: &Track) -> Result<Audio, String> {
+    let target = match &track.source {
+        Source::YouTube(id) => format!("{VIDEO}{id}"),
+        _ => format!("ytsearch1:{}", track.label()),
+    };
+    single(&target).await.map(|found| audio_of(&found))
+}
+
+pub fn thumbnail(id: &str) -> String {
+    format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_video_becomes_a_track() {
+        let found = track(&json!({
+            "id": "abc", "title": "Air - Sexy Boy (Official Video)", "channel": null, "uploader": "x"
+        }));
+        assert_eq!("Air - Sexy Boy", found.label());
+        assert_eq!(Source::YouTube("abc".into()), found.source);
+    }
+
+    #[test]
+    fn the_audio_keeps_its_headers_and_size() {
+        let found = audio_of(&json!({
+            "id": "abc", "url": "https://x/y", "filesize": 12, "http_headers": {"Accept": "*/*"}
+        }));
+        assert_eq!(
+            ("abc", "https://x/y", Some(12)),
+            (found.id.as_str(), found.url.as_str(), found.size)
+        );
+        assert_eq!(
+            vec![("Accept".to_string(), "*/*".to_string())],
+            found.headers
+        );
+    }
+}

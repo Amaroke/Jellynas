@@ -1,9 +1,10 @@
 ---
 services:
   music-bot:
-    build: .
+    image: ghcr.io/amaroke/jellynas-music-bot:main
     container_name: music-bot
     restart: unless-stopped
+    stop_signal: SIGINT
     networks:
       - internal-zone
     security_opt:
@@ -11,12 +12,17 @@ services:
     cap_drop:
       - ALL
     user: ${PUID}:${PGID}
+    mem_limit: 512m
     environment:
       TZ: ${TZ}
       DISCORD_TOKEN: ${DISCORD_TOKEN}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID}
-      MUSIC_BOT_JELLYFIN_URL: https://jellyfin.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
-      MUSIC_BOT_JELLYFIN_API_KEY: ${MUSIC_BOT_JELLYFIN_API_KEY}
+      DOMAIN: ${DOMAIN}
+      MUSIC_BOT_AURRAL_URL: https://aurral.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
+      MUSIC_BOT_AURRAL_USERNAME: ${MUSIC_BOT_AURRAL_USERNAME}
+      MUSIC_BOT_AURRAL_PASSWORD: ${MUSIC_BOT_AURRAL_PASSWORD}
+      DISCORD_MUSIC_WEBHOOK_ID: ${DISCORD_MUSIC_WEBHOOK_ID:-}
+      DISCORD_MUSIC_WEBHOOK_TOKEN: ${DISCORD_MUSIC_WEBHOOK_TOKEN:-}
     labels:
       kuma.music-bot.http.name: Music bot
       kuma.music-bot.http.url: http://music-bot:8000/health
@@ -29,10 +35,7 @@ services:
     healthcheck:
       test:
         - "CMD"
-        - "python"
-        - "-c"
-        - >-
-          import urllib.request;
-          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)
+        - "/music-bot"
+        - "health"
       timeout: 10s
       start_period: 60s

@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The crate libcrux-secrets followed by the next dependency"
+condition = "AND"
+paths = ['''^Cargo\.lock$''']
+regexTarget = "match"
+regexes = ['''libcrux-secrets",\s+"libcrux-sha3"''']

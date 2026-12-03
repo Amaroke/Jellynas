@@ -68,8 +68,9 @@ _Avoid_: drop, ignore, remove, mark played
 ### Discord
 
 **Music bot**:
-The Discord bot of the NAS that plays the music of the Library in a voice
-channel of the Discord server of the Admin.
+The Discord bot of the NAS that plays the music of the Library, and from YouTube
+the tracks the Library lacks, in a voice channel of the Discord server of the
+Admin.
 _Avoid_: the bot, jukebox
 
 **DJ**:
