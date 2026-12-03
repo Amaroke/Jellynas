@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 const LIMIT: usize = 200;
-const TAIL: usize = 256 * 1024;
+const TAIL: usize = 1024 * 1024;
 const RULES: u32 = 1;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -20,7 +20,7 @@ pub enum Problem {
     PictureWithoutType,
     NotFlac,
     Truncated,
-    DataAfterAudio,
+    FramesAfterAudio,
 }
 
 impl Problem {
@@ -30,14 +30,14 @@ impl Problem {
             Problem::PictureWithoutType => "embedded picture without a type",
             Problem::NotFlac => "not a FLAC file",
             Problem::Truncated => "truncated metadata",
-            Problem::DataAfterAudio => "leftover data after the audio",
+            Problem::FramesAfterAudio => "leftover frames after the audio",
         }
     }
 
     fn repairable(&self) -> bool {
         matches!(
             self,
-            Problem::Id3BeforeFlac | Problem::PictureWithoutType | Problem::DataAfterAudio
+            Problem::Id3BeforeFlac | Problem::PictureWithoutType | Problem::FramesAfterAudio
         )
     }
 }
@@ -126,13 +126,15 @@ fn frame(data: &[u8]) -> Option<(usize, u64, u64)> {
     Some((reader.into_inner().position() as usize, time, duration))
 }
 
+fn sync(data: &[u8]) -> Option<usize> {
+    data.windows(2)
+        .position(|pair| pair[0] == 0xff && pair[1] & 0xfe == 0xf8)
+}
+
 fn leftover(audio: &[u8], total: u64) -> usize {
     let tail = &audio[audio.len().saturating_sub(TAIL)..];
     let mut from = 0;
-    while let Some(offset) = tail[from..]
-        .windows(2)
-        .position(|pair| pair[0] == 0xff && pair[1] & 0xfe == 0xf8)
-    {
+    while let Some(offset) = sync(&tail[from..]) {
         let start = from + offset;
         let mut end = start;
         let mut played = None;
@@ -140,7 +142,8 @@ fn leftover(audio: &[u8], total: u64) -> usize {
             end += length;
             let position = played.unwrap_or(time) + duration;
             if position == total {
-                return tail.len() - end;
+                let rest = &tail[end..];
+                return sync(rest).map_or(0, |_| rest.len());
             }
             played = Some(position);
         }
@@ -164,7 +167,7 @@ fn problems(data: &[u8]) -> Vec<Problem> {
         found.push(Problem::PictureWithoutType);
     }
     if leftover(&data[flac.audio..], samples(&flac.blocks[0].body)) > 0 {
-        found.push(Problem::DataAfterAudio);
+        found.push(Problem::FramesAfterAudio);
     }
     found
 }
@@ -318,19 +321,23 @@ fn scan(root: &Path, cache_path: &Path) -> Scan {
     Scan { broken, saved }
 }
 
-fn exact(file: &mut fs::File, size: usize) -> Option<Vec<u8>> {
+fn exact(file: &mut fs::File, size: usize) -> io::Result<Option<Vec<u8>>> {
     let mut buffer = vec![0; size];
-    file.read_exact(&mut buffer).ok().map(|_| buffer)
+    match file.read_exact(&mut buffer) {
+        Ok(()) => Ok(Some(buffer)),
+        Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn file_problems(path: &Path) -> io::Result<Vec<Problem>> {
     let mut file = fs::File::open(path)?;
-    let Some(head) = exact(&mut file, 10) else {
+    let Some(head) = exact(&mut file, 10)? else {
         return Ok(vec![Problem::NotFlac]);
     };
     let start = id3_length(&head).unwrap_or(0);
     file.seek(SeekFrom::Start(start as u64))?;
-    if exact(&mut file, 4).as_deref() != Some(b"fLaC") {
+    if exact(&mut file, 4)?.as_deref() != Some(b"fLaC") {
         return Ok(vec![Problem::NotFlac]);
     }
     let mut found = vec![];
@@ -339,21 +346,21 @@ fn file_problems(path: &Path) -> io::Result<Vec<Problem>> {
     }
     let mut total = 0;
     loop {
-        let Some(header) = exact(&mut file, 4) else {
+        let Some(header) = exact(&mut file, 4)? else {
             return Ok(vec![Problem::Truncated]);
         };
         let length =
             usize::from(header[1]) << 16 | usize::from(header[2]) << 8 | usize::from(header[3]);
         let mut skipped = length;
         if header[0] & 0x7f == 0 {
-            let Some(body) = exact(&mut file, length) else {
+            let Some(body) = exact(&mut file, length)? else {
                 return Ok(vec![Problem::Truncated]);
             };
             total = samples(&body);
             skipped = 0;
         }
         if header[0] & 0x7f == 6 && length >= 8 {
-            let Some(start) = exact(&mut file, 8) else {
+            let Some(start) = exact(&mut file, 8)? else {
                 return Ok(vec![Problem::Truncated]);
             };
             if word(&start, 4) == Some(0) && !found.contains(&Problem::PictureWithoutType) {
@@ -372,7 +379,7 @@ fn file_problems(path: &Path) -> io::Result<Vec<Problem>> {
             let mut tail = vec![];
             file.read_to_end(&mut tail)?;
             if leftover(&tail, total) > 0 {
-                found.push(Problem::DataAfterAudio);
+                found.push(Problem::FramesAfterAudio);
             }
             return Ok(found);
         }
@@ -382,7 +389,8 @@ fn file_problems(path: &Path) -> io::Result<Vec<Problem>> {
 pub fn repair(root: &Path, cache_path: &Path) -> Result<Value, String> {
     let mut fixed = vec![];
     let mut left = vec![];
-    for (path, found) in scan(root, cache_path).broken {
+    let scan = scan(root, cache_path);
+    for (path, found) in scan.broken {
         let shown = path.display().to_string();
         if !found.iter().all(Problem::repairable) {
             left.push(shown);
@@ -403,7 +411,11 @@ pub fn repair(root: &Path, cache_path: &Path) -> Result<Value, String> {
         fs::rename(&temporary, &path).map_err(|error| format!("{shown}: {error}"))?;
         fixed.push(shown);
     }
-    Ok(json!({"repaired": fixed, "left": left}))
+    Ok(json!({
+        "repaired": fixed,
+        "left": left,
+        "historyError": scan.saved.err().map(|error| error.to_string()),
+    }))
 }
 
 fn job(line: &str) -> Value {
@@ -628,17 +640,21 @@ mod tests {
     }
 
     #[test]
-    fn data_left_after_the_last_frame_is_cut() {
-        assert!(problems(&song()).is_empty());
-        let mut junk = song();
-        junk.extend_from_slice(b"junk");
+    fn old_frames_left_after_the_audio_are_cut() {
         let mut stale = song();
+        stale.extend_from_slice(b"junk");
         stale.extend(silence(1, 100));
         stale.extend_from_slice(&silence(2, 40)[..9]);
-        for broken in [junk, stale] {
-            assert_eq!(vec![Problem::DataAfterAudio], problems(&broken));
-            assert_eq!(Some(song()), repaired(&broken));
-        }
+        assert_eq!(vec![Problem::FramesAfterAudio], problems(&stale));
+        assert_eq!(Some(song()), repaired(&stale));
+    }
+
+    #[test]
+    fn a_tag_after_the_audio_plays_and_is_left_alone() {
+        let tagged = [song(), b"TAGThe title".to_vec()].concat();
+        assert!(problems(&song()).is_empty());
+        assert!(problems(&tagged).is_empty());
+        assert_eq!(None, repaired(&tagged));
     }
 
     #[test]
@@ -646,7 +662,7 @@ mod tests {
         let mut damaged = song();
         let last = damaged.len() - 1;
         damaged[last] ^= 1;
-        damaged.extend_from_slice(b"junk");
+        damaged.extend(silence(1, 100));
         assert_eq!(None, repaired(&damaged));
     }
 
@@ -723,7 +739,7 @@ mod tests {
             id3(b"\xff\xfbAUDIO"),
             cut,
             song(),
-            [song(), b"junk".to_vec()].concat(),
+            [song(), silence(1, 100)].concat(),
         ];
         for (index, data) in cases.iter().enumerate() {
             let path = root.join(format!("{index}.flac"));

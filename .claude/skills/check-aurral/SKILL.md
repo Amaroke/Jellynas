@@ -23,8 +23,8 @@ is wrong:
 
 - **ID3 tag before the FLAC stream**: an MP3 tag written in front of the FLAC.
 - **Embedded picture without a type**: a cover whose MIME type is empty.
-- **Leftover data after the audio**: bytes of an older version of the file after
-  the last frame, on which the player fails.
+- **Leftover frames after the audio**: pieces of an older version of the file
+  after its end, on which the player fails.
 
 When a file is `repairable`, run `check.sh repair-aurral`. It fixes those files
 in place, audio untouched, and prints the files it repaired and the ones it
