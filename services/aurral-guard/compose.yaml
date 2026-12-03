@@ -1,0 +1,29 @@
+---
+services:
+  aurral-guard:
+    image: ghcr.io/amaroke/jellynas-aurral-guard:main
+    container_name: aurral-guard
+    restart: unless-stopped
+    networks:
+      - aurral-zone
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
+    user: ${PUID}:${PGID}
+    read_only: true
+    mem_limit: 128m
+    labels:
+      kuma.aurral-guard.docker.name: Aurral guard
+      dashboard.name: Aurral guard
+      dashboard.section: Hosting
+      dashboard.description: Keeps the playlists of Aurral to their owners
+      dashboard.icon: rust.svg
+      dashboard.icon-dark: rust-light.svg
+    healthcheck:
+      test:
+        - "CMD"
+        - "/aurral-guard"
+        - "health"
+      timeout: 10s
+      start_period: 30s

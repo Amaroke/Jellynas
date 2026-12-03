@@ -54,6 +54,7 @@ fn the_ci_builds_every_image_of_the_repo_that_a_service_runs() {
     assert_eq!(built, images_of_the_repo(&services));
     assert_eq!(
         set([
+            "ghcr.io/amaroke/jellynas-aurral-guard:main",
             "ghcr.io/amaroke/jellynas-caddy:main",
             "ghcr.io/amaroke/jellynas-check:main",
             "ghcr.io/amaroke/jellynas-dashboard:main",

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+  "services/aurral-guard",
   "services/check",
   "services/dashboard",
   "services/discord-posts",

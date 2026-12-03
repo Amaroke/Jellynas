@@ -17,7 +17,10 @@ const ZONE_MEMBERS: &[(&str, &[&str])] = &[
     ("jellyfin-zone", &["caddy", "jellyfin", "lldap"]),
     ("seerr-zone", &["caddy", "seerr", "radarr", "sonarr"]),
     ("identity-zone", &["caddy", "authelia", "lldap", "policy"]),
-    ("aurral-zone", &["caddy", "aurral", "gluetun"]),
+    (
+        "aurral-zone",
+        &["caddy", "aurral", "aurral-guard", "gluetun"],
+    ),
     ("kavita-zone", &["caddy", "kavita"]),
     (
         "dashboard-docker-zone",
@@ -37,8 +40,15 @@ const PROXIES: [&str; 4] = [
     "dozzle-socket-proxy",
 ];
 const INSPECTORS: [&str; 2] = ["uptime-kuma-socket-proxy", "dozzle-socket-proxy"];
-const OUTSIDE_INTERNAL_ZONE: [&str; 6] =
-    ["jellyfin", "seerr", "authelia", "lldap", "aurral", "kavita"];
+const OUTSIDE_INTERNAL_ZONE: [&str; 7] = [
+    "jellyfin",
+    "seerr",
+    "authelia",
+    "lldap",
+    "aurral",
+    "aurral-guard",
+    "kavita",
+];
 const PROXY_TEMPLATE_IMAGE: &str = "lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109";
 const DIRECT_ADDRESSES: [&str; 5] = [
     "jellyfin:8096",
@@ -159,7 +169,7 @@ fn authelia_sits_with_caddy_and_lldap_only() {
 }
 
 #[test]
-fn aurral_sits_with_caddy_and_gluetun_only() {
+fn aurral_sits_with_caddy_its_guard_and_gluetun_only() {
     assert_eq!(expected("aurral-zone"), zone_members("aurral-zone"));
 }
 

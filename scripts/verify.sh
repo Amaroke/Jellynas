@@ -568,6 +568,7 @@ check_no_media_mount seerr
 check_no_media_mount lldap
 check_no_media_mount authelia
 check_mounts_only aurral media/aurral torrents/soulseek
+check_no_media_mount aurral-guard
 check_no_media_mount prowlarr
 check_no_media_mount flaresolverr
 check_no_media_mount recyclarr
