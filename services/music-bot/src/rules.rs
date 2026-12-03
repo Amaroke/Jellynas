@@ -1,0 +1,114 @@
+use crate::player::Track;
+
+pub const ROLE: &str = "MusicDJ";
+pub const NICKNAME: &str = "MusicBot by Amaroke";
+const ALONE_SECONDS: u64 = 60;
+const IDLE_SECONDS: u64 = 300;
+const ACTIVITY_SIZE: usize = 128;
+
+pub fn dj_refusal(dj: bool) -> Option<String> {
+    (!dj).then(|| format!("Only a member with the {ROLE} role can command the music bot."))
+}
+
+pub fn play_refusal(dj: bool, user: Option<u64>, bot: Option<u64>, busy: bool) -> Option<String> {
+    dj_refusal(dj).or_else(|| match (user, bot) {
+        (None, _) => Some("Join a voice channel first.".into()),
+        (Some(user), Some(bot)) if user != bot && busy => {
+            Some("The music bot is playing in another voice channel.".into())
+        }
+        _ => None,
+    })
+}
+
+pub fn control_refusal(dj: bool, user: Option<u64>, bot: Option<u64>) -> Option<String> {
+    dj_refusal(dj).or_else(|| match bot {
+        None => Some("The music bot is not in a voice channel.".into()),
+        _ if user != bot => Some("Join the voice channel of the music bot first.".into()),
+        _ => None,
+    })
+}
+
+pub fn should_leave(now: u64, alone_since: Option<u64>, idle_since: Option<u64>) -> bool {
+    let over = |since: Option<u64>, limit| since.is_some_and(|since| now - since >= limit);
+    over(alone_since, ALONE_SECONDS) || over(idle_since, IDLE_SECONDS)
+}
+
+pub fn activity(track: Option<&Track>) -> Option<String> {
+    track
+        .map(|track| cut(track.title.trim(), ACTIVITY_SIZE))
+        .filter(|title| !title.is_empty())
+}
+
+pub fn cut(text: &str, size: usize) -> String {
+    if text.chars().count() <= size {
+        return text.into();
+    }
+    text.chars().take(size - 1).chain(['…']).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::player::tests::track;
+
+    #[test]
+    fn only_a_dj_commands() {
+        assert!(play_refusal(false, Some(1), None, false).is_some());
+        assert!(control_refusal(false, Some(1), Some(1)).is_some());
+    }
+
+    #[test]
+    fn play_needs_a_voice_channel() {
+        assert!(play_refusal(true, None, None, false).is_some());
+    }
+
+    #[test]
+    fn play_is_refused_while_busy_elsewhere() {
+        assert!(play_refusal(true, Some(1), Some(2), true).is_some());
+        assert_eq!(None, play_refusal(true, Some(1), Some(2), false));
+        assert_eq!(None, play_refusal(true, Some(1), Some(1), true));
+        assert_eq!(None, play_refusal(true, Some(1), None, false));
+    }
+
+    #[test]
+    fn controls_need_the_same_channel() {
+        assert!(control_refusal(true, Some(1), None).is_some());
+        assert!(control_refusal(true, Some(2), Some(1)).is_some());
+        assert!(control_refusal(true, None, Some(1)).is_some());
+        assert_eq!(None, control_refusal(true, Some(1), Some(1)));
+    }
+
+    #[test]
+    fn it_leaves_after_a_minute_alone() {
+        assert!(!should_leave(100, Some(101 - ALONE_SECONDS), None));
+        assert!(should_leave(100, Some(100 - ALONE_SECONDS), None));
+    }
+
+    #[test]
+    fn it_leaves_after_five_minutes_idle() {
+        assert!(!should_leave(1000, None, Some(1001 - IDLE_SECONDS)));
+        assert!(should_leave(1000, None, Some(1000 - IDLE_SECONDS)));
+    }
+
+    #[test]
+    fn the_activity_is_the_title_of_the_track() {
+        assert_eq!(Some("Song 1".into()), activity(Some(&track(1))));
+    }
+
+    #[test]
+    fn the_activity_is_cut_to_the_discord_limit() {
+        let mut long = track(1);
+        long.title = "É".repeat(200);
+        let found = activity(Some(&long)).unwrap();
+        assert_eq!(ACTIVITY_SIZE, found.chars().count());
+        assert!(found.ends_with('…'));
+    }
+
+    #[test]
+    fn the_activity_clears_without_a_track() {
+        let mut blank = track(1);
+        blank.title = " ".into();
+        assert_eq!(None, activity(None));
+        assert_eq!(None, activity(Some(&blank)));
+    }
+}

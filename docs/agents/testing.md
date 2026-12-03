@@ -9,6 +9,8 @@ cargo test --workspace
 The `ups` crate builds only on Linux. On another system, add `--exclude ups`
 and do not mention it to the Admin: CI runs it on Linux.
 
+The `music-bot` crate builds libopus, so it needs CMake on the `PATH`.
+
 ## Formatting and linting
 
 `.pre-commit-config.yaml` holds every formatter and linter CI runs. Run them

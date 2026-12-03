@@ -1,0 +1,39 @@
+[package]
+name = "music-bot"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = "0.22"
+fastrand = "2"
+md5 = "0.8"
+regex.workspace = true
+reqwest = { version = "0.12", default-features = false }
+serde_json.workspace = true
+serenity = { version = "0.12.5", default-features = false, features = [
+  "builder",
+  "cache",
+  "client",
+  "gateway",
+  "http",
+  "model",
+  "rustls_backend",
+] }
+songbird = "0.6.1"
+symphonia = { version = "0.5", default-features = false, features = [
+  "aac",
+  "flac",
+  "isomp4",
+  "mkv",
+] }
+tiny_http.workspace = true
+tokio = { version = "1", features = [
+  "macros",
+  "process",
+  "rt-multi-thread",
+  "signal",
+  "sync",
+  "time",
+] }
+ureq = { workspace = true, features = ["json"] }
