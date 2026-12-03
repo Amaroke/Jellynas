@@ -179,7 +179,7 @@ The NAS has `sqlite3`, `xmllint`, `jq` and `python3` with `yaml` and `tomllib`.
 
 ### Where each service keeps its settings
 
-Paths are under `/mnt/tank/appdata`. Policy, FlareSolverr, Shelver, UPS and
+Paths are under `/mnt/tank/appdata`. Policy, FlareSolverr, UPS and
 Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
 
 | Service       | Settings                                                                                                                                          |

@@ -15,7 +15,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:mode=1777
-    mem_limit: 16m
+    mem_limit: 32m
     environment:
       TZ: ${TZ}
       DOMAIN: ${DOMAIN}
@@ -34,6 +34,8 @@ services:
       LLDAP_POLICY_PASSWORD: ${LLDAP_POLICY_PASSWORD:-}
     volumes:
       - ${DATA_ROOT}/media/private:/data/media/private
+      - ${DATA_ROOT}/media/books:/data/media/books
+      - ${DATA_ROOT}/media/manga:/data/media/manga
     labels:
       kuma.policy.docker.name: Policy
       dashboard.name: Policy

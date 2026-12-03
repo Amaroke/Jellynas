@@ -1737,9 +1737,8 @@ volume into the manga folder, where the Mangas library of Kavita picks it up.
 
 ### Shelver
 
-The `shelver` service runs `scripts/shelver.py` every 15 minutes, after each
-import of LazyLibrarian. It sees only the books and manga folders and skips the
-`.recycle` folders.
+[policy](#policy) files the new books and manga at its start, then every 15
+minutes, after each import of LazyLibrarian. It skips the `.recycle` folders.
 
 - In an epub without a series of its own, it writes the series, the index and
   a sort title like `Dune 01`, read from the `.opf` beside it, so Kavita groups
@@ -1749,8 +1748,8 @@ import of LazyLibrarian. It sees only the books and manga folders and skips the
   number, French language and manga flag, the layout of the Library.
 
 A file already done, a name without a number, or a volume that would land on
-another one is left alone, so a run changes nothing twice. The logs of the
-service list each file it changed.
+another one is left alone, so a run changes nothing twice. The logs of policy
+list each file it changed.
 
 ## Policy
 
