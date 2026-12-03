@@ -71,11 +71,11 @@ Apply their changes and show it again, until they approve it.
 
 ## 5. Open the pull request
 
-Commit, push, and open a pull request to `main`, then turn on auto-fix, as the
-Finishing a change section of `CLAUDE.md` sets out. A Patch note lists in the
-body the pull requests it covers and the ones it leaves out. Then offer the
-Admin, with buttons, to review the pull request now: on yes, walk them through
-its diff. Never merge it: merging deploys.
+Commit, push, and open a pull request to `main`, as the Finishing a change
+section of `CLAUDE.md` sets out. A Patch note lists in the body the pull
+requests it covers and the ones it leaves out. Then offer the Admin, with
+buttons, to review the pull request now: on yes, walk them through its diff.
+Never merge it: merging deploys.
 
 ## 6. Publish once deployed
 
