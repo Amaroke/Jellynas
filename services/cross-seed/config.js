@@ -1,7 +1,8 @@
 const env = process.env;
 
-const indexerIds = [1, 2, 3]
-  .flatMap((slot) => (env[`TRACKER_${slot}_INDEXER_IDS`] || "").split(","))
+const indexerIds = Object.keys(env)
+  .filter((name) => /^TRACKER_\d+_INDEXER_IDS$/.test(name))
+  .flatMap((name) => env[name].split(","))
   .map((id) => id.trim())
   .filter(Boolean);
 

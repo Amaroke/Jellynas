@@ -16,6 +16,9 @@ services:
     user: ${PUID}:${PGID}
     read_only: true
     mem_limit: 256m
+    env_file:
+      - path: /jellynas/.env
+        required: false
     environment:
       TZ: ${TZ}
       DOCKER_HOST: tcp://dashboard-socket-proxy:2375
@@ -28,15 +31,6 @@ services:
       SEERR_API_KEY: ${SEERR_API_KEY}
       QBITTORRENT_URL: http://gluetun:8080
       QBITTORRENT_API_KEY: ${QBITTORRENT_API_KEY}
-      TRACKER_1_NAME: ${TRACKER_1_NAME:-}
-      TRACKER_1_DISPLAY_NAME: ${TRACKER_1_DISPLAY_NAME:-}
-      TRACKER_1_ANNOUNCE: ${TRACKER_1_ANNOUNCE:-}
-      TRACKER_2_NAME: ${TRACKER_2_NAME:-}
-      TRACKER_2_DISPLAY_NAME: ${TRACKER_2_DISPLAY_NAME:-}
-      TRACKER_2_ANNOUNCE: ${TRACKER_2_ANNOUNCE:-}
-      TRACKER_3_NAME: ${TRACKER_3_NAME:-}
-      TRACKER_3_DISPLAY_NAME: ${TRACKER_3_DISPLAY_NAME:-}
-      TRACKER_3_ANNOUNCE: ${TRACKER_3_ANNOUNCE:-}
       GLUETUN_URL: http://gluetun:8000
       GLUETUN_API_KEY: ${GLUETUN_API_KEY:-}
       SLSKD_URL: http://gluetun:5030
