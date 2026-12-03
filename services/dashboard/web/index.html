@@ -612,6 +612,7 @@
         grid-auto-columns: 72px;
         gap: 8px;
         overflow-x: auto;
+        scrollbar-width: none;
         margin: 0;
         padding: 0 0 4px;
         list-style: none;
@@ -720,6 +721,9 @@
         display: block;
         overflow: visible;
         border-bottom: 1px solid var(--line);
+      }
+      .throughputs .throughput svg {
+        height: 35px;
       }
       .healths {
         display: grid;
@@ -867,7 +871,7 @@
       const answers = new Map();
       const switching = new Map();
       const opened = new Set();
-      const folded = new Set(["pull-requests"]);
+      const folded = new Set(["pull-requests", "farm", "health"]);
       const busy = new Set();
       const missing = new Set();
       const RAIL = [
@@ -2067,15 +2071,29 @@
 
       function render(services) {
         current = services;
-        for (const block of main.querySelectorAll(".native")) unmount(block);
-        main.replaceChildren(
+        const fresh = [
           ...alerts(services),
           status(),
           element("div", { class: "room" }, table(services), rail(services)),
           ...natives(),
-        );
+        ];
+        const typing = main.querySelector("section:has(.native input:focus)");
+        const place = typing
+          ? fresh.findIndex((node) => node.dataset.slug === typing.dataset.slug)
+          : -1;
+        const kept = place < 0 ? null : typing;
+        for (const node of [...main.children]) {
+          if (node === kept) continue;
+          node.querySelectorAll(".native").forEach(unmount);
+          node.remove();
+        }
+        if (kept) {
+          kept.before(...fresh.slice(0, place));
+          kept.after(...fresh.slice(place + 1));
+        } else main.append(...fresh);
         tick();
-        for (const block of main.querySelectorAll(".native")) mount(block);
+        for (const node of fresh)
+          node.querySelectorAll(".native").forEach(mount);
       }
 
       render(current);

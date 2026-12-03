@@ -2429,12 +2429,16 @@ automatic search, but a grab of a private tracker reaches qBittorrent stopped,
 so it downloads nothing and costs no ratio until the Admin starts it.
 LazyLibrarian grabs from them without approval, since a book weighs little.
 
-1. In Radarr, Settings > Download Clients, add a second qBittorrent client with
-   the same host, port, login and category as the first. Name it
-   `qBittorrent private` and set "Initial State" to "Stopped". Click "Test",
-   then "Save". policy keeps its Initial State.
+Each tracker has its own download client, so the Dashboard shows one row and one
+power button per tracker.
+
+1. In Radarr, Settings > Download Clients, add one qBittorrent client per private
+   tracker, with the same host, port, login and category as the first. Name it
+   `qBittorrent <DISPLAY_NAME>`, after the `DISPLAY_NAME` of the tracker in
+   [Trackers in .env](#trackers-in-env), and set "Initial State" to "Stopped".
+   Click "Test", then "Save". policy keeps its Initial State.
 2. In Settings > Indexers, edit each indexer of a private tracker, click "Show
-   Advanced" and set "Download Client" to `qBittorrent private`. Set "Multi
+   Advanced" and set "Download Client" to the client of that tracker. Set "Multi
    Languages" to "Original" and "French", so a `MULTi` release counts as French
    and original audio: the MULTi 1080p profile wants the original language and
    refuses a release read as French only. Prowlarr keeps both choices on each
@@ -2511,9 +2515,8 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
    bought in its shop, class and grade.
 2. **Holds each Ratio floor.** Under its floor, 1.2 by default, or when its
    profile cannot be read, ratio spends no download on a tracker, whatever the
-   switches say. While the "Hold Prowlarr under the floor" switch of that
-   tracker is on, it also moves each of its `INDEXER_IDS` onto a sync profile
-   named Paused, which it creates with RSS, automatic and interactive search
+   switches say. While the Hold switch of that tracker is on, it also moves
+   each of its `INDEXER_IDS` onto a sync profile named Paused, which it creates with RSS, automatic and interactive search
    off. Prowlarr pushes it to Radarr and Sonarr, whose sync level must stay
    Full Sync, so they stop downloading from that tracker. Every torrent keeps
    seeding. Once the Account ratio is back over the floor, ratio puts the
@@ -2616,15 +2619,13 @@ and what each Origin earned. Below it, one section per tracker shows the
 Account ratio with and without the upload credit the tracker sells, the real
 upload with the last 24 hours, the download with the last 24 hours, the Seed
 count and the priority of the tracker in Prowlarr, then one gauge of the ratio
-tiers with two white cursors, the ratio with the upload credit above and
-without it below, the blocked tier, 0.8 by default, the even tier, 1 by
-default, the floor and the goal, 2 by default, each with how much upload
-reaches each tier above and how much download each tier under allows, with and
-without the credit, a curve over 30 days of the upload with and without the
-credit and of the download, and the Hold switch, the Ratio floor and the
-blocked, even and goal tiers of the tracker, which the Admin edits there. A
-switch
-or a setting goes to ratio, which runs at once.
+tiers with a small bar for the ratio with the upload credit and another for the
+ratio without it, and a curve over 30 days of the upload with and without the
+credit and of the download. Under the gauge sit the blocked tier, 0.8 by
+default, the even tier, 1 by default, the floor, 1.2 by default, and the goal,
+2 by default: click a value to edit it, then press Enter to save it. The Hold
+switch of the tracker sits above the gauge. A switch or a setting goes to ratio,
+which runs at once.
 
 The Dashboard also posts the account part of the board, in French, one block
 per tracker, to a channel of the Discord server dedicated to the NAS, the one
@@ -2917,9 +2918,9 @@ proxy and download client of Prowlarr, Radarr and Sonarr as on, off, failing or
 paused by ratio with their health warnings, and buttons to turn an indexer or a
 download client on or off and to retry a failing one. A warning that only says
 every download client or every indexer is off counts as no trouble, since a
-switch turned them off. The Pull requests, folded by default,
-and the Farm follow the table. The Dashboard serves its own font, IBM Plex Sans,
-under the SIL Open Font License. It installs as a web app: the install button of
+switch turned them off. The Pull requests, the Farm, one section per tracker and
+the Health follow the table, all folded by default but those of the trackers.
+The Dashboard serves its own font, IBM Plex Sans, under the SIL Open Font License. It installs as a web app: the install button of
 the address bar in Chrome or Edge, "Add to Home screen" on Android, Share then
 "Add to Home Screen" on an iPhone.
 

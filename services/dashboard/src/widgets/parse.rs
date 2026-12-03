@@ -1137,26 +1137,15 @@ pub fn system_id(systems: &Value, name: &str) -> Result<String, String> {
     }
 }
 
-fn memory(system: &Value) -> Result<Vec<(String, String)>, String> {
-    let mut figures = vec![(
-        "RAM".to_string(),
-        percent(number(field(system, "info")?, "mp")?),
-    )];
-    if let Some(arc) = system["stats"]["mz"].as_f64().filter(|arc| *arc > 0.0) {
-        figures.push(("ZFS cache".into(), bytes(arc * GIB)));
-    }
-    Ok(figures)
-}
-
 pub fn beszel(systems: &Value, name: &str) -> Parsed {
     let system = system(systems, name)?;
     let info = field(system, "info")?;
-    let mut figures = vec![
+    let figures = vec![
         ("Status".to_string(), text(system, "status")?),
         ("CPU".to_string(), percent(number(info, "cpu")?)),
+        ("RAM".to_string(), percent(number(info, "mp")?)),
+        ("Network".to_string(), rate(number(info, "bb")?)),
     ];
-    figures.extend(memory(system)?);
-    figures.push(("Network".into(), rate(number(info, "bb")?)));
     Ok(reading(figures))
 }
 
@@ -1175,23 +1164,26 @@ pub fn with_stats(mut systems: Value, stats: &Value) -> Value {
     systems
 }
 
-fn network(system: &Value) -> Option<String> {
+fn network(system: &Value) -> Option<(String, String)> {
     let bandwidth = system["stats"]["b"].as_array()?;
     let up = bandwidth.first()?.as_f64()?;
     let down = bandwidth.get(1)?.as_f64()?;
-    Some(format!("{} / {}", rate(down), rate(up)))
+    Some((rate(down), rate(up)))
 }
 
 pub fn host(systems: &Value, name: &str) -> Parsed {
     let system = system(systems, name)?;
     let info = field(system, "info")?;
-    let mut figures = vec![("CPU".to_string(), percent(number(info, "cpu")?))];
-    figures.extend(memory(system)?);
+    let mut figures = vec![
+        ("CPU".to_string(), percent(number(info, "cpu")?)),
+        ("RAM".to_string(), percent(number(info, "mp")?)),
+    ];
     if let Ok(temperature) = number(info, "dt") {
         figures.push(("Temperature".into(), format!("{temperature:.0} °C")));
     }
-    if let Some(network) = network(system) {
-        figures.push(("Network D/U".into(), network));
+    if let Some((download, upload)) = network(system) {
+        figures.push(("Download".into(), download));
+        figures.push(("Upload".into(), upload));
     }
     figures.push(("Uptime".into(), duration(whole(info, "u")?)));
     for (disk, used) in info["efs"].as_object().into_iter().flatten() {
@@ -1894,7 +1886,8 @@ mod tests {
             vec![
                 ("CPU", "6.4%"),
                 ("RAM", "76.6%"),
-                ("Network D/U", "81.6 KiB/s / 916.8 KiB/s"),
+                ("Download", "81.6 KiB/s"),
+                ("Upload", "916.8 KiB/s"),
                 ("Uptime", "14h 43m"),
                 ("Data disk", "71.2%")
             ],
@@ -1916,20 +1909,14 @@ mod tests {
     }
 
     #[test]
-    fn the_ram_leaves_out_the_zfs_cache_and_shows_it_apart() {
+    fn the_ram_leaves_out_the_zfs_cache_which_shows_nowhere() {
         let heavy = arc_heavy();
         for reading in [host(&heavy, "NAS"), beszel(&heavy, "NAS")] {
             let reading = reading.unwrap();
             let shown = figures(&reading);
             assert!(shown.contains(&("RAM", "27.9%")));
-            assert!(shown.contains(&("ZFS cache", "4.6 GiB")));
+            assert!(!shown.iter().any(|(label, _)| label.contains("ZFS")));
         }
-        let plain = host(&systems(), "NAS").unwrap();
-        assert!(
-            !figures(&plain)
-                .iter()
-                .any(|(label, _)| *label == "ZFS cache")
-        );
     }
 
     #[test]

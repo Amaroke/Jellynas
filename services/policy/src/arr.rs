@@ -219,6 +219,7 @@ mod tests {
                 {"name": "port", "value": 8080},
                 {"name": "password", "value": "********"},
                 {"name": "movieCategory", "value": category},
+                {"name": "initialState", "value": 2},
             ],
         })
     }
@@ -351,7 +352,7 @@ mod tests {
     }
 
     #[test]
-    fn the_client_is_fixed_but_its_pause_and_password_are_kept() {
+    fn the_client_is_fixed_but_its_pause_password_and_initial_state_are_kept() {
         let mut paused = client("films", false);
         paused["removeCompletedDownloads"] = json!(false);
         let mut pages = in_line(&radarr());
@@ -364,6 +365,7 @@ mod tests {
         assert_eq!(json!(true), saved["removeCompletedDownloads"]);
         assert_eq!(json!("movies"), saved["fields"][3]["value"]);
         assert_eq!(json!("********"), saved["fields"][2]["value"]);
+        assert_eq!(json!(2), saved["fields"][4]["value"]);
     }
 
     #[test]

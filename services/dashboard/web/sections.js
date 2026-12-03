@@ -15,7 +15,8 @@ const ORIGINS = {
 };
 const TIERS = ["#fb7185", "#fbbf24", "#facc15", "#34d399", "#a78bfa"];
 const BEHAVIOURS = ["clean_public"];
-const TRACKER_BEHAVIOURS = ["hold"];
+const TRACKER_TIERS = ["blocked", "even", "floor", "goal"];
+const APART = 12;
 const NUMBERS = {
   farm_size_gb: { step: "1", min: 1, max: 100000 },
   blocked: { step: "0.05", min: 0.1, max: 5 },
@@ -24,7 +25,6 @@ const NUMBERS = {
   goal: { step: "0.05", min: 0.5, max: 20 },
 };
 const WORDS = {
-  tierNames: { blocked: "blocked", even: "even", floor: "floor", goal: "goal" },
   switches: {
     clean_public: "Clean Public torrents",
     hold: "Hold Prowlarr under the floor",
@@ -44,12 +44,6 @@ const WORDS = {
   explainNumbers: {
     farm_size_gb:
       "Disk the Farm is measured against. A private tracker torrent enters the Farm once the Library no longer holds its files, and nothing is removed.",
-    blocked:
-      "Account ratio under which this tracker blocks downloads, drawn as the lowest tier.",
-    even: "Account ratio drawn as the tier between the blocked tier and the floor.",
-    floor:
-      "Account ratio under which no paid download happens on this tracker, not even for the Library, and Prowlarr holds it while Hold is on.",
-    goal: "Account ratio to aim for, drawn as the highest tier.",
   },
   explainOrigins: {
     radarr: "Movie of the Library",
@@ -154,6 +148,7 @@ function toggle(name, on) {
       type: "button",
       class: `pill${on ? " on" : ""}`,
       "aria-pressed": String(on),
+      "aria-label": WORDS.switches[baseOf(name)],
     },
     on ? "on" : "off",
   );
@@ -196,95 +191,118 @@ function kpis(board) {
       day(today.downloaded_day_gb),
     ),
     kpi("seeds", "Seeds", number(board.seeds, 0)),
-    kpi(
-      "priority",
-      "Prowlarr priority",
-      number(board.priority, 0),
-      known(board.priority) ? "Nyaa at 1, last at 50" : "",
-    ),
+    kpi("priority", "Prowlarr priority", number(board.priority, 0)),
   );
 }
 
-function gauges(board) {
-  const account = board.account || {};
-  const tiers = board.tiers || [];
+function tierValue(tier) {
+  const title = WORDS.numbers[tier.base];
+  const value = Number(tier.ratio).toLocaleString("en-GB", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 2,
+  });
+  const button = tag(
+    "button",
+    { type: "button", title, "aria-label": `${title} ${value}` },
+    value,
+  );
+  const holder = tag("span", { class: "tier" }, button);
+  button.onclick = () => {
+    const form = numberForm(tier.name, tier.ratio, null);
+    const input = form.querySelector("input");
+    const close = () => {
+      input.onblur = null;
+      holder.replaceChildren(button);
+    };
+    input.title = title;
+    input.onblur = () => {
+      if (document.activeElement !== input) close();
+    };
+    input.onkeydown = (event) => {
+      if (event.key !== "Escape") return;
+      close();
+      button.focus();
+    };
+    form.addEventListener("submit", () => {
+      input.onblur = null;
+      input.blur();
+    });
+    holder.replaceChildren(form);
+    input.focus();
+    input.select();
+  };
+  return holder;
+}
+
+function gauge(controls, tracker) {
+  const { switches = {}, numbers = {} } = controls || {};
+  const own = (base) => `${base}:${tracker.name}`;
+  const tiers = TRACKER_TIERS.filter((base) => own(base) in numbers)
+    .map((base) => ({ base, name: own(base), ratio: numbers[own(base)] }))
+    .sort((a, b) => a.ratio - b.ratio);
   if (!tiers.length) return null;
-  return gauge(tiers, account.ratio, account.actual_ratio);
-}
-
-function gauge(tiers, withCredit, withoutCredit) {
-  const known = (value) => value !== undefined && value !== null;
-  const ratios = [withCredit, withoutCredit].filter(known);
-  const low = Math.min(0.6, Math.min(1, ...ratios) * 0.9);
-  const top = Math.max(
-    2.2,
-    tiers.at(-1).ratio * 1.1,
-    Math.max(0, ...ratios) * 1.05,
+  const account = tracker.account || {};
+  const ratios = [
+    ["Account ratio", account.ratio],
+    ["Ratio without credit", account.actual_ratio],
+  ]
+    .filter(([, ratio]) => ratio !== undefined && ratio !== null)
+    .sort((a, b) => a[1] - b[1]);
+  const values = ratios.map(([, ratio]) => ratio);
+  const band = 100 / (tiers.length + 1);
+  const at = (value) => {
+    const passed = tiers.filter((tier) => tier.ratio <= value).length;
+    const from = passed ? tiers[passed - 1].ratio : 0;
+    const part =
+      passed < tiers.length
+        ? (value - from) / (tiers[passed].ratio - from)
+        : 0.6 * (1 - from / value);
+    return band * (passed + part);
+  };
+  const bands = [...tiers, null].map((_, index) =>
+    tag("span", { style: `background:${TIERS[index]}` }),
   );
-  const at = (value) =>
-    Math.min(Math.max((100 * (value - low)) / (top - low), 0), 100);
-  const edges = [low, ...tiers.map((tier) => tier.ratio), top];
-  const bands = edges.slice(1).map((high, index) =>
-    tag("span", {
-      style: `width:${at(high) - at(edges[index])}%;background:${TIERS[index % TIERS.length]}`,
-    }),
-  );
-  const ticks = tiers.map((tier) =>
+  const close = values.length === 2 && at(values[1]) - at(values[0]) < APART;
+  const cursors = ratios.map(([title, ratio], index) =>
     tag(
       "span",
-      { class: "tick", style: `left:${at(tier.ratio)}%` },
-      number(tier.ratio, 1),
+      {
+        class: `cursor${close ? [" left", " right"][index] : ""}`,
+        style: `left:${at(ratio)}%`,
+        title,
+      },
+      tag("b", {}, number(ratio, 2)),
     ),
   );
-  const cursor = (ratio, css) =>
-    known(ratio)
-      ? tag(
-          "span",
-          {
-            class: `cursor ${css}`,
-            style: `left:${at(ratio)}%;--at:${at(ratio)}`,
-          },
-          tag("b", {}, number(ratio, 2)),
-        )
-      : null;
-  const gapText = (gap) =>
-    !known(gap)
-      ? ""
-      : gap > 0
-        ? `${size(Math.abs(gap))} to upload`
-        : `${size(Math.abs(gap))} of margin`;
-  const rows = tiers
-    .map((tier, index) =>
-      tag(
-        "li",
-        { class: (tier.gap_gb ?? tier.actual_gap_gb) > 0 ? "ahead" : "behind" },
-        tag("span", {
-          class: "swatch",
-          style: `background:${TIERS[(index + 1) % TIERS.length]}`,
-        }),
-        tag(
-          "span",
-          { class: "name" },
-          `${number(tier.ratio, 1)} ${WORDS.tierNames[tier.name] || tier.name}`,
-        ),
-        tag("span", { class: "amount" }, gapText(tier.gap_gb)),
-        tag("span", { class: "amount" }, gapText(tier.actual_gap_gb)),
-      ),
-    )
-    .reverse();
+  const marks = tiers.map((tier, index) => {
+    const value = tierValue(tier);
+    value.style.left = `${band * (index + 1)}%`;
+    return value;
+  });
+  const hold = own("hold");
   return tag(
     "figure",
     { class: "panel" },
-    tag("figcaption", {}, "Ratio tiers"),
+    tag(
+      "figcaption",
+      { class: "head" },
+      "Ratio tiers",
+      hold in switches
+        ? tag(
+            "span",
+            { class: "hold", title: WORDS.explainSwitches.hold },
+            "Hold",
+            toggle(hold, switches[hold]),
+          )
+        : null,
+    ),
     tag(
       "div",
-      { class: "track two" },
-      cursor(withCredit, "with"),
+      { class: "track" },
+      ...cursors,
       tag("div", { class: "gauge" }, ...bands),
-      ...ticks,
-      cursor(withoutCredit, "without"),
+      tag("div", { class: "tiers" }, ...marks),
     ),
-    tag("ul", { class: "tierlist two" }, ...rows),
   );
 }
 
@@ -422,7 +440,11 @@ function setting(title, hint, control) {
   );
 }
 
-function numberForm(name, value) {
+function numberForm(
+  name,
+  value,
+  save = tag("button", { type: "submit", class: "save" }, "Save"),
+) {
   const limits = NUMBERS[baseOf(name)];
   const input = tag("input", {
     type: "number",
@@ -432,7 +454,6 @@ function numberForm(name, value) {
     value: String(value),
     "aria-label": WORDS.numbers[baseOf(name)],
   });
-  const save = tag("button", { type: "submit", class: "save" }, "Save");
   const form = tag("form", { class: "number" }, input, save);
   form.onsubmit = (event) => {
     event.preventDefault();
@@ -446,7 +467,7 @@ function numberForm(name, value) {
       input.reportValidity();
       return;
     }
-    farmControl(save, name, parsed);
+    farmControl(save || input, name, parsed);
   };
   return form;
 }
@@ -485,37 +506,6 @@ function settings(board) {
       tag("figcaption", {}, "Farm settings"),
       ...numbers,
     ),
-  );
-}
-
-function trackerSettings(controls, tracker) {
-  const switches = (controls || {}).switches || {};
-  const numbers = (controls || {}).numbers || {};
-  const own = (base) => `${base}:${tracker.name}`;
-  const toggles = TRACKER_BEHAVIOURS.filter(
-    (base) => own(base) in switches,
-  ).map((base) =>
-    setting(
-      WORDS.switches[base],
-      WORDS.explainSwitches[base],
-      toggle(own(base), switches[own(base)]),
-    ),
-  );
-  const forms = ["blocked", "even", "floor", "goal"]
-    .filter((base) => own(base) in numbers)
-    .map((base) =>
-      setting(
-        WORDS.numbers[base],
-        WORDS.explainNumbers[base],
-        numberForm(own(base), numbers[own(base)]),
-      ),
-    );
-  return tag(
-    "figure",
-    { class: "panel" },
-    tag("figcaption", {}, `${tracker.display_name} settings`),
-    ...toggles,
-    ...forms,
   );
 }
 
@@ -710,7 +700,7 @@ function trackerBlock(panel, name, draws) {
         { class: "empty" },
         "No history yet, ratio records its first day after its first run.",
       ),
-      trackerSettings(board.controls, tracker),
+      gauge(board.controls, tracker),
     );
   }
   return tag(
@@ -719,9 +709,8 @@ function trackerBlock(panel, name, draws) {
     note(panel),
     ...failures(),
     kpis(tracker),
-    gauges(tracker),
+    gauge(board.controls, tracker),
     trends(tracker, draws),
-    trackerSettings(board.controls, tracker),
   );
 }
 
