@@ -2670,12 +2670,10 @@ Every other limit above is fixed in `services/ratio/src/farm.rs`.
 The Farm section of the Dashboard draws the Farm from
 `http://ratio:8000/board`: its switches and settings, its disk split by Origin
 and what each Origin earned. Below it, one section per tracker shows the
-Account ratio with and without the upload credit the tracker sells, the real
-upload with the last 24 hours, the download with the last 24 hours, the Seed
-count and the priority of the tracker in Prowlarr, then one gauge of the ratio
-tiers with a small bar for the ratio with the upload credit and another for the
-ratio without it, and a curve over 30 days of the upload with and without the
-credit and of the download. Under the gauge sit the blocked tier, 0.8 by
+Account ratio, the upload and the download, each with its last 24 hours, the
+Seed count and the priority of the tracker in Prowlarr, then one gauge of the
+ratio tiers with a small bar for the Account ratio, and a curve over 30 days of
+the upload and of the download. Under the gauge sit the blocked tier, 0.8 by
 default, the even tier, 1 by default, the floor, 1.2 by default, and the goal,
 2 by default: click a value to edit it, then press Enter to save it. The Hold
 switch of the tracker sits above the gauge. A switch or a setting goes to ratio,
@@ -2685,7 +2683,7 @@ The Dashboard also posts the trackers of the board, in French, to a channel of
 the Discord server dedicated to the NAS, the one of the
 [Discord alerts](#discord-alerts). One picture holds every tracker in two
 columns, so four trackers make a square. Each one shows its Account ratio, the
-gauge of the Dashboard with its two bars and the value of each tier, then the
+gauge of the Dashboard with its bar and the value of each tier, then the
 upload and the download, each with its last 24 hours. The Dashboard draws the
 picture itself, from SVG to PNG with IBM Plex Sans, without any browser, with
 text large enough to read in the channel. The picture is framed in violet, or in

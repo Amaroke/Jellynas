@@ -344,12 +344,10 @@ fn gauge(svg: &mut Svg, tracker: &Value, top: f64) {
         svg.rect(INSET + band * index as f64, top, band, 8.0, 0.0, color);
     }
     svg.0.push_str("</g>");
-    for key in ["ratio", "actual_ratio"] {
-        if let Some(ratio) = tracker["account"][key].as_f64() {
-            let x = INSET + width * place(ratio, &tiers);
-            svg.rect(x - 2.0, top - 4.0, 4.0, 16.0, 2.0, BACK);
-            svg.rect(x - 1.25, top - 3.25, 2.5, 14.5, 1.25, "#ffffff");
-        }
+    if let Some(ratio) = tracker["account"]["ratio"].as_f64() {
+        let x = INSET + width * place(ratio, &tiers);
+        svg.rect(x - 2.0, top - 4.0, 4.0, 16.0, 2.0, BACK);
+        svg.rect(x - 1.25, top - 3.25, 2.5, 14.5, 1.25, "#ffffff");
     }
     for (index, tier) in tiers.iter().enumerate() {
         let text = figure(Some(*tier), 2);
@@ -370,11 +368,13 @@ fn transfers(svg: &mut Svg, tracker: &Value, top: f64) {
     };
     let right = CELL - INSET;
     svg.text(right, top, 10.0, 400, MUTED, "end", "24 h");
-    let uploaded = account["actual_gb"]
-        .as_f64()
-        .or(account["uploaded_gb"].as_f64());
     let rows = [
-        ("#60a5fa", "M0 8 L4 0 L8 8 Z", uploaded, "uploaded_day_gb"),
+        (
+            "#60a5fa",
+            "M0 8 L4 0 L8 8 Z",
+            account["uploaded_gb"].as_f64(),
+            "uploaded_day_gb",
+        ),
         (
             "#fb7185",
             "M0 0 L4 8 L8 0 Z",
@@ -434,17 +434,17 @@ mod tests {
             "name": name,
             "display_name": name.to_uppercase(),
             "priority": 16,
-            "account": {"ratio": 1.53, "actual_ratio": 0.93, "floor": 2.0, "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "paused": false},
+            "account": {"ratio": 1.53, "floor": 2.0, "uploaded_gb": 1530.2, "downloaded_gb": 1000.0, "paused": false},
             "tiers": [
-                {"name": "blocked", "ratio": 0.6, "gap_gb": -800.0, "actual_gap_gb": -550.3},
-                {"name": "even", "ratio": 1.0, "gap_gb": -530.0, "actual_gap_gb": 69.8},
-                {"name": "floor", "ratio": 2.0, "gap_gb": 470.0, "actual_gap_gb": 1069.8},
-                {"name": "goal", "ratio": 2.0, "gap_gb": 470.0, "actual_gap_gb": 1069.8}
+                {"name": "blocked", "ratio": 0.6, "gap_gb": -800.0},
+                {"name": "even", "ratio": 1.0, "gap_gb": -530.0},
+                {"name": "floor", "ratio": 2.0, "gap_gb": 470.0},
+                {"name": "goal", "ratio": 2.0, "gap_gb": 470.0}
             ],
             "history": [
-                {"day": "2026-11-20", "uploaded_gb": 1500.0, "actual_gb": 910.0, "downloaded_gb": 990.0},
-                {"day": "2026-11-21", "uploaded_gb": 1520.0, "actual_gb": 920.0, "downloaded_gb": 995.0},
-                {"day": "2026-11-22", "uploaded_gb": 1530.2, "actual_gb": 930.2, "downloaded_gb": 1000.0, "uploaded_day_gb": 10.2,"downloaded_day_gb": 5.0}
+                {"day": "2026-11-20", "uploaded_gb": 1500.0, "downloaded_gb": 990.0},
+                {"day": "2026-11-21", "uploaded_gb": 1520.0, "downloaded_gb": 995.0},
+                {"day": "2026-11-22", "uploaded_gb": 1530.2, "downloaded_gb": 1000.0, "uploaded_day_gb": 10.2,"downloaded_day_gb": 5.0}
             ],
             "seeds": 117
         })
@@ -478,7 +478,7 @@ mod tests {
         let four = farm(&["alpha", "beta", "gamma", "delta"]);
         let svg = svg_of(&shown_trackers(&four));
         for text in [
-            "ALPHA", "DELTA", "1,53", "0,6", "1,0", "2,0", "930,2 Go", "10,2 Go", "1 000 Go",
+            "ALPHA", "DELTA", "1,53", "0,6", "1,0", "2,0", "1 530 Go", "10,2 Go", "1 000 Go",
             "5,0 Go",
         ] {
             assert!(svg.contains(&format!(">{text}<")), "{text}");

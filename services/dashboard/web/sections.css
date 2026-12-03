@@ -145,15 +145,6 @@
   line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
-.cursor.left b {
-  left: auto;
-  right: 4px;
-  transform: none;
-}
-.cursor.right b {
-  left: 4px;
-  transform: none;
-}
 .tiers {
   position: relative;
   height: 28px;
