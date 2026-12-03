@@ -3210,6 +3210,9 @@ missing, trace each real problem to its cause and propose the fixes. A search
 or a fix runs once the Admin agrees. `docs/agents/nas-access.md` sets out the
 SSH access they need.
 
+The skill `check-cross-seed` reads the database and the logs of cross-seed over
+the same SSH access, and shows its progress on each private tracker.
+
 ## On hold
 
 These services stay in the repo with their setup, but the NAS runs none of them
