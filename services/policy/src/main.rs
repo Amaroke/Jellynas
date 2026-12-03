@@ -8,6 +8,7 @@ mod hiding;
 mod jellyfin;
 mod kavita;
 mod lazylibrarian;
+mod shelver;
 mod watching;
 
 use accounts::{Account, Directory, PRIVATE_ROOT};
@@ -15,7 +16,7 @@ use api::Http;
 use jiff::ZonedDateTime;
 use jiff::civil::{Time, time};
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process, thread};
 use watching::Watching;
 
@@ -24,6 +25,7 @@ const STALE: Duration = Duration::from_secs(49 * 3600);
 const HEARTBEAT: &str = "/tmp/heartbeat";
 const RETRY: i64 = 30;
 const HIDING_EVERY: Duration = Duration::from_secs(60);
+const SHELVING_EVERY: Duration = Duration::from_secs(15 * 60);
 
 enum App {
     Jellyfin(Http, Option<Watching>),
@@ -296,6 +298,7 @@ fn main() {
         );
     }
     let mut searched = Some(ZonedDateTime::now().date());
+    let mut shelved: Option<Instant> = None;
     loop {
         let mut failed = false;
         let accounts = match &directory {
@@ -335,6 +338,10 @@ fn main() {
         println!("Next pass at {next}");
         loop {
             keep_hidden(jellyfin, &mut last_hiding_error);
+            if shelved.is_none_or(|last| last.elapsed() >= SHELVING_EVERY) {
+                shelver::shelve();
+                shelved = Some(Instant::now());
+            }
             let left =
                 Duration::try_from(ZonedDateTime::now().duration_until(&next)).unwrap_or_default();
             if left.is_zero() {
