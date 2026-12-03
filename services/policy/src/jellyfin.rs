@@ -196,6 +196,7 @@ const HIDE: &str = r##"(() => {
   watch();
 })();
 "##;
+const SESSIONS_PLUGIN: &str = "/Plugins/ec9e2a7413114a14b302158e3d95fd1d/Configuration";
 const SKIPPER_PLUGIN: &str = "/Plugins/c83d86bba1e04c35a113e2101cf4ee6b/Configuration";
 const SKIPPER_TASK: &str = "IntroSkipperDetectSegmentsTask";
 const THEME: &str = "@import url(\"https://cdn.jsdelivr.net/gh/lscambo13/ElegantFin@v26.09.05/Theme/ElegantFin-theme-v26.09.05.css\");\n:root { --extraCardButtonsVisibility: block; --itemOriginalTitleVisibility: none; }\n.MuiToolbar-root > .MuiStack-root > a[target=\"_blank\"] { order: 1; }\n.MuiToolbar-root > .MuiStack-root > button { order: 2; }\n#itemDetailPage .detailSection:has(> .nextUpSection:not(.hide)) { grid-template-columns: auto 1fr 1fr 1fr; }\n#itemDetailPage .nextUpItems > .card { --sidePadding: 3.3vw; }\n.detailLogo:not(.hide) ~ .detailPageWrapperContainer .nameContainer > h3.itemName:not(:has(a[data-type=\"Season\"])) { display: none; }\n.btnBackToShow { width: auto !important; border-radius: 2em !important; }\n.btnBackToShow .detailButton-content { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 0.4em; padding: 0 0.8em; white-space: nowrap; }\n.btnBackToShow .detailButton-icon { margin: 0 !important; }\n.layout-mobile .btnBackToShow .detailButton-content { padding: 0; }\n.layout-mobile .backToShowLabel { display: none; }\n@media (max-width: 50em) { .btnBackToShow .detailButton-content { padding: 0; } .backToShowLabel { display: none; } }\n@media (orientation: portrait) { .layout-mobile .mainDetailButtons > .btnPlay { order: -1; } }\n.hiddenItemsDialog { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.6); }\n.hiddenItemsBox { width: min(32em, 90vw); max-height: 80vh; overflow-y: auto; padding: 1.5em; border-radius: 1em; background: #1c1c1e; }\n.hiddenItemsBox h2 { margin-top: 0; }\n.hiddenItemsRow { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.5em 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }\n.hiddenItemsNote { opacity: 0.7; font-size: 90%; }\n";
@@ -483,6 +484,7 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
                 "CustomCss": THEME,
             })),
         ),
+        ("sessions", SESSIONS_PLUGIN, rules(json!({"Days": 30}))),
         (
             "scripts",
             INJECTOR_PLUGIN,
@@ -564,27 +566,43 @@ fn skip(api: &impl Api) -> Result<usize, String> {
 }
 
 const MINUTE: i64 = 600_000_000;
-const NIGHTLY: [(&str, i64); 7] = [
+const NIGHTLY: [(&str, i64); 8] = [
     ("RefreshLibrary", 5 * 60),
     ("CheckForMetadataUpdatesTask", 5 * 60 + 15),
     ("TaskExtractMediaSegments", 5 * 60 + 20),
     ("DeleteCacheFiles", 5 * 60 + 40),
     ("CleanLogFiles", 5 * 60 + 40),
     ("CleanActivityLog", 5 * 60 + 40),
+    ("CleanOldSessions", 5 * 60 + 40),
     ("OptimizeDatabaseTask", 5 * 60 + 45),
 ];
+const PEOPLE_TASK: &str = "RefreshPeople";
 
 fn daily(minute: i64) -> Map<String, Value> {
     rules(json!({"Type": "DailyTrigger", "TimeOfDayTicks": minute * MINUTE}))
 }
 
+fn trigger(key: &str) -> Option<Map<String, Value>> {
+    if key == PEOPLE_TASK {
+        return Some(rules(json!({
+            "Type": "WeeklyTrigger",
+            "DayOfWeek": "Monday",
+            "TimeOfDayTicks": 6 * 60 * MINUTE,
+        })));
+    }
+    NIGHTLY
+        .iter()
+        .find(|(task, _)| *task == key)
+        .map(|(_, minute)| daily(*minute))
+}
+
 fn schedule(api: &impl Api) -> Result<usize, String> {
     let mut changed = 0;
     for task in api.get("/ScheduledTasks")?.as_array().into_iter().flatten() {
-        let Some((key, minute)) = NIGHTLY.iter().find(|(key, _)| task["Key"] == json!(key)) else {
+        let key = task["Key"].as_str().unwrap_or_default();
+        let Some(wanted) = trigger(key) else {
             continue;
         };
-        let wanted = daily(*minute);
         if let Some([trigger]) = task["Triggers"].as_array().map(Vec::as_slice)
             && drift(trigger, &wanted).is_empty()
         {
@@ -1181,15 +1199,17 @@ mod tests {
             json!([
                 {"Id": "scan", "Key": "RefreshLibrary", "Triggers": [{"Type": "IntervalTrigger", "IntervalTicks": 432_000_000_000_i64}]},
                 {"Id": "log", "Key": "CleanActivityLog", "Triggers": []},
+                {"Id": "people", "Key": PEOPLE_TASK, "Triggers": []},
                 {"Id": "lyrics", "Key": "DownloadLyrics", "Triggers": []},
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(2), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(3), pass(&fake, now(), &admins()));
         assert_eq!(
             vec![
                 "POST /ScheduledTasks/scan/Triggers",
                 "POST /ScheduledTasks/log/Triggers",
+                "POST /ScheduledTasks/people/Triggers",
             ],
             fake.paths()
         );
@@ -1197,6 +1217,7 @@ mod tests {
             json!([{"Type": "DailyTrigger", "TimeOfDayTicks": 180_000_000_000_i64}]),
             fake.body(0)
         );
+        assert_eq!(json!("Monday"), fake.body(2)[0]["DayOfWeek"]);
     }
 
     #[test]

@@ -564,15 +564,20 @@ Jellyfin counts a task that runs every 6, 12 or 24 hours from its own start, and
 the [backup](#backup) restarts it every night. The 24 hour ones would never run
 and the others would run in the daytime, so policy gives these a fixed time:
 
-| Task                                     | Time |
-| ---------------------------------------- | ---- |
-| Scan of the libraries                    | 5:00 |
-| Check for metadata updates               | 5:15 |
-| Media segments                           | 5:20 |
-| Cleaning of the cache, logs and activity | 5:40 |
-| Optimization of the database             | 5:45 |
+| Task                                     | Time           |
+| ---------------------------------------- | -------------- |
+| Scan of the libraries                    | 5:00           |
+| Check for metadata updates               | 5:15           |
+| Media segments                           | 5:20           |
+| Cleaning of the cache, logs and activity | 5:40           |
+| Sign-out of the idle devices             | 5:40           |
+| Optimization of the database             | 5:45           |
+| Refresh of the people                    | Monday at 6:00 |
 
 New files do not wait for the scan: Jellyfin watches the folders of its libraries.
+
+The Session Cleaner plugin, installed by hand from the Catalog of the Dashboard,
+signs out the devices idle for 30 days.
 
 ### Playbacks on Discord
 
