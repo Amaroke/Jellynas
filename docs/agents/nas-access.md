@@ -16,8 +16,7 @@ Host jellynas
 ```
 
 The user needs passwordless `sudo` on the NAS. To run without a prompt each
-time, `.claude/settings.local.json` allows `Bash(ssh jellynas *)`. That rule is
-for the machine of the Admin only, never in the shared `.claude/settings.json`.
+time, `.claude/settings.json` allows `Bash(ssh jellynas *)`.
 
 ## Running any command
 
@@ -179,7 +178,7 @@ The NAS has `sqlite3`, `xmllint`, `jq` and `python3` with `yaml` and `tomllib`.
 
 ### Where each service keeps its settings
 
-Paths are under `/mnt/tank/appdata`. Policy, FlareSolverr, Shelver, UPS and
+Paths are under `/mnt/tank/appdata`. Policy, FlareSolverr, UPS and
 Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
 
 | Service       | Settings                                                                                                                                          |
