@@ -1,5 +1,5 @@
 group "default" {
-  targets = ["caddy", "check", "dashboard", "discord-posts", "policy", "ratio", "ups"]
+  targets = ["caddy", "check", "dashboard", "discord-posts", "music-bot", "policy", "ratio", "ups"]
 }
 
 target "_image" {
@@ -30,6 +30,12 @@ target "discord-posts" {
   inherits = ["_image"]
   target   = "discord-posts"
   tags     = ["ghcr.io/amaroke/jellynas-discord-posts:main"]
+}
+
+target "music-bot" {
+  inherits = ["_image"]
+  target   = "music-bot"
+  tags     = ["ghcr.io/amaroke/jellynas-music-bot:main"]
 }
 
 target "policy" {

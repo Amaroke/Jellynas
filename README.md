@@ -413,9 +413,8 @@ and the Dependency Dashboard issue lists every pending update.
 - The image of every service in the compose files and the `FROM` of the
   Dockerfiles
 - The Caddy plugins, after `--with` in `services/caddy/Dockerfile`
-- The apk and apt packages of the Dockerfiles, through their `_VERSION`
+- The apk packages and yt-dlp in the root `Dockerfile`, through their `_VERSION`
   arguments
-- The Python packages of `services/music-bot/requirements.txt`
 - The Rust crates of the Cargo workspace, locked once in `Cargo.lock`
 - The Rust version of `rust-toolchain.toml`, in the same pull request as the
   `rust` image of the root `Dockerfile`
@@ -437,8 +436,8 @@ it back. doco-cd is the one update that merges without being deployed, as
 
 An update whose source gives no release date stays pending on its
 `renovate/stability-days` check, so it needs a merge by hand. That is the case
-of the apk and apt packages and of some Docker images. Merge a package update
-quickly: Alpine and Debian drop old versions, so a pin left behind fails the
+of the apk packages and of some Docker images. Merge a package update
+quickly: Alpine drops old versions, so a pin left behind fails the
 next build of the image.
 
 #### When to change the Renovate config
@@ -446,11 +445,7 @@ next build of the image.
 - **The Alpine release of a `FROM` changes.** Renovate keeps the `alpine3.22`
   suffix of the tag. Change the tag, `alpine_3_22` in each `# renovate:` comment
   and the versions of the packages together.
-- **The Debian release of a `FROM` changes.** Same for the `slim-trixie` suffix
-  and `suite=trixie` in each `# renovate:` comment. Renovate reads only that
-  suite, so a fix that is only in `trixie-security` waits for the next point
-  release of Debian.
-- **A Dockerfile installs a new apk or apt package.** Pin it with an `ARG` whose
+- **A Dockerfile installs a new apk package.** Pin it with an `ARG` whose
   name ends in `_VERSION`, right under a `# renovate:` comment like the others,
   or hadolint fails and Renovate does not see it.
 - **`ci.yml` pins a new tool.** Add it to the matching regex of
@@ -459,8 +454,6 @@ next build of the image.
   Add a `versioning` rule to `packageRules`.
 - **A service must only update by hand.** Add a rule to `packageRules` that
   matches its image with `"automerge": false`.
-- **discord.py supports davey 0.2.0.** Remove the `allowedVersions` rule of
-  davey, which keeps the voice of the music bot working until then.
 
 ## Jellyfin
 
@@ -2033,6 +2026,8 @@ flowchart LR
   [prek](https://github.com/j178/prek) runs them before each commit on the
   changed files, the Lint job of the CI runs them on every file, and so does
   `prek run --all-files`.
+- `.gitleaks.toml` lets through the one line of `Cargo.lock` that gitleaks takes
+  for a secret, the name of a crate.
 - `package.json` pins Prettier. Run `npm ci` once so prek and the editor use
   that version.
 - `.prettierrc.json` is the config of Prettier, the one formatter of the
@@ -2082,15 +2077,15 @@ pinned, so Renovate keeps them up to date:
 
 ## Music bot
 
-Requires [Jellyfin](#jellyfin) and [Aurral](#aurral).
+Requires [Aurral](#aurral).
 
 The music bot plays the music of the Library in a voice channel of the Discord
 server of the Admin. Only a DJ commands it, a member who holds the `MusicDJ`
-role. It searches Jellyfin, then reads the files at the path Jellyfin gives.
-Jellyfin holds no music since Aurral, and the bot mounts no media folder, so it
-finds nothing to play until it reads the Library of Aurral. It connects out to
-Discord only, so it has no public name and no lan name. `./scripts/verify.sh`
-checks that it mounts no media. It reports no play to Jellyfin.
+role. It searches and streams Aurral through its Subsonic API, and takes from
+YouTube, over the connection of the home, the tracks of a link that Aurral
+lacks. It connects out only, so it has no public name and no lan name.
+`./scripts/verify.sh` checks that it mounts no media. It reports no play to
+Aurral.
 
 ### Discord application
 
@@ -2100,17 +2095,30 @@ checks that it mounts no media. It reports no play to Jellyfin.
 2. In Bot, upload the profile picture under Icon, click "Reset Token" and copy
    the token into `DISCORD_TOKEN`.
 3. In OAuth2 > URL Generator, tick the scopes `bot` and `applications.commands`,
-   then the permissions View Channels, Send Messages, Embed Links, Change
-   Nickname, Connect and Speak. Open the generated URL and add the bot to your
-   server.
+   then the permissions View Channels, Send Messages, Embed Links, Attach Files,
+   Read Message History, Change Nickname, Connect and Speak. Open the generated
+   URL and add the bot to your server.
 4. In Discord, User Settings > Advanced, turn on Developer Mode. Right click the
    server, click "Copy Server ID" and paste it into `DISCORD_GUILD_ID`.
 5. In Server Settings > Roles, create the `MusicDJ` role and give it to each DJ.
 
-### Jellyfin key
+### Aurral account
 
-In Jellyfin, Dashboard > Advanced > API Keys, click "+", name it `Music bot`,
-and copy it into `MUSIC_BOT_JELLYFIN_API_KEY`. Restart doco-cd to apply `.env`:
+In Aurral, create an account with the admin role for the music bot alone, and
+copy its login into `MUSIC_BOT_AURRAL_USERNAME` and `MUSIC_BOT_AURRAL_PASSWORD`.
+An admin sees the playlists and flows of every Friend, a normal account only its
+own. Aurral refuses API keys on Subsonic.
+
+### Help message
+
+The music bot keeps one message in French at the very bottom of a channel, which
+explains to the DJs how to use it. Create a webhook in that channel, and copy
+its id and token into `DISCORD_MUSIC_WEBHOOK_ID` and
+`DISCORD_MUSIC_WEBHOOK_TOKEN`. While they are empty, the bot runs without the
+message. The text is in `services/music-bot/src/help.rs`. Keep this webhook for
+the music bot alone, since it deletes the other messages the webhook posted.
+
+Restart doco-cd to apply `.env`:
 
 ```sh
 docker restart doco-cd
@@ -2122,21 +2130,34 @@ A DJ joins a voice channel, then:
 
 - `/play` starts the Shuffle, the endless random play of the whole music of the
   Library, every track once before any repeats
-- `/play <search>` lists up to 25 artists, albums, playlists and tracks that
-  match, for the DJ alone. The pick goes to the Queue, which plays before the
-  Shuffle. An album or a playlist plays in order, an artist in random order
+- `/play <search>` adds a track to the Queue, which plays before the Shuffle
+- `/play <link>` adds what the link points to
+- `/artist <search>` adds the tracks of an artist, in random order
+- `/album <search>` adds an album, in order
+- `/playlist <search>` adds a playlist or a flow of Aurral, in order
 - `/pause` pauses or resumes
 - `/skip` skips the track playing
 - `/stop` empties the Queue, ends the Shuffle and leaves the voice channel
 - `/queue` shows the track playing and the Queue
 - `/volume <0-100>` sets the volume
 
-Each track posts a message with its cover and Pause, Skip and Stop buttons, and
-shows as the status of the music bot, Listening to the track. Each time it
-leaves a voice channel, it takes back the nickname `MusicBot by Amaroke`. Every
-command but `/queue` needs the DJ in the voice channel of the music bot, and a
-`/play` from another voice channel waits until it stops there. It leaves a voice
-channel after one minute alone or five minutes without playing.
+The results show while the DJ types. One message, in the channel of the last
+command that added music, shows the cover, the track, what comes next and the
+Pause, Skip and Stop buttons. The track also shows as the status of the music
+bot. Each time it leaves a voice channel, it takes back the nickname `MusicBot
+by Amaroke`. Every command but `/queue` needs the DJ in the voice channel of the
+music bot, and a `/play` from another voice channel waits until it stops there.
+It leaves a voice channel after one minute alone or five minutes without
+playing.
+
+### Links
+
+`/play` accepts YouTube, Spotify, Deezer and Aurral links to a track, an album
+or a playlist. Each track plays from Aurral when the Library has it, and
+otherwise from YouTube, through yt-dlp. No link needs an API key: Spotify links
+are read from the public embed page of Spotify, which may cut a long playlist.
+When YouTube stops playing, update yt-dlp first: merge its Renovate pull
+request.
 
 ## Discord messages
 
