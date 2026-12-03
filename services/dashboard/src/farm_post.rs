@@ -22,7 +22,7 @@ const LINE: &str = "rgba(148,163,184,0.22)";
 const TIER_COLORS: [&str; 5] = ["#fb7185", "#fbbf24", "#facc15", "#34d399", "#a78bfa"];
 const REGULAR: &[u8] = include_bytes!("fonts/plex-sans-regular.ttf");
 const SEMIBOLD: &[u8] = include_bytes!("fonts/plex-sans-semibold.ttf");
-const IMAGE: &str = "farm.png";
+const MOST_PICTURES: usize = 10;
 
 pub type Send<'a> = dyn Fn(&str, &str, Vec<u8>, &str) -> Result<(u16, Value), String> + 'a;
 
@@ -85,8 +85,12 @@ impl Poster {
         now: &ZonedDateTime,
         send: &Send,
     ) -> Result<String, String> {
-        let image = png_of(&svg_of(board))?;
-        let (body, kind) = multipart(&payload(board, now), &image);
+        let pages = pages(board);
+        let images = pages
+            .iter()
+            .map(|page| png_of(&svg_of(page)))
+            .collect::<Result<Vec<_>, _>>()?;
+        let (body, kind) = multipart(&payload(&pages, now), &images);
         let day = now.date().to_string();
         let mut last = self
             .last
@@ -173,29 +177,59 @@ pub fn crossed(before: &Tiers, after: &Tiers) -> bool {
     })
 }
 
-fn payload(board: &Value, now: &ZonedDateTime) -> Value {
-    let paused = trackers(board)
+fn pages(board: &Value) -> Vec<Vec<&Value>> {
+    let found: Vec<&Value> = trackers(board)
         .into_iter()
         .filter(|tracker| shown(tracker))
-        .any(|tracker| tracker["account"]["paused"].as_bool().unwrap_or(false));
-    json!({
-        "embeds": [{
-            "color": if paused { ROSE } else { VIOLET },
-            "image": {"url": format!("attachment://{IMAGE}")},
-            "timestamp": now.timestamp().strftime("%Y-%m-%dT%H:%M:%S+00:00").to_string(),
-        }],
-        "attachments": [{"id": 0, "filename": IMAGE}],
-    })
+        .collect();
+    let size = found.len().div_ceil(MOST_PICTURES).max(1);
+    found.chunks(size).map(<[&Value]>::to_vec).collect()
 }
 
-pub fn multipart(payload: &Value, image: &[u8]) -> (Vec<u8>, String) {
-    let boundary = format!("{:032x}", boundary_of(image));
+fn file_of(index: usize) -> String {
+    format!("farm-{index}.png")
+}
+
+fn payload(pages: &[Vec<&Value>], now: &ZonedDateTime) -> Value {
+    let time = now
+        .timestamp()
+        .strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        .to_string();
+    let embeds: Vec<Value> = pages
+        .iter()
+        .enumerate()
+        .map(|(index, page)| {
+            let paused = page
+                .iter()
+                .any(|tracker| tracker["account"]["paused"].as_bool().unwrap_or(false));
+            json!({
+                "color": if paused { ROSE } else { VIOLET },
+                "image": {"url": format!("attachment://{}", file_of(index))},
+                "timestamp": time,
+            })
+        })
+        .collect();
+    let attachments: Vec<Value> = (0..pages.len())
+        .map(|index| json!({"id": index, "filename": file_of(index)}))
+        .collect();
+    json!({"embeds": embeds, "attachments": attachments})
+}
+
+pub fn multipart(payload: &Value, images: &[Vec<u8>]) -> (Vec<u8>, String) {
+    let boundary = format!("{:032x}", boundary_of(&images.concat()));
     let mut body = Vec::new();
     let _ = write!(
         Bytes(&mut body),
-        "--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{IMAGE}\"\r\nContent-Type: image/png\r\n\r\n"
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}"
     );
-    body.extend_from_slice(image);
+    for (index, image) in images.iter().enumerate() {
+        let _ = write!(
+            Bytes(&mut body),
+            "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"files[{index}]\"; filename=\"{}\"\r\nContent-Type: image/png\r\n\r\n",
+            file_of(index)
+        );
+        body.extend_from_slice(image);
+    }
     let _ = write!(Bytes(&mut body), "\r\n--{boundary}--\r\n");
     (body, format!("multipart/form-data; boundary={boundary}"))
 }
@@ -721,14 +755,10 @@ fn trends(svg: &mut Svg, board: &Value, top: f64) -> f64 {
     top + height
 }
 
-pub fn svg_of(board: &Value) -> String {
+pub fn svg_of(page: &[&Value]) -> String {
     let mut body = Svg(String::new());
     let mut y = PAD;
-    for (index, tracker) in trackers(board)
-        .into_iter()
-        .filter(|tracker| shown(tracker))
-        .enumerate()
-    {
+    for (index, tracker) in page.iter().enumerate() {
         if index > 0 {
             y += 2.0 * GAP;
         }
@@ -787,7 +817,7 @@ mod tests {
 
     #[test]
     fn the_board_renders_into_a_png_with_its_figures() {
-        let svg = svg_of(&board());
+        let svg = svg_of(&pages(&board())[0]);
         assert!(svg.contains(">1,53<"));
         assert!(svg.contains(">930,2 Go<"));
         assert!(svg.contains(">10,2 Go en 24 h<"));
@@ -814,17 +844,34 @@ mod tests {
     }
 
     #[test]
-    fn each_tracker_gets_its_own_block() {
-        let mut both = board();
-        both["trackers"] = json!([tracker("alpha"), tracker("beta")]);
-        let svg = svg_of(&both);
-        assert!(svg.contains(">ALPHA<"));
-        assert!(svg.contains(">BETA<"));
+    fn each_tracker_gets_its_own_picture() {
+        let mut five = board();
+        five["trackers"] = json!(["alpha", "beta", "gamma", "delta", "epsilon"].map(tracker));
+        five["trackers"][1]["account"]["paused"] = json!(true);
+        let found = pages(&five);
+        assert_eq!(5, found.len());
+        assert!(svg_of(&found[0]).contains(">ALPHA<"));
+        assert!(!svg_of(&found[0]).contains(">BETA<"));
+        let sent = payload(&found, &now());
+        assert_eq!(json!(VIOLET), sent["embeds"][0]["color"]);
+        assert_eq!(json!(ROSE), sent["embeds"][1]["color"]);
+        assert_eq!("attachment://farm-4.png", sent["embeds"][4]["image"]["url"]);
+        assert_eq!("farm-4.png", sent["attachments"][4]["filename"]);
+        let (body, _) = multipart(&sent, &vec![vec![1, 2, 3]; 5]);
+        assert!(String::from_utf8_lossy(&body).contains("name=\"files[4]\""));
+        five["trackers"][1]["account"]["ratio"] = Value::Null;
+        assert_eq!(4, pages(&five).len());
+    }
+
+    #[test]
+    fn many_trackers_share_the_ten_pictures_of_a_message() {
+        let mut many = board();
+        many["trackers"] = json!(vec![tracker("alpha"); 12]);
+        let found = pages(&many);
+        assert_eq!(6, found.len());
+        let svg = svg_of(&found[0]);
         assert_eq!(2, svg.matches(">PALIERS<").count());
         assert!(png_of(&svg).is_ok());
-        let mut unread = both.clone();
-        unread["trackers"][1]["account"]["ratio"] = Value::Null;
-        assert!(!svg_of(&unread).contains(">BETA<"));
     }
 
     #[test]
@@ -872,7 +919,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             "2026-11-22T10:00:00+00:00",
-            payload(&board(), &at)["embeds"][0]["timestamp"]
+            payload(&pages(&board()), &at)["embeds"][0]["timestamp"]
         );
     }
 
@@ -927,7 +974,7 @@ mod tests {
         let calls = RefCell::new(vec![]);
         let send = |method: &str, path: &str, body: Vec<u8>, kind: &str| {
             assert!(kind.starts_with("multipart/form-data; boundary="));
-            assert!(String::from_utf8_lossy(&body).contains("attachment://farm.png"));
+            assert!(String::from_utf8_lossy(&body).contains("attachment://farm-0.png"));
             calls.borrow_mut().push(format!("{method} {path}"));
             Ok(match method {
                 "POST" => (200, json!({"id": "m1"})),

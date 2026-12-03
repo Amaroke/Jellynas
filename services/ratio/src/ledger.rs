@@ -1,10 +1,12 @@
 use crate::clients::{Account, Qbt, Torrent, Tracker};
 use crate::farm::{
     DAY, FARM, NYAA, OTHER, Torrents, UNKNOWN, WEEK, is_seeding, on_site, origin_of, site_of_url,
-    tracker_of,
+    tracker_of, under_floor,
 };
 use crate::links::{Disk, Inode};
-use crate::state::{Day, GB, Report, Settings, Snapshot, Standing, State};
+use crate::state::{
+    Day, GB, Report, Settings, Snapshot, Standing, State, Tally, Totals, of_tracker,
+};
 use crate::trackers::Site;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -299,6 +301,59 @@ pub fn read_account(
     Some(account)
 }
 
+fn entered(totals: &Totals, uploaded: i64, downloaded: i64) -> Account {
+    Account {
+        uploaded: (totals.uploaded_gb * GB) as i64 + uploaded,
+        downloaded: (totals.downloaded_gb * GB) as i64 + downloaded,
+        allowed: true,
+        ..Account::default()
+    }
+}
+
+pub fn count_by_hand(
+    state: &mut State,
+    settings: &Settings,
+    torrents: &Torrents,
+    site: &Site,
+    totals: Option<&Totals>,
+) -> Option<Account> {
+    let own: Vec<&Torrent> = torrents
+        .values()
+        .filter(|t| tracker_of(state, settings, t) == site.name)
+        .collect();
+    let standing = state.trackers.entry(site.name.clone()).or_default();
+    let Some(totals) = totals else {
+        standing.tally = None;
+        return None;
+    };
+    if standing
+        .tally
+        .as_ref()
+        .is_none_or(|tally| tally.since != totals.at)
+    {
+        standing.received.clear();
+        standing.sent.clear();
+        standing.tally = None;
+    }
+    let tally = standing.tally.get_or_insert_with(|| Tally {
+        since: totals.at,
+        ..Tally::default()
+    });
+    for t in own {
+        let current = (t.added_on, t.uploaded, t.downloaded);
+        let (uploaded, downloaded) = match tally.seen.insert(t.hash.clone(), current) {
+            Some((added_on, uploaded, downloaded)) if added_on == t.added_on => {
+                (uploaded, downloaded)
+            }
+            _ if (t.added_on as f64) < totals.at => (t.uploaded, t.downloaded),
+            _ => (0, 0),
+        };
+        tally.uploaded += (t.uploaded - uploaded).max(0);
+        tally.downloaded += (t.downloaded - downloaded).max(0);
+    }
+    Some(entered(totals, tally.uploaded, tally.downloaded))
+}
+
 fn download_left(uploaded: f64, downloaded: f64, floor: f64) -> f64 {
     uploaded / floor - downloaded
 }
@@ -468,12 +523,39 @@ fn tracker_board(site: &Site, standing: &Standing, seeds: Option<usize>) -> Valu
     json!({
         "name": site.name,
         "display_name": site.display,
+        "by_hand": site.by_hand(),
         "account": account_board(account, standing, site.floor),
         "tiers": tiers_of(account, site),
         "priority": standing.priority,
         "history": standing.daily,
         "seeds": seeds,
     })
+}
+
+pub fn show_entries(board: &mut Value, settings: &Settings, controls: &Snapshot, state: &State) {
+    let trackers = board["trackers"].as_array_mut().into_iter().flatten();
+    for (site, tracker) in settings.sites.iter().zip(trackers) {
+        let counted = state
+            .trackers
+            .get(&site.name)
+            .and_then(|standing| standing.tally.as_ref())
+            .map(|tally| tally.since);
+        if let Some(totals) = controls.totals.get(&of_tracker("totals", &site.name))
+            && counted != Some(totals.at)
+        {
+            show_entry(tracker, site, totals);
+        }
+    }
+}
+
+pub fn show_entry(tracker: &mut Value, site: &Site, totals: &Totals) {
+    let account = entered(totals, 0, 0);
+    let standing = Standing {
+        paused: under_floor(site, Some(&account)),
+        ..Standing::default()
+    };
+    tracker["account"] = account_board(Some(&account), &standing, site.floor);
+    tracker["tiers"] = json!(tiers_of(Some(&account), site));
 }
 
 pub fn farm_disk(qbt: &dyn Qbt, disk: &dyn Disk, torrents: &Torrents) -> BTreeMap<String, f64> {
@@ -644,6 +726,50 @@ mod tests {
         );
         assert_eq!((0, 0), state.transfers["f"]);
         assert!(!state.free.contains_key("gone"));
+    }
+
+    #[test]
+    fn totals_entered_by_hand_follow_the_transfers_made_since() {
+        let mut settings = settings();
+        settings.sites[0].key.clear();
+        let site = settings.sites[0].clone();
+        let mut state = State::default();
+        let mut totals = Totals {
+            uploaded_gb: 3.0,
+            downloaded_gb: 1.0,
+            at: 1000.0,
+        };
+        let gb = GB as i64;
+        let on_alpha = |hash: &str, added_on: i64, uploaded: i64, downloaded: i64| {
+            let mut t = torrent(hash, FARM);
+            t.tracker = ANNOUNCE.into();
+            t.added_on = added_on;
+            t.uploaded = uploaded;
+            t.downloaded = downloaded;
+            t
+        };
+        let mut count = |list: Vec<Torrent>, totals: Option<&Totals>| {
+            let torrents: Torrents = list.into_iter().map(|t| (t.hash.clone(), t)).collect();
+            count_by_hand(&mut state, &settings, &torrents, &site, totals)
+                .map(|found| (found.uploaded, found.downloaded))
+        };
+        assert_eq!(None, count(vec![on_alpha("old", 5, 50, 50)], None));
+        let mut elsewhere = on_alpha("public", 2000, 70, 70);
+        elsewhere.tracker = "https://nyaa.example/announce".into();
+        let old = on_alpha("old", 5, 50, 50);
+        assert_eq!(
+            Some((3 * gb, gb)),
+            count(vec![old, elsewhere], Some(&totals))
+        );
+        let moved = vec![on_alpha("old", 5, 60, 50), on_alpha("new", 1500, 4, 9)];
+        assert_eq!(Some((3 * gb + 14, gb + 9)), count(moved, Some(&totals)));
+        assert_eq!(Some((3 * gb + 14, gb + 9)), count(vec![], Some(&totals)));
+        let back = vec![on_alpha("old", 5, 61, 50), on_alpha("new", 1600, 2, 1)];
+        assert_eq!(Some((3 * gb + 17, gb + 10)), count(back, Some(&totals)));
+        totals.uploaded_gb = 5.0;
+        totals.at = 3000.0;
+        let again = vec![on_alpha("old", 5, 61, 50), on_alpha("new", 1600, 2, 1)];
+        assert_eq!(Some((5 * gb, gb)), count(again, Some(&totals)));
     }
 
     #[test]
@@ -819,6 +945,7 @@ mod tests {
         let snapshot = Snapshot {
             switches: BTreeMap::new(),
             numbers: BTreeMap::new(),
+            totals: BTreeMap::new(),
         };
         let board = board_of(&state, &settings(), &snapshot, &torrents, 0.0);
         assert_eq!(1.0, board["farm"]["slices"][0]["gb"]);
@@ -846,6 +973,7 @@ mod tests {
         let snapshot = Snapshot {
             switches: BTreeMap::new(),
             numbers: BTreeMap::new(),
+            totals: BTreeMap::new(),
         };
         let board = board_of(&state, &settings(), &snapshot, &torrents, 0.0);
         assert_eq!("cross-seed", board["farm"]["slices"][0]["origin"]);

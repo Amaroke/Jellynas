@@ -2342,7 +2342,7 @@ filter of a section.
 Requires [qBittorrent](#qbittorrent), [Prowlarr](#prowlarr), [Radarr](#radarr)
 and [Sonarr](#sonarr).
 
-The Admin keeps a good ratio on up to three private trackers, with torrents
+The Admin keeps a good ratio on any number of private trackers, with torrents
 kept only to seed, without touching the Library. Their names live only in
 `.env`, never in this repo. The Account ratio of each tracker comes first: the
 NAS spends download on a tracker only over its Ratio floor, and the Farm only
@@ -2376,9 +2376,9 @@ cross-seed see only the torrents tree, ratio read-only.
 
 ### Trackers in .env
 
-Each tracker takes one numbered block of `.env`, `TRACKER_1_*` to
-`TRACKER_3_*`. A block without a `NAME` is skipped, and ratio runs the Farm
-without any tracker when all three are empty.
+Each tracker takes one numbered block of `.env`, `TRACKER_1_*`, `TRACKER_2_*` and
+so on, as many as you want, gaps allowed. A block without a `NAME` is skipped,
+and ratio runs the Farm without any tracker when there is none.
 
 - `NAME`: a short name, letters, digits and dashes, that ratio keeps the history
   of the tracker under. Keep it once chosen, or that history starts again.
@@ -2386,15 +2386,36 @@ without any tracker when all three are empty.
 - `ANNOUNCE`: a word of the announce URL that tells the torrents of the tracker
   apart, `NAME` when empty.
 - `URL`: the address of the API of the site. ratio reads the profile at
-  `<URL>/api/user/profile`, or at `<URL>/api/me` when the tracker refuses the
-  first one.
-- `API_KEY`: an API key of the account that may only read its profile.
+  `<URL>/api/user/profile`, `<URL>/api/me` or `<URL>/api/user`, the last one for
+  a tracker that runs UNIT3D, whichever the tracker accepts first. Optional
+  without an `API_KEY`.
+- `API_KEY`: an API key of the account that may only read its profile. Leave it
+  empty when the tracker has no API that gives the account, and enter its totals
+  in the Dashboard instead.
 - `INDEXER_IDS`: the ids of its indexers in Prowlarr, comma separated. Prowlarr
   shows the id of an indexer in its Torznab URL,
   `http://prowlarr:9696/<id>/api`, in Indexers when you edit it.
 
-ratio refuses to start when a block has a `NAME` but no `URL`, or when two
+ratio refuses to start when a block has an `API_KEY` but no `URL`, or when two
 blocks share a `NAME`. Restart doco-cd after a change.
+
+Compose only passes the variables a file names, so ratio, the Dashboard and
+cross-seed receive the whole `.env` instead, every secret of the NAS included.
+
+To add a tracker:
+
+1. In Prowlarr, Indexers, click "Add Indexer", pick the tracker, fill in what it
+   asks for, set its seeding goals and its "Query Limit", see
+   [Approve the private grabs](#approve-the-private-grabs), click "Test", then
+   "Save". Edit it again to read its id in its Torznab URL.
+2. In `.env`, copy a `TRACKER_N_*` block with a free number, fill it in with that
+   id in `INDEXER_IDS`, then run `docker restart doco-cd`.
+3. In Radarr and Sonarr, add the download client of the tracker and set it on its
+   indexer, as [Approve the private grabs](#approve-the-private-grabs) sets out.
+   Do it at once: until then, a grab there does not wait for you.
+4. Without an `API_KEY`, open the section of the tracker in the Dashboard, copy
+   the uploaded and downloaded totals of your profile into "Account totals" and
+   click "Save".
 
 ### qBittorrent login for ratio
 
@@ -2515,9 +2536,12 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
 
 1. **Reads each account.** It reads the profile of each tracker once per run
    with its `API_KEY`: uploaded and downloaded totals with the upload credit
-   bought in its shop, class and grade.
-2. **Holds each Ratio floor.** Under its floor, 1.2 by default, or when its
-   profile cannot be read, ratio spends no download on a tracker, whatever the
+   bought in its shop, class and grade. A tracker without an `API_KEY` takes the
+   totals entered in the Dashboard instead, plus what qBittorrent transferred on
+   it since, removed torrents included. A new entry replaces the totals and
+   starts that count again. A tracker with an `API_KEY` never uses them.
+2. **Holds each Ratio floor.** Under its floor, 1.2 by default, when its profile
+   cannot be read or before its totals are first entered by hand, ratio spends no download on a tracker, whatever the
    switches say. While the Hold switch of that tracker is on, it also moves
    each of its `INDEXER_IDS` onto a sync profile named Paused, which it creates with RSS, automatic and interactive search
    off. Prowlarr pushes it to Radarr and Sonarr, whose sync level must stay
@@ -2581,7 +2605,8 @@ tracker works again, ratio tests its `INDEXER_IDS` that Prowlarr still holds
 back, then their copy in Radarr and Sonarr when their health reports it
 unavailable, and reruns their health check. A successful test lifts the pause
 at once. ratio uses `RADARR_API_KEY` and `SONARR_API_KEY` for that, and skips an
-app whose key is empty.
+app whose key is empty. It leaves a tracker without an `API_KEY` alone, since it
+cannot tell when it answers.
 
 To use it, fill one block of [Trackers in .env](#trackers-in-env) per tracker,
 then restart doco-cd. Its logs name the trackers at start, then each move and
@@ -2608,7 +2633,8 @@ downloaded total with the download of the last 24 hours and the Seed count. It s
 settings live in `${APPDATA_ROOT}/ratio/controls.json`, which drops any control
 ratio no longer knows. The Hold switch, the Ratio floor and the blocked, even
 and goal tiers of a tracker are named `hold:<NAME>`, `floor:<NAME>`,
-`blocked:<NAME>`, `even:<NAME>` and `goal:<NAME>` there. The settings of `.env` only give
+`blocked:<NAME>`, `even:<NAME>` and `goal:<NAME>` there, and the totals entered
+by hand `totals:<NAME>`. The settings of `.env` only give
 their first value.
 
 To start the Deficit over, stop ratio, delete its state file and start it again.
@@ -2630,11 +2656,11 @@ default, the even tier, 1 by default, the floor, 1.2 by default, and the goal,
 switch of the tracker sits above the gauge. A switch or a setting goes to ratio,
 which runs at once.
 
-The Dashboard also posts the account part of the board, in French, one block
-per tracker, to a channel of the Discord server dedicated to the NAS, the one
-of the [Discord alerts](#discord-alerts). It draws the picture itself, from SVG
-to PNG with IBM Plex Sans, without any browser. The message is violet, or rose
-when the downloads of a tracker are paused under its Ratio floor. Each day it
+The Dashboard also posts the account part of the board, in French, one picture
+per tracker up to ten, to a channel of the Discord server dedicated to the NAS, the one
+of the [Discord alerts](#discord-alerts). It draws the pictures itself, from SVG
+to PNG with IBM Plex Sans, without any browser. A picture is framed in violet, or
+in rose when the downloads of its tracker are paused under its Ratio floor. Each day it
 posts a new message, then edits that one every hour until the next day, and at
 once when a switch or a setting changes or when the Account ratio of a tracker
 crosses a tier. While ratio has not filled its board yet, after a restart, the

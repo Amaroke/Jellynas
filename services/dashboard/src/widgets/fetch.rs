@@ -89,7 +89,7 @@ impl Client {
     }
 
     pub fn trackers(&self) -> Vec<super::Tracker> {
-        super::trackers(|name| self.env.get(name).cloned().unwrap_or_default())
+        super::trackers(&self.env)
     }
 
     fn var(&self, name: &str) -> Result<&str, String> {

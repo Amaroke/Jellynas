@@ -269,6 +269,20 @@ form.number input {
   border-radius: 6px;
   padding: 4px 6px;
 }
+form.totals {
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+form.totals label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+form.totals label input {
+  width: 120px;
+}
 form.number .save,
 .action,
 .pull nav a {

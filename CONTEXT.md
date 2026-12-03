@@ -101,9 +101,9 @@ _Avoid_: new release, new episode, notification
 ### Ratio
 
 **Tracker**:
-One of the private trackers of the Admin, up to three, that the Farm works
-for. Each one is set in `.env`, which alone holds its name, and has its own
-Account ratio, Ratio floor and Hold switch.
+One of the private trackers of the Admin, as many as `.env` lists, that the Farm
+works for. `.env` alone holds its name, and it has its own Account ratio, Ratio
+floor and Hold switch.
 _Avoid_: site, indexer
 
 **Hit and run**:
@@ -140,7 +140,9 @@ _Avoid_: seeds, torrent count
 
 **Account ratio**:
 The ratio a Tracker shows for the account of the Admin, every torrent ever
-included, the upload credit bought in its shop counted as upload.
+included, the upload credit bought in its shop counted as upload. When a Tracker
+gives no way to read it, the Admin enters the totals of the account by hand, and
+the NAS adds its own transfers since.
 _Avoid_: real ratio, tracker ratio
 
 **Ratio floor**:
