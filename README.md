@@ -545,14 +545,39 @@ The Intro Skipper plugin finds the intros, credits, recaps, previews and
 commercials of every episode and movie, specials included, and hands them to
 Jellyfin as media segments. policy keeps every one of those scans on, and when
 it turns one back on it starts the task "Detect and Analyze Media Segments" at
-once. The task runs again every night at midnight for the new episodes. The
-plugin is installed by hand from its own repository,
+once. The plugin is installed by hand from its own repository,
 `https://intro-skipper.org/manifest.json`, in Dashboard > Plugins > Repositories.
+
+The task runs every night at midnight for the new files. policy keeps the
+automatic analysis of each new file off, so a wave of imports does not load the
+NAS while Friends watch, and a new episode gets its segments after the next
+night. The task analyses one season at a time, with two threads for each ffmpeg.
 
 What a client does with a segment is a setting of each device, kept in the
 browser or the app, not on the server, so policy cannot set it. The web client
 asks to skip the intros and credits by default. Each Friend chooses the rest in
 Settings > Playback > Media segments.
+
+### Scheduled tasks
+
+Jellyfin counts a task that runs every 6, 12 or 24 hours from its own start, and
+the [backup](#backup) restarts it every night. The 24 hour ones would never run
+and the others would run in the daytime, so policy gives these a fixed time:
+
+| Task                                     | Time           |
+| ---------------------------------------- | -------------- |
+| Scan of the libraries                    | 5:00           |
+| Check for metadata updates               | 5:15           |
+| Media segments                           | 5:20           |
+| Cleaning of the cache, logs and activity | 5:40           |
+| Sign-out of the idle devices             | 5:40           |
+| Optimization of the database             | 5:45           |
+| Refresh of the people                    | Monday at 6:00 |
+
+New files do not wait for the scan: Jellyfin watches the folders of its libraries.
+
+The Session Cleaner plugin, installed by hand from the Catalog of the Dashboard,
+signs out the devices idle for 30 days.
 
 ### Playbacks on Discord
 
