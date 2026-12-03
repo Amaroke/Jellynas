@@ -211,7 +211,7 @@ Docker networks, apart from the Docker socket proxies:
 | --------------- | -------------------------------------------------------- |
 | `jellyfin-zone` | Caddy, Jellyfin, lldap                                   |
 | `seerr-zone`    | Caddy, Seerr, Radarr, Sonarr                             |
-| `aurral-zone`   | Caddy, Aurral, Gluetun                                   |
+| `aurral-zone`   | Caddy, Aurral, Aurral guard, Gluetun                     |
 | `kavita-zone`   | Caddy, Kavita                                            |
 | `identity-zone` | Caddy, Authelia, lldap, policy                           |
 | `internal-zone` | every other service, plus Caddy, Radarr, Sonarr, Gluetun |
@@ -1434,9 +1434,7 @@ any.
    with a local account instead".
 3. In Settings > Users, keep "Add artist", "Add album" and "Playlists" on and
    every delete off in the default permissions, so a Friend adds what they
-   want without waiting for the Admin, makes playlists, and removes nothing. A
-   Friend edits only their own playlists: the others they only play, or join
-   when the owner invites them.
+   want without waiting for the Admin, makes playlists, and removes nothing.
 
 ### Soulseek
 
@@ -1468,9 +1466,35 @@ any.
 | Every playlist         | scrobble tracks, show availability     |
 | Name of a playlist     | `<Username> - <name>`, from its owner  |
 | Imported playlist      | no auto-sync, keep removed tracks      |
+| Members of a playlist  | every Friend                           |
 
 The permissions of Friends are also the default ones, every delete stays off,
 and an admin keeps every right.
+
+### Shared playlists
+
+Every Friend sees and plays the playlists of the others, and edits only their
+own. Aurral shows a playlist to its owner, to the admins and to its
+collaborators only, so policy makes every Friend a collaborator of every
+playlist. A new playlist reaches the others at the next pass of policy, and an
+imported one that syncs at the pass after, since Aurral takes no collaborator on
+a playlist that syncs. The flows stay private.
+
+A collaborator of Aurral can also change the tracks, and Aurral has no read-only
+sharing. So Caddy sends every request that changes the tracks of a playlist to
+`aurral-guard`, a small Rust service in `services/aurral-guard`, which lets it
+through only for the owner. It asks Aurral itself who owns the playlist, with
+the session of the Friend, and keeps no key. An admin can change the playlists
+of the others in the browser, not in an app. While `aurral-guard` is down, the
+music plays but nobody changes the tracks of a playlist.
+
+Sharing costs the owner three things in Aurral:
+
+- An imported playlist no longer syncs, even by hand.
+- A Subsonic app that saves a playlist by replacing it, to reorder it for
+  example, is refused. The browser still does it.
+- When a user is deleted from Aurral, their playlists pass to another Friend.
+  Delete them first to keep that from happening.
 
 ### Follow an artist
 
