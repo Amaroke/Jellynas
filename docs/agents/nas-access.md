@@ -16,8 +16,7 @@ Host jellynas
 ```
 
 The user needs passwordless `sudo` on the NAS. To run without a prompt each
-time, `.claude/settings.local.json` allows `Bash(ssh jellynas *)`. That rule is
-for the machine of the Admin only, never in the shared `.claude/settings.json`.
+time, `.claude/settings.json` allows `Bash(ssh jellynas *)`.
 
 ## Running any command
 
