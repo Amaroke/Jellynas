@@ -37,6 +37,10 @@
 	}
 }
 
+(playlistedits) {
+	path_regexp (?i)^/(api/playlists/static-playlists/[^/]+/track(s|-removals|-moves|-order)|rest/(update|create)playlist(\.view)?)(/|$)
+}
+
 *.{$DOMAIN} {
 	header Strict-Transport-Security "max-age=31536000"
 	@jellyfin host jellyfin.{$DOMAIN}
@@ -56,6 +60,10 @@
 	}
 	@aurral host aurral.{$DOMAIN}
 	handle @aurral {
+		@playlistedits {
+			import playlistedits
+		}
+		reverse_proxy @playlistedits aurral-guard:8000
 		reverse_proxy aurral:3001
 	}
 	@kavita host kavita.{$DOMAIN}
@@ -82,6 +90,14 @@
 	}
 	import lan jellyfin jellyfin:8096
 	import lan seerr seerr:5055
+	@aurraledits {
+		host aurral.lan.{$DOMAIN}
+		remote_ip {$LAN_SUBNET}
+		import playlistedits
+	}
+	handle @aurraledits {
+		reverse_proxy aurral-guard:8000
+	}
 	import lan aurral aurral:3001
 	import lan kavita kavita:5000
 	import lan lldap lldap:17170

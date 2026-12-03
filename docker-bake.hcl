@@ -1,11 +1,17 @@
 group "default" {
-  targets = ["caddy", "check", "dashboard", "discord-posts", "policy", "ratio", "ups"]
+  targets = ["aurral-guard", "caddy", "check", "dashboard", "discord-posts", "policy", "ratio", "ups"]
 }
 
 target "_image" {
   labels = {
     "org.opencontainers.image.source" = "https://github.com/Amaroke/Jellynas"
   }
+}
+
+target "aurral-guard" {
+  inherits = ["_image"]
+  target   = "aurral-guard"
+  tags     = ["ghcr.io/amaroke/jellynas-aurral-guard:main"]
 }
 
 target "caddy" {
