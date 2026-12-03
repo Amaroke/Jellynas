@@ -39,6 +39,7 @@ services:
     mem_limit: 512m
     volumes:
       - ${DATA_ROOT}/media/aurral:/data/media/aurral
+      - ${APPDATA_ROOT}/check:/cache
       - ${DATA_ROOT}/torrents/soulseek:/data/torrents/soulseek
 
 networks:

@@ -18,15 +18,27 @@ report carries.
 
 `broken` lists the files of the Library a browser cannot play: Aurral shows
 them as "Track unavailable. Restore the file or refresh the Library." even
-though the file is there. The audio is intact, only the header is wrong:
+though the file is there, or stop on an error. The audio is intact, only what surrounds it
+is wrong:
 
 - **ID3 tag before the FLAC stream**: an MP3 tag written in front of the FLAC.
 - **Embedded picture without a type**: a cover whose MIME type is empty.
+- **Leftover frames after the audio**: pieces of an older version of the file
+  after its end, on which the player fails.
 
 When a file is `repairable`, run `check.sh repair-aurral`. It fixes those files
 in place, audio untouched, and prints the files it repaired and the ones it
 left. A file left, such as one that is not FLAC at all, is replaced from
 Soulseek with a manual search in Aurral: name it to the Admin.
+
+The check keeps the result of each file in `aurral-scan.json`, in the `check`
+folder of the appdata, and reads again only the files whose size or date
+changed. To force a full check, delete that history first. It reads the whole
+Library, so do it only when the Admin asks:
+
+```sh
+ssh jellynas sudo rm -f /mnt/tank/appdata/check/aurral-scan.json
+```
 
 ## 2. Clean slskd
 
