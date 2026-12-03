@@ -507,9 +507,16 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
     ]
 }
 
-pub fn skipper() -> Map<String, Value> {
+fn pace() -> Map<String, Value> {
     rules(json!({
-        "AutoDetectIntros": true,
+        "AutoDetectIntros": false,
+        "MaxParallelism": 1,
+        "ProcessThreads": 2,
+    }))
+}
+
+pub fn skipper() -> Map<String, Value> {
+    let mut wanted = rules(json!({
         "UpdateMediaSegments": true,
         "ScanIntroduction": true,
         "ScanCredits": true,
@@ -519,7 +526,9 @@ pub fn skipper() -> Map<String, Value> {
         "AnalyzeSeasonZero": true,
         "EnableSubtitleRecapDetection": true,
         "EnableSubtitlePreviewDetection": true,
-    }))
+    }));
+    wanted.extend(pace());
+    wanted
 }
 
 fn skip(api: &impl Api) -> Result<usize, String> {
@@ -530,8 +539,9 @@ fn skip(api: &impl Api) -> Result<usize, String> {
         &api.get(SKIPPER_PLUGIN)?,
         &skipper(),
     )?;
-    if changes.is_empty() {
-        return Ok(0);
+    let pace = pace();
+    if changes.keys().all(|key| pace.contains_key(key)) {
+        return Ok(report("Jellyfin", "intro skipper", &[&changes]));
     }
     let tasks = api.get("/ScheduledTasks")?;
     let id = tasks
@@ -1103,6 +1113,21 @@ mod tests {
         );
         assert_eq!(json!(true), fake.body(0)["AnalyzeSeasonZero"]);
         assert_eq!(json!("kept"), fake.body(0)["Untouched"]);
+    }
+
+    #[test]
+    fn intro_skipper_slowed_down_again_does_not_start_the_analysis() {
+        let mut pages = in_line();
+        let plugin = pages.get_mut(SKIPPER_PLUGIN).unwrap();
+        plugin["AutoDetectIntros"] = json!(true);
+        plugin["MaxParallelism"] = json!(2);
+        plugin["ProcessThreads"] = json!(0);
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(vec![format!("POST {SKIPPER_PLUGIN}")], fake.paths());
+        assert_eq!(json!(false), fake.body(0)["AutoDetectIntros"]);
+        assert_eq!(json!(1), fake.body(0)["MaxParallelism"]);
+        assert_eq!(json!(2), fake.body(0)["ProcessThreads"]);
     }
 
     #[test]

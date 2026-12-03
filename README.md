@@ -545,9 +545,13 @@ The Intro Skipper plugin finds the intros, credits, recaps, previews and
 commercials of every episode and movie, specials included, and hands them to
 Jellyfin as media segments. policy keeps every one of those scans on, and when
 it turns one back on it starts the task "Detect and Analyze Media Segments" at
-once. The task runs again every night at midnight for the new episodes. The
-plugin is installed by hand from its own repository,
+once. The plugin is installed by hand from its own repository,
 `https://intro-skipper.org/manifest.json`, in Dashboard > Plugins > Repositories.
+
+The task runs every night at midnight for the new files. policy keeps the
+automatic analysis of each new file off, so a wave of imports does not load the
+NAS while Friends watch, and a new episode gets its segments after the next
+night. The task analyses one season at a time, with two threads for each ffmpeg.
 
 What a client does with a segment is a setting of each device, kept in the
 browser or the app, not on the server, so policy cannot set it. The web client
