@@ -63,7 +63,9 @@
 		@playlistedits {
 			import playlistedits
 		}
-		reverse_proxy @playlistedits aurral-guard:8000
+		reverse_proxy @playlistedits aurral-guard:8000 {
+			request_buffers 5MiB
+		}
 		reverse_proxy aurral:3001
 	}
 	@kavita host kavita.{$DOMAIN}
@@ -96,7 +98,9 @@
 		import playlistedits
 	}
 	handle @aurraledits {
-		reverse_proxy aurral-guard:8000
+		reverse_proxy aurral-guard:8000 {
+			request_buffers 5MiB
+		}
 	}
 	import lan aurral aurral:3001
 	import lan kavita kavita:5000

@@ -84,16 +84,28 @@ fn asking(call: &Call, url: String) -> Call {
     }
 }
 
-fn move_target(body: &[u8]) -> Option<String> {
-    let body: Value = serde_json::from_slice(body).ok()?;
-    let id = body["target"]["playlistId"].as_str()?.trim().to_string();
-    (!id.is_empty()).then_some(id)
+fn move_target(body: &[u8]) -> Result<Option<String>, serde_json::Error> {
+    let body: Value = serde_json::from_slice(body)?;
+    let id = body["target"]["playlistId"].as_str().unwrap_or("").trim();
+    Ok((!id.is_empty()).then(|| id.to_string()))
 }
 
-fn browser(aurral: &impl Aurral, call: &Call, id: &str, query: &str) -> Result<Reply, String> {
-    let target = move_target(&call.body);
-    for id in [Some(id), target.as_deref()].into_iter().flatten() {
-        if !plain(id) {
+fn browser(
+    aurral: &impl Aurral,
+    call: &Call,
+    id: &str,
+    action: &str,
+    query: &str,
+) -> Result<Reply, String> {
+    let mut ids = vec![id.to_string()];
+    if action == "track-moves" {
+        match move_target(&call.body) {
+            Ok(target) => ids.extend(target),
+            Err(_) => return Ok(Reply::error(400, "Unreadable request")),
+        }
+    }
+    for id in ids {
+        if !plain(&id) {
             return Ok(Reply::error(400, "Unknown playlist"));
         }
         let people = format!("/api/playlists/static-playlists/{id}/people?{query}");
@@ -110,7 +122,7 @@ fn bare(id: &str) -> String {
     id.strip_prefix("shared:").unwrap_or(&id).to_string()
 }
 
-fn owns(aurral: &impl Aurral, call: &Call, params: &Params, id: &str) -> Result<bool, String> {
+fn playlists_url(params: &Params) -> String {
     let mut query = form_urlencoded::Serializer::new(String::new());
     for name in ["u", "p", "t", "s", "v", "c"] {
         if !params.get(name).is_empty() {
@@ -118,56 +130,100 @@ fn owns(aurral: &impl Aurral, call: &Call, params: &Params, id: &str) -> Result<
         }
     }
     query.append_pair("f", "json");
-    let url = format!("/rest/getPlaylists?{}", query.finish());
-    let reply = aurral.send(&asking(call, url))?;
-    let reply: Value = serde_json::from_slice(&reply.body).map_err(|error| error.to_string())?;
-    let user = params.get("u").trim().to_lowercase();
-    let owned = reply["subsonic-response"]["playlists"]["playlist"]
+    format!("/rest/getPlaylists?{}", query.finish())
+}
+
+fn owns(playlists: &Value, user: &str, id: &str) -> bool {
+    playlists["playlist"]
         .as_array()
         .into_iter()
         .flatten()
         .any(|playlist| {
             playlist["id"].as_str().map(bare) == Some(bare(id))
-                && playlist["owner"].as_str().map(str::to_lowercase) == Some(user.clone())
-        });
-    Ok(owned)
+                && playlist["owner"].as_str().map(str::to_lowercase)
+                    == Some(user.trim().to_lowercase())
+        })
 }
 
-fn refused(format: &str) -> Reply {
-    if format.eq_ignore_ascii_case("json") {
+fn refused(asked: Reply, format: &str, code: i64, message: &str) -> Reply {
+    let (kind, body) = if format.eq_ignore_ascii_case("json") {
         let body = json!({"subsonic-response": {
             "status": "failed",
             "version": "1.16.1",
-            "error": {"code": 50, "message": OWNER_ONLY},
+            "error": {"code": code, "message": message},
         }});
-        return Reply::new(200, "application/json; charset=utf-8", body.to_string());
-    }
-    Reply::new(
-        200,
-        "application/xml; charset=utf-8",
-        format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?><subsonic-response xmlns="http://subsonic.org/restapi" status="failed" version="1.16.1"><error code="50" message="{OWNER_ONLY}"/></subsonic-response>"#
-        ),
-    )
+        ("application/json; charset=utf-8", body.to_string())
+    } else {
+        let body = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?><subsonic-response xmlns="http://subsonic.org/restapi" status="failed" version="1.16.1"><error code="{code}" message="{}"/></subsonic-response>"#,
+            message
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('"', "&quot;")
+        );
+        ("application/xml; charset=utf-8", body)
+    };
+    let mut reply = Reply::new(200, kind, body);
+    reply.headers.extend(
+        asked
+            .headers
+            .into_iter()
+            .filter(|(name, _)| name.to_ascii_lowercase().starts_with("access-control-")),
+    );
+    reply
+}
+
+fn form(call: &Call) -> bool {
+    call.headers
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+        .all(|(_, value)| {
+            let kind = value.split(';').next().unwrap_or("").trim();
+            kind == "application/x-www-form-urlencoded"
+        })
 }
 
 fn subsonic(aurral: &impl Aurral, call: &Call, query: &str) -> Result<Reply, String> {
+    if !call.body.is_empty() && !form(call) {
+        return Ok(Reply::error(400, "Unreadable request"));
+    }
     let params = Params::new(query, &call.body);
     let id = params.get("playlistId");
-    if id.is_empty() || owns(aurral, call, &params, id)? {
+    if id.is_empty() {
         return aurral.send(call);
     }
-    Ok(refused(params.get("f")))
+    let asked = aurral.send(&asking(call, playlists_url(&params)))?;
+    let reply: Value = serde_json::from_slice(&asked.body).map_err(|error| error.to_string())?;
+    let reply = &reply["subsonic-response"];
+    if owns(&reply["playlists"], params.get("u"), id) {
+        return aurral.send(call);
+    }
+    let error = &reply["error"];
+    let code = error["code"].as_i64().unwrap_or(50);
+    let message = error["message"].as_str().unwrap_or(OWNER_ONLY);
+    Ok(refused(asked, params.get("f"), code, message))
 }
 
 pub fn answer(aurral: &impl Aurral, call: &Call) -> Result<Reply, String> {
     let (path, query) = call.url.split_once('?').unwrap_or((&call.url, ""));
     let segments: Vec<&str> = path.split('/').collect();
-    if path.contains(['%', '\\']) || segments.iter().any(|part| matches!(*part, "." | "..")) {
+    if call.url.contains('#')
+        || path.contains(['%', '\\'])
+        || segments.iter().any(|part| matches!(*part, "." | ".."))
+    {
         return Ok(Reply::error(400, "Unknown address"));
     }
+    if call.method == "OPTIONS" {
+        return aurral.send(&Call {
+            url: path.into(),
+            body: vec![],
+            ..call.clone()
+        });
+    }
     match segments[..] {
-        ["", "api", "playlists", "static-playlists", id, _, ..] => browser(aurral, call, id, query),
+        ["", "api", "playlists", "static-playlists", id, action, ..] => {
+            browser(aurral, call, id, action, query)
+        }
         ["", "rest", _] => subsonic(aurral, call, query),
         _ => Ok(Reply::error(400, "Unknown address")),
     }
@@ -187,6 +243,10 @@ mod tests {
         fn send(&self, call: &Call) -> Result<Reply, String> {
             self.sent.borrow_mut().push(call.clone());
             if call.url.starts_with("/rest/getPlaylists") {
+                if call.url.contains("t=wrong") {
+                    let error = json!({"subsonic-response": {"error": {"code": 41, "message": "Token authentication failed"}}});
+                    return Ok(Reply::new(200, "application/json", error.to_string()));
+                }
                 let list = json!({"subsonic-response": {"playlists": {"playlist": [
                     {"id": "shared:mine", "owner": "theo"},
                     {"id": "shared:other", "owner": "vivien"},
@@ -299,13 +359,58 @@ mod tests {
                 let url = format!("/rest/{method}?{login}&playlistId={id}&songId=1");
                 assert_eq!(allowed, changed("GET", &url, ""), "{method} {id}");
             }
-            let body = format!("{login}&playlistId={id}");
-            assert_eq!(
-                allowed,
-                changed("POST", "/rest/updatePlaylist", &body),
-                "{id}"
-            );
+            let edit = posted("application/x-www-form-urlencoded", id);
+            let reply = answer(&fake(), &edit).unwrap();
+            assert_eq!(allowed, reply.body == b"changed", "{id}");
         }
+    }
+
+    fn posted(kind: &str, id: &str) -> Call {
+        let mut edit = call(
+            "POST",
+            "/rest/updatePlaylist",
+            &format!("u=theo&playlistId={id}"),
+        );
+        edit.headers = vec![("Content-Type".into(), kind.into())];
+        edit
+    }
+
+    #[test]
+    fn a_request_aurral_would_read_otherwise_is_refused() {
+        let multipart = "multipart/form-data; boundary=X; a=application/x-www-form-urlencoded";
+        let reply = answer(&fake(), &posted(multipart, "mine")).unwrap();
+        assert_eq!(400, reply.status);
+        assert!(!changed(
+            "GET",
+            "/rest/updatePlaylist?u=theo#&playlistId=mine",
+            ""
+        ));
+        assert!(!changed(
+            "POST",
+            &format!("{API}/mine/track-moves"),
+            r#"{"target":{"playlistId":"other"},"x":1e999}"#
+        ));
+    }
+
+    #[test]
+    fn a_preflight_reaches_aurral_without_its_parameters() {
+        let fake = fake();
+        let edit = call("OPTIONS", "/rest/updatePlaylist?playlistId=other", "x");
+        answer(&fake, &edit).unwrap();
+        let sent = fake.sent.borrow();
+        assert_eq!("/rest/updatePlaylist", sent[0].url);
+        assert!(sent[0].body.is_empty());
+    }
+
+    #[test]
+    fn a_wrong_password_is_told_as_such() {
+        let url = "/rest/updatePlaylist?u=theo&t=wrong&s=b&playlistId=mine";
+        let reply = answer(&fake(), &call("GET", url, "")).unwrap();
+        assert!(
+            String::from_utf8(reply.body)
+                .unwrap()
+                .contains("code=\"41\"")
+        );
     }
 
     #[test]

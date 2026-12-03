@@ -7,7 +7,9 @@ use std::{env, process, thread};
 
 const AURRAL: &str = "http://aurral:3001";
 const PORT: u16 = 8000;
+const WORKERS: usize = 8;
 const LARGEST_BODY: u64 = 5 * 1024 * 1024;
+const LARGEST_APP_BODY: u64 = 100 * 1024;
 const PER_CONNECTION: [&str; 7] = [
     "accept-encoding",
     "connection",
@@ -52,7 +54,7 @@ impl Aurral for Http {
         for (name, value) in call.headers.iter().filter(|(name, _)| crosses(name)) {
             builder = builder.header(name, value);
         }
-        let sent = if matches!(call.method.as_str(), "GET" | "DELETE") {
+        let sent = if matches!(call.method.as_str(), "GET" | "HEAD" | "DELETE" | "OPTIONS") {
             builder
                 .body(())
                 .map(|request| self.agent.run(request))
@@ -84,15 +86,17 @@ fn handle(aurral: &Http, request: &mut tiny_http::Request) -> Reply {
     if request.url() == "/health" {
         return Reply::new(200, "text/plain", "ok".into());
     }
+    let largest = if request.url().starts_with("/rest/") {
+        LARGEST_APP_BODY
+    } else {
+        LARGEST_BODY
+    };
     let mut body = vec![];
-    let read = request
-        .as_reader()
-        .take(LARGEST_BODY + 1)
-        .read_to_end(&mut body);
+    let read = request.as_reader().take(largest + 1).read_to_end(&mut body);
     if read.is_err() {
         return Reply::error(400, "Unreadable request");
     }
-    if body.len() as u64 > LARGEST_BODY {
+    if body.len() as u64 > largest {
         return Reply::error(413, "Payload too large");
     }
     let call = Call {
@@ -111,26 +115,32 @@ fn handle(aurral: &Http, request: &mut tiny_http::Request) -> Reply {
     })
 }
 
-fn serve(server: &tiny_http::Server, base: &str) {
+fn respond(aurral: &Http, mut request: tiny_http::Request) {
+    let reply = handle(aurral, &mut request);
+    let headers = reply
+        .headers
+        .iter()
+        .filter_map(|(name, value)| {
+            tiny_http::Header::from_bytes(name.as_str(), value.as_str()).ok()
+        })
+        .collect();
+    let length = reply.body.len();
+    let _ = request.respond(tiny_http::Response::new(
+        reply.status.into(),
+        headers,
+        reply.body.as_slice(),
+        Some(length),
+        None,
+    ));
+}
+
+fn serve(server: &tiny_http::Server, aurral: &Http) {
     thread::scope(|scope| {
-        for mut request in server.incoming_requests() {
-            scope.spawn(move || {
-                let reply = handle(&Http::new(base), &mut request);
-                let headers = reply
-                    .headers
-                    .iter()
-                    .filter_map(|(name, value)| {
-                        tiny_http::Header::from_bytes(name.as_str(), value.as_str()).ok()
-                    })
-                    .collect();
-                let length = reply.body.len();
-                let _ = request.respond(tiny_http::Response::new(
-                    reply.status.into(),
-                    headers,
-                    reply.body.as_slice(),
-                    Some(length),
-                    None,
-                ));
+        for _ in 0..WORKERS {
+            scope.spawn(|| {
+                for request in server.incoming_requests() {
+                    respond(aurral, request);
+                }
             });
         }
     });
@@ -146,7 +156,7 @@ fn main() {
         process::exit(1);
     });
     println!("Keeping the playlists of Aurral to their owners");
-    serve(&server, AURRAL);
+    serve(&server, &Http::new(AURRAL));
 }
 
 #[cfg(test)]
@@ -183,7 +193,7 @@ mod tests {
         });
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let guard = format!("http://{}", server.server_addr());
-        thread::spawn(move || serve(&server, &aurral));
+        thread::spawn(move || serve(&server, &Http::new(&aurral)));
         for (method, path, body) in [
             (
                 "POST",
@@ -198,6 +208,7 @@ mod tests {
             ),
             ("DELETE", "/api/playlists/static-playlists/a/tracks/1", ""),
             ("GET", "/rest/createPlaylist?name=New", ""),
+            ("OPTIONS", "/rest/createPlaylist", ""),
         ] {
             let reply = Http::new(&guard)
                 .send(&Call {

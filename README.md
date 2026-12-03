@@ -1495,8 +1495,13 @@ the session of the Friend, and keeps no key. An admin can change the playlists
 of the others in the browser, not in an app. While `aurral-guard` is down, the
 music plays but nobody changes the tracks of a playlist.
 
-Aurral refuses to reorder a shared playlist from a Subsonic app: its owner does
-it in the browser.
+Sharing costs the owner three things in Aurral:
+
+- An imported playlist no longer syncs, even by hand.
+- A Subsonic app that saves a playlist by replacing it, to reorder it for
+  example, is refused. The browser still does it.
+- When a user is deleted from Aurral, their playlists pass to another Friend.
+  Delete them first to keep that from happening.
 
 ### Follow an artist
 
