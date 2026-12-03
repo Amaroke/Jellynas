@@ -453,12 +453,9 @@
       .rail {
         display: grid;
         gap: 14px;
-        position: sticky;
-        top: calc(12px + env(safe-area-inset-top));
       }
       @media (max-width: 1100px) {
         .rail {
-          position: static;
           grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
           align-items: start;
         }
@@ -651,6 +648,26 @@
         font-size: 12px;
         font-weight: 500;
         color: var(--muted);
+      }
+      .fold {
+        justify-self: start;
+        font-family: inherit;
+        text-align: left;
+        background: none;
+        border: none;
+        padding: 2px 0;
+        cursor: pointer;
+      }
+      .fold::after {
+        content: "▾";
+        display: inline-block;
+        margin-left: 6px;
+      }
+      .fold[aria-expanded="true"]::after {
+        transform: rotate(180deg);
+      }
+      .fold:hover {
+        color: var(--text);
       }
       .note {
         font-size: 12px;
@@ -887,6 +904,14 @@
         ["proxy", "Proxies"],
         ["client", "Download clients"],
       ];
+      const STATES = ["running", "stopped", "restarting", "unhealthy"];
+      const LINK_STATES = {
+        on: "running",
+        off: "stopped",
+        unknown: "stopped",
+        paused: "restarting",
+        failing: "unhealthy",
+      };
       const NATIVE = new Set(["pull-requests", "farm"]);
       const ARTWORK = new Set(["jellyfin", "music-bot"]);
 
@@ -1072,7 +1097,30 @@
         refresh();
       }
 
+      function fold(key, title) {
+        const button = element(
+          "button",
+          {
+            type: "button",
+            class: "caption fold",
+            "data-focus": key,
+            "aria-expanded": String(opened.has(key)),
+          },
+          title,
+        );
+        button.onclick = () => {
+          if (opened.has(key)) opened.delete(key);
+          else opened.add(key);
+          refresh();
+        };
+        return button;
+      }
+
       function throughput(name) {
+        const key = `${name} speeds`;
+        const title = fold(key, "Download and upload");
+        if (!opened.has(key))
+          return element("div", { class: "throughputs" }, title);
         const speeds = board.speeds || {};
         const series =
           period === "live"
@@ -1103,6 +1151,7 @@
         return element(
           "div",
           { class: "throughputs" },
+          title,
           tabs,
           speed("Down", series.download || [], "var(--downloads)"),
           ...uploads.map(([tracker, points]) =>
@@ -1441,6 +1490,14 @@
         };
       }
 
+      function worstState(service) {
+        const ranks = [
+          stateOf(service),
+          ...linksOf(service).links.map((link) => LINK_STATES[link.state]),
+        ].map((state) => STATES.indexOf(state));
+        return STATES[Math.max(...ranks)];
+      }
+
       async function switchLink(service, link, action) {
         const key = `${service.service} ${link.kind} ${link.id}`;
         switching.set(key, "pending");
@@ -1537,8 +1594,12 @@
         for (const [kind, title] of KINDS) {
           const own = links.filter((link) => link.kind === kind);
           if (!own.length) continue;
+          if (kind !== "worker") {
+            const key = `${service.service} ${kind}`;
+            node.append(fold(key, title));
+            if (!opened.has(key)) continue;
+          } else node.append(element("span", { class: "caption" }, title));
           node.append(
-            element("span", { class: "caption" }, title),
             ...own.map((link) => {
               const row = element(
                 "div",
@@ -1880,7 +1941,7 @@
           "article",
           {
             class: "block",
-            "data-state": stateOf(service),
+            "data-state": worstState(service),
             "data-service": service.service,
             style: `--accent: var(--${service.section})`,
           },
