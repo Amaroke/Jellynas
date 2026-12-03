@@ -50,8 +50,8 @@ The `facts` of the report hold the library, row by row:
   or AAC, with their format) and `broken` (the files a browser cannot play).
 
 For Radarr and Sonarr, also read the queue, `GET /api/v3/queue?pageSize=200`.
-A grab of a private tracker waits there stopped, under the `qBittorrent private`
-client, until the
+A grab of a private tracker waits there stopped, under the client of that
+tracker, `qBittorrent <display name of the tracker>`, until the
 Admin starts it in qBittorrent: its movie or its episodes are **to approve**,
 not missing.
 
