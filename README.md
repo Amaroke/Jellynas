@@ -2681,11 +2681,16 @@ default, the even tier, 1 by default, the floor, 1.2 by default, and the goal,
 switch of the tracker sits above the gauge. A switch or a setting goes to ratio,
 which runs at once.
 
-The Dashboard also posts the account part of the board, in French, one picture
-per tracker up to ten, to a channel of the Discord server dedicated to the NAS, the one
-of the [Discord alerts](#discord-alerts). It draws the pictures itself, from SVG
-to PNG with IBM Plex Sans, without any browser. A picture is framed in violet, or
-in rose when the downloads of its tracker are paused under its Ratio floor. Each day it
+The Dashboard also posts the trackers of the board, in French, to a channel of
+the Discord server dedicated to the NAS, the one of the
+[Discord alerts](#discord-alerts). One picture holds every tracker in two
+columns, so four trackers make a square. Each one shows its Account ratio, the
+gauge of the Dashboard with its two bars and the value of each tier, then the
+upload and the download, each with its last 24 hours. The Dashboard draws the
+picture itself, from SVG to PNG with IBM Plex Sans, without any browser, with
+text large enough to read in the channel. The picture is framed in violet, or in
+rose when the downloads of at least one tracker are paused under its Ratio
+floor. Each day it
 posts a new message, then edits that one every hour until the next day, and at
 once when a switch or a setting changes or when the Account ratio of a tracker
 crosses a tier. While ratio has not filled its board yet, after a restart, the
@@ -2970,7 +2975,12 @@ qBittorrent, the artists, albums and tracks in the Library of Aurral and its
 downloads with a switch to pause them, each indexer,
 proxy and download client of Prowlarr, Radarr and Sonarr as on, off, failing or
 paused by ratio with their health warnings, and buttons to turn an indexer or a
-download client on or off and to retry a failing one. A warning that only says
+download client on or off and to retry a failing one. The curves of qBittorrent
+and the lists of Prowlarr, Radarr and Sonarr are folded until a click on their
+title. The dot of a section of the rail shows the worst state between its
+service and its lines, the folded ones included: red when a line is failing,
+orange when one is paused by ratio, grey when one is off or unknown, green
+otherwise. A warning that only says
 every download client or every indexer is off counts as no trouble, since a
 switch turned them off. The Pull requests, the Farm, one section per tracker and
 the Health follow the table, all folded by default but those of the trackers.
