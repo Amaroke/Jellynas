@@ -18,15 +18,15 @@ pub struct Tracker {
 }
 
 pub fn trackers(env: &HashMap<String, String>) -> Vec<Tracker> {
-    let slots: BTreeSet<u32> = env
+    let slots: BTreeSet<(u32, &str)> = env
         .keys()
         .filter_map(|name| {
             let slot = name.strip_prefix("TRACKER_")?.strip_suffix("_NAME")?;
-            slot.parse().ok()
+            Some((slot.parse().ok()?, slot))
         })
         .collect();
     let mut found: Vec<Tracker> = vec![];
-    for slot in slots {
+    for (_, slot) in slots {
         let get = |field: &str| {
             env.get(&format!("TRACKER_{slot}_{field}"))
                 .map(|value| value.trim().to_string())

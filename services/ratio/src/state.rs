@@ -206,7 +206,7 @@ fn totals_of(value: &Value) -> Option<Totals> {
     Some(Totals {
         uploaded_gb: total("uploaded_gb")?,
         downloaded_gb: total("downloaded_gb")?,
-        at: crate::now(),
+        at: crate::now().floor(),
     })
 }
 

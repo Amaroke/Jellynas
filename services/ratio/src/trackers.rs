@@ -24,11 +24,11 @@ impl Site {
     }
 }
 
-fn slots(env: &BTreeMap<String, String>) -> BTreeSet<u32> {
+fn slots(env: &BTreeMap<String, String>) -> BTreeSet<(u32, &str)> {
     env.keys()
         .filter_map(|name| {
             let slot = name.strip_prefix("TRACKER_")?.strip_suffix("_NAME")?;
-            slot.parse().ok()
+            Some((slot.parse().ok()?, slot))
         })
         .collect()
 }
@@ -52,7 +52,7 @@ fn or(text: String, fallback: &str) -> String {
 pub fn from_env(env: &BTreeMap<String, String>, floor: f64) -> Result<Vec<Site>, String> {
     let mut sites: Vec<Site> = vec![];
     let mut names = BTreeSet::new();
-    for slot in slots(env) {
+    for (_, slot) in slots(env) {
         let get = |field: &str| {
             env.get(&format!("TRACKER_{slot}_{field}"))
                 .map(|value| value.trim().to_string())
@@ -142,7 +142,7 @@ mod tests {
                 ("TRACKER_12_NAME", "epsilon"),
                 ("TRACKER_2_NAME", "alpha"),
                 ("TRACKER_3_NAME", ""),
-                ("TRACKER_4_NAME", "beta"),
+                ("TRACKER_04_NAME", "beta"),
                 ("TRACKER_5_NAME", "gamma"),
                 ("TRACKER_9_NAME", "delta"),
             ]),

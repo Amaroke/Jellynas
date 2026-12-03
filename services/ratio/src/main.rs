@@ -99,6 +99,8 @@ fn run_once(
         let standing = state.trackers.entry(site.name.clone()).or_default();
         if standing.tally.take().is_some() {
             standing.shown_account = None;
+            standing.received.clear();
+            standing.sent.clear();
         }
         let account = ledger::read_account(site, *tracker, standing, now);
         if let Some(read) = &account {
@@ -331,6 +333,7 @@ fn main() {
                     .expect("controls lock")
                     .snapshot(&settings);
                 let mut board = board;
+                ledger::show_entries(&mut board, &settings.with(&current), &current, &state);
                 board["controls"] = serde_json::to_value(current).unwrap_or(Value::Null);
                 *shared.board.lock().expect("board lock") = board;
             }
@@ -339,6 +342,7 @@ fn main() {
                 let waiting = ledger::waiting_board(&state, &settings.with(&snapshot), &snapshot);
                 let mut board = shared.board.lock().expect("board lock");
                 board["trackers"] = waiting["trackers"].clone();
+                ledger::show_entries(&mut board, &settings.with(&snapshot), &snapshot, &state);
                 board["controls"] = serde_json::to_value(&snapshot).unwrap_or(Value::Null);
             }
         }
@@ -506,6 +510,10 @@ mod tests {
         assert!(state.trackers["alpha"].paused);
         let entry = json!({"uploaded_gb": 300, "downloaded_gb": 100});
         controls.change("totals:alpha", &entry).unwrap();
+        let entered = controls.snapshot(&settings);
+        let mut waiting = ledger::waiting_board(&state, &settings, &entered);
+        ledger::show_entries(&mut waiting, &settings, &entered, &state);
+        assert_eq!(3.0, waiting["trackers"][0]["account"]["ratio"]);
         let board = run(&settings, &controls, &mut state);
         assert_eq!(3.0, board["trackers"][0]["account"]["ratio"]);
         assert!(!state.trackers["alpha"].paused);

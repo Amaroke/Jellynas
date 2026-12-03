@@ -484,7 +484,7 @@ impl Profile {
         })
     }
 
-    fn get(&self, path: &str, key: &str, query: &str) -> Result<Vec<u8>, Fail> {
+    fn get(&self, path: &str, key: &str) -> Result<Vec<u8>, Fail> {
         if let Some(left) = self.calls_left.get() {
             if left == 0 {
                 return Err(Fail::OutOfCalls);
@@ -497,15 +497,10 @@ impl Profile {
                 thread::sleep(self.spacing - since);
             }
         }
-        let address = if query.is_empty() {
-            format!("{}{path}", self.url)
-        } else {
-            format!("{}{path}?{query}", self.url)
-        };
         let sent = http::call(
             &self.agent,
             "GET",
-            &address,
+            &format!("{}{path}", self.url),
             &[
                 ("authorization", format!("Bearer {key}")),
                 ("user-agent", "jellynas-ratio".into()),
@@ -516,7 +511,7 @@ impl Profile {
         let reply = sent?;
         if (400..500).contains(&reply.status) && reply.status != 429 {
             return Err(Fail::Refused(format!(
-                "{} answered {}",
+                "{} answered {} to {path}",
                 self.name, reply.status
             )));
         }
@@ -528,11 +523,6 @@ impl Profile {
         }
         Ok(reply.body)
     }
-
-    fn json(&self, path: &str, key: &str, query: &str) -> Result<Value, Fail> {
-        serde_json::from_slice(&self.get(path, key, query)?)
-            .map_err(|error| Fail::Other(error.to_string()))
-    }
 }
 
 impl Tracker for Profile {
@@ -542,28 +532,31 @@ impl Tracker for Profile {
 
     fn account(&self) -> Result<Account, Fail> {
         let known = self.path.get();
-        let (path, profile) = first_accepted(known.as_slice(), |path| {
-            self.json(path, &self.profile_key, "")
+        let (path, account) = first_accepted(known.as_slice(), |path| {
+            let body = self.get(path, &self.profile_key)?;
+            let profile = serde_json::from_slice(&body)
+                .map_err(|error| Fail::Refused(format!("{path} gives no profile: {error}")))?;
+            account_of(&profile).map_err(Fail::Refused)
         })?;
         self.path.set(Some(path));
-        account_of(&profile).map_err(Fail::Other)
+        Ok(account)
     }
 }
 
 fn first_accepted(
     known: &[&'static str],
-    read: impl Fn(&str) -> Result<Value, Fail>,
-) -> Result<(&'static str, Value), Fail> {
+    read: impl Fn(&str) -> Result<Account, Fail>,
+) -> Result<(&'static str, Account), Fail> {
     let paths = if known.is_empty() { &PATHS[..] } else { known };
-    let mut refused = None;
+    let mut refused = vec![];
     for path in paths {
         match read(path) {
-            Ok(profile) => return Ok((path, profile)),
-            Err(Fail::Refused(why)) => refused = Some(Fail::Refused(why)),
+            Ok(account) => return Ok((path, account)),
+            Err(Fail::Refused(why)) => refused.push(why),
             Err(error) => return Err(error),
         }
     }
-    Err(refused.expect("at least one path is read"))
+    Err(Fail::Refused(refused.join(", ")))
 }
 
 fn bytes_of(size: &str) -> Option<f64> {
@@ -696,7 +689,7 @@ mod tests {
     fn the_first_profile_path_the_tracker_accepts_is_read() {
         let refuse = |why: &str| Err(Fail::Refused(why.into()));
         let unit3d = |path: &str| match path {
-            "/api/user" => Ok(json!({"group": "User"})),
+            "/api/user" => Ok(Account::default()),
             _ => refuse(path),
         };
         let (path, _) = first_accepted(&[], unit3d).unwrap();
@@ -704,7 +697,7 @@ mod tests {
         assert!(first_accepted(&["/api/me"], unit3d).is_err());
         let down = |path: &str| match path {
             "/api/user/profile" => Err(Fail::Other("down".into())),
-            _ => Ok(json!({})),
+            _ => Ok(Account::default()),
         };
         assert_eq!(Err(Fail::Other("down".into())), first_accepted(&[], down));
     }

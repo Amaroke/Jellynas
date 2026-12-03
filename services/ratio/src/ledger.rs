@@ -4,7 +4,9 @@ use crate::farm::{
     tracker_of, under_floor,
 };
 use crate::links::{Disk, Inode};
-use crate::state::{Day, GB, Report, Settings, Snapshot, Standing, State, Tally, Totals};
+use crate::state::{
+    Day, GB, Report, Settings, Snapshot, Standing, State, Tally, Totals, of_tracker,
+};
 use crate::trackers::Site;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -528,6 +530,22 @@ fn tracker_board(site: &Site, standing: &Standing, seeds: Option<usize>) -> Valu
         "history": standing.daily,
         "seeds": seeds,
     })
+}
+
+pub fn show_entries(board: &mut Value, settings: &Settings, controls: &Snapshot, state: &State) {
+    let trackers = board["trackers"].as_array_mut().into_iter().flatten();
+    for (site, tracker) in settings.sites.iter().zip(trackers) {
+        let counted = state
+            .trackers
+            .get(&site.name)
+            .and_then(|standing| standing.tally.as_ref())
+            .map(|tally| tally.since);
+        if let Some(totals) = controls.totals.get(&of_tracker("totals", &site.name))
+            && counted != Some(totals.at)
+        {
+            show_entry(tracker, site, totals);
+        }
+    }
 }
 
 pub fn show_entry(tracker: &mut Value, site: &Site, totals: &Totals) {

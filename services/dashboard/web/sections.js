@@ -133,8 +133,11 @@ function baseOf(name) {
 function farmControl(button, name, value) {
   button.disabled = true;
   send("/farm/controls", { name, value }).then((ok) => {
-    if (ok) unsaved.delete(name);
-    else
+    if (ok) {
+      unsaved.delete(name);
+      for (const draft of [...drafts.keys()])
+        if (draft.startsWith(`${name} `)) drafts.delete(draft);
+    } else
       unsaved.set(
         name,
         `${WORDS.switches[baseOf(name)] || WORDS.numbers[baseOf(name)] || name} was not saved`,
@@ -497,7 +500,7 @@ function totals(tracker) {
       "data-focus": draft,
     });
     field.oninput = () => drafts.set(draft, field.value);
-    return [draft, field, tag("label", {}, label, field)];
+    return [field, tag("label", {}, label, field)];
   };
   const fields = {
     uploaded_gb: input("uploaded_gb", "Uploaded (GB)"),
@@ -507,15 +510,15 @@ function totals(tracker) {
   const form = tag(
     "form",
     { class: "number totals" },
-    ...Object.values(fields).map(([, , label]) => label),
+    ...Object.values(fields).map(([, label]) => label),
     save,
   );
   form.onsubmit = (event) => {
     event.preventDefault();
     const value = {};
-    for (const [key, [draft, field]] of Object.entries(fields)) {
+    for (const [key, [field]] of Object.entries(fields)) {
       value[key] = Number(field.value);
-      drafts.delete(draft);
+      field.blur();
     }
     farmControl(save, name, value);
   };
