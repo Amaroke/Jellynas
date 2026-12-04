@@ -621,7 +621,10 @@ impl EventHandler for Handler {
         }
         if bot.started.set(()).is_ok() {
             let watcher = bot.clone();
-            tokio::spawn(async move { watcher.watch().await });
+            tokio::spawn(async move {
+                watcher.rename().await;
+                watcher.watch().await
+            });
             let keeper = bot.clone();
             tokio::spawn(async move {
                 if let Some(help) = &keeper.help {
