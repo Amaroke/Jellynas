@@ -297,8 +297,6 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
     let (kept, shared) = (sum(|pass| pass.kept), sum(|pass| pass.shared));
     let admin_part =
         (kept + shared > 0.0).then(|| (1000.0 * kept / (kept + shared)).round() / 1000.0);
-    let uploaded = credit.uploaded.values().sum::<i64>() as f64;
-    let given: f64 = credit.credits.values().chain(credit.spent.values()).sum();
     let mut lines: Vec<(f64, Value)> = credit
         .members
         .iter()
@@ -329,7 +327,6 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
         "shared_day_gb": over(&|pass| pass.shared),
         "admin": {
             "name": credit.admin,
-            "earned_gb": gigabytes(uploaded - given),
             "earned_day_gb": over(&|pass| pass.kept),
         },
         "accounts": lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>(),
@@ -441,7 +438,6 @@ mod tests {
             let board = nas.run(0.0, Some((uploaded, 100.0)));
             assert_eq!(shared, held(&board, "a"), "{uploaded}");
             assert_eq!(uploaded - shared, board["admin"]["earned_day_gb"]);
-            assert_eq!(uploaded - shared, board["admin"]["earned_gb"]);
             assert_eq!(shared, held(&nas.run(8.0, Some((uploaded, 100.0))), "a"));
         }
     }
