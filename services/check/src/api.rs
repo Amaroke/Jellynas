@@ -3,6 +3,8 @@ use crate::report::Report;
 use serde_json::Value;
 use std::time::Duration;
 
+const BODY_LIMIT: u64 = 64 * 1024 * 1024;
+
 pub trait Api {
     fn call(&self, method: &str, path: &str, body: Option<&str>) -> Result<(u16, String), String>;
 
@@ -73,11 +75,42 @@ impl Api for Http {
         let text = response
             .body_mut()
             .with_config()
-            .limit(64 * 1024 * 1024)
+            .limit(BODY_LIMIT)
             .read_to_string()
             .map_err(clean)?;
         Ok((status, text))
     }
+}
+
+pub fn torrents(base: &str, user: &str, password: &str) -> Result<Value, String> {
+    let agent = agent();
+    let login = agent
+        .post(format!("{base}/api/v2/auth/login"))
+        .send_form([("username", user), ("password", password)])
+        .map_err(clean)?;
+    let cookie = login
+        .headers()
+        .get("set-cookie")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .unwrap_or_default();
+    let mut response = agent
+        .get(format!("{base}/api/v2/torrents/info"))
+        .header("cookie", cookie)
+        .call()
+        .map_err(clean)?;
+    let status = response.status().as_u16();
+    if status != 200 {
+        return Err(format!(
+            "HTTP {status}, check QBITTORRENT_USER and QBITTORRENT_PASSWORD in .env"
+        ));
+    }
+    response
+        .body_mut()
+        .with_config()
+        .limit(BODY_LIMIT)
+        .read_json()
+        .map_err(clean)
 }
 
 pub fn reach(url: &str) -> Result<u16, String> {

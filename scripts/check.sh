@@ -2,10 +2,10 @@
 set -eu
 
 usage() {
-  echo "Usage: check.sh radarr|sonarr|lazylibrarian|aurral|nas" >&2
+  echo "Usage: check.sh radarr|sonarr|lazylibrarian|aurral|nas|farm" >&2
   echo "       check.sh clean-nas docker|temporary|recycled|backups..." >&2
   echo "       check.sh repair-aurral|clean-slskd" >&2
-  echo "       check.sh api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts METHOD PATH [JSON|-]" >&2
+  echo "       check.sh api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts|ratio METHOD PATH [JSON|-]" >&2
   exit 2
 }
 
@@ -127,6 +127,23 @@ nas_facts() {
   temporary | sizes temporary
 }
 
+farm_facts() {
+  appdata=$(value APPDATA_ROOT)
+  for name in ratio qbittorrent gluetun; do
+    echo "state|$name|$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$name" 2>/dev/null || echo missing)"
+  done
+  jq -r '.origins | to_entries[] | "torrent|\(.key)|\(.value[1])"' "$appdata/ratio/state.json"
+  sed -n 's/^TRACKER_\([0-9]*\)_NAME=..*/\1/p' "$env_file" | while read -r slot; do
+    name=$(value "TRACKER_${slot}_NAME" | tr '[:upper:]' '[:lower:]')
+    echo "definition|$name|"
+    for id in $(value "TRACKER_${slot}_INDEXER_IDS" | tr ',' ' '); do
+      file=$(sqlite3 -readonly "file:$appdata/prowlarr/prowlarr.db?mode=ro" \
+        "select json_extract(Settings, '$.definitionFile') from Indexers where Id = $id")
+      find "$appdata/prowlarr/Definitions" -name "$file.yml" -exec sed "s/^/definition|$name|/" {} +
+    done
+  done
+}
+
 shown=/run/jellynas-check-nas.json
 
 nas_report() {
@@ -194,6 +211,13 @@ case "${1:-}" in
     history_folder
     compose --profile repair pull --quiet repair
     compose --profile repair run --rm -T repair "$1"
+    ;;
+  farm)
+    compose pull --quiet check
+    (
+      set +e
+      farm_facts
+    ) | compose run --rm -T check farm
     ;;
   nas)
     nas_report

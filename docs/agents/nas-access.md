@@ -67,8 +67,8 @@ ssh jellynas 'sudo sh -c "cd /mnt/tank/jellynas \
   && sh scripts/check.sh radarr"'
 ```
 
-The app is `radarr`, `sonarr`, `lazylibrarian` or `aurral`, and `nas` checks the
-whole NAS. The script refuses
+The app is `radarr`, `sonarr`, `lazylibrarian` or `aurral`, `farm` checks the
+Farm, and `nas` checks the whole NAS. The script refuses
 to run when the Clone is not on `main` or has local changes. Report that to the
 Admin as it is, since the Clone is theirs to clean.
 
@@ -82,6 +82,9 @@ rewrites the broken files of the Library, with no network.
 For `nas` it feeds the state of every container, the ZFS pools and snapshots,
 the backups and the Leftovers it finds, and reads the Media tree read-only.
 `check.sh clean-nas` deletes the groups of Leftovers it is given.
+
+For `farm` it feeds the Tracker of each torrent, from the state of ratio, and the
+Prowlarr definition of each Tracker, which holds its Seeding goal.
 
 ## Calling an API
 
@@ -119,11 +122,12 @@ ssh jellynas "sudo sh /mnt/tank/jellynas/scripts/check.sh \
   api prowlarr PUT /api/v1/indexer/1 -" < indexer.json
 ```
 
-The apps are `radarr`, `sonarr`, `prowlarr`, `lazylibrarian`, `aurral` and
-`discord-posts`. Radarr and Sonarr answer under `/api/v3`, Prowlarr under
+The apps are `radarr`, `sonarr`, `prowlarr`, `lazylibrarian`, `aurral`,
+`discord-posts` and `ratio`. Radarr and Sonarr answer under `/api/v3`, Prowlarr under
 `/api/v1`, Aurral under `/api`. For LazyLibrarian the path is the query after
 the key, starting with `cmd=`. `discord-posts` needs no key and answers under
-`/api`, as the `publish-discord` skill shows.
+`/api`, as the `publish-discord` skill shows. `ratio` needs no key either: `GET
+/board` reads the Farm, and the `check-farm` skill shows how to flip a Switch.
 
 A `GET` reads, with two exceptions that query the indexers and spend calls of
 the private trackers: `/api/v3/release` in Radarr and Sonarr, and

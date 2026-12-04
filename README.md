@@ -3306,7 +3306,7 @@ runs once in the internal zone and reads the API keys of `.env`, then feeds it
 the logs and container states it reads through Docker.
 `sudo sh scripts/check.sh api <app> <METHOD> <path>` sends one request to the
 API of Radarr, Sonarr, Prowlarr or LazyLibrarian with its key, or of
-`discord-posts`, which needs none, and prints the reply with every key masked.
+`discord-posts` or `ratio`, which need none, and prints the reply with every key masked.
 doco-cd never deploys the tool: its compose file stays out of `compose.yaml`.
 
 The Claude Code skills `check-radarr`, `check-sonarr` and `check-lazylibrarian`
@@ -3319,6 +3319,14 @@ SSH access they need.
 its Leftovers with the space each one frees. `check.sh clean-nas` deletes the
 groups of Leftovers it is given, among `docker`, `temporary`, `recycled` and
 `backups`. The skill `check-nas` shows both, and deletes what the Admin ticks.
+
+`sudo sh scripts/check.sh farm` reports the Farm: the Account ratio of each
+Tracker against its Ratio tiers, its Seed count, the room left in the disk budget
+and the torrents at risk of a Hit and run. Such a torrent was downloaded from its
+Tracker and is short of the Seeding goal in the Prowlarr definition of that
+Tracker, the seeding time when there is one, else the ratio. A cross-seed
+downloaded nothing, so it is never at risk. The skill `check-farm` shows the
+report, and flips a Switch only once the Admin agrees.
 
 The skill `check-cross-seed` reads the database and the logs of cross-seed over
 the same SSH access, and shows its progress on each private tracker.
