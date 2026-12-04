@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 pub const PERIOD: f64 = 8.0 * 3600.0;
 const KEPT: f64 = 2.0 * DAY;
 const LEFT_OUT: &str = "test";
-const DEFAULT_WEIGHTS: [(&str, f64); 10] = [
+const DEFAULT_WEIGHTS: [(&str, f64); 11] = [
     ("theo", 2.0),
     ("niixe", 1.5),
     ("elea_t", 1.5),
@@ -19,6 +19,7 @@ const DEFAULT_WEIGHTS: [(&str, f64); 10] = [
     ("dom", 0.5),
     ("pascal", 0.5),
     ("elvarya", 0.25),
+    ("margaux", 0.25),
     ("moutondu", 0.25),
     ("nima", 0.25),
     ("yann", 0.25),
