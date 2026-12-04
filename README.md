@@ -348,9 +348,9 @@ in git, so the deploy never touches them. Back up the appdata root to keep them.
 ### doco-cd
 
 [doco-cd](https://doco.cd) is a container, outside the NAS project, that polls
-`main` every minute and deploys `compose.yaml` with `.env`, as set in
-`.doco-cd.yml`. Komodo or Portainer can do the same with a web UI and a
-database. doco-cd pulls, so nothing opens on the router, and no
+`main` every minute, but from 3:00 to 4:00, the hour of the [Backup](#backup),
+and deploys `compose.yaml` with `.env`, as set in `.doco-cd.yml`. Komodo or
+Portainer can do the same with a web UI and a database. doco-cd pulls, so nothing opens on the router, and no
 workflow of a public pull request can run on the NAS. Start doco-cd once from
 the Clone, its first poll starts the whole NAS:
 
@@ -385,7 +385,7 @@ docker logs doco-cd
 ```
 
 A change of `.env` is no new revision. To apply it, or to deploy without
-waiting, restart doco-cd, it polls as soon as it starts:
+waiting, restart doco-cd, it polls within a minute:
 
 ```sh
 docker restart doco-cd
@@ -1588,6 +1588,7 @@ Kavita never dies while Kavita still holds it.
 | Default age rating       | None, unknown ratings included       |
 | OPDS                     | On                                   |
 | Cover image size         | Extra large                          |
+| Backups of itself kept   | 3                                    |
 
 Kavita sends every visitor straight to Authelia, and refuses a password from
 anyone but an admin. To sign in as `admin`, open
@@ -3162,7 +3163,8 @@ own stays out of the archive, since keeping it would take gigabytes per archive:
 - the `resources` of Recyclarr, the copy of the guides it clones again at its
   next sync,
 - the `backups` of Kavita, the archive Kavita writes of itself every night,
-  about 2 GB each, which this backup already holds the content of.
+  about 2 GB each, which this backup already holds the content of. policy has
+  Kavita keep the last three.
 
 The `settings.old.json` of Seerr stays out too: Seerr writes it again at each
 start, and it holds a second copy of the API keys that `settings.json` already
@@ -3178,9 +3180,11 @@ Kuma carries it too, so the services stopped for the night send no alert. A
 service slower to start than Uptime Kuma, such as Jellyfin, can still send one
 as it comes back. doco-cd carries it as well: running, it would see the stopped
 services, start them again mid-backup, and restart the services the load of the
-backup turns unhealthy, such as Gluetun. `cargo test` checks that every service
-with an appdata folder either carries the label or is listed in
-`tests/repo/src/backup.rs` as one that keeps running.
+backup turns unhealthy, such as Gluetun. The backup stops the services one by
+one, which takes minutes, so doco-cd does not poll in that hour either: a poll
+before its own turn to stop would start the first ones again. `cargo test`
+checks that every service with an appdata folder either carries the label or is
+listed in `tests/repo/src/backup.rs` as one that keeps running.
 
 The backup service mounts the appdata root read-only, and the Docker socket,
 without the proxy, to stop and start the services. `./scripts/verify.sh` checks

@@ -1,3 +1,4 @@
+use crate::backup::backup_hour;
 use crate::compose::{all_services, doco_cd, has, re, read, root, section};
 use std::collections::BTreeMap;
 
@@ -47,7 +48,7 @@ fn the_services_of_the_trackers_receive_the_env_file_doco_cd_reads() {
 }
 
 #[test]
-fn polls_main_of_the_repo_every_minute() {
+fn polls_main_of_the_repo_every_minute_but_in_the_hour_of_the_backup() {
     let targets = poll_targets();
     let main: Vec<_> = targets
         .iter()
@@ -57,5 +58,25 @@ fn polls_main_of_the_repo_every_minute() {
         })
         .collect();
     assert_eq!(1, main.len(), "{targets:?}");
-    assert_eq!(Some("1m"), main[0].get("interval").map(String::as_str));
+    assert_eq!(None, main[0].get("interval"));
+    let schedule = main[0]["schedule"].trim_matches('"');
+    let fields: Vec<&str> = schedule.split(' ').collect();
+    assert_eq!(
+        ["*", "*", "*", "*"],
+        [fields[0], fields[2], fields[3], fields[4]]
+    );
+    let polled: Vec<u32> = fields[1]
+        .split(',')
+        .flat_map(|range| {
+            let (first, last) = range.split_once('-').unwrap_or((range, range));
+            first.parse::<u32>().unwrap()..=last.parse().unwrap()
+        })
+        .collect();
+    let others: Vec<u32> = (0..24).filter(|hour| *hour != backup_hour()).collect();
+    assert_eq!(others, polled);
+}
+
+#[test]
+fn doco_cd_reads_its_schedule_in_the_time_of_the_nas() {
+    assert!(read(&doco_cd()).contains("- /etc/localtime:/etc/localtime:ro"));
 }

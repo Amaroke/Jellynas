@@ -12,6 +12,7 @@ const MANGABAKA: u8 = 3;
 const ROLES: [&str; 3] = ["Login", "Download", "Bookmark"];
 const NO_AGE_RATING: i64 = -1;
 const LARGEST_COVERS: u8 = 4;
+const BACKUPS_KEPT: u8 = 3;
 
 #[derive(Debug, PartialEq)]
 struct Shelf {
@@ -263,6 +264,7 @@ fn server(current: &Value, authority: &str, libraries: &[i64]) -> Map<String, Va
         "enableOpds": true,
         "coverImageSize": LARGEST_COVERS,
         "allowStatCollection": false,
+        "totalBackups": BACKUPS_KEPT,
     }));
     wanted.insert("oidcConfig".into(), Value::Object(oidc));
     wanted
@@ -335,7 +337,7 @@ mod tests {
         oidc.insert("secret".into(), json!("********"));
         pages.insert(
             "/settings".into(),
-            json!({"enableOpds": true, "coverImageSize": 4, "allowStatCollection": false, "taskScan": "daily", "oidcConfig": oidc}),
+            json!({"enableOpds": true, "coverImageSize": 4, "allowStatCollection": false, "totalBackups": 3, "taskScan": "daily", "oidcConfig": oidc}),
         );
         pages.insert(
             "/users".into(),
@@ -507,6 +509,15 @@ mod tests {
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
         assert_eq!(json!(4), fake.body(0)["coverImageSize"]);
+    }
+
+    #[test]
+    fn kavita_keeps_three_backups_of_itself() {
+        let mut pages = in_line();
+        pages.get_mut("/settings").unwrap()["totalBackups"] = json!(30);
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
+        assert_eq!(json!(3), fake.body(0)["totalBackups"]);
     }
 
     #[test]

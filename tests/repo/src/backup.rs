@@ -52,6 +52,11 @@ fn backup_setting(key: &str) -> Option<String> {
     setting(&backup(), key)
 }
 
+pub fn backup_hour() -> u32 {
+    let cron = backup_setting("BACKUP_CRON_EXPRESSION").unwrap();
+    cron.split(' ').nth(1).unwrap().parse().unwrap()
+}
+
 #[test]
 fn backup_is_included() {
     assert!(included_compose_files().contains(&backup_compose()));
