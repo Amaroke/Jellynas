@@ -660,3 +660,23 @@ impl EventHandler for Handler {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use songbird::input::Input;
+    use songbird::input::codecs::{get_codec_registry, get_probe};
+
+    async fn plays(name: &str, audio: &'static [u8]) {
+        let opened = Input::from(audio)
+            .make_playable_async(get_codec_registry(), get_probe())
+            .await;
+        assert!(opened.is_ok(), "{name}: {:?}", opened.err());
+    }
+
+    #[tokio::test]
+    async fn songbird_plays_the_formats_of_aurral_and_youtube() {
+        plays("flac", include_bytes!("../fixtures/tone.flac")).await;
+        plays("m4a", include_bytes!("../fixtures/tone.m4a")).await;
+        plays("webm", include_bytes!("../fixtures/tone.webm")).await;
+    }
+}
