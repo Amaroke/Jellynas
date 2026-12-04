@@ -5,6 +5,7 @@ pub const NICKNAME: &str = "BigG du RJ";
 const ALONE_SECONDS: u64 = 60;
 const IDLE_SECONDS: u64 = 300;
 const LOST_SECONDS: u64 = 30;
+const VOICE_STATUS_SIZE: usize = 500;
 const ACTIVITY_SIZE: usize = 128;
 
 pub fn dj_refusal(dj: bool) -> Option<String> {
@@ -45,6 +46,12 @@ pub fn activity(track: Option<&Track>) -> Option<String> {
     track
         .map(|track| cut(track.title.trim(), ACTIVITY_SIZE))
         .filter(|title| !title.is_empty())
+}
+
+pub fn voice_status(track: Option<&Track>) -> String {
+    track.map_or(String::new(), |track| {
+        cut(&track.label(), VOICE_STATUS_SIZE)
+    })
 }
 
 pub fn cut(text: &str, size: usize) -> String {
@@ -116,6 +123,19 @@ mod tests {
         let found = activity(Some(&long)).unwrap();
         assert_eq!(ACTIVITY_SIZE, found.chars().count());
         assert!(found.ends_with('…'));
+    }
+
+    #[test]
+    fn the_voice_channel_shows_the_artist_and_the_title() {
+        assert_eq!("Artist - Song 1", voice_status(Some(&track(1))));
+        assert_eq!("", voice_status(None));
+    }
+
+    #[test]
+    fn the_voice_status_is_cut_to_the_discord_limit() {
+        let mut long = track(1);
+        long.title = "a".repeat(600);
+        assert_eq!(500, voice_status(Some(&long)).chars().count());
     }
 
     #[test]
