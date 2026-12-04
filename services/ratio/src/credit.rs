@@ -1,0 +1,617 @@
+use crate::clients::{Account, Torrent};
+use crate::farm::{DAY, Torrents, origin_of, tracker_of};
+use crate::ledger::{gigabytes, timestamp_text};
+use crate::sources::{Accounts, Member, Requesters};
+use crate::state::{Settings, Snapshot, State};
+use crate::trackers::Site;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
+pub const PERIOD: f64 = 8.0 * 3600.0;
+const KEPT: f64 = 2.0 * DAY;
+const DEFAULT_WEIGHTS: [(&str, f64); 5] = [
+    ("niixe", 2.0),
+    ("elea_t", 1.5),
+    ("chris5457", 1.5),
+    ("theo", 1.5),
+    ("test", 0.0),
+];
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default)]
+pub struct Pass {
+    pub at: f64,
+    pub shared: f64,
+    pub kept: f64,
+    pub earned: BTreeMap<String, f64>,
+    pub spent: BTreeMap<String, f64>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default)]
+pub struct Credit {
+    pub tracker: String,
+    pub started_at: f64,
+    pub next_at: f64,
+    pub uploaded: i64,
+    pub ratio: Option<f64>,
+    pub admin_share: f64,
+    pub admin: String,
+    pub members: BTreeMap<String, String>,
+    pub credits: BTreeMap<String, f64>,
+    pub downloaded: BTreeMap<String, i64>,
+    pub passes: Vec<Pass>,
+}
+
+pub struct Sources<'a> {
+    pub accounts: &'a dyn Accounts,
+    pub requesters: &'a dyn Requesters,
+}
+
+pub fn weight(controls: &Snapshot, account: &str) -> f64 {
+    controls.weights.get(account).copied().unwrap_or_else(|| {
+        DEFAULT_WEIGHTS
+            .iter()
+            .find(|(known, _)| *known == account)
+            .map_or(1.0, |(_, weight)| *weight)
+    })
+}
+
+fn admin_share(ratio: f64) -> f64 {
+    if ratio < 1.0 {
+        1.0
+    } else if ratio < 1.2 {
+        0.7
+    } else {
+        0.7 - 0.25 * (ratio.min(2.0) - 1.2)
+    }
+}
+
+fn replayed(uploaded: f64, downloaded: f64) -> f64 {
+    if downloaded <= 0.0 {
+        return uploaded * (1.0 - admin_share(f64::INFINITY));
+    }
+    let ratio = uploaded / downloaded;
+    let within = |from: f64, to: f64| (ratio.min(to) - from).max(0.0);
+    let sloped = within(1.2, 2.0);
+    let parts = 0.3 * within(1.0, 1.2)
+        + 0.3 * sloped
+        + 0.125 * sloped * sloped
+        + 0.5 * within(2.0, f64::INFINITY);
+    parts * downloaded
+}
+
+fn ratio_of(account: &Account) -> f64 {
+    if account.downloaded > 0 {
+        account.uploaded as f64 / account.downloaded as f64
+    } else {
+        f64::INFINITY
+    }
+}
+
+fn slot(credit: &Credit, now: f64) -> f64 {
+    if credit.next_at <= 0.0 {
+        return now;
+    }
+    credit.next_at + ((now - credit.next_at) / PERIOD).floor() * PERIOD
+}
+
+pub fn pass(
+    state: &mut State,
+    sources: &Sources,
+    settings: &Settings,
+    controls: &Snapshot,
+    torrents: &Torrents,
+    account: Option<&Account>,
+    now: f64,
+) {
+    let Some(site) = settings.sites.first() else {
+        return;
+    };
+    let started = state.credit.started_at > 0.0;
+    if now < state.credit.next_at || (!started && account.is_none()) {
+        return;
+    }
+    let members = sources.accounts.members().and_then(|members| {
+        if members.iter().any(|member| member.admin) {
+            Ok(members)
+        } else {
+            Err("no Account belongs to jellynas_admins".into())
+        }
+    });
+    let members = match members {
+        Ok(members) => members,
+        Err(error) => {
+            println!("Credit: nothing shared nor charged, cannot read the Accounts: {error}");
+            if started {
+                state.credit.next_at = slot(&state.credit, now) + PERIOD;
+            }
+            return;
+        }
+    };
+    let at = slot(&state.credit, now);
+    let mut done = Pass {
+        at,
+        ..Pass::default()
+    };
+    if started {
+        charge(
+            state, sources, settings, site, torrents, &members, &mut done,
+        );
+    } else {
+        state.credit.started_at = now;
+        state.credit.downloaded = torrents
+            .values()
+            .map(|t| (t.hash.clone(), t.downloaded))
+            .collect();
+    }
+    let credit = &mut state.credit;
+    enrol(credit, &members);
+    match account {
+        Some(account) => share(credit, site, account, controls, !started, &mut done),
+        None => println!(
+            "Credit: nothing shared, the profile of {} cannot be read, its upload waits for the next pass",
+            site.display
+        ),
+    }
+    credit.next_at = at + PERIOD;
+    credit.passes.push(done);
+    credit.passes.retain(|pass| pass.at > at - KEPT);
+}
+
+fn enrol(credit: &mut Credit, members: &[Member]) {
+    credit.admin = members
+        .iter()
+        .find(|member| member.admin)
+        .map(|member| member.name.clone())
+        .unwrap_or_default();
+    credit.members = members
+        .iter()
+        .filter(|member| !member.admin)
+        .map(|member| (member.id.clone(), member.name.clone()))
+        .collect();
+    for id in credit.members.keys() {
+        credit.credits.entry(id.clone()).or_default();
+    }
+}
+
+fn share(
+    credit: &mut Credit,
+    site: &Site,
+    account: &Account,
+    controls: &Snapshot,
+    first: bool,
+    done: &mut Pass,
+) {
+    let ratio = ratio_of(account);
+    credit.ratio = ratio.is_finite().then_some(ratio);
+    credit.admin_share = admin_share(ratio);
+    let moved = !first && credit.tracker != site.name;
+    let growth = (account.uploaded - if first { 0 } else { credit.uploaded }) as f64;
+    credit.tracker = site.name.clone();
+    credit.uploaded = if first || moved {
+        account.uploaded
+    } else {
+        credit.uploaded.max(account.uploaded)
+    };
+    if moved {
+        println!(
+            "Credit: nothing shared, the Credit now follows {} from its current upload",
+            site.display
+        );
+        return;
+    }
+    if growth <= 0.0 {
+        println!(
+            "Credit: nothing shared, {} counts no new upload",
+            site.display
+        );
+        return;
+    }
+    let pool = if first {
+        replayed(account.uploaded as f64, account.downloaded as f64)
+    } else {
+        growth * (1.0 - credit.admin_share)
+    };
+    let weights: BTreeMap<String, f64> = credit
+        .members
+        .keys()
+        .map(|id| (id.clone(), weight(controls, id)))
+        .collect();
+    let total: f64 = weights.values().sum();
+    if pool <= 0.0 || total <= 0.0 {
+        done.kept = growth;
+        let why = if total <= 0.0 {
+            "no Account has a Weight"
+        } else {
+            "the Account ratio is under 1"
+        };
+        println!("Credit: nothing shared, {why}");
+        return;
+    }
+    done.shared = pool;
+    done.kept = growth - pool;
+    for (id, weight) in weights {
+        let earned = pool * weight / total;
+        *credit.credits.entry(id.clone()).or_default() += earned;
+        done.earned.insert(id, earned);
+    }
+    println!(
+        "Credit: shared {:.2} GB of the {:.2} GB uploaded on {}",
+        gigabytes(pool),
+        gigabytes(growth),
+        site.display
+    );
+}
+
+fn charge(
+    state: &mut State,
+    sources: &Sources,
+    settings: &Settings,
+    site: &Site,
+    torrents: &Torrents,
+    members: &[Member],
+    done: &mut Pass,
+) {
+    let mut grown: Vec<(&Torrent, i64)> = vec![];
+    let mut asked: Vec<(String, String)> = vec![];
+    for t in torrents.values() {
+        let growth = match state.credit.downloaded.get(&t.hash) {
+            Some(before) if t.downloaded >= *before => t.downloaded - before,
+            Some(_) => t.downloaded,
+            None if t.added_on as f64 >= state.credit.started_at => t.downloaded,
+            None => 0,
+        };
+        let origin = origin_of(t).filter(|origin| ["radarr", "sonarr"].contains(origin));
+        if let Some(origin) = origin
+            && growth > 0
+            && tracker_of(state, settings, t) == site.name
+        {
+            grown.push((t, growth));
+            asked.push((t.hash.clone(), origin.into()));
+        } else {
+            state.credit.downloaded.insert(t.hash.clone(), t.downloaded);
+        }
+    }
+    if grown.is_empty() {
+        println!("Credit: nothing charged, the Library downloaded nothing");
+        return;
+    }
+    let grabs = match sources.requesters.grabs(&asked) {
+        Ok(grabs) => grabs,
+        Err(error) => {
+            println!("Credit: nothing charged until the next pass: {error}");
+            return;
+        }
+    };
+    let credit = &mut state.credit;
+    for (t, growth) in grown {
+        credit.downloaded.insert(t.hash.clone(), t.downloaded);
+        let Some(grab) = grabs.get(&t.hash).filter(|grab| !grab.free) else {
+            continue;
+        };
+        let Some(id) = grab.requester.as_ref() else {
+            continue;
+        };
+        let member = members.iter().find(|member| member.id == *id);
+        if member.is_some_and(|member| member.admin)
+            || (member.is_none() && !credit.credits.contains_key(id))
+        {
+            continue;
+        }
+        *credit.credits.entry(id.clone()).or_default() -= growth as f64;
+        *done.spent.entry(id.clone()).or_default() += growth as f64;
+    }
+    if done.spent.is_empty() {
+        println!(
+            "Credit: nothing charged, the downloads are free, of the Admin or without a Request"
+        );
+    }
+}
+
+pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
+    let Some(last) = credit.passes.last() else {
+        return Value::Null;
+    };
+    let day: Vec<&Pass> = credit
+        .passes
+        .iter()
+        .filter(|pass| pass.at > last.at - DAY)
+        .collect();
+    let over = |figure: &dyn Fn(&Pass) -> f64| gigabytes(day.iter().map(|pass| figure(pass)).sum());
+    let of = |found: &BTreeMap<String, f64>, id: &str| found.get(id).copied().unwrap_or_default();
+    let total: f64 = credit.members.keys().map(|id| weight(controls, id)).sum();
+    let mut lines: Vec<(f64, Value)> = credit
+        .members
+        .iter()
+        .map(|(id, name)| {
+            let weight = weight(controls, id);
+            let held = of(&credit.credits, id);
+            let line = json!({
+                "account": id,
+                "name": name,
+                "weight": weight,
+                "part": if total > 0.0 { weight / total } else { 0.0 },
+                "credit_gb": gigabytes(held),
+                "earned_day_gb": over(&|pass| of(&pass.earned, id)),
+                "spent_day_gb": over(&|pass| of(&pass.spent, id)),
+            });
+            (held, line)
+        })
+        .collect();
+    lines.sort_by(|a, b| b.0.total_cmp(&a.0));
+    json!({
+        "passed_at": timestamp_text(last.at),
+        "next_at": timestamp_text(credit.next_at),
+        "ratio": credit.ratio.map(|ratio| (ratio * 100.0).round() / 100.0),
+        "admin_share": (credit.admin_share * 1000.0).round() / 1000.0,
+        "shared_day_gb": over(&|pass| pass.shared),
+        "admin": {"name": credit.admin, "earned_day_gb": over(&|pass| pass.kept)},
+        "accounts": lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::farm::fakes::{
+        ANNOUNCE, FakeDisk, FakeProwlarr, FakeQbt, FakeTracker, settings, torrent,
+    };
+    use crate::sources::Grab;
+    use crate::sources::fakes::{FakeAccounts, FakeRequesters};
+    use crate::state::{Controls, GB};
+
+    const START: f64 = 1_800_000_000.0;
+
+    struct Nas {
+        qbt: FakeQbt,
+        accounts: FakeAccounts,
+        requesters: FakeRequesters,
+        controls: Controls,
+        state: State,
+        _folder: tempfile::TempDir,
+    }
+
+    impl Nas {
+        fn new(ids: &[&str]) -> Nas {
+            let folder = tempfile::tempdir().unwrap();
+            Nas {
+                qbt: FakeQbt::default(),
+                accounts: FakeAccounts::new(ids),
+                requesters: FakeRequesters::default(),
+                controls: Controls::load(&folder.path().join("controls.json"), &settings()),
+                state: State::default(),
+                _folder: folder,
+            }
+        }
+
+        fn run(&mut self, hours: f64, account: Option<(f64, f64)>) -> Value {
+            let gb = |size: f64| (size * GB) as i64;
+            let tracker = FakeTracker {
+                account: account.map(|(up, down)| Account {
+                    uploaded: gb(up),
+                    downloaded: gb(down),
+                    ..Account::default()
+                }),
+            };
+            let settings = settings();
+            crate::run_once(
+                &self.qbt,
+                &FakeProwlarr::default(),
+                &[],
+                &[&tracker],
+                &FakeDisk::default(),
+                Some(&Sources {
+                    accounts: &self.accounts,
+                    requesters: &self.requesters,
+                }),
+                &settings,
+                &self.controls.snapshot(&settings),
+                &mut self.state,
+                START + hours * 3600.0,
+            )
+            .unwrap()["credit"]
+                .clone()
+        }
+
+        fn add(&self, hash: &str, category: &str, gb: f64, added: f64) {
+            let mut t = torrent(hash, category);
+            t.tracker = ANNOUNCE.into();
+            t.downloaded = (gb * GB) as i64;
+            t.added_on = (START + added * 3600.0) as i64;
+            let mut torrents = self.qbt.torrents.borrow_mut();
+            torrents.retain(|known| known.hash != hash);
+            torrents.push(t);
+        }
+
+        fn requested(&mut self, hash: &str, requester: Option<&str>, free: bool) {
+            let grab = Grab {
+                requester: requester.map(str::to_string),
+                free,
+            };
+            self.requesters.grabs.insert(hash.into(), grab);
+        }
+    }
+
+    fn line<'a>(board: &'a Value, account: &str) -> &'a Value {
+        let mut lines = board["accounts"].as_array().unwrap().iter();
+        lines.find(|line| line["account"] == account).unwrap()
+    }
+
+    fn held(board: &Value, account: &str) -> f64 {
+        line(board, account)["credit_gb"].as_f64().unwrap()
+    }
+
+    #[test]
+    fn the_admin_share_follows_the_account_ratio() {
+        for (ratio, share) in [
+            (0.99, 1.0),
+            (1.0, 0.7),
+            (1.19, 0.7),
+            (1.2, 0.7),
+            (1.6, 0.6),
+            (2.0, 0.5),
+            (9.0, 0.5),
+        ] {
+            assert!((admin_share(ratio) - share).abs() < 1e-9, "{ratio}");
+        }
+    }
+
+    #[test]
+    fn the_first_pass_replays_the_whole_upload_once() {
+        for (uploaded, shared) in [
+            (90.0, 0.0),
+            (110.0, 3.0),
+            (120.0, 6.0),
+            (160.0, 20.0),
+            (200.0, 38.0),
+            (300.0, 88.0),
+        ] {
+            let mut nas = Nas::new(&["boss", "a"]);
+            let board = nas.run(0.0, Some((uploaded, 100.0)));
+            assert_eq!(shared, held(&board, "a"), "{uploaded}");
+            assert_eq!(uploaded - shared, board["admin"]["earned_day_gb"]);
+            assert_eq!(shared, held(&nas.run(8.0, Some((uploaded, 100.0))), "a"));
+        }
+    }
+
+    #[test]
+    fn each_pass_shares_the_growth_by_the_weights_every_8_hours() {
+        let mut nas = Nas::new(&["boss", "niixe", "theo", "a", "test"]);
+        nas.run(0.0, Some((0.0, 100.0)));
+        assert_eq!(0.0, held(&nas.run(7.9, Some((200.0, 100.0))), "a"));
+        let board = nas.run(8.1, Some((290.0, 100.0)));
+        assert_eq!(64.44, held(&board, "niixe"));
+        assert_eq!(48.33, held(&board, "theo"));
+        assert_eq!(32.22, held(&board, "a"));
+        assert_eq!(0.0, held(&board, "test"));
+        assert_eq!(145.0, board["shared_day_gb"]);
+        assert_eq!(0.5, board["admin_share"]);
+        assert_eq!(2.9, board["ratio"]);
+        assert_eq!("BOSS", board["admin"]["name"]);
+        assert_eq!(timestamp_text(START + 8.0 * 3600.0), board["passed_at"]);
+        assert_eq!(timestamp_text(START + 16.0 * 3600.0), board["next_at"]);
+        assert_eq!("niixe", board["accounts"][0]["account"]);
+        assert_eq!(
+            0,
+            board["accounts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|line| line["account"] == "boss")
+                .count()
+        );
+    }
+
+    #[test]
+    fn an_unread_profile_keeps_its_upload_for_the_next_pass() {
+        let mut nas = Nas::new(&["boss", "a"]);
+        assert_eq!(Value::Null, nas.run(0.0, None));
+        nas.run(1.0, Some((200.0, 100.0)));
+        assert_eq!(38.0, held(&nas.run(9.0, None), "a"));
+        assert_eq!(38.0, held(&nas.run(17.0, Some((190.0, 95.0))), "a"));
+        assert_eq!(38.0, held(&nas.run(25.0, Some((200.0, 95.0))), "a"));
+        assert_eq!(43.0, held(&nas.run(33.0, Some((210.0, 95.0))), "a"));
+    }
+
+    #[test]
+    fn unread_accounts_lose_no_upload() {
+        let mut nas = Nas::new(&["boss", "a"]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        *nas.accounts.0.borrow_mut() = None;
+        assert_eq!(38.0, held(&nas.run(8.0, Some((210.0, 100.0))), "a"));
+        nas.accounts.set(&["a"]);
+        assert_eq!(38.0, held(&nas.run(8.5, Some((210.0, 100.0))), "a"));
+        assert_eq!(38.0, held(&nas.run(16.0, Some((210.0, 100.0))), "a"));
+        nas.accounts.set(&["boss", "a"]);
+        assert_eq!(48.0, held(&nas.run(24.0, Some((220.0, 100.0))), "a"));
+    }
+
+    #[test]
+    fn a_new_weight_applies_from_the_next_pass_only() {
+        let mut nas = Nas::new(&["boss", "a", "b"]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        nas.controls.change("weight:a", &json!(3)).unwrap();
+        assert_eq!(19.0, held(&nas.run(1.0, Some((200.0, 100.0))), "a"));
+        let board = nas.run(8.0, Some((216.0, 100.0)));
+        assert_eq!(25.0, held(&board, "a"));
+        assert_eq!(21.0, held(&board, "b"));
+        assert_eq!(0.75, line(&board, "a")["part"]);
+    }
+
+    #[test]
+    fn an_account_joins_at_zero_and_finds_its_credit_when_it_comes_back() {
+        let mut nas = Nas::new(&["boss", "a"]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        nas.accounts.set(&["boss", "b"]);
+        let board = nas.run(8.0, Some((210.0, 100.0)));
+        assert_eq!(1, board["accounts"].as_array().unwrap().len());
+        assert_eq!(5.0, held(&board, "b"));
+        nas.accounts.set(&["boss", "a", "b"]);
+        assert_eq!(38.0, held(&nas.run(16.0, Some((210.0, 100.0))), "a"));
+    }
+
+    #[test]
+    fn a_request_is_charged_to_its_requester_down_below_zero() {
+        let mut nas = Nas::new(&["boss", "a", "b"]);
+        nas.add("old", "movies", 50.0, -9.0);
+        for hash in ["old", "new", "farm"] {
+            nas.requested(hash, Some("a"), false);
+        }
+        nas.requested("free", Some("a"), true);
+        nas.requested("boss", Some("boss"), false);
+        nas.requested("none", None, false);
+        nas.run(0.0, Some((0.0, 100.0)));
+        nas.add("old", "movies", 51.0, -9.0);
+        nas.add("new", "shows", 4.0, 1.0);
+        nas.add("farm", "farm", 70.0, 1.0);
+        nas.add("late", "shows", 70.0, -2.0);
+        for hash in ["free", "boss", "none", "unknown"] {
+            nas.add(hash, "shows", 70.0, 1.0);
+        }
+        let mut public = torrent("public", "movies");
+        public.downloaded = GB as i64;
+        public.added_on = START as i64 + 60;
+        nas.qbt.torrents.borrow_mut().push(public);
+        nas.requested("public", Some("a"), false);
+        let board = nas.run(8.0, Some((0.0, 100.0)));
+        assert_eq!(-5.0, held(&board, "a"));
+        assert_eq!(5.0, line(&board, "a")["spent_day_gb"]);
+        assert_eq!(0.0, held(&board, "b"));
+        let board = nas.run(16.0, Some((0.0, 100.0)));
+        assert_eq!(-5.0, held(&board, "a"));
+        let board = nas.run(32.0, Some((0.0, 100.0)));
+        assert_eq!(0.0, line(&board, "a")["spent_day_gb"]);
+    }
+
+    #[test]
+    fn unread_requests_are_charged_at_the_next_pass() {
+        let mut nas = Nas::new(&["boss", "a"]);
+        nas.run(0.0, Some((0.0, 100.0)));
+        nas.add("new", "shows", 4.0, 1.0);
+        nas.requested("new", Some("a"), false);
+        nas.requesters.down.set(true);
+        assert_eq!(0.0, held(&nas.run(8.0, Some((0.0, 100.0))), "a"));
+        nas.requesters.down.set(false);
+        assert_eq!(-4.0, held(&nas.run(16.0, Some((0.0, 100.0))), "a"));
+    }
+
+    #[test]
+    fn a_late_pass_keeps_the_hours_of_the_passes() {
+        let mut nas = Nas::new(&["boss", "a"]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        let board = nas.run(30.0, Some((200.0, 100.0)));
+        assert_eq!(timestamp_text(START + 24.0 * 3600.0), board["passed_at"]);
+        assert_eq!(timestamp_text(START + 32.0 * 3600.0), board["next_at"]);
+    }
+
+    #[test]
+    fn another_first_tracker_shares_only_what_it_earns_from_then_on() {
+        let mut nas = Nas::new(&["boss", "a"]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        nas.state.credit.tracker = "beta".into();
+        assert_eq!(38.0, held(&nas.run(8.0, Some((900.0, 100.0))), "a"));
+        assert_eq!(43.0, held(&nas.run(16.0, Some((910.0, 100.0))), "a"));
+    }
+}

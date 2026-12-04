@@ -184,6 +184,22 @@ How much more the Tracker torrents of the Ledger downloaded than they uploaded.
 Its opposite is the **Surplus**.
 _Avoid_: debt, balance
 
+**Credit**:
+How much of the upload earned on the first Tracker of `.env` an Account other
+than the Admin holds, less what its Requests downloaded there. It may go below
+zero and blocks nothing. The Admin has none.
+_Avoid_: balance, quota, upload credit
+
+**Admin share**:
+The part of the upload the Admin keeps before the rest is split into Credit, set
+by the Account ratio.
+_Avoid_: tax, cut
+
+**Weight**:
+How much an Account counts in the split of the Credit, 1 unless the Admin sets
+another one. 0 leaves the Account out.
+_Avoid_: coefficient, priority
+
 ### Hosting
 
 **NAS**:
@@ -212,9 +228,9 @@ _Avoid_: local URL, internal address
 **Network zone**:
 A Docker network that groups the services one exposed service may reach:
 Jellyfin with Caddy and lldap, Seerr with Caddy, Radarr and Sonarr, Aurral with
-Caddy and Lidarr, Authelia with Caddy and lldap, each Docker socket proxy with
-its readers only, every other service in the internal zone. A zone only opens
-towards the exposed services, through their Public names.
+Caddy and Lidarr, Authelia with Caddy, lldap, policy and ratio, each Docker
+socket proxy with its readers only, every other service in the internal zone. A
+zone only opens towards the exposed services, through their Public names.
 _Avoid_: VLAN, segment, subnet
 
 **Dashboard**:

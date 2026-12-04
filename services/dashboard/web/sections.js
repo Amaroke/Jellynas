@@ -22,6 +22,7 @@ const NUMBERS = {
   even: { step: "0.05", min: 0.1, max: 5 },
   floor: { step: "0.05", min: 0.5, max: 5 },
   goal: { step: "0.05", min: 0.5, max: 20 },
+  weight: { step: "any", min: 0, max: 1000 },
 };
 const WORDS = {
   switches: {
@@ -35,6 +36,7 @@ const WORDS = {
     floor: "Ratio floor",
     goal: "Goal tier",
     totals: "Account totals",
+    weight: "Weight",
   },
   explainSwitches: {
     clean_public:
@@ -690,6 +692,77 @@ function earned(origins) {
   );
 }
 
+function credits(board) {
+  const credit = board.credit;
+  if (!credit) return null;
+  const weights = (board.controls || {}).weights || {};
+  const row = (...cells) =>
+    tag("tr", {}, ...cells.map((cell) => tag("td", {}, cell)));
+  const percent = (value) => `${number(100 * value, 0)} %`;
+  const lines = credit.accounts.map((line) => {
+    const name = `weight:${line.account}`;
+    const form = numberForm(name, weights[line.account] ?? line.weight);
+    const input = form.querySelector("input");
+    input.setAttribute("aria-label", `Weight of ${line.name}`);
+    input.dataset.focus = name;
+    return row(
+      line.name,
+      form,
+      percent(line.part),
+      size(line.credit_gb),
+      size(line.earned_day_gb),
+      size(line.spent_day_gb),
+    );
+  });
+  return tag(
+    "figure",
+    { class: "panel earned credits" },
+    tag("figcaption", {}, "Credit"),
+    tag(
+      "div",
+      { class: "hint" },
+      `Account ratio ${number(credit.ratio, 2)}, ${size(credit.shared_day_gb)} shared in 24 h. A new Weight applies at the next pass, ${clock(Date.parse(credit.next_at) / 1000)}.`,
+    ),
+    tag(
+      "div",
+      { class: "scroll" },
+      tag(
+        "table",
+        {},
+        tag(
+          "thead",
+          {},
+          tag(
+            "tr",
+            {},
+            ...[
+              "Account",
+              "Weight",
+              "Part",
+              "Credit",
+              "Earned 24 h",
+              "Spent 24 h",
+            ].map((cell) => tag("th", {}, cell)),
+          ),
+        ),
+        tag(
+          "tbody",
+          {},
+          row(
+            credit.admin.name,
+            "-",
+            percent(credit.admin_share),
+            "-",
+            size(credit.admin.earned_day_gb),
+            "-",
+          ),
+          ...lines,
+        ),
+      ),
+    ),
+  );
+}
+
 function failures() {
   return [...unsaved.values()].map((text) =>
     tag("p", { class: "note failed" }, text),
@@ -714,6 +787,7 @@ function farmBlock(panel) {
     ...failures(),
     none,
     settings(board),
+    credits(board),
     tag(
       "div",
       { class: "pair" },

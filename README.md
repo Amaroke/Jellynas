@@ -213,7 +213,7 @@ Docker networks, apart from the Docker socket proxies:
 | `seerr-zone`    | Caddy, Seerr, Radarr, Sonarr                             |
 | `aurral-zone`   | Caddy, Aurral, Aurral guard, Gluetun                     |
 | `kavita-zone`   | Caddy, Kavita                                            |
-| `identity-zone` | Caddy, Authelia, lldap, policy                           |
+| `identity-zone` | Caddy, Authelia, lldap, policy, ratio                    |
 | `internal-zone` | every other service, plus Caddy, Radarr, Sonarr, Gluetun |
 
 Each Docker socket proxy sits apart, in a zone with its readers only, so no
@@ -226,8 +226,8 @@ Kuma, the Music bot, policy, or Aurral and Kavita signing in with Authelia,
 reaches it through Caddy at its public name, so the zones only open towards the
 public services, never from them. lldap speaks LDAP, which Caddy cannot carry,
 so it sits in the zones of Jellyfin and of Authelia, the only two services that
-read the Accounts over LDAP, and has no public name. policy reads the Accounts
-through the API of lldap, from the zone of Authelia. The zones hand out IPv6
+read the Accounts over LDAP, and has no public name. policy and ratio read the
+Accounts through the API of lldap, from the zone of Authelia. The zones hand out IPv6
 addresses too, and Jellyfin tries them first, so lldap listens on `::`. `cargo
 test` checks the members of each zone.
 
@@ -813,19 +813,22 @@ and `LLDAP_ADMIN_PASSWORD`. Then:
 3. Create `policy` with `LLDAP_POLICY_PASSWORD`, and add it to
    `lldap_strict_readonly`, so that policy reads the Accounts and prepares the
    [Private library](#private-libraries) of the Admin.
-4. Create `jellyfin` with a long random password, and add it to
+4. Create `ratio` with `LLDAP_RATIO_PASSWORD`, and add it to
+   `lldap_strict_readonly`, so that ratio shares the [Credit](#credit) between
+   the Accounts.
+5. Create `jellyfin` with a long random password, and add it to
    `lldap_password_manager`, so that Jellyfin can write the new password of a
    Friend. That group changes the password of any Account outside
    `lldap_admin`, the Admin included, so a flaw in Jellyfin could too. Keep the
    password for the next step, nothing else uses it.
-5. Create one user per Friend and one for the Admin, with the same username as
+6. Create one user per Friend and one for the Admin, with the same username as
    their Jellyfin user if they already have one, and add each to
    `jellynas_users`, without which Jellyfin refuses the Account. Add the Admin
    to `jellynas_admins` too. lldap keeps the username in lowercase and the
    display name as typed. It asks for an email: nothing sends mail, so a
    placeholder such as `<username>@jellynas.invalid` works for a Friend who
    gives none. `.invalid` is a reserved domain that never receives mail.
-6. Give each Friend a long random password, and send it to them over a private
+7. Give each Friend a long random password, and send it to them over a private
    channel. They change it in Jellyfin at their first sign-in.
 
 ### Jellyfin with lldap
@@ -2715,7 +2718,8 @@ settings live in `${APPDATA_ROOT}/ratio/controls.json`, which drops any control
 ratio no longer knows. The Hold switch, the Ratio floor and the blocked, even
 and goal tiers of a tracker are named `hold:<NAME>`, `floor:<NAME>`,
 `blocked:<NAME>`, `even:<NAME>` and `goal:<NAME>` there, and the totals entered
-by hand `totals:<NAME>`. The settings of `.env` only give
+by hand `totals:<NAME>`. The Weight of an Account changes
+through `weight:<username>`. The settings of `.env` only give
 their first value.
 
 To start the Deficit over, stop ratio, delete its state file and start it again.
@@ -2761,6 +2765,58 @@ webhook, the board stays off Discord.
 
    ```sh
    docker compose logs dashboard | grep "Farm board"
+   ```
+
+### Credit
+
+The Requests of every Account download with the account of the Admin, so ratio
+shares what that account uploads. It keeps a Credit for each member of
+`jellynas_users` other than the Admin, on the first tracker of
+[Trackers in .env](#trackers-in-env) only. A Credit below zero blocks nothing.
+
+Every 8 hours, at hours kept through restarts, a pass:
+
+1. **Shares the upload** the Account ratio counts since the last pass, the upload
+   credit bought in the shop of the tracker included. The Admin share depends on
+   the Account ratio, and the Accounts split the rest by their Weight:
+
+   | Account ratio | Admin share                           |
+   | ------------- | ------------------------------------- |
+   | under 1       | 100 %                                 |
+   | from 1 to 1.2 | 70 %                                  |
+   | from 1.2 to 2 | from 70 % to 50 %, in a straight line |
+   | from 2        | 50 %                                  |
+
+   An upload below the highest one read shares nothing. An unreadable profile or
+   lldap leaves the upload for the next pass.
+
+2. **Charges the downloads** of the Library since the last pass to the first
+   Account that requested the movie or show in Seerr, upgrades and new episodes
+   included. Radarr and Sonarr tell which movie or show a torrent holds.
+   Freeleech torrents, the Farm, the Requests of the Admin and the torrents no
+   Request explains cost nothing. An unreadable Seerr, Radarr or Sonarr leaves
+   the downloads for the next pass.
+
+The first pass shares the whole upload of the account, as if it had grown from 0
+against the current download, and charges no past download. An Account that
+joins later starts at 0, and one that leaves keeps its Credit for its return.
+
+The Farm section of the Dashboard shows each Credit and sets each Weight, from
+the next pass on. The defaults sit in `services/ratio/src/credit.rs`. The
+Dashboard also posts the Credits, in French, to a channel of the Discord server
+of the Friends. It edits the message after each pass, and posts a new one once
+the last is 48 hours old.
+
+1. Create the `ratio` user of [lldap](#lldap), and set `LLDAP_RATIO_PASSWORD` and
+   `SEERR_API_KEY` in `.env`. Without them, the Credit stays off.
+2. In Discord, in the settings of the channel, Integrations > Webhooks, create a
+   webhook and copy its URL. Set `DISCORD_CREDIT_WEBHOOK_ID` and
+   `DISCORD_CREDIT_WEBHOOK_TOKEN` in `.env` to both parts of it.
+3. Restart doco-cd to apply `.env`. The logs say what each pass shared or
+   charged, or why it did not:
+
+   ```sh
+   docker compose logs ratio | grep Credit
    ```
 
 ## Observation

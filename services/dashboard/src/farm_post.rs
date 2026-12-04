@@ -1,3 +1,4 @@
+use crate::webhook::{self, Send};
 use jiff::ZonedDateTime;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -6,8 +7,6 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-const API: &str = "https://discord.com/api/v10/webhooks";
-const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
 const VIOLET: u32 = 0xA78BFA;
 const ROSE: u32 = 0xFB7185;
 const CELL: f64 = 143.0;
@@ -23,8 +22,6 @@ const REGULAR: &[u8] = include_bytes!("fonts/plex-sans-regular.ttf");
 const SEMIBOLD: &[u8] = include_bytes!("fonts/plex-sans-semibold.ttf");
 const PICTURE: &str = "farm.png";
 
-pub type Send<'a> = dyn Fn(&str, &str, Vec<u8>, &str) -> Result<(u16, Value), String> + 'a;
-
 pub struct Poster {
     url: String,
     state: PathBuf,
@@ -33,12 +30,8 @@ pub struct Poster {
 
 impl Poster {
     pub fn new(id: &str, token: &str, state: PathBuf) -> Option<Poster> {
-        let (id, token) = (id.trim(), token.trim());
-        if id.is_empty() || token.is_empty() {
-            return None;
-        }
         Some(Poster {
-            url: format!("{API}/{id}/{token}"),
+            url: webhook::url(id, token)?,
             last: Mutex::new(Self::saved(&state)),
             state,
         })
@@ -53,29 +46,7 @@ impl Poster {
     }
 
     pub fn post(&self, board: &Value, now: &ZonedDateTime) -> Result<String, String> {
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .timeout_global(Some(std::time::Duration::from_secs(30)))
-            .build()
-            .into();
-        let send = |method: &str, path: &str, body: Vec<u8>, kind: &str| {
-            let url = format!("{}{path}", self.url);
-            let request = ureq::http::Request::builder()
-                .method(method)
-                .uri(&url)
-                .header("Content-Type", kind)
-                .header("User-Agent", USER_AGENT)
-                .body(body)
-                .map_err(|error| error.to_string())?;
-            let mut response = agent.run(request).map_err(|error| error.to_string())?;
-            let status = response.status().as_u16();
-            let text = response
-                .body_mut()
-                .read_to_string()
-                .map_err(|error| error.to_string())?;
-            Ok((status, serde_json::from_str(&text).unwrap_or(Value::Null)))
-        };
-        self.publish(board, now, &send)
+        self.publish(board, now, &webhook::sender(self.url.clone()))
     }
 
     pub fn publish(

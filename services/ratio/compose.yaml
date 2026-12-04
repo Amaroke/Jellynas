@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     networks:
       - internal-zone
+      - identity-zone
     security_opt:
       - no-new-privileges
     cap_drop:
@@ -22,6 +23,9 @@ services:
       PROWLARR_API_KEY: ${PROWLARR_API_KEY}
       RADARR_API_KEY: ${RADARR_API_KEY}
       SONARR_API_KEY: ${SONARR_API_KEY}
+      SEERR_URL: https://seerr.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
+      SEERR_API_KEY: ${SEERR_API_KEY}
+      LLDAP_RATIO_PASSWORD: ${LLDAP_RATIO_PASSWORD:-}
       CROSS_SEED_API_KEY: ${CROSS_SEED_API_KEY}
       RATIO_MAX_SIZE_GB: ${RATIO_MAX_SIZE_GB:-}
       RATIO_FLOOR: ${RATIO_FLOOR:-}

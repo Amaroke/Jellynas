@@ -1,4 +1,5 @@
 use crate::clients::{Account, Qbt, Torrent, Tracker};
+use crate::credit;
 use crate::farm::{
     DAY, FARM, NYAA, OTHER, Torrents, UNKNOWN, WEEK, is_seeding, on_site, origin_of, site_of_url,
     tracker_of, under_floor,
@@ -480,7 +481,7 @@ fn account_board(account: Option<&Account>, standing: &Standing, floor: f64) -> 
     })
 }
 
-fn timestamp_text(now: f64) -> String {
+pub fn timestamp_text(now: f64) -> String {
     Timestamp::from_second(now as i64)
         .unwrap_or(Timestamp::UNIX_EPOCH)
         .strftime("%Y-%m-%dT%H:%M:%S+00:00")
@@ -630,6 +631,7 @@ pub fn board_of(
             "slices": slices.iter().map(|((o, t), size)| json!({"origin": o, "tracker": t, "gb": gigabytes(*size)})).collect::<Vec<_>>(),
         },
         "origins": origins_board(state),
+        "credit": credit::board(&state.credit, controls),
     })
 }
 
@@ -646,6 +648,7 @@ pub fn waiting_board(state: &State, settings: &Settings, controls: &Snapshot) ->
         "controls": controls,
         "farm": {"budget_gb": gigabytes(settings.farm_size), "slices": []},
         "origins": [],
+        "credit": credit::board(&state.credit, controls),
     })
 }
 
@@ -922,6 +925,7 @@ mod tests {
             switches: BTreeMap::new(),
             numbers: BTreeMap::new(),
             totals: BTreeMap::new(),
+            weights: BTreeMap::new(),
         };
         let board = board_of(&state, &settings(), &snapshot, &torrents, 0.0);
         assert_eq!(1.0, board["farm"]["slices"][0]["gb"]);
@@ -950,6 +954,7 @@ mod tests {
             switches: BTreeMap::new(),
             numbers: BTreeMap::new(),
             totals: BTreeMap::new(),
+            weights: BTreeMap::new(),
         };
         let board = board_of(&state, &settings(), &snapshot, &torrents, 0.0);
         assert_eq!("cross-seed", board["farm"]["slices"][0]["origin"]);

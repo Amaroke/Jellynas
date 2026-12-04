@@ -1,17 +1,21 @@
 mod clients;
+mod credit;
 mod farm;
 mod http;
 mod ledger;
 mod links;
 mod priority;
+mod sources;
 mod state;
 mod trackers;
 mod unblock;
 
 use clients::{Indexers, Profile, Prowlarr, QBittorrent, Qbt, Tracker};
+use credit::Sources;
 use farm::{TRACKER_CALLS, Torrents};
 use links::{Disk, Links, TORRENTS};
 use serde_json::{Value, json};
+use sources::{Library, Lldap};
 use state::{Controls, GB, Settings, Snapshot, State, of_tracker};
 use std::env;
 use std::path::Path;
@@ -24,6 +28,8 @@ use unblock::{Apps, PROWLARR_URL, Servarr};
 const STATE: &str = "/state/state.json";
 const CONTROLS: &str = "/state/controls.json";
 const CYCLE: Duration = Duration::from_secs(60);
+const RADARR_URL: &str = "http://radarr:7878";
+const SONARR_URL: &str = "http://sonarr:8989";
 const FILING: f64 = 3600.0;
 
 fn now() -> f64 {
@@ -64,6 +70,19 @@ fn settings_from_env() -> Settings {
     }
 }
 
+fn credit_clients() -> Result<Option<(Lldap, Library)>, String> {
+    let (password, seerr) = (read("LLDAP_RATIO_PASSWORD"), read("SEERR_API_KEY"));
+    if password.is_empty() || seerr.is_empty() {
+        return Ok(None);
+    }
+    let library = Library::new(
+        (RADARR_URL, &read("RADARR_API_KEY")),
+        (SONARR_URL, &read("SONARR_API_KEY")),
+        (&read("SEERR_URL"), &seerr),
+    )?;
+    Ok(Some((Lldap::new("http://lldap:17170", &password), library)))
+}
+
 fn listed(qbt: &dyn Qbt) -> Result<Torrents, String> {
     Ok(qbt
         .torrents()?
@@ -82,6 +101,7 @@ fn run_once(
     apps: &[&dyn Apps],
     trackers: &[&dyn Tracker],
     disk: &dyn Disk,
+    sources: Option<&Sources>,
     base: &Settings,
     controls: &Snapshot,
     state: &mut State,
@@ -121,6 +141,10 @@ fn run_once(
         let standing = state.trackers.entry(site.name.clone()).or_default();
         standing.shown_account = account.clone();
         farm::weigh_floor(site, standing, account.as_ref());
+    }
+    if let Some(sources) = sources {
+        let account = accounts.first().and_then(Option::as_ref);
+        credit::pass(state, sources, &settings, controls, &torrents, account, now);
     }
     for (site, account) in settings.sites.iter().zip(&accounts) {
         let standing = state.trackers.entry(site.name.clone()).or_default();
@@ -264,8 +288,8 @@ fn main() {
     });
     let servarrs: Vec<Servarr> = [
         ("Prowlarr", PROWLARR_URL, "PROWLARR_API_KEY"),
-        ("Radarr", "http://radarr:7878", "RADARR_API_KEY"),
-        ("Sonarr", "http://sonarr:8989", "SONARR_API_KEY"),
+        ("Radarr", RADARR_URL, "RADARR_API_KEY"),
+        ("Sonarr", SONARR_URL, "SONARR_API_KEY"),
     ]
     .into_iter()
     .filter(|(_, _, key)| !read(key).is_empty())
@@ -277,6 +301,17 @@ fn main() {
     });
     let apps: Vec<&dyn Apps> = servarrs.iter().map(|app| app as &dyn Apps).collect();
     let trackers: Vec<&dyn Tracker> = profiles.iter().map(|p| p as &dyn Tracker).collect();
+    let credit = credit_clients().unwrap_or_else(|error| {
+        eprintln!("Cannot set up the clients: {error}");
+        std::process::exit(1);
+    });
+    if credit.is_none() {
+        println!("No LLDAP_RATIO_PASSWORD or SEERR_API_KEY in .env, the Credit stays off");
+    }
+    let sources = credit.as_ref().map(|(accounts, requesters)| Sources {
+        accounts,
+        requesters,
+    });
     let first = settings.sites.first().map(|site| site.name.as_str());
     let mut state = state::load_state(Path::new(STATE), first).unwrap_or_else(|error| {
         eprintln!("{error}");
@@ -321,6 +356,7 @@ fn main() {
             &apps,
             &trackers,
             &Links::new(TORRENTS),
+            sources.as_ref(),
             &settings,
             &snapshot,
             &mut state,
@@ -398,6 +434,7 @@ mod tests {
             &[],
             &[&alpha, &beta],
             &FakeDisk::default(),
+            None,
             &settings,
             &snapshot(&settings),
             &mut state,
@@ -441,6 +478,7 @@ mod tests {
             &[],
             &[],
             &FakeDisk::default(),
+            None,
             &settings,
             &snapshot(&settings),
             &mut state,
@@ -465,6 +503,7 @@ mod tests {
                 &[],
                 &[tracker],
                 &FakeDisk::default(),
+                None,
                 &settings,
                 &controls,
                 state,
@@ -497,6 +536,7 @@ mod tests {
                 &[&app],
                 &[&FakeTracker::default()],
                 &FakeDisk::default(),
+                None,
                 settings,
                 &controls.snapshot(settings),
                 state,
@@ -558,6 +598,7 @@ mod tests {
             &[],
             &[],
             &disk,
+            None,
             &settings,
             &snapshot(&settings),
             &mut state,
