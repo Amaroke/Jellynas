@@ -162,7 +162,7 @@ impl Requesters for Library {
                     (&self.sonarr, "includeSeries")
                 };
                 let path = format!(
-                    "/api/v3/history?page=1&pageSize=10&sortKey=date&sortDirection=descending&eventType=1&{included}=true&downloadId={}",
+                    "/api/v3/history?page=1&pageSize=100&sortKey=date&sortDirection=descending&{included}=true&downloadId={}",
                     hash.to_uppercase()
                 );
                 Ok((hash.clone(), grab_of(&app.call(&path, None)?, &first)))
@@ -202,17 +202,16 @@ fn first_requests(requests: &[Value]) -> BTreeMap<Media, String> {
 }
 
 fn grab_of(history: &Value, first: &BTreeMap<Media, String>) -> Grab {
-    let record = &history["records"][0];
-    let media = record["movie"]["tmdbId"]
-        .as_i64()
-        .map(|id| ("movie", id))
-        .or_else(|| record["series"]["tvdbId"].as_i64().map(|id| ("tv", id)));
+    let records = || history["records"].as_array().into_iter().flatten();
+    let media = records().find_map(|record| {
+        let movie = record["movie"]["tmdbId"].as_i64().map(|id| ("movie", id));
+        movie.or_else(|| record["series"]["tvdbId"].as_i64().map(|id| ("tv", id)))
+    });
     Grab {
         requester: media.and_then(|media| first.get(&media).cloned()),
-        free: record["data"]["indexerFlags"]
-            .as_str()
-            .unwrap_or_default()
-            .split(',')
+        free: records()
+            .filter_map(|record| record["data"]["indexerFlags"].as_str())
+            .flat_map(|flags| flags.split(','))
             .any(|flag| flag.trim().trim_start_matches("G_") == "Freeleech"),
     }
 }
@@ -319,5 +318,10 @@ mod tests {
         assert!(!free("G_Halfleech"));
         assert!(!free("G_Freeleech75"));
         assert!(!free("0"));
+        let imported = json!({"records": [
+            {"eventType": "downloadFolderImported", "data": {}},
+            {"eventType": "grabbed", "data": {"indexerFlags": "Freeleech"}},
+        ]});
+        assert!(grab_of(&imported, &BTreeMap::new()).free);
     }
 }
