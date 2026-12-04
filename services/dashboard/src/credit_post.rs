@@ -147,7 +147,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
         table.push("...".into());
     }
     format!(
-        "Calculé <t:{passed}:f>, prochain calcul <t:{next}:t>\nRatio du compte **{}**, part de l'Admin **{}**, partagé sur 24 h **{} Go**\n```\n{}\n```\nTailles en Go, gagné et dépensé sur 24 h. La part de chaque compte porte sur ce que l'Admin partage.",
+        "Calculé <t:{passed}:f>, prochain calcul <t:{next}:t>\nRatio de tous les trackers **{}**, part de l'Admin sur 24 h **{}**, partagé sur 24 h **{} Go**\n```\n{}\n```\nTailles en Go, gagné et dépensé sur 24 h. La part de chaque compte porte sur ce que l'Admin partage.",
         figure(credit["ratio"].as_f64(), 2),
         percent(&credit["admin_share"]),
         size(&credit["shared_day_gb"]),

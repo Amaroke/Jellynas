@@ -185,14 +185,14 @@ Its opposite is the **Surplus**.
 _Avoid_: debt, balance
 
 **Credit**:
-How much of the upload earned on the first Tracker of `.env` an Account other
-than the Admin holds, less what its Requests downloaded there. It may go below
+How much of the upload earned on every Tracker an Account other than the Admin
+holds, less what its Requests downloaded there. It may go below
 zero and blocks nothing. The Admin has none.
 _Avoid_: balance, quota, upload credit
 
 **Admin share**:
 The part of the upload the Admin keeps before the rest is split into Credit, set
-by the Account ratio.
+by the Account ratio of each Tracker.
 _Avoid_: tax, cut
 
 **Weight**:

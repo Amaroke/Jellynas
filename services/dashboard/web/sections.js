@@ -700,7 +700,8 @@ function credits(board) {
   const weights = (board.controls || {}).weights || {};
   const row = (...cells) =>
     tag("tr", {}, ...cells.map((cell) => tag("td", {}, cell)));
-  const percent = (value) => `${number(100 * value, 0)} %`;
+  const percent = (value) =>
+    value === null ? "-" : `${number(100 * value, 0)} %`;
   const lines = credit.accounts.map((line) => {
     const name = `weight:${line.account}`;
     const draft = `${name} value`;
@@ -728,7 +729,7 @@ function credits(board) {
     tag(
       "div",
       { class: "hint" },
-      `Account ratio ${number(credit.ratio, 2)}, ${size(credit.shared_day_gb)} shared in 24 h. A new Weight applies at the next pass, ${clock(Date.parse(credit.next_at) / 1000)}.`,
+      `Ratio of every tracker ${number(credit.ratio, 2)}, ${size(credit.shared_day_gb)} shared in 24 h. A new Weight applies at the next pass, ${clock(Date.parse(credit.next_at) / 1000)}.`,
     ),
     tag(
       "div",

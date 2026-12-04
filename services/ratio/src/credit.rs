@@ -1,5 +1,5 @@
 use crate::clients::Account;
-use crate::farm::{DAY, Torrents, origin_of, tracker_of};
+use crate::farm::{DAY, Torrents, on_site, origin_of};
 use crate::ledger::{gigabytes, timestamp_text};
 use crate::sources::{Accounts, Member, Requesters};
 use crate::state::{Settings, Snapshot, State};
@@ -31,12 +31,10 @@ pub struct Pass {
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct Credit {
-    pub tracker: String,
     pub started_at: f64,
     pub next_at: f64,
-    pub uploaded: i64,
+    pub uploaded: BTreeMap<String, i64>,
     pub ratio: Option<f64>,
-    pub admin_share: f64,
     pub admin: String,
     pub members: BTreeMap<String, String>,
     pub credits: BTreeMap<String, f64>,
@@ -104,17 +102,14 @@ pub fn pass(
     settings: &Settings,
     controls: &Snapshot,
     torrents: &Torrents,
-    account: Option<&Account>,
+    accounts: &[Option<Account>],
     now: f64,
 ) {
-    let Some(site) = settings.sites.first() else {
-        return;
-    };
     let started = state.credit.started_at > 0.0;
     if started {
-        count(state, settings, site, torrents);
+        count(state, settings, torrents);
     }
-    if now < state.credit.next_at || (!started && account.is_none()) {
+    if now < state.credit.next_at || (!started && accounts.iter().all(Option::is_none)) {
         return;
     }
     let members = sources.accounts.members().and_then(|members| {
@@ -150,13 +145,7 @@ pub fn pass(
     }
     let credit = &mut state.credit;
     enrol(credit, &members);
-    match account {
-        Some(account) => share(credit, site, account, controls, !started, &mut done),
-        None => println!(
-            "Credit: nothing shared, the profile of {} cannot be read, its upload waits for the next pass",
-            site.display
-        ),
-    }
+    share(credit, &settings.sites, accounts, controls, &mut done);
     credit.next_at = at + PERIOD;
     credit.passes.push(done);
     credit.passes.retain(|pass| pass.at > at - KEPT);
@@ -180,42 +169,36 @@ fn enrol(credit: &mut Credit, members: &[Member]) {
 
 fn share(
     credit: &mut Credit,
-    site: &Site,
-    account: &Account,
+    sites: &[Site],
+    accounts: &[Option<Account>],
     controls: &Snapshot,
-    first: bool,
     done: &mut Pass,
 ) {
-    let ratio = ratio_of(account);
-    credit.ratio = ratio.is_finite().then_some(ratio);
-    credit.admin_share = admin_share(ratio);
-    let moved = !first && credit.tracker != site.name;
-    let growth = (account.uploaded - if first { 0 } else { credit.uploaded }) as f64;
-    credit.tracker = site.name.clone();
-    credit.uploaded = if first || moved {
-        account.uploaded
-    } else {
-        credit.uploaded.max(account.uploaded)
-    };
-    if moved {
-        println!(
-            "Credit: nothing shared, the Credit now follows {} from its current upload",
-            site.display
-        );
-        return;
+    let (mut pool, mut grown) = (0.0, 0.0);
+    for (site, account) in sites.iter().zip(accounts) {
+        let Some(account) = account else {
+            println!(
+                "Credit: the profile of {} cannot be read, its upload waits for the next pass",
+                site.display
+            );
+            continue;
+        };
+        let before = credit.uploaded.get(&site.name).copied();
+        let growth = (account.uploaded - before.unwrap_or_default()).max(0) as f64;
+        grown += growth;
+        pool += match before {
+            None => replayed(account.uploaded as f64, account.downloaded as f64),
+            Some(_) => growth * (1.0 - admin_share(ratio_of(account))),
+        };
+        let highest = account.uploaded.max(before.unwrap_or_default());
+        credit.uploaded.insert(site.name.clone(), highest);
     }
-    if growth <= 0.0 {
-        println!(
-            "Credit: nothing shared, {} counts no new upload",
-            site.display
-        );
-        return;
+    let read = || accounts.iter().flatten();
+    let downloaded: i64 = read().map(|account| account.downloaded).sum();
+    if downloaded > 0 {
+        let uploaded: i64 = read().map(|account| account.uploaded).sum();
+        credit.ratio = Some(uploaded as f64 / downloaded as f64);
     }
-    let pool = if first {
-        replayed(account.uploaded as f64, account.downloaded as f64)
-    } else {
-        growth * (1.0 - credit.admin_share)
-    };
     let weights: BTreeMap<String, f64> = credit
         .members
         .keys()
@@ -223,31 +206,32 @@ fn share(
         .collect();
     let total: f64 = weights.values().sum();
     if pool <= 0.0 || total <= 0.0 {
-        done.kept = growth;
-        let why = if total <= 0.0 {
+        done.kept = grown;
+        let why = if grown <= 0.0 {
+            "the trackers count no new upload"
+        } else if total <= 0.0 {
             "no Account has a Weight"
         } else {
-            "the Account ratio is under 1"
+            "every Account ratio is under 1"
         };
         println!("Credit: nothing shared, {why}");
         return;
     }
     done.shared = pool;
-    done.kept = growth - pool;
+    done.kept = grown - pool;
     for (id, weight) in weights {
         let earned = pool * weight / total;
         *credit.credits.entry(id.clone()).or_default() += earned;
         done.earned.insert(id, earned);
     }
     println!(
-        "Credit: shared {:.2} GB of the {:.2} GB uploaded on {}",
+        "Credit: shared {:.2} GB of the {:.2} GB uploaded",
         gigabytes(pool),
-        gigabytes(growth),
-        site.display
+        gigabytes(grown)
     );
 }
 
-fn count(state: &mut State, settings: &Settings, site: &Site, torrents: &Torrents) {
+fn count(state: &mut State, settings: &Settings, torrents: &Torrents) {
     for t in torrents.values() {
         let current = (t.added_on, t.downloaded);
         let growth = match state.credit.downloaded.insert(t.hash.clone(), current) {
@@ -260,7 +244,7 @@ fn count(state: &mut State, settings: &Settings, site: &Site, torrents: &Torrent
         let origin = origin_of(t).filter(|origin| ["radarr", "sonarr"].contains(origin));
         if let Some(origin) = origin
             && growth > 0
-            && tracker_of(state, settings, t) == site.name
+            && on_site(state, settings, t)
         {
             let waiting = state.credit.waiting.entry(t.hash.clone()).or_default();
             waiting.0 = origin.into();
@@ -322,6 +306,10 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
     let over = |figure: &dyn Fn(&Pass) -> f64| gigabytes(day.iter().map(|pass| figure(pass)).sum());
     let of = |found: &BTreeMap<String, f64>, id: &str| found.get(id).copied().unwrap_or_default();
     let total: f64 = credit.members.keys().map(|id| weight(controls, id)).sum();
+    let sum = |figure: fn(&Pass) -> f64| day.iter().map(|pass| figure(pass)).sum::<f64>();
+    let (kept, shared) = (sum(|pass| pass.kept), sum(|pass| pass.shared));
+    let admin_part =
+        (kept + shared > 0.0).then(|| (1000.0 * kept / (kept + shared)).round() / 1000.0);
     let mut lines: Vec<(f64, Value)> = credit
         .members
         .iter()
@@ -345,7 +333,7 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
         "passed_at": timestamp_text(last.at),
         "next_at": timestamp_text(credit.next_at),
         "ratio": credit.ratio.map(|ratio| (ratio * 100.0).round() / 100.0),
-        "admin_share": (credit.admin_share * 1000.0).round() / 1000.0,
+        "admin_share": admin_part,
         "shared_day_gb": over(&|pass| pass.shared),
         "admin": {"name": credit.admin, "earned_day_gb": over(&|pass| pass.kept)},
         "accounts": lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>(),
@@ -622,11 +610,32 @@ mod tests {
     }
 
     #[test]
-    fn another_first_tracker_shares_only_what_it_earns_from_then_on() {
-        let mut nas = Nas::new(&["boss", "a"]);
-        nas.run(0.0, Some((200.0, 100.0)));
-        nas.state.credit.tracker = "beta".into();
-        assert_eq!(38.0, held(&nas.run(8.0, Some((900.0, 100.0))), "a"));
-        assert_eq!(43.0, held(&nas.run(16.0, Some((910.0, 100.0))), "a"));
+    fn every_tracker_shares_its_upload_at_its_own_ratio() {
+        let gb = |up: f64, down: f64| {
+            Some(Account {
+                uploaded: (up * GB) as i64,
+                downloaded: (down * GB) as i64,
+                ..Account::default()
+            })
+        };
+        let sites = ["alpha", "beta", "gamma"].map(crate::state::fakes::site);
+        let controls = Nas::new(&[]).controls.snapshot(&settings());
+        let mut credit = Credit::default();
+        credit.members.insert("a".into(), "A".into());
+        let mut pass = |accounts: &[Option<Account>]| {
+            share(
+                &mut credit,
+                &sites,
+                accounts,
+                &controls,
+                &mut Pass::default(),
+            );
+            gigabytes(credit.credits["a"])
+        };
+        let first = [gb(200.0, 100.0), gb(50.0, 100.0), None];
+        assert_eq!(38.0, pass(&first));
+        let late = [gb(210.0, 100.0), gb(60.0, 100.0), gb(200.0, 100.0)];
+        assert_eq!(81.0, pass(&late));
+        assert_eq!(81.0, pass(&late));
     }
 }

@@ -2771,12 +2771,12 @@ webhook, the board stays off Discord.
 
 The Requests of every Account download with the account of the Admin, so ratio
 shares what that account uploads. It keeps a Credit for each member of
-`jellynas_users` other than the Admin, on the first tracker of
-[Trackers in .env](#trackers-in-env) only. A Credit below zero blocks nothing.
+`jellynas_users` other than the Admin, over every tracker of
+[Trackers in .env](#trackers-in-env). A Credit below zero blocks nothing.
 
 Every 8 hours, at hours kept through restarts, a pass:
 
-1. **Shares the upload** the Account ratio counts since the last pass, the upload
+1. **Shares the upload** each tracker counts since the last pass, the upload
    credit bought in the shop of the tracker included. The Admin share depends on
    the Account ratio, and the Accounts split the rest by their Weight:
 
@@ -2797,8 +2797,8 @@ Every 8 hours, at hours kept through restarts, a pass:
    Request explains cost nothing. An unreadable Seerr, Radarr or Sonarr leaves
    the downloads for the next pass.
 
-The first pass shares the whole upload of the account, as if it had grown from 0
-against the current download, and charges no past download. An Account that
+The first pass that reads a tracker shares its whole upload, as if it had grown
+from 0 against its current download. No past download is charged. An Account that
 joins later starts at 0, and one that leaves keeps its Credit for its return.
 
 The Farm section of the Dashboard shows each Credit and sets each Weight, from

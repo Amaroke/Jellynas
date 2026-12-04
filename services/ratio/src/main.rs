@@ -143,8 +143,9 @@ fn run_once(
         farm::weigh_floor(site, standing, account.as_ref());
     }
     if let Some(sources) = sources {
-        let account = accounts.first().and_then(Option::as_ref);
-        credit::pass(state, sources, &settings, controls, &torrents, account, now);
+        credit::pass(
+            state, sources, &settings, controls, &torrents, &accounts, now,
+        );
     }
     for (site, account) in settings.sites.iter().zip(&accounts) {
         let standing = state.trackers.entry(site.name.clone()).or_default();
