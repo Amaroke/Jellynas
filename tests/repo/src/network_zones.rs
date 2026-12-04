@@ -16,7 +16,10 @@ const PUBLIC_ALIASES: [&str; 5] = [
 const ZONE_MEMBERS: &[(&str, &[&str])] = &[
     ("jellyfin-zone", &["caddy", "jellyfin", "lldap"]),
     ("seerr-zone", &["caddy", "seerr", "radarr", "sonarr"]),
-    ("identity-zone", &["caddy", "authelia", "lldap", "policy"]),
+    (
+        "identity-zone",
+        &["caddy", "authelia", "lldap", "policy", "ratio"],
+    ),
     (
         "aurral-zone",
         &["caddy", "aurral", "aurral-guard", "gluetun"],

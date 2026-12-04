@@ -1,4 +1,5 @@
 use crate::cards::{self, Service, State};
+use crate::credit_post;
 use crate::docker::Docker;
 use crate::farm_post::{self, Poster};
 use crate::icons::Icons;
@@ -71,6 +72,7 @@ fn archives(folder: &Path) -> Vec<widgets::parse::Archive> {
         .collect()
 }
 const FARM_RETRY: Duration = Duration::from_secs(60);
+const CREDIT_RETRY: Duration = Duration::from_secs(600);
 
 pub enum Outcome {
     Done,
@@ -600,6 +602,34 @@ impl App {
             };
             let _ = woken.recv_timeout(wait);
             while woken.try_recv().is_ok() {}
+        }
+    }
+
+    pub fn post_credit(&self, mut poster: credit_post::Poster) {
+        loop {
+            let credit = self
+                .board
+                .borrow()
+                .farm
+                .as_ref()
+                .and_then(|panel| panel.reading.as_ref())
+                .map(|board| board["credit"].clone())
+                .unwrap_or_default();
+            let wait = match poster.post(&credit) {
+                Ok(done) => {
+                    if let Some(done) = done {
+                        println!("{done}");
+                    }
+                    FARM_RETRY
+                }
+                Err(error) => {
+                    println!(
+                        "Cannot publish the Credit message, the next try is in ten minutes: {error}"
+                    );
+                    CREDIT_RETRY
+                }
+            };
+            thread::sleep(wait);
         }
     }
 
