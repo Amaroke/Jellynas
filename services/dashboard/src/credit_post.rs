@@ -8,8 +8,7 @@ use std::path::PathBuf;
 
 const RENEWED: u64 = 48 * 3600;
 const LONGEST_NAME: usize = 16;
-const LONGEST_TABLE: usize = 1600;
-const HEAD: [&str; 6] = ["Compte", "Poids", "Part", "Crédit", "Gagné", "Dépensé"];
+const LONGEST_LIST: usize = 1500;
 
 #[derive(Clone, Deserialize, Serialize)]
 struct Last {
@@ -90,68 +89,63 @@ impl Poster {
     }
 }
 
-fn percent(value: &Value) -> String {
-    format!("{} %", figure(value.as_f64().map(|part| part * 100.0), 0))
+fn name(account: &Value) -> String {
+    let name = account["name"].as_str().unwrap_or_default();
+    let mut escaped = String::new();
+    for letter in name.chars().take(LONGEST_NAME) {
+        if letter.is_ascii_punctuation() {
+            escaped.push('\\');
+        }
+        escaped.push(letter);
+    }
+    escaped
 }
 
-fn weight(value: &Value) -> String {
-    let text = figure(value.as_f64(), 2);
-    text.trim_end_matches('0').trim_end_matches(',').into()
+fn amounts(credit: f64, earned: f64, spent: f64) -> String {
+    let size = |value: f64| figure(Some(value), 1);
+    let spent = if spent >= 0.05 {
+        format!(" / -{}", size(spent))
+    } else {
+        String::new()
+    };
+    format!("**{} Go** (+{}{spent})", size(credit), size(earned))
 }
 
 fn content(credit: &Value, passed: u64, next: u64) -> String {
-    let size = |value: &Value| figure(value.as_f64(), 1);
-    let name = |value: &Value| -> String {
-        let name = value["name"].as_str().unwrap_or_default();
-        name.replace('`', "'").chars().take(LONGEST_NAME).collect()
-    };
-    let admin = &credit["admin"];
-    let mut rows = vec![
-        HEAD.map(String::from),
-        [
-            name(admin),
-            "-".into(),
-            percent(&credit["admin_share"]),
-            "-".into(),
-            size(&admin["earned_day_gb"]),
-            "-".into(),
-        ],
-    ];
-    for line in credit["accounts"].as_array().into_iter().flatten() {
-        rows.push([
-            name(line),
-            weight(&line["weight"]),
-            percent(&line["part"]),
-            size(&line["credit_gb"]),
-            size(&line["earned_day_gb"]),
-            size(&line["spent_day_gb"]),
-        ]);
+    let kept = credit["admin"]["earned_gb"].as_f64().unwrap_or_default();
+    let mut list = format!(
+        "{} : {}
+",
+        name(&credit["admin"]),
+        amounts(kept, kept, 0.0)
+    );
+    let mut hidden = 0;
+    for account in credit["accounts"].as_array().into_iter().flatten() {
+        let [left, earned, spent] = ["credit_gb", "earned_gb", "spent_gb"]
+            .map(|key| account[key].as_f64().unwrap_or_default());
+        let line = format!(
+            "{} : {}
+",
+            name(account),
+            amounts(left, earned, spent)
+        );
+        if hidden > 0 || list.chars().count() + line.chars().count() > LONGEST_LIST {
+            hidden += 1;
+        } else {
+            list.push_str(&line);
+        }
     }
-    let widths: [usize; 6] = std::array::from_fn(|column| {
-        let cells = rows.iter().map(|row| row[column].chars().count());
-        cells.max().unwrap_or_default()
-    });
-    let mut table: Vec<String> = rows
-        .iter()
-        .map(|row| {
-            let mut text = format!("{:<width$}", row[0], width = widths[0]);
-            for (cell, width) in row.iter().zip(widths).skip(1) {
-                text.push_str(&format!(" {cell:>width$}"));
-            }
-            text
-        })
-        .collect();
-    let fitting = LONGEST_TABLE / (widths.iter().sum::<usize>() + widths.len());
-    if table.len() > fitting {
-        table.truncate(fitting);
-        table.push("...".into());
+    if hidden > 0 {
+        list.push_str(&format!(
+            "et {hidden} autres
+"
+        ));
     }
     format!(
-        "Calculé <t:{passed}:f>, prochain calcul <t:{next}:t>\nRatio de tous les trackers **{}**, part de l'Admin sur 24 h **{}**, partagé sur 24 h **{} Go**\n```\n{}\n```\nTailles en Go, gagné et dépensé sur 24 h. La part de chaque compte porte sur ce que l'Admin partage.",
-        figure(credit["ratio"].as_f64(), 2),
-        percent(&credit["admin_share"]),
-        size(&credit["shared_day_gb"]),
-        table.join("\n"),
+        "## Crédits
+{list}
+-# Entre parenthèses : total gagné / total dépensé
+-# Calculé <t:{passed}:R>, prochain calcul <t:{next}:t>"
     )
 }
 
@@ -164,13 +158,10 @@ mod tests {
         json!({
             "passed_at": passed,
             "next_at": "2026-12-05T16:00:00+00:00",
-            "ratio": 2.29,
-            "admin_share": 0.5,
-            "shared_day_gb": 12.34,
-            "admin": {"name": "Amaroke", "earned_day_gb": 12.34},
+            "admin": {"name": "Amaroke", "earned_gb": 12.34},
             "accounts": [
-                {"account": "niixe", "name": "Niixe", "weight": 2.0, "part": 0.571, "credit_gb": 1042.5, "earned_day_gb": 7.05, "spent_day_gb": 0.0},
-                {"account": "theo", "name": "Théo", "weight": 1.5, "part": 0.429, "credit_gb": -3.2, "earned_day_gb": 5.29, "spent_day_gb": 8.5},
+                {"account": "niixe", "name": "Niixe", "weight": 2.0, "part": 0.571, "credit_gb": 1042.5, "earned_gb": 7.05, "spent_gb": 0.0},
+                {"account": "theo", "name": "Théo", "weight": 1.5, "part": 0.429, "credit_gb": -3.2, "earned_gb": 5.29, "spent_gb": 8.5},
             ],
         })
     }
@@ -180,19 +171,21 @@ mod tests {
     }
 
     #[test]
-    fn the_table_lines_up_with_the_admin_first() {
-        let text = content(&at(5, 8), 1, 2);
-        let table: Vec<&str> = text.split("```").nth(1).unwrap().trim().lines().collect();
+    fn each_account_has_its_line_after_the_admin() {
+        let mut credit = at(5, 8);
+        credit["accounts"][0]["name"] = json!("Elea_t");
+        let text = content(&credit, 1, 2);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             vec![
-                "Compte  Poids Part  Crédit Gagné Dépensé",
-                "Amaroke     - 50 %       -  12,3       -",
-                "Niixe       2 57 % 1 042,5   7,0     0,0",
-                "Théo      1,5 43 %    -3,2   5,3     8,5",
+                "## Crédits",
+                "Amaroke : **12,3 Go** (+12,3)",
+                "Elea\\_t : **1 042,5 Go** (+7,0)",
+                "Théo : **-3,2 Go** (+5,3 / -8,5)",
             ],
-            table
+            lines[..4]
         );
-        assert!(text.contains("<t:1:f>") && text.contains("<t:2:t>") && text.contains("**2,29**"));
+        assert!(!text.contains('`') && text.contains("<t:1:R>") && text.contains("<t:2:t>"));
     }
 
     #[test]
@@ -201,7 +194,12 @@ mod tests {
         let mut line = many["accounts"][0].clone();
         line["name"] = json!("a".repeat(40));
         many["accounts"] = json!(vec![line; 80]);
-        assert!(content(&many, 1_800_000_000, 1_800_028_800).chars().count() <= 2000);
+        let text = content(&many, 1_800_000_000, 1_800_028_800);
+        assert!(text.chars().count() <= 2000);
+        assert!(text.contains(
+            " autres
+"
+        ));
     }
 
     #[test]
