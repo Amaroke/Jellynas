@@ -3,6 +3,7 @@ use serenity::all::{
     MessageId, MessagePagination, WebhookId,
 };
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::time::{sleep, timeout};
@@ -19,11 +20,12 @@ Il faut le rôle **MusicDJ** pour le commander. Rejoins un salon vocal, puis tap
 
 **Lancer de la musique**
 `/play` toute la musique en aléatoire, sans fin
-`/play <recherche>` un titre
-`/play <lien>` un lien YouTube, Spotify, Deezer ou Aurral vers un titre, un album ou une playlist
+`/play <recherche>` cherche un titre, un artiste, un album ou une playlist, et te laisse choisir
+`/play <lien>` n'importe quel lien YouTube, Spotify, Deezer ou Aurral
 `/artist <recherche>` les titres d'un artiste, dans le désordre
 `/album <recherche>` un album, dans l'ordre
 `/playlist <recherche>` une playlist ou un flow d'Aurral, dans l'ordre
+Ces trois commandes prennent aussi un lien du même type.
 Les résultats s'affichent pendant que tu tapes. Ce que tu ajoutes passe avant l'aléatoire.
 
 **Pendant l'écoute**
@@ -77,6 +79,7 @@ pub struct Help {
     token: String,
     channel: OnceLock<ChannelId>,
     below: Notify,
+    held: AtomicBool,
 }
 
 impl Help {
@@ -87,7 +90,18 @@ impl Help {
             token: token.into(),
             channel: OnceLock::new(),
             below: Notify::new(),
+            held: AtomicBool::new(false),
         })
+    }
+
+    pub fn channel(&self) -> Option<ChannelId> {
+        self.channel.get().copied()
+    }
+
+    pub fn hold(&self, held: bool) {
+        if self.held.swap(held, Ordering::Relaxed) && !held {
+            self.below.notify_one();
+        }
     }
 
     pub fn seen(&self, message: &Posted) {
@@ -99,14 +113,21 @@ impl Help {
     pub async fn keep(&self, http: &Http) {
         let mut fresh = true;
         loop {
-            if let Err(error) = self.settle(http, fresh).await {
-                eprintln!("Cannot keep the help message at the bottom: {error}");
-                sleep(RETRY).await;
-                continue;
+            match self.settle(http, fresh).await {
+                Ok(()) => fresh = false,
+                Err(error) => {
+                    eprintln!("Cannot keep the help message at the bottom: {error}");
+                    sleep(RETRY).await;
+                    self.below.notify_one();
+                }
             }
-            fresh = false;
-            self.below.notified().await;
-            while timeout(QUIET, self.below.notified()).await.is_ok() {}
+            loop {
+                self.below.notified().await;
+                while timeout(QUIET, self.below.notified()).await.is_ok() {}
+                if !self.held.load(Ordering::Relaxed) {
+                    break;
+                }
+            }
         }
     }
 

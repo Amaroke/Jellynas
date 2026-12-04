@@ -2136,8 +2136,9 @@ own. Aurral refuses API keys on Subsonic.
 ### Help message
 
 The music bot keeps one message in French at the very bottom of a channel, which
-explains to the DJs how to use it. Create a webhook in that channel, and copy
-its id and token into `DISCORD_MUSIC_WEBHOOK_ID` and
+explains to the DJs how to use it. While music plays, the message stays where it
+is, and it goes back to the bottom once the music ends. Create a webhook in that
+channel, and copy its id and token into `DISCORD_MUSIC_WEBHOOK_ID` and
 `DISCORD_MUSIC_WEBHOOK_TOKEN`. While they are empty, the bot runs without the
 message. The text is in `services/music-bot/src/help.rs`. Keep this webhook for
 the music bot alone, since it deletes the other messages the webhook posted.
@@ -2154,7 +2155,9 @@ A DJ joins a voice channel, then:
 
 - `/play` starts the Shuffle, the endless random play of the whole music of the
   Library, every track once before any repeats
-- `/play <search>` adds a track to the Queue, which plays before the Shuffle
+- `/play <search>` shows the tracks, artists, albums and playlists of Aurral that
+  match, and adds the one the DJ picks to the Queue, which plays before the
+  Shuffle
 - `/play <link>` adds what the link points to
 - `/artist <search>` adds the tracks of an artist, in random order
 - `/album <search>` adds an album, in order
@@ -2165,23 +2168,27 @@ A DJ joins a voice channel, then:
 - `/queue` shows the track playing and the Queue
 - `/volume <0-100>` sets the volume
 
-The results show while the DJ types. One message, in the channel of the last
-command that added music, shows the cover, the track, what comes next and the
-Pause, Skip and Stop buttons. The track also shows as the status of the music
-bot. Each time it leaves a voice channel, it takes back the nickname `MusicBot
-by Amaroke`. Every command but `/queue` needs the DJ in the voice channel of the
-music bot, and a `/play` from another voice channel waits until it stops there.
-It leaves a voice channel after one minute alone or five minutes without
-playing.
+The results show while the DJ types. A menu of results closes after two minutes.
+One message, below the help message, shows the cover, the track, what comes next
+and the Pause, Skip and Stop buttons. Without a help message, it goes to the
+channel of the last command that added music. The track also shows as the status
+of the music bot. Each time it leaves a voice channel, it takes back the
+nickname `MusicBot by Amaroke`. Every command but `/queue` needs the DJ in the
+voice channel of the music bot, and a `/play` from another voice channel waits
+until it stops there. It leaves a voice channel after one minute alone or five
+minutes without playing.
 
 ### Links
 
-`/play` accepts YouTube, Spotify, Deezer and Aurral links to a track, an album
-or a playlist. Each track plays from Aurral when the Library has it, and
-otherwise from YouTube, through yt-dlp. No link needs an API key: Spotify links
-are read from the public embed page of Spotify, which may cut a long playlist.
-When YouTube stops playing, update yt-dlp first: merge its Renovate pull
-request.
+`/play` accepts YouTube, Spotify, Deezer and Aurral links to a track, an album,
+a playlist or an artist. `/artist`, `/album` and `/playlist` accept the links of
+their own kind, and name the right command for the others. A link to an artist
+adds up to 50 popular tracks, about 10 from Spotify, and an Aurral one adds
+every track of the artist in the Library. Each track plays from Aurral when the
+Library has it, and otherwise from YouTube, through yt-dlp. No link needs an API
+key: Spotify links are read from the public embed page of Spotify, which may cut
+a long playlist. When YouTube stops playing, update yt-dlp first: merge its
+Renovate pull request.
 
 ## Discord messages
 
