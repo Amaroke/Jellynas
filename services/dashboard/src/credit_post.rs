@@ -9,7 +9,7 @@ use std::path::PathBuf;
 const RENEWED: u64 = 48 * 3600;
 const LONGEST_NAME: usize = 16;
 const LONGEST_LIST: usize = 1500;
-const RULES: &str = "Ce que le serveur envoie aux autres donne du quota, partagé entre tous les comptes. Chaque film ou série demandé sur Seerr retire sa taille du quota de la personne. Rien n'est bloqué à zéro, c'est juste pour éviter qu'une seule personne prenne tout.";
+const RULES: &str = "Ce que le serveur permet de télécharger sur les différentes sources est partagé entre tous les comptes. Chaque film ou série demandé sur Seerr retire sa taille du quota de la personne. Rien n'est bloqué à zéro, c'est juste pour éviter qu'une seule personne prenne tout.";
 
 #[derive(Clone, Deserialize, Serialize)]
 struct Last {
