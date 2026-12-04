@@ -10,12 +10,18 @@ use std::collections::BTreeMap;
 
 pub const PERIOD: f64 = 8.0 * 3600.0;
 const KEPT: f64 = 2.0 * DAY;
-const DEFAULT_WEIGHTS: [(&str, f64); 5] = [
-    ("niixe", 2.0),
+const LEFT_OUT: &str = "test";
+const DEFAULT_WEIGHTS: [(&str, f64); 10] = [
+    ("theo", 2.0),
+    ("niixe", 1.5),
     ("elea_t", 1.5),
     ("chris5457", 1.5),
-    ("theo", 1.5),
-    ("test", 0.0),
+    ("dom", 0.5),
+    ("pascal", 0.5),
+    ("elvarya", 0.25),
+    ("moutondu", 0.25),
+    ("nima", 0.25),
+    ("yann", 0.25),
 ];
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -58,27 +64,7 @@ pub fn weight(controls: &Snapshot, account: &str) -> f64 {
 }
 
 fn admin_share(ratio: f64) -> f64 {
-    if ratio < 1.0 {
-        1.0
-    } else if ratio < 1.2 {
-        0.7
-    } else {
-        0.7 - 0.25 * (ratio.min(2.0) - 1.2)
-    }
-}
-
-fn replayed(uploaded: f64, downloaded: f64) -> f64 {
-    if downloaded <= 0.0 {
-        return uploaded * (1.0 - admin_share(f64::INFINITY));
-    }
-    let ratio = uploaded / downloaded;
-    let within = |from: f64, to: f64| (ratio.min(to) - from).max(0.0);
-    let sloped = within(1.2, 2.0);
-    let parts = 0.3 * within(1.0, 1.2)
-        + 0.3 * sloped
-        + 0.125 * sloped * sloped
-        + 0.5 * within(2.0, f64::INFINITY);
-    parts * downloaded
+    1.0 - 2.5 * (ratio.clamp(1.0, 1.2) - 1.0)
 }
 
 fn ratio_of(account: &Account) -> f64 {
@@ -114,7 +100,8 @@ pub fn pass(
     }
     let members = sources.accounts.members().and_then(|members| {
         if members.iter().any(|member| member.admin) {
-            Ok(members)
+            let kept = members.into_iter().filter(|member| member.id != LEFT_OUT);
+            Ok(kept.collect::<Vec<_>>())
         } else {
             Err("no Account belongs to jellynas_admins".into())
         }
@@ -186,10 +173,7 @@ fn share(
         let before = credit.uploaded.get(&site.name).copied();
         let growth = (account.uploaded - before.unwrap_or_default()).max(0) as f64;
         grown += growth;
-        pool += match before {
-            None => replayed(account.uploaded as f64, account.downloaded as f64),
-            Some(_) => growth * (1.0 - admin_share(ratio_of(account))),
-        };
+        pool += growth * (1.0 - admin_share(ratio_of(account)));
         let highest = account.uploaded.max(before.unwrap_or_default());
         credit.uploaded.insert(site.name.clone(), highest);
     }
@@ -433,29 +417,14 @@ mod tests {
 
     #[test]
     fn the_admin_share_follows_the_account_ratio() {
-        for (ratio, share) in [
-            (0.99, 1.0),
-            (1.0, 0.7),
-            (1.19, 0.7),
-            (1.2, 0.7),
-            (1.6, 0.6),
-            (2.0, 0.5),
-            (9.0, 0.5),
-        ] {
+        for (ratio, share) in [(0.5, 1.0), (1.0, 1.0), (1.1, 0.75), (1.2, 0.5), (9.0, 0.5)] {
             assert!((admin_share(ratio) - share).abs() < 1e-9, "{ratio}");
         }
     }
 
     #[test]
-    fn the_first_pass_replays_the_whole_upload_once() {
-        for (uploaded, shared) in [
-            (90.0, 0.0),
-            (110.0, 3.0),
-            (120.0, 6.0),
-            (160.0, 20.0),
-            (200.0, 38.0),
-            (300.0, 88.0),
-        ] {
+    fn the_first_pass_shares_the_whole_upload_once() {
+        for (uploaded, shared) in [(90.0, 0.0), (110.0, 27.5), (120.0, 60.0), (300.0, 150.0)] {
             let mut nas = Nas::new(&["boss", "a"]);
             let board = nas.run(0.0, Some((uploaded, 100.0)));
             assert_eq!(shared, held(&board, "a"), "{uploaded}");
@@ -470,26 +439,17 @@ mod tests {
         nas.run(0.0, Some((0.0, 100.0)));
         assert_eq!(0.0, held(&nas.run(7.9, Some((200.0, 100.0))), "a"));
         let board = nas.run(8.1, Some((290.0, 100.0)));
-        assert_eq!(64.44, held(&board, "niixe"));
-        assert_eq!(48.33, held(&board, "theo"));
+        assert_eq!(48.33, held(&board, "niixe"));
+        assert_eq!(64.44, held(&board, "theo"));
         assert_eq!(32.22, held(&board, "a"));
-        assert_eq!(0.0, held(&board, "test"));
+        assert_eq!(3, board["accounts"].as_array().unwrap().len());
         assert_eq!(145.0, board["shared_day_gb"]);
         assert_eq!(0.5, board["admin_share"]);
         assert_eq!(2.9, board["ratio"]);
         assert_eq!("BOSS", board["admin"]["name"]);
         assert_eq!(timestamp_text(START + 8.0 * 3600.0), board["passed_at"]);
         assert_eq!(timestamp_text(START + 16.0 * 3600.0), board["next_at"]);
-        assert_eq!("niixe", board["accounts"][0]["account"]);
-        assert_eq!(
-            0,
-            board["accounts"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|line| line["account"] == "boss")
-                .count()
-        );
+        assert_eq!("theo", board["accounts"][0]["account"]);
     }
 
     #[test]
@@ -497,10 +457,10 @@ mod tests {
         let mut nas = Nas::new(&["boss", "a"]);
         assert_eq!(Value::Null, nas.run(0.0, None));
         nas.run(1.0, Some((200.0, 100.0)));
-        assert_eq!(38.0, held(&nas.run(9.0, None), "a"));
-        assert_eq!(38.0, held(&nas.run(17.0, Some((190.0, 95.0))), "a"));
-        assert_eq!(38.0, held(&nas.run(25.0, Some((200.0, 95.0))), "a"));
-        assert_eq!(43.0, held(&nas.run(33.0, Some((210.0, 95.0))), "a"));
+        assert_eq!(100.0, held(&nas.run(9.0, None), "a"));
+        assert_eq!(100.0, held(&nas.run(17.0, Some((190.0, 95.0))), "a"));
+        assert_eq!(100.0, held(&nas.run(25.0, Some((200.0, 95.0))), "a"));
+        assert_eq!(105.0, held(&nas.run(33.0, Some((210.0, 95.0))), "a"));
     }
 
     #[test]
@@ -508,12 +468,12 @@ mod tests {
         let mut nas = Nas::new(&["boss", "a"]);
         nas.run(0.0, Some((200.0, 100.0)));
         *nas.accounts.0.borrow_mut() = None;
-        assert_eq!(38.0, held(&nas.run(8.0, Some((210.0, 100.0))), "a"));
+        assert_eq!(100.0, held(&nas.run(8.0, Some((210.0, 100.0))), "a"));
         nas.accounts.set(&["a"]);
-        assert_eq!(38.0, held(&nas.run(8.5, Some((210.0, 100.0))), "a"));
-        assert_eq!(38.0, held(&nas.run(16.0, Some((210.0, 100.0))), "a"));
+        assert_eq!(100.0, held(&nas.run(8.5, Some((210.0, 100.0))), "a"));
+        assert_eq!(100.0, held(&nas.run(16.0, Some((210.0, 100.0))), "a"));
         nas.accounts.set(&["boss", "a"]);
-        assert_eq!(48.0, held(&nas.run(24.0, Some((220.0, 100.0))), "a"));
+        assert_eq!(110.0, held(&nas.run(24.0, Some((220.0, 100.0))), "a"));
     }
 
     #[test]
@@ -521,10 +481,10 @@ mod tests {
         let mut nas = Nas::new(&["boss", "a", "b"]);
         nas.run(0.0, Some((200.0, 100.0)));
         nas.controls.change("weight:a", &json!(3)).unwrap();
-        assert_eq!(19.0, held(&nas.run(1.0, Some((200.0, 100.0))), "a"));
+        assert_eq!(50.0, held(&nas.run(1.0, Some((200.0, 100.0))), "a"));
         let board = nas.run(8.0, Some((216.0, 100.0)));
-        assert_eq!(25.0, held(&board, "a"));
-        assert_eq!(21.0, held(&board, "b"));
+        assert_eq!(56.0, held(&board, "a"));
+        assert_eq!(52.0, held(&board, "b"));
         assert_eq!(0.75, line(&board, "a")["part"]);
     }
 
@@ -537,7 +497,7 @@ mod tests {
         assert_eq!(1, board["accounts"].as_array().unwrap().len());
         assert_eq!(5.0, held(&board, "b"));
         nas.accounts.set(&["boss", "a", "b"]);
-        assert_eq!(38.0, held(&nas.run(16.0, Some((210.0, 100.0))), "a"));
+        assert_eq!(100.0, held(&nas.run(16.0, Some((210.0, 100.0))), "a"));
     }
 
     #[test]
@@ -633,9 +593,9 @@ mod tests {
             gigabytes(credit.credits["a"])
         };
         let first = [gb(200.0, 100.0), gb(50.0, 100.0), None];
-        assert_eq!(38.0, pass(&first));
+        assert_eq!(100.0, pass(&first));
         let late = [gb(210.0, 100.0), gb(60.0, 100.0), gb(200.0, 100.0)];
-        assert_eq!(81.0, pass(&late));
-        assert_eq!(81.0, pass(&late));
+        assert_eq!(205.0, pass(&late));
+        assert_eq!(205.0, pass(&late));
     }
 }

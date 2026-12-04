@@ -2780,12 +2780,11 @@ Every 8 hours, at hours kept through restarts, a pass:
    credit bought in the shop of the tracker included. The Admin share depends on
    the Account ratio, and the Accounts split the rest by their Weight:
 
-   | Account ratio | Admin share                           |
-   | ------------- | ------------------------------------- |
-   | under 1       | 100 %                                 |
-   | from 1 to 1.2 | 70 %                                  |
-   | from 1.2 to 2 | from 70 % to 50 %, in a straight line |
-   | from 2        | 50 %                                  |
+   | Account ratio | Admin share                            |
+   | ------------- | -------------------------------------- |
+   | under 1       | 100 %                                  |
+   | from 1 to 1.2 | from 100 % to 50 %, in a straight line |
+   | from 1.2      | 50 %                                   |
 
    An upload below the highest one read shares nothing. An unreadable profile or
    lldap leaves the upload for the next pass.
@@ -2797,12 +2796,11 @@ Every 8 hours, at hours kept through restarts, a pass:
    Request explains cost nothing. An unreadable Seerr, Radarr or Sonarr leaves
    the downloads for the next pass.
 
-The first pass that reads a tracker shares its whole upload, as if it had grown
-from 0 against its current download. No past download is charged. An Account that
+The first pass that reads a tracker shares its whole upload by the same rule. No past download is charged. An Account that
 joins later starts at 0, and one that leaves keeps its Credit for its return.
 
 The Farm section of the Dashboard shows each Credit and sets each Weight, from
-the next pass on. The defaults sit in `services/ratio/src/credit.rs`. The
+the next pass on. The defaults sit in `services/ratio/src/credit.rs`, which also leaves the `test` Account out. The
 Dashboard also posts the Credits, in French, to a channel of the Discord server
 of the Friends. It edits the message after each pass, and posts a new one once
 the last is 48 hours old.
