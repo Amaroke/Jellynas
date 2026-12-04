@@ -9,6 +9,7 @@ use std::path::PathBuf;
 const RENEWED: u64 = 48 * 3600;
 const LONGEST_NAME: usize = 16;
 const LONGEST_LIST: usize = 1500;
+const RULES: &str = "Ce que le serveur envoie aux autres donne du quota, partagé entre tous les comptes. Chaque film ou série demandé sur Seerr retire sa taille du quota de la personne. Rien n'est bloqué à zéro, c'est juste pour éviter qu'une seule personne prenne tout.";
 
 #[derive(Clone, Deserialize, Serialize)]
 struct Last {
@@ -133,7 +134,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
         list.push_str(&format!("et {hidden} autres\n"));
     }
     format!(
-        "{list}\nLe but n'est pas de limiter, juste d'éviter qu'une personne prenne tout le quota.\n-# Entre parenthèses : total gagné / total dépensé\n-# Calculated <t:{passed}:R>, next calculation <t:{next}:t>"
+        "{RULES}\n\n{list}\n-# Entre parenthèses : total gagné / total dépensé\n-# Calculated <t:{passed}:R>, next calculation <t:{next}:t>"
     )
 }
 
@@ -170,7 +171,7 @@ mod tests {
                 "Elea\\_t : **1 042,5 Go** (+7,0)",
                 "Théo : **-3,2 Go** (+5,3 / -8,5)",
             ],
-            lines[..3]
+            lines[2..5]
         );
         assert!(!text.contains('`') && text.contains("<t:1:R>") && text.contains("<t:2:t>"));
     }
