@@ -113,12 +113,7 @@ fn amounts(credit: f64, earned: f64, spent: f64) -> String {
 }
 
 fn content(credit: &Value, passed: u64, next: u64) -> String {
-    let kept = credit["admin"]["earned_gb"].as_f64().unwrap_or_default();
-    let mut list = format!(
-        "{} : {}\n",
-        name(&credit["admin"]),
-        amounts(kept, kept, 0.0)
-    );
+    let mut list = String::new();
     let mut hidden = 0;
     for account in credit["accounts"].as_array().into_iter().flatten() {
         let [left, earned, spent] = ["credit_gb", "earned_gb", "spent_gb"]
@@ -160,20 +155,19 @@ mod tests {
     }
 
     #[test]
-    fn each_account_has_its_line_after_the_admin() {
+    fn each_account_has_its_line_without_the_admin() {
         let mut credit = at(5, 8);
         credit["accounts"][0]["name"] = json!("Elea_t");
         let text = content(&credit, 1, 2);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             vec![
-                "Amaroke : **12,3 Go** (+12,3)",
                 "Elea\\_t : **1 042,5 Go** (+7,0)",
                 "Théo : **-3,2 Go** (+5,3 / -8,5)",
             ],
-            lines[2..5]
+            lines[2..4]
         );
-        assert!(!text.contains('`') && text.contains("<t:1:R>") && text.contains("<t:2:t>"));
+        assert!(!text.contains("Amaroke") && text.contains("<t:1:R>") && text.contains("<t:2:t>"));
     }
 
     #[test]
