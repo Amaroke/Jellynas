@@ -20,7 +20,7 @@ const ESSENTIAL: [&str; 12] = [
     "backup",
 ];
 const SECRET: &str = r"\$\{[A-Z_]*(KEY|PASSWORD|SECRET|TOKEN|USERNAME|EMAIL)[A-Z_]*";
-const WIDGETS: [&str; 16] = [
+const WIDGETS: [&str; 15] = [
     "jellyfin",
     "music-bot",
     "seerr",
@@ -28,7 +28,6 @@ const WIDGETS: [&str; 16] = [
     "qbittorrent",
     "gluetun",
     "slskd",
-    "autobrr",
     "prowlarr",
     "radarr",
     "sonarr",
