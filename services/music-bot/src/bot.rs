@@ -1,4 +1,4 @@
-use crate::aurral::Aurral;
+use crate::aurral::{Aurral, Hit};
 use crate::commands;
 use crate::help::Help;
 use crate::links::Links;
@@ -10,7 +10,7 @@ use serenity::all::{
     ActivityData, ButtonStyle, ChannelId, ConnectionStage, Context, CreateActionRow,
     CreateAttachment, CreateButton, CreateEmbed, CreateEmbedAuthor, CreateEmbedFooter,
     CreateMessage, EditAttachments, EditMessage, EventHandler, GuildId, Interaction, Message,
-    MessageId, Ready, ShardStageUpdateEvent,
+    MessageId, Ready, ShardStageUpdateEvent, UserId,
 };
 use serenity::async_trait;
 use songbird::events::EventData;
@@ -18,6 +18,7 @@ use songbird::events::context_data::DisconnectReason;
 use songbird::input::{HttpRequest, Input};
 use songbird::tracks::{PlayMode, TrackHandle};
 use songbird::{CoreEvent, Event, EventContext, Songbird, TrackEvent};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as Lock, OnceLock};
 use std::time::{Duration, Instant};
@@ -76,6 +77,11 @@ impl State {
     }
 }
 
+pub struct Menu {
+    pub user: UserId,
+    pub hits: Vec<Hit>,
+}
+
 struct Panel {
     channel: ChannelId,
     message: MessageId,
@@ -87,6 +93,7 @@ pub struct Bot {
     pub aurral: Arc<Aurral>,
     pub links: Arc<Links>,
     pub state: Mutex<State>,
+    pub menus: Mutex<HashMap<String, Menu>>,
     help: Option<Help>,
     status: Arc<Status>,
     songbird: Arc<Songbird>,
@@ -137,6 +144,7 @@ impl Bot {
             links: Arc::new(Links::new(aurral.clone())),
             aurral,
             state: Mutex::new(State::new()),
+            menus: Mutex::default(),
             help,
             status,
             songbird,
@@ -194,7 +202,8 @@ impl Bot {
     }
 
     pub async fn show_in(&self, channel: ChannelId) {
-        self.state.lock().await.text = Some(channel);
+        let home = self.help.as_ref().and_then(Help::channel);
+        self.state.lock().await.text = Some(home.unwrap_or(channel));
         self.refresh().await;
     }
 
@@ -394,6 +403,9 @@ impl Bot {
         let mut panel = self.panel.lock().await;
         let (track, next, paused, channel) = {
             let state = self.state.lock().await;
+            if let Some(help) = &self.help {
+                help.hold(state.busy());
+            }
             (
                 state.player.current.clone(),
                 state.player.next().map(Track::label),
@@ -609,7 +621,10 @@ impl EventHandler for Handler {
         }
         if bot.started.set(()).is_ok() {
             let watcher = bot.clone();
-            tokio::spawn(async move { watcher.watch().await });
+            tokio::spawn(async move {
+                watcher.rename().await;
+                watcher.watch().await
+            });
             let keeper = bot.clone();
             tokio::spawn(async move {
                 if let Some(help) = &keeper.help {

@@ -1,19 +1,30 @@
-use crate::aurral::{Found, Kind};
-use crate::bot::{Bot, blocking};
+use crate::aurral::{Found, Hit, Kind};
+use crate::bot::{Bot, Menu, blocking};
 use crate::links::{Link, is_link, parse};
 use crate::rules::{ROLE, control_refusal, cut, dj_refusal, play_refusal};
 use crate::youtube;
 use serenity::all::{
-    AutocompleteChoice, CommandInteraction, CommandOptionType, ComponentInteraction, Context,
-    CreateAllowedMentions, CreateAutocompleteResponse, CreateCommand, CreateCommandOption,
-    CreateInteractionResponse, CreateInteractionResponseMessage, EditInteractionResponse, Member,
+    AutocompleteChoice, ChannelId, CommandInteraction, CommandOptionType, ComponentInteraction,
+    ComponentInteractionDataKind, Context, CreateActionRow, CreateAllowedMentions,
+    CreateAutocompleteResponse, CreateCommand, CreateCommandOption, CreateInteractionResponse,
+    CreateInteractionResponseMessage, CreateSelectMenu, CreateSelectMenuKind,
+    CreateSelectMenuOption, EditInteractionResponse, Member,
 };
 use std::sync::Arc;
+use std::time::Duration;
 
 const QUEUE_SHOWN: usize = 10;
 const CHOICES: usize = 25;
 const CHOICE_SIZE: usize = 100;
 const MESSAGE_SIZE: usize = 2000;
+const MENU: &str = "music-bot:choose:";
+const MENU_LIFE: Duration = Duration::from_secs(120);
+const MIX: [(Kind, usize); 4] = [
+    (Kind::Song, 10),
+    (Kind::Artist, 5),
+    (Kind::Album, 5),
+    (Kind::Playlist, 5),
+];
 
 pub type Answered = Result<(), Box<serenity::Error>>;
 
@@ -31,17 +42,15 @@ pub fn list() -> Vec<CreateCommand> {
     vec![
         command(
             "play",
-            "Play the whole Library in Shuffle, a track or a link",
+            "Play a search or a link, or the whole Library in Shuffle",
         )
-        .add_option(search(
-            "Track to search or link, empty for the Shuffle",
-            false,
-        )),
+        .add_option(search("Search or link, empty for the Shuffle", false)),
         command("artist", "Add the tracks of an artist, in random order")
-            .add_option(search("Artist to search", true)),
-        command("album", "Add an album, in order").add_option(search("Album to search", true)),
+            .add_option(search("Artist to search or link", true)),
+        command("album", "Add an album, in order")
+            .add_option(search("Album to search or link", true)),
         command("playlist", "Add a playlist or a flow of Aurral, in order")
-            .add_option(search("Playlist or flow to search", true)),
+            .add_option(search("Playlist or flow to search, or link", true)),
         command("skip", "Skip the track playing"),
         command("pause", "Pause or resume the track playing"),
         command(
@@ -55,12 +64,62 @@ pub fn list() -> Vec<CreateCommand> {
 
 fn kind(command: &str) -> Option<Kind> {
     match command {
-        "play" => Some(Kind::Song),
         "artist" => Some(Kind::Artist),
         "album" => Some(Kind::Album),
         "playlist" => Some(Kind::Playlist),
         _ => None,
     }
+}
+
+fn adds(command: &str) -> bool {
+    command == "play" || kind(command).is_some()
+}
+
+fn mismatch(wanted: Option<Kind>, link: &Link) -> Option<String> {
+    let found = link
+        .kind()
+        .filter(|found| wanted.is_some_and(|wanted| wanted != *found))?;
+    let name = found.name();
+    Some(match found {
+        Kind::Song => "This link is a track. Use `/play`.".into(),
+        Kind::Artist | Kind::Album => format!("This link is an {name}. Use `/{name}` or `/play`."),
+        Kind::Playlist => format!("This link is a {name}. Use `/{name}` or `/play`."),
+    })
+}
+
+fn mix(hits: Vec<Hit>, typed: &str) -> Vec<Hit> {
+    let mut hits: Vec<Hit> = hits
+        .into_iter()
+        .filter_map(|hit| {
+            let label = match Kind::of(&hit.id)? {
+                Kind::Song => "Track",
+                Kind::Artist => "Artist",
+                Kind::Album => "Album",
+                Kind::Playlist => "Playlist",
+            };
+            let label = format!("{label}: {}", hit.label);
+            Some(Hit { label, ..hit })
+        })
+        .collect();
+    hits.sort_by_key(|hit| hit.name.to_lowercase() != typed.to_lowercase());
+    hits
+}
+
+async fn search(bot: &Bot, kind: Option<Kind>, typed: &str) -> Result<Vec<Hit>, String> {
+    let (aurral, query) = (bot.aurral.clone(), typed.to_string());
+    let hits = blocking(move || match kind {
+        Some(kind) => aurral.search(&query, &[(kind, CHOICES)]),
+        None => aurral.search(&query, &MIX),
+    })
+    .await?
+    .into_iter()
+    .filter(|hit| !hit.name.trim().is_empty())
+    .collect();
+    Ok(if kind.is_none() {
+        mix(hits, typed)
+    } else {
+        hits
+    })
 }
 
 struct Caller {
@@ -98,6 +157,12 @@ fn message(text: &str, ephemeral: bool) -> CreateInteractionResponse {
     )
 }
 
+fn reply(text: &str) -> EditInteractionResponse {
+    EditInteractionResponse::new()
+        .content(cut(text, MESSAGE_SIZE))
+        .allowed_mentions(CreateAllowedMentions::new())
+}
+
 async fn refusal_to_play(bot: &Bot, caller: &Caller) -> Option<String> {
     let busy = bot.state.lock().await.busy();
     play_refusal(caller.dj, caller.channel, bot.channel().await, busy)
@@ -108,7 +173,7 @@ pub async fn command(bot: &Arc<Bot>, context: &Context, command: &CommandInterac
     let who = caller(bot, context, command.member.as_deref());
     let refusal = match name {
         "queue" => dj_refusal(who.dj),
-        _ if kind(name).is_some() => refusal_to_play(bot, &who).await,
+        _ if adds(name) => refusal_to_play(bot, &who).await,
         _ => control_refusal(who.dj, who.channel, bot.channel().await),
     };
     if let Some(refusal) = refusal {
@@ -118,15 +183,24 @@ pub async fn command(bot: &Arc<Bot>, context: &Context, command: &CommandInterac
         return Ok(());
     }
     let option = command.data.options.first().map(|option| &option.value);
-    if let Some(kind) = kind(name) {
+    if adds(name) {
         command.defer(context).await?;
         let wanted = option.and_then(|value| value.as_str()).unwrap_or_default();
-        let answer = add(bot, context, command, kind, wanted.trim())
-            .await
-            .unwrap_or_else(|error| error);
-        let edit = EditInteractionResponse::new()
-            .content(cut(&answer, MESSAGE_SIZE))
-            .allowed_mentions(CreateAllowedMentions::new());
+        let wanted = wanted.trim();
+        let kind = kind(name).or_else(|| Kind::of(wanted).filter(|_| !is_link(wanted)));
+        if kind.is_none() && !wanted.is_empty() && !is_link(wanted) {
+            return propose(bot, context, command, wanted).await;
+        }
+        let found = match wanted {
+            "" => Ok(None),
+            _ => look_up(bot, kind, wanted).await.map(Some),
+        };
+        let member = command.member.as_deref();
+        let answer = match found {
+            Ok(found) => add(bot, context, member, command.channel_id, found).await,
+            Err(error) => Err(error),
+        };
+        let edit = reply(&answer.unwrap_or_else(|error| error));
         command.edit_response(context, edit).await?;
         return Ok(());
     }
@@ -155,50 +229,153 @@ pub async fn command(bot: &Arc<Bot>, context: &Context, command: &CommandInterac
     Ok(())
 }
 
-async fn look_up(bot: &Bot, kind: Kind, wanted: &str) -> Result<Found, String> {
+async fn propose(
+    bot: &Arc<Bot>,
+    context: &Context,
+    command: &CommandInteraction,
+    typed: &str,
+) -> Answered {
+    let hits = match search(bot, None, typed).await {
+        Ok(hits) if !hits.is_empty() => hits,
+        Ok(_) => {
+            let edit = reply(&format!("Nothing in Aurral matches {typed}."));
+            command.edit_response(context, edit).await?;
+            return Ok(());
+        }
+        Err(error) => {
+            eprintln!("Cannot search {typed}: {error}");
+            let edit = reply("Aurral does not answer, try again.");
+            command.edit_response(context, edit).await?;
+            return Ok(());
+        }
+    };
+    let options = hits
+        .iter()
+        .enumerate()
+        .map(|(index, hit)| {
+            CreateSelectMenuOption::new(cut(&hit.label, CHOICE_SIZE), index.to_string())
+        })
+        .collect();
+    let id = format!("{MENU}{}", command.id);
+    let menu = CreateSelectMenu::new(&id, CreateSelectMenuKind::String { options })
+        .placeholder("What to play");
+    let user = command.user.id;
+    bot.menus
+        .lock()
+        .await
+        .insert(id.clone(), Menu { user, hits });
+    let edit = reply(&format!("Found for **{typed}**:"))
+        .components(vec![CreateActionRow::SelectMenu(menu)]);
+    let shown = command.edit_response(context, edit).await;
+    if shown.is_ok() {
+        tokio::time::sleep(MENU_LIFE).await;
+    }
+    if bot.menus.lock().await.remove(&id).is_some() && shown.is_ok() {
+        let edit = reply("Nothing was chosen.").components(vec![]);
+        command.edit_response(context, edit).await?;
+    }
+    shown?;
+    Ok(())
+}
+
+async fn choose(bot: &Arc<Bot>, context: &Context, press: &ComponentInteraction) -> Answered {
+    let id = &press.data.custom_id;
+    let owner = bot.menus.lock().await.get(id).map(|menu| menu.user);
+    let who = caller(bot, context, press.member.as_ref());
+    let refusal = match owner {
+        None => Some("This menu is over, search again.".into()),
+        Some(owner) if owner != press.user.id => {
+            Some("Only the DJ who searched can choose.".into())
+        }
+        _ => refusal_to_play(bot, &who).await,
+    };
+    if let Some(refusal) = refusal {
+        press
+            .create_response(context, message(&refusal, true))
+            .await?;
+        return Ok(());
+    }
+    press
+        .create_response(context, CreateInteractionResponse::Acknowledge)
+        .await?;
+    let ComponentInteractionDataKind::StringSelect { values } = &press.data.kind else {
+        return Ok(());
+    };
+    let Some(menu) = bot.menus.lock().await.remove(id) else {
+        return Ok(());
+    };
+    let Some(hit) = values
+        .first()
+        .and_then(|value| menu.hits.get(value.parse::<usize>().ok()?))
+    else {
+        return Ok(());
+    };
+    let answer = match look_up(bot, Kind::of(&hit.id), &hit.id).await {
+        Ok(found) => {
+            let member = press.member.as_ref();
+            add(bot, context, member, press.channel_id, Some(found)).await
+        }
+        Err(error) => Err(error),
+    };
+    let edit = reply(&answer.unwrap_or_else(|error| error)).components(vec![]);
+    press.edit_response(context, edit).await?;
+    Ok(())
+}
+
+async fn look_up(bot: &Bot, kind: Option<Kind>, wanted: &str) -> Result<(Kind, Found), String> {
     let failed = |error: String, answer: &str| {
         eprintln!("Cannot read {wanted}: {error}");
         answer.to_string()
     };
-    if kind == Kind::Song && is_link(wanted) {
-        let found = match parse(wanted, &bot.domain)? {
-            Link::Video(id) => youtube::video(&id).await,
-            Link::VideoList(id) => youtube::list(&id).await,
-            link => {
-                let (links, domain) = (bot.links.clone(), bot.domain.clone());
-                blocking(move || links.open(link, &domain)).await
-            }
-        };
-        return found.map_err(|error| {
+    if is_link(wanted) {
+        let unread = |error| {
             failed(
                 error,
                 "Cannot read this link. It may be private or gone, or its site does not answer.",
             )
-        });
+        };
+        let whole = matches!(kind, Some(Kind::Album | Kind::Playlist));
+        let mut link = parse(wanted, &bot.domain, whole)?;
+        if let Link::Short(url) = link {
+            let links = bot.links.clone();
+            let target = blocking(move || links.target(&url)).await.map_err(unread)?;
+            link = parse(&target, &bot.domain, whole)?;
+        }
+        if let Some(refusal) = mismatch(kind, &link) {
+            return Err(refusal);
+        }
+        let kind = link.kind().unwrap_or(Kind::Song);
+        let found = match link {
+            Link::Video(id) => youtube::video(&id).await,
+            Link::VideoList(id) => youtube::list(&id).await,
+            Link::Channel(path) => youtube::channel(&path).await,
+            link => {
+                let links = bot.links.clone();
+                blocking(move || links.open(link)).await
+            }
+        };
+        return found.map(|found| (kind, found)).map_err(unread);
     }
+    let kind = kind.unwrap_or(Kind::Song);
     let (aurral, query) = (bot.aurral.clone(), wanted.to_string());
     blocking(move || aurral.open(kind, &query))
         .await
         .map_err(|error| failed(error, "Aurral does not answer, try again."))?
+        .map(|found| (kind, found))
         .ok_or_else(|| format!("No {} of Aurral matches {wanted}.", kind.name()))
 }
 
 async fn add(
     bot: &Arc<Bot>,
     context: &Context,
-    command: &CommandInteraction,
-    kind: Kind,
-    wanted: &str,
+    member: Option<&Member>,
+    text: ChannelId,
+    found: Option<(Kind, Found)>,
 ) -> Result<String, String> {
-    let found = if wanted.is_empty() {
-        None
-    } else {
-        Some(look_up(bot, kind, wanted).await?)
-    };
-    if let Some(found) = found.as_ref().filter(|found| found.tracks.is_empty()) {
+    if let Some((_, found)) = found.as_ref().filter(|(_, found)| found.tracks.is_empty()) {
         return Err(format!("{} has no track to play.", found.name));
     }
-    let who = caller(bot, context, command.member.as_deref());
+    let who = caller(bot, context, member);
     if let Some(refusal) = refusal_to_play(bot, &who).await {
         return Err(refusal);
     }
@@ -209,7 +386,7 @@ async fn add(
     let answer = {
         let mut state = bot.state.lock().await;
         match found {
-            Some(found) => {
+            Some((kind, found)) => {
                 let count = found.tracks.len();
                 state.player.add(found.tracks, kind == Kind::Artist);
                 match count {
@@ -217,12 +394,14 @@ async fn add(
                     _ => format!("Added **{}**, {count} tracks.", found.name),
                 }
             }
-            None if state.player.start_shuffle() => "Shuffle of the whole Library is on.".into(),
+            None if state.player.start_shuffle() => {
+                "Without a search, I play the whole Library in Shuffle.".into()
+            }
             None => "Shuffle is already on.".into(),
         }
     };
     tokio::spawn(bot.clone().play_next());
-    bot.show_in(command.channel_id).await;
+    bot.show_in(text).await;
     Ok(answer)
 }
 
@@ -251,21 +430,18 @@ pub async fn suggest(bot: &Bot, context: &Context, command: &CommandInteraction)
         .map(|option| option.value.trim().to_string())
         .unwrap_or_default();
     let allowed = caller(bot, context, command.member.as_deref()).dj && !is_link(&typed);
-    let hits = match kind(&command.data.name).filter(|_| allowed) {
-        Some(kind) => {
-            let aurral = bot.aurral.clone();
-            blocking(move || aurral.search(kind, &typed, CHOICES))
-                .await
-                .unwrap_or_else(|error| {
-                    eprintln!("{error}");
-                    vec![]
-                })
-        }
-        None => vec![],
+    let hits = if allowed {
+        search(bot, kind(&command.data.name), &typed)
+            .await
+            .unwrap_or_else(|error| {
+                eprintln!("{error}");
+                vec![]
+            })
+    } else {
+        vec![]
     };
     let choices = hits
         .into_iter()
-        .filter(|hit| !hit.name.trim().is_empty())
         .map(|hit| {
             let value = if hit.id.len() <= CHOICE_SIZE {
                 hit.id
@@ -283,6 +459,9 @@ pub async fn suggest(bot: &Bot, context: &Context, command: &CommandInteraction)
 }
 
 pub async fn button(bot: &Arc<Bot>, context: &Context, press: &ComponentInteraction) -> Answered {
+    if press.data.custom_id.starts_with(MENU) {
+        return choose(bot, context, press).await;
+    }
     let who = caller(bot, context, press.member.as_ref());
     if let Some(refusal) = control_refusal(who.dj, who.channel, bot.channel().await) {
         press
@@ -311,6 +490,36 @@ pub async fn button(bot: &Arc<Bot>, context: &Context, press: &ComponentInteract
 mod tests {
     use super::*;
     use serde_json::{Value, json};
+
+    #[test]
+    fn a_link_of_another_kind_names_the_right_command() {
+        let album = Link::Deezer(Kind::Album, "1".into());
+        assert_eq!(None, mismatch(None, &album));
+        assert_eq!(None, mismatch(Some(Kind::Album), &album));
+        assert_eq!(
+            Some("This link is an album. Use `/album` or `/play`.".into()),
+            mismatch(Some(Kind::Artist), &album)
+        );
+        assert_eq!(
+            Some("This link is a track. Use `/play`.".into()),
+            mismatch(Some(Kind::Album), &Link::Video("a".into()))
+        );
+    }
+
+    #[test]
+    fn mixed_results_say_their_kind_and_start_with_the_exact_name() {
+        let hit = |id: &str, name: &str| Hit {
+            id: id.into(),
+            name: name.into(),
+            label: name.into(),
+        };
+        let found = mix(
+            vec![hit("song:1", "Air Bag"), hit("artist:1", "Air")],
+            "air",
+        );
+        let labels: Vec<&str> = found.iter().map(|hit| hit.label.as_str()).collect();
+        assert_eq!(vec!["Artist: Air", "Track: Air Bag"], labels);
+    }
 
     #[test]
     fn every_command_is_registered_with_its_search() {
