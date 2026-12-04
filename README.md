@@ -2126,8 +2126,8 @@ Aurral.
    the token into `DISCORD_TOKEN`.
 3. In OAuth2 > URL Generator, tick the scopes `bot` and `applications.commands`,
    then the permissions View Channels, Send Messages, Embed Links, Attach Files,
-   Read Message History, Change Nickname, Connect and Speak. Open the generated
-   URL and add the bot to your server.
+   Read Message History, Change Nickname, Connect, Speak and Set Voice Channel
+   Status. Open the generated URL and add the bot to your server.
 4. In Discord, User Settings > Advanced, turn on Developer Mode. Right click the
    server, click "Copy Server ID" and paste it into `DISCORD_GUILD_ID`.
 5. In Server Settings > Roles, create the `MusicDJ` role and give it to each DJ.
@@ -2178,7 +2178,7 @@ The results show while the DJ types. A menu of results closes after two minutes.
 One message, below the help message, shows the cover, the track, what comes next
 and the Pause, Skip and Stop buttons. Without a help message, it goes to the
 channel of the last command that added music. The track also shows as the status
-of the music bot. When it starts and each time it leaves a voice channel, it
+of the music bot and of its voice channel. When it starts and each time it leaves a voice channel, it
 takes back the nickname `BigG du RJ`. Every command but `/queue` needs the DJ in
 the voice channel of the music bot, and a `/play` from another voice channel
 waits until it stops there. It leaves a voice channel after one minute alone or

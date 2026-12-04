@@ -3,7 +3,7 @@ use crate::commands;
 use crate::help::Help;
 use crate::links::Links;
 use crate::player::{Player, Source, Track};
-use crate::rules::{NICKNAME, activity, cut, should_leave};
+use crate::rules::{NICKNAME, activity, cut, should_leave, voice_status};
 use crate::status::{Status, summary};
 use crate::youtube;
 use serenity::all::{
@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 const TICK: Duration = Duration::from_secs(15);
+const ANNOUNCE: Duration = Duration::from_secs(5);
 const FAILURES: u32 = 5;
 const VOLUME: f32 = 0.5;
 
@@ -104,6 +105,7 @@ pub struct Bot {
     started: OnceLock<()>,
     voice: Mutex<()>,
     panel: Mutex<Option<Panel>>,
+    announced: Mutex<Option<(u64, String)>>,
 }
 
 pub async fn blocking<T: Send + 'static>(
@@ -155,6 +157,7 @@ impl Bot {
             started: OnceLock::new(),
             voice: Mutex::default(),
             panel: Mutex::default(),
+            announced: Mutex::default(),
         }
     }
 
@@ -369,6 +372,7 @@ impl Bot {
             state.idle_since = None;
             state.lost_since = None;
         }
+        self.announce().await;
         {
             let _voice = self.voice.lock().await;
             let _ = self.songbird.remove(self.guild).await;
@@ -396,7 +400,37 @@ impl Bot {
         }
     }
 
+    async fn announce(&self) {
+        let Some(context) = self.context() else {
+            return;
+        };
+        let mut announced = self.announced.lock().await;
+        let Some(channel) = self.channel().await else {
+            *announced = None;
+            return;
+        };
+        let text = voice_status(self.state.lock().await.player.current.as_ref());
+        let shown = announced
+            .as_ref()
+            .filter(|(old, _)| *old == channel)
+            .map_or("", |(_, shown)| shown);
+        if shown == text {
+            return;
+        }
+        let body = serde_json::json!({"status": text});
+        let edit = context
+            .http
+            .edit_voice_status(ChannelId::new(channel), &body, None);
+        match tokio::time::timeout(ANNOUNCE, edit).await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => eprintln!("Cannot set the status of the voice channel: {error}"),
+            Err(_) => eprintln!("Cannot set the status of the voice channel in time"),
+        }
+        *announced = Some((channel, text));
+    }
+
     pub async fn refresh(&self) {
+        self.announce().await;
         let Some(context) = self.context() else {
             return;
         };
