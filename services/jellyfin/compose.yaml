@@ -14,6 +14,8 @@ services:
       - CHOWN
       - SETUID
       - SETGID
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
     environment:
       PUID: ${PUID}
       PGID: ${PGID}

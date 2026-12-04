@@ -616,12 +616,15 @@ into Jellyfin on their phone, without typing their password on the TV.
 
 ### Transcoding
 
-The NAS has no GPU, so Jellyfin transcodes on the CPU, which holds only a few
-streams at a time, and policy keeps hardware acceleration at "None". A
-client that plays the file as it is needs no transcoding at all. With an Intel
-or AMD GPU passed to the NAS, map `/dev/dri` into the container and change
-`HardwareAccelerationType` in `services/policy/src/jellyfin.rs` to `qsv` or
-`vaapi`.
+Jellyfin transcodes and builds the trickplay images on the Intel GPU of the NAS,
+through Quick Sync. Its container gets `/dev/dri/renderD128`, and its image gives
+the Jellyfin user access to it at startup. policy keeps the settings. A client
+that plays the file as it is needs no transcoding at all.
+
+On a NAS without an Intel GPU, remove `devices` from
+`services/jellyfin/compose.yaml`, or the container does not start, and change
+`HardwareAccelerationType` in `services/policy/src/jellyfin.rs` to `none` to
+transcode on the CPU.
 
 ### Rules of the server and the Accounts
 
@@ -642,10 +645,10 @@ Dashboard. The server:
 | Kept logs                         | 3 days                                 |
 | Kept activity                     | 30 days                                |
 | Bitrate limit of remote clients   | None                                   |
-| Hardware acceleration             | None, the NAS has no GPU               |
+| Hardware acceleration             | Quick Sync, on the Intel GPU           |
 | Throttle transcodes               | On, the CPU stops once it is ahead     |
 | Delete segments                   | On, so transcodes do not fill the disk |
-| Tone mapping                      | Off, too heavy for the CPU             |
+| Tone mapping                      | Off                                    |
 | Known proxies                     | `caddy`                                |
 | Remote access                     | On                                     |
 | UPnP                              | Off                                    |
@@ -658,7 +661,7 @@ restart it as in [Jellyfin behind Caddy](#jellyfin-behind-caddy). The Accounts:
 | --------------------------------------- | ------------------------------------------ |
 | Live TV                                 | Off                                        |
 | Public sharing                          | Off                                        |
-| Media conversion                        | Off, it transcodes on the CPU              |
+| Media conversion                        | Off                                        |
 | Media downloading                       | On, for videos, books, manga               |
 | Remote control of other users           | Off                                        |
 | Active sessions                         | 3 at a time                                |
