@@ -112,16 +112,17 @@ fn amounts(credit: f64, earned: f64, spent: f64) -> String {
 }
 
 fn content(credit: &Value, passed: u64, next: u64) -> String {
-    let mut total = [0.0; 3];
-    let mut list = String::new();
+    let mut list = format!(
+        "{} : **{} %** (+{})
+",
+        name(&credit["admin"]),
+        figure(credit["admin_share"].as_f64().map(|part| part * 100.0), 0),
+        figure(credit["admin"]["earned_day_gb"].as_f64(), 1),
+    );
     let mut hidden = 0;
     for account in credit["accounts"].as_array().into_iter().flatten() {
-        let values = ["credit_gb", "earned_day_gb", "spent_day_gb"]
+        let [left, earned, spent] = ["credit_gb", "earned_day_gb", "spent_day_gb"]
             .map(|key| account[key].as_f64().unwrap_or_default());
-        for (sum, value) in total.iter_mut().zip(values) {
-            *sum += value;
-        }
-        let [left, earned, spent] = values;
         let line = format!(
             "{} : {}
 ",
@@ -140,19 +141,11 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
 "
         ));
     }
-    let [left, earned, spent] = total;
     format!(
         "## Crédits
 {list}
-**Total** : {}
-{} garde {} % : **{} Go**
-
 -# Entre parenthèses : gagné / dépensé sur 24 h
--# Calculé <t:{passed}:R>, prochain calcul <t:{next}:t>",
-        amounts(left, earned, spent),
-        name(&credit["admin"]),
-        figure(credit["admin_share"].as_f64().map(|part| part * 100.0), 0),
-        figure(credit["admin"]["earned_day_gb"].as_f64(), 1),
+-# Calculé <t:{passed}:R>, prochain calcul <t:{next}:t>"
     )
 }
 
@@ -181,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn each_account_has_its_line_and_the_total_follows() {
+    fn each_account_has_its_line_after_the_admin() {
         let mut credit = at(5, 8);
         credit["accounts"][0]["name"] = json!("Elea_t");
         let text = content(&credit, 1, 2);
@@ -189,13 +182,11 @@ mod tests {
         assert_eq!(
             vec![
                 "## Crédits",
+                "Amaroke : **50 %** (+12,3)",
                 "Elea\\_t : **1 042,5 Go** (+7,0)",
                 "Théo : **-3,2 Go** (+5,3 / -8,5)",
-                "",
-                "**Total** : **1 039,3 Go** (+12,3 / -8,5)",
-                "Amaroke garde 50 % : **12,3 Go**",
             ],
-            lines[..6]
+            lines[..4]
         );
         assert!(!text.contains('`') && text.contains("<t:1:R>") && text.contains("<t:2:t>"));
     }
@@ -208,12 +199,10 @@ mod tests {
         many["accounts"] = json!(vec![line; 80]);
         let text = content(&many, 1_800_000_000, 1_800_028_800);
         assert!(text.chars().count() <= 2000);
-        assert!(
-            text.contains(
-                " autres
+        assert!(text.contains(
+            " autres
 "
-            ) && text.contains("**Total** : **83 400,0 Go**")
-        );
+        ));
     }
 
     #[test]
