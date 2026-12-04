@@ -1,5 +1,6 @@
 mod app;
 mod cards;
+mod credit_post;
 mod docker;
 mod farm_post;
 mod health;
@@ -8,6 +9,7 @@ mod shutdown;
 mod speeds;
 mod stats;
 mod web;
+mod webhook;
 mod widgets;
 
 use app::App;
@@ -71,6 +73,16 @@ async fn main() {
         thread::spawn(move || farm.post_farm(poster, woken));
     } else {
         println!("No Discord webhook for the Farm, the Farm board stays off Discord");
+    }
+    if let Some(poster) = credit_post::Poster::new(
+        &env::var("DISCORD_CREDIT_WEBHOOK_ID").unwrap_or_default(),
+        &env::var("DISCORD_CREDIT_WEBHOOK_TOKEN").unwrap_or_default(),
+        state.join("credit-discord.json"),
+    ) {
+        let credit = app.clone();
+        thread::spawn(move || credit.post_credit(poster));
+    } else {
+        println!("No Discord webhook for the Credit, the Credit message stays off Discord");
     }
     let poller = app.clone();
     thread::spawn(move || poller.poll());

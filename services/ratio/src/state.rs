@@ -82,6 +82,7 @@ pub struct State {
     pub report: Report,
     pub trackers: BTreeMap<String, Standing>,
     pub farm_disk: BTreeMap<String, f64>,
+    pub credit: crate::credit::Credit,
 }
 
 fn adopt_single_tracker(saved: &mut Value, first: Option<&str>) {
@@ -306,6 +307,7 @@ pub struct Snapshot {
     pub switches: BTreeMap<String, bool>,
     pub numbers: BTreeMap<String, f64>,
     pub totals: BTreeMap<String, Totals>,
+    pub weights: BTreeMap<String, f64>,
 }
 
 impl Snapshot {
@@ -320,6 +322,8 @@ struct Chosen {
     numbers: Map<String, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     totals: BTreeMap<String, Totals>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    weights: BTreeMap<String, f64>,
 }
 
 pub struct Controls {
@@ -383,6 +387,7 @@ impl Controls {
                 known.numbers.iter().map(|(name, _)| name),
             ),
             totals: kept(&adopted, "totals", known.totals.iter()),
+            weights: BTreeMap::deserialize(&adopted["weights"]).unwrap_or_default(),
         };
         let controls = Controls {
             path: path.into(),
@@ -432,6 +437,7 @@ impl Controls {
             switches,
             numbers,
             totals: self.chosen.totals.clone(),
+            weights: self.chosen.weights.clone(),
         }
     }
 
@@ -462,6 +468,12 @@ impl Controls {
                 format!("{name} takes uploaded_gb and downloaded_gb, from 0 to {MOST_GB}")
             })?;
             chosen.totals.insert(name.into(), totals);
+        } else if let Some(account) = name.strip_prefix("weight:").filter(|id| !id.is_empty()) {
+            let weight = value
+                .as_f64()
+                .filter(|weight| *weight >= 0.0)
+                .ok_or_else(|| format!("{name} takes a number from 0 up"))?;
+            chosen.weights.insert(account.into(), weight);
         } else {
             return Err(format!("{name} is not a control"));
         }
@@ -641,6 +653,24 @@ mod tests {
         settings.sites[1].key = "key".into();
         let keyed = Controls::load(&path, &settings);
         assert!(keyed.snapshot(&settings).totals.is_empty());
+    }
+
+    #[test]
+    fn a_weight_takes_a_number_from_zero_up_and_survives_a_restart() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("controls.json");
+        let mut controls = Controls::load(&path, &settings());
+        for refused in [json!(-0.1), json!("2"), json!(true), Value::Null] {
+            assert!(controls.change("weight:theo", &refused).is_err());
+        }
+        assert!(controls.change("weight:", &json!(1)).is_err());
+        controls.change("weight:theo", &json!(0)).unwrap();
+        controls.change("weight:niixe", &json!(2.5)).unwrap();
+        let weights = Controls::load(&path, &settings())
+            .snapshot(&settings())
+            .weights;
+        assert_eq!(0.0, weights["theo"]);
+        assert_eq!(2.5, weights["niixe"]);
     }
 
     #[test]
