@@ -1,4 +1,4 @@
-# 🚀 Version stable, à vous de tester
+# Version stable, à vous de tester
 
 Jellynas est maintenant stable et optimisé, avec les principales
 fonctionnalités que vous avez demandées.
