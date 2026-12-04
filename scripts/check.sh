@@ -79,7 +79,7 @@ temporary() {
     find "$(getent passwd "$SUDO_USER" | cut -d: -f6)" -mindepth 1 -maxdepth 1 -type f ! -name '.*' -mtime +0
   fi
   find "$root" -maxdepth 1 -type f -name '.env.bak*'
-  find "$(value APPDATA_ROOT)" -mindepth 2 -maxdepth 4 -name '*.before-*' -prune
+  find "$(value APPDATA_ROOT)" -mindepth 2 -maxdepth 3 -name '*.before-*' -prune
 }
 
 build_cache() {
