@@ -462,7 +462,14 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
             "playback",
             "/System/Configuration/encoding",
             rules(json!({
-                "HardwareAccelerationType": "none",
+                "HardwareAccelerationType": "qsv",
+                "QsvDevice": "/dev/dri/renderD128",
+                "HardwareDecodingCodecs": [
+                    "h264", "hevc", "mpeg2video", "vc1", "vp8", "vp9", "av1",
+                ],
+                "EnableDecodingColorDepth10Hevc": true,
+                "EnableDecodingColorDepth10Vp9": true,
+                "EnableHardwareEncoding": true,
                 "EnableThrottling": true,
                 "EnableSegmentDeletion": true,
                 "EnableTonemapping": false,
@@ -660,6 +667,18 @@ pub fn wanted_policy(user: &Value, now: Timestamp, shelves: &Shelves) -> Map<Str
     wanted
 }
 
+fn preview(api: &impl Api) -> Result<usize, String> {
+    let path = "/System/Configuration";
+    let current = api.get(path)?;
+    let options = merged(
+        &current["TrickplayOptions"],
+        &rules(json!({"EnableHwAcceleration": true, "EnableHwEncoding": true})),
+    );
+    let wanted = rules(json!({"TrickplayOptions": options}));
+    let changes = settle(api, "POST", path, &current, &wanted)?;
+    Ok(report("Jellyfin", "trickplay", &[&changes]))
+}
+
 pub fn enforce(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     pass(api, Timestamp::now(), accounts)
 }
@@ -670,6 +689,7 @@ fn pass(api: &impl Api, now: Timestamp, accounts: &[Account]) -> Result<usize, S
         let changes = settle(api, "POST", path, &api.get(path)?, &wanted)?;
         changed += report("Jellyfin", page, &[&changes]);
     }
+    changed += preview(api)?;
     changed += skip(api)?;
     changed += schedule(api)?;
     changed += shelve(api, accounts)?;
@@ -782,6 +802,8 @@ mod tests {
                 (path.to_string(), Value::Object(page))
             })
             .collect();
+        pages.get_mut("/System/Configuration").unwrap()["TrickplayOptions"] =
+            json!({"EnableHwAcceleration": true, "EnableHwEncoding": true, "Interval": 10000});
         let mut skipper = skipper();
         skipper.insert("Untouched".into(), json!("kept"));
         pages.insert(SKIPPER_PLUGIN.into(), Value::Object(skipper));
@@ -1087,6 +1109,37 @@ mod tests {
         assert_eq!(Ok(1), pass(&fake, now(), &admins()));
         assert_eq!(vec!["POST /System/Configuration/encoding"], fake.paths());
         assert_eq!(json!(true), fake.body(0)["EnableThrottling"]);
+        assert_eq!(json!("kept"), fake.body(0)["Untouched"]);
+    }
+
+    #[test]
+    fn transcoding_moves_from_the_cpu_to_the_gpu() {
+        let mut pages = in_line();
+        let encoding = pages.get_mut("/System/Configuration/encoding").unwrap();
+        encoding["HardwareAccelerationType"] = json!("none");
+        encoding["HardwareDecodingCodecs"] = json!(["h264", "vc1"]);
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(vec!["POST /System/Configuration/encoding"], fake.paths());
+        assert_eq!(json!("qsv"), fake.body(0)["HardwareAccelerationType"]);
+        let codecs = fake.body(0)["HardwareDecodingCodecs"].clone();
+        for codec in ["h264", "hevc", "av1"] {
+            assert!(codecs.as_array().unwrap().contains(&json!(codec)));
+        }
+    }
+
+    #[test]
+    fn trickplay_moves_to_the_gpu_and_keeps_its_other_options() {
+        let mut pages = in_line();
+        pages.get_mut("/System/Configuration").unwrap()["TrickplayOptions"] =
+            json!({"EnableHwAcceleration": false, "EnableHwEncoding": false, "Interval": 10000});
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(vec!["POST /System/Configuration"], fake.paths());
+        assert_eq!(
+            json!({"EnableHwAcceleration": true, "EnableHwEncoding": true, "Interval": 10000}),
+            fake.body(0)["TrickplayOptions"]
+        );
         assert_eq!(json!("kept"), fake.body(0)["Untouched"]);
     }
 
