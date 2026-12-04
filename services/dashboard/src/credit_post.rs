@@ -112,16 +112,16 @@ fn amounts(credit: f64, earned: f64, spent: f64) -> String {
 }
 
 fn content(credit: &Value, passed: u64, next: u64) -> String {
+    let kept = credit["admin"]["earned_gb"].as_f64().unwrap_or_default();
     let mut list = format!(
-        "{} : **{} %** (+{})
+        "{} : {}
 ",
         name(&credit["admin"]),
-        figure(credit["admin_share"].as_f64().map(|part| part * 100.0), 0),
-        figure(credit["admin"]["earned_day_gb"].as_f64(), 1),
+        amounts(kept, kept, 0.0)
     );
     let mut hidden = 0;
     for account in credit["accounts"].as_array().into_iter().flatten() {
-        let [left, earned, spent] = ["credit_gb", "earned_day_gb", "spent_day_gb"]
+        let [left, earned, spent] = ["credit_gb", "earned_gb", "spent_gb"]
             .map(|key| account[key].as_f64().unwrap_or_default());
         let line = format!(
             "{} : {}
@@ -144,7 +144,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
     format!(
         "## Crédits
 {list}
--# Entre parenthèses : gagné / dépensé sur 24 h
+-# Entre parenthèses : total gagné / total dépensé
 -# Calculé <t:{passed}:R>, prochain calcul <t:{next}:t>"
     )
 }
@@ -158,13 +158,10 @@ mod tests {
         json!({
             "passed_at": passed,
             "next_at": "2026-12-05T16:00:00+00:00",
-            "ratio": 2.29,
-            "admin_share": 0.5,
-            "shared_day_gb": 12.34,
-            "admin": {"name": "Amaroke", "earned_day_gb": 12.34},
+            "admin": {"name": "Amaroke", "earned_gb": 12.34},
             "accounts": [
-                {"account": "niixe", "name": "Niixe", "weight": 2.0, "part": 0.571, "credit_gb": 1042.5, "earned_day_gb": 7.05, "spent_day_gb": 0.0},
-                {"account": "theo", "name": "Théo", "weight": 1.5, "part": 0.429, "credit_gb": -3.2, "earned_day_gb": 5.29, "spent_day_gb": 8.5},
+                {"account": "niixe", "name": "Niixe", "weight": 2.0, "part": 0.571, "credit_gb": 1042.5, "earned_gb": 7.05, "spent_gb": 0.0},
+                {"account": "theo", "name": "Théo", "weight": 1.5, "part": 0.429, "credit_gb": -3.2, "earned_gb": 5.29, "spent_gb": 8.5},
             ],
         })
     }
@@ -182,7 +179,7 @@ mod tests {
         assert_eq!(
             vec![
                 "## Crédits",
-                "Amaroke : **50 %** (+12,3)",
+                "Amaroke : **12,3 Go** (+12,3)",
                 "Elea\\_t : **1 042,5 Go** (+7,0)",
                 "Théo : **-3,2 Go** (+5,3 / -8,5)",
             ],

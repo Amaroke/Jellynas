@@ -45,6 +45,7 @@ pub struct Credit {
     pub admin: String,
     pub members: BTreeMap<String, String>,
     pub credits: BTreeMap<String, f64>,
+    pub spent: BTreeMap<String, f64>,
     pub downloaded: BTreeMap<String, (i64, i64)>,
     pub waiting: BTreeMap<String, (String, i64)>,
     pub passes: Vec<Pass>,
@@ -270,6 +271,7 @@ fn charge(credit: &mut Credit, sources: &Sources, members: &[Member], done: &mut
             continue;
         }
         *credit.credits.entry(id.clone()).or_default() -= growth as f64;
+        *credit.spent.entry(id.clone()).or_default() += growth as f64;
         *done.spent.entry(id.clone()).or_default() += growth as f64;
     }
     if done.spent.is_empty() {
@@ -295,18 +297,23 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
     let (kept, shared) = (sum(|pass| pass.kept), sum(|pass| pass.shared));
     let admin_part =
         (kept + shared > 0.0).then(|| (1000.0 * kept / (kept + shared)).round() / 1000.0);
+    let uploaded = credit.uploaded.values().sum::<i64>() as f64;
+    let given: f64 = credit.credits.values().chain(credit.spent.values()).sum();
     let mut lines: Vec<(f64, Value)> = credit
         .members
         .iter()
         .map(|(id, name)| {
             let weight = weight(controls, id);
             let held = of(&credit.credits, id);
+            let spent = of(&credit.spent, id);
             let line = json!({
                 "account": id,
                 "name": name,
                 "weight": weight,
                 "part": if total > 0.0 { weight / total } else { 0.0 },
                 "credit_gb": gigabytes(held),
+                "earned_gb": gigabytes(held + spent),
+                "spent_gb": gigabytes(spent),
                 "earned_day_gb": over(&|pass| of(&pass.earned, id)),
                 "spent_day_gb": over(&|pass| of(&pass.spent, id)),
             });
@@ -320,7 +327,11 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
         "ratio": credit.ratio.map(|ratio| (ratio * 100.0).round() / 100.0),
         "admin_share": admin_part,
         "shared_day_gb": over(&|pass| pass.shared),
-        "admin": {"name": credit.admin, "earned_day_gb": over(&|pass| pass.kept)},
+        "admin": {
+            "name": credit.admin,
+            "earned_gb": gigabytes(uploaded - given),
+            "earned_day_gb": over(&|pass| pass.kept),
+        },
         "accounts": lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>(),
     })
 }
@@ -430,6 +441,7 @@ mod tests {
             let board = nas.run(0.0, Some((uploaded, 100.0)));
             assert_eq!(shared, held(&board, "a"), "{uploaded}");
             assert_eq!(uploaded - shared, board["admin"]["earned_day_gb"]);
+            assert_eq!(uploaded - shared, board["admin"]["earned_gb"]);
             assert_eq!(shared, held(&nas.run(8.0, Some((uploaded, 100.0))), "a"));
         }
     }
@@ -532,6 +544,8 @@ mod tests {
         assert_eq!(-5.0, held(&board, "a"));
         let board = nas.run(32.0, Some((0.0, 100.0)));
         assert_eq!(0.0, line(&board, "a")["spent_day_gb"]);
+        assert_eq!(5.0, line(&board, "a")["spent_gb"]);
+        assert_eq!(0.0, line(&board, "a")["earned_gb"]);
     }
 
     #[test]
