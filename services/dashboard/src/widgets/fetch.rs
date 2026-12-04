@@ -253,14 +253,6 @@ impl Client {
                     &self.fetch("SLSKD", "/api/v0/transfers/uploads", &auth)?,
                 )
             }
-            "autobrr" => {
-                let auth = self.key("AUTOBRR", "X-API-Token")?;
-                parse::autobrr(
-                    &self.fetch("AUTOBRR", "/api/release/stats", &auth)?,
-                    &self.fetch("AUTOBRR", "/api/filters", &auth)?,
-                    &self.fetch("AUTOBRR", "/api/release/indexers", &auth)?,
-                )
-            }
             "prowlarr" => {
                 let mut found = parse::prowlarr(&self.fetch(
                     "PROWLARR",

@@ -574,7 +574,6 @@ check_no_media_mount flaresolverr
 check_no_media_mount recyclarr
 check_no_torrents_mount bazarr
 check_no_torrents_mount tdarr
-check_no_media_mount autobrr
 check_no_media_tree cross-seed
 check_no_media_mount ratio
 check_no_media_mount discord-posts
@@ -604,7 +603,6 @@ check_login_required lazylibrarian "https://lazylibrarian.$lan:$https_port/home"
 check_login_required slskd "https://slskd.$lan:$https_port/api/v0/application"
 check_login_required bazarr "https://bazarr.$lan:$https_port/bazarr.log"
 check_login_required tdarr "https://tdarr.$lan:$https_port/api/v2/get-nodes"
-check_login_required autobrr "https://autobrr.$lan:$https_port/api/config"
 check_login_required beszel "https://beszel.$lan:$https_port/api/beszel/info"
 check_login_required uptime-kuma "https://uptime-kuma.$lan:$https_port/metrics"
 check_login_required dozzle "https://dozzle.$lan:$https_port/"

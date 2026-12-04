@@ -121,7 +121,6 @@
 	import lan lazylibrarian lazylibrarian:5299
 	import lan bazarr bazarr:6767
 	import lan tdarr tdarr:8265
-	import lan autobrr autobrr:7474
 	@actions {
 		host actions.lan.{$DOMAIN}
 		remote_ip {$LAN_SUBNET}

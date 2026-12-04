@@ -173,7 +173,7 @@ mkdir -p "$BACKUP_ROOT" \
   "$DATA_ROOT"/torrents/soulseek/{downloads,incomplete} \
   "$DATA_ROOT"/media/{movies,shows,anime,music,aurral,books,manga,private} \
   "$DATA_ROOT"/media/{movies,shows}/.recycle \
-  "$APPDATA_ROOT"/{seerr,lldap,authelia,aurral,recyclarr,autobrr,cross-seed} \
+  "$APPDATA_ROOT"/{seerr,lldap,authelia,aurral,recyclarr,cross-seed} \
   "$APPDATA_ROOT"/{ratio,discord-posts,pr-radar,slskd} \
   "$APPDATA_ROOT"/dashboard
 chown -R "$PUID:$PGID" "$DATA_ROOT" "$APPDATA_ROOT"
@@ -1939,7 +1939,6 @@ flowchart LR
 
     subgraph ratio["Ratio"]
         direction TB
-        autobrr("autobrr<br/>freeleech")
         crossseed("cross-seed")
         ratioscript("ratio<br/>Farm")
     end
@@ -1994,7 +1993,7 @@ flowchart LR
     Recyclarr -->|profiles| Sonarr
     Radarr -.->|"new files"| Bazarr
     Sonarr -.->|"new files"| Bazarr
-    autobrr ~~~ crossseed ~~~ ratioscript
+    crossseed ~~~ ratioscript
 
     style canvas fill:#ffffff,stroke:#e5e7eb,stroke-width:1px
     linkStyle default stroke:#78909c,color:#374151
@@ -2022,7 +2021,7 @@ flowchart LR
     class qBittorrent,slskd vpnNode
     style vpn fill:#fff3e0,stroke:#fb8c00,stroke-width:2px,color:#1f2937
     classDef ratioNode fill:#ffffff,stroke:#ec407a,color:#1f2937,stroke-width:1.5px
-    class autobrr,crossseed,ratioscript ratioNode
+    class crossseed,ratioscript ratioNode
     style ratio fill:#fce4ec,stroke:#ec407a,stroke-width:2px,color:#1f2937
     classDef observationNode fill:#ffffff,stroke:#00897b,color:#1f2937,stroke-width:1.5px
     class Beszel,UptimeKuma,Dozzle,Dashboard,Backup observationNode
@@ -2031,7 +2030,7 @@ flowchart LR
     class Torrents,Library dataNode
 
     classDef onHold stroke-dasharray:5 5
-    class Recyclarr,Bazarr,Tdarr,autobrr onHold
+    class Recyclarr,Bazarr,Tdarr onHold
     style data fill:#eceff1,stroke:#78909c,stroke-width:2px,color:#1f2937
 ```
 
@@ -2437,8 +2436,6 @@ the Library let go:
 - cross-seed finds the torrents of qBittorrent on the trackers and seeds them
   there too, from hardlinks in `/data/torrents/cross-seed`, without downloading
   them again. qBittorrent tells it about every finished torrent.
-- autobrr, [On hold](#on-hold), would grab from a tracker that announces on
-  IRC. The trackers of the Admin do not.
 
 Radarr and Sonarr only import their own category, so a torrent of the Farm never
 reaches the Library. None of these tools sees the media tree. ratio and
@@ -2451,9 +2448,9 @@ cross-seed see only the torrents tree, ratio read-only.
   torrent of the Farm.
 - Ratio faking tools, which report uploads that never happened, get accounts
   banned and are detected by every private tracker. Never use one.
-- Read the rules page of each tracker before enabling autobrr or cross-seed on
-  it. Some forbid automated grabbing, or cross-seeding from a public
-  tracker, or limit how many torrents you may download at once.
+- Read the rules page of each tracker before enabling cross-seed on it. Some
+  forbid automated grabbing, or cross-seeding from a public tracker, or limit
+  how many torrents you may download at once.
 
 ### Trackers in .env
 
@@ -3109,11 +3106,9 @@ others, then restart doco-cd to apply `.env`:
 - Sonarr, `SONARR_API_KEY`: set in [Sonarr](#sonarr)
 - slskd, `SLSKD_API_KEY`: set in [slskd](#slskd)
 - Aurral, `AURRAL_API_KEY`: already set for [policy](#policy)
-- Bazarr, Tdarr and autobrr, left empty while they are [On hold](#on-hold).
-  Once back: `BAZARR_API_KEY` from Settings > General > Security in Bazarr,
-  `TDARR_API_KEY` as set in [Tdarr](#tdarr), and `AUTOBRR_API_KEY` from
-  Settings > API Keys in autobrr, named `Dashboard` with read access on Filters
-  and Releases
+- Bazarr and Tdarr, left empty while they are [On hold](#on-hold). Once back:
+  `BAZARR_API_KEY` from Settings > General > Security in Bazarr, and
+  `TDARR_API_KEY` as set in [Tdarr](#tdarr)
 - Beszel, `BESZEL_EMAIL` and `BESZEL_PASSWORD`: set in [Beszel](#beszel)
 
 ```sh
@@ -3326,8 +3321,8 @@ until it has a use for them. Their lines are commented out in `compose.yaml`,
 their keys sit empty at the end of `.env`, so policy and the Dashboard leave
 them alone, and the [Architecture](#architecture) draws them dashed.
 
-Their lan names stay in Caddy: `bazarr`, `tdarr` and `autobrr`, under
-`.lan.<DOMAIN>`, so each one is reachable again as soon as it runs.
+Their lan names stay in Caddy: `bazarr` and `tdarr`, under `.lan.<DOMAIN>`, so
+each one is reachable again as soon as it runs.
 
 To bring one back, uncomment its line in `compose.yaml`, fill its keys in
 `.env`, and restart doco-cd:
@@ -3595,43 +3590,6 @@ through Tdarr again. In Settings > Subtitles:
    video.
 3. Under "Post-Processing", leave "Custom Post-Processing" unchecked.
 4. Save.
-
-### autobrr
-
-Requires [Private tracker ratio](#private-tracker-ratio).
-
-autobrr joins the IRC announce channel of each tracker and grabs a release the
-moment it is announced. The private trackers of the Admin announce on no
-channel autobrr knows, so it grabs nothing until another tracker joins.
-
-1. Open `https://autobrr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` and create the login
-   at the first visit, with its own username and a strong password stored in
-   your password manager.
-2. In Settings > Clients, click "Add new", pick qBittorrent, enter
-   `http://gluetun:8080` as the host and the qBittorrent login. Under "Rules",
-   check "Enabled" and set "Max active downloads" to `2`, so autobrr never fills
-   the queue of Radarr and Sonarr. Save.
-3. In Settings > Indexers, click "Add new", pick the tracker, and fill in its
-   passkey or API key and your IRC nick. autobrr adds its IRC network in
-   Settings > IRC with the channel and the invite command of the tracker. Wait
-   for the network to show as connected, some trackers need an IRC password or a
-   NickServ registration first.
-4. In Filters, click "Add new" once per tracker, name it after the tracker, and
-   pick the indexer. Set:
-
-   - General > Size: Min `1 GB`, max `30 GB`, so one grab never takes most of
-     the Farm
-   - General > Max downloads: `5` per day
-   - Advanced > Freeleech: Checked, so a grab never costs ratio
-   - Actions > Action: qBittorrent, the client above, with `farm` as the
-     category
-
-5. Save, and leave the filter enabled. A matching announce then shows up in
-   qBittorrent in the `farm` category within seconds, and in the Releases page
-   of autobrr.
-
-autobrr reaches IRC and the tracker from the home IP. Only qBittorrent goes
-through the VPN, as for Radarr and Sonarr.
 
 ## Contributing
 

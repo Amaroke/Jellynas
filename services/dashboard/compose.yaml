@@ -35,8 +35,6 @@ services:
       GLUETUN_API_KEY: ${GLUETUN_API_KEY:-}
       SLSKD_URL: http://gluetun:5030
       SLSKD_API_KEY: ${SLSKD_API_KEY}
-      AUTOBRR_URL: http://autobrr:7474
-      AUTOBRR_API_KEY: ${AUTOBRR_API_KEY:-}
       PROWLARR_URL: http://prowlarr:9696
       PROWLARR_API_KEY: ${PROWLARR_API_KEY}
       RADARR_URL: http://radarr:7878
