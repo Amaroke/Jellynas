@@ -22,7 +22,7 @@ services:
       DOMAIN: ${DOMAIN}
       CADDY_HTTPS_PORT: ${CADDY_HTTPS_PORT:-443}
     volumes:
-      - ${DATA_ROOT}/media/aurral:/data/media/aurral:ro
+      - ${DATA_ROOT}/media:/data/media:ro
       - ${APPDATA_ROOT}/check:/cache
       - ${DATA_ROOT}/torrents/soulseek:/data/torrents/soulseek:ro
   repair:

@@ -3315,6 +3315,11 @@ missing, trace each real problem to its cause and propose the fixes. A search
 or a fix runs once the Admin agrees. `docs/agents/nas-access.md` sets out the
 SSH access they need.
 
+`sudo sh scripts/check.sh nas` reports the health of the whole NAS instead, and
+its Leftovers with the space each one frees. `check.sh clean-nas` deletes the
+groups of Leftovers it is given, among `docker`, `temporary`, `recycled` and
+`backups`. The skill `check-nas` shows both, and deletes what the Admin ticks.
+
 The skill `check-cross-seed` reads the database and the logs of cross-seed over
 the same SSH access, and shows its progress on each private tracker.
 
