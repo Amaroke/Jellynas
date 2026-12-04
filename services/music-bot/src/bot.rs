@@ -1,3 +1,4 @@
+use crate::ahead::Ahead;
 use crate::aurral::{Aurral, Hit};
 use crate::commands;
 use crate::help::{Help, PAUSE, TEXT};
@@ -32,6 +33,7 @@ const VOLUME: f32 = 0.5;
 
 pub struct State {
     pub player: Player,
+    ahead: Option<Ahead<(Track, Input)>>,
     playing: Option<TrackHandle>,
     paused: bool,
     loading: bool,
@@ -48,6 +50,7 @@ impl State {
     fn new() -> State {
         State {
             player: Player::default(),
+            ahead: None,
             playing: None,
             paused: false,
             loading: false,
@@ -265,7 +268,7 @@ impl Bot {
             } else {
                 None
             };
-            let track = {
+            let (track, ahead) = {
                 let mut state = self.state.lock().await;
                 if state.turn != turn {
                     return;
@@ -280,13 +283,21 @@ impl Bot {
                 }
                 let track = state.player.advance();
                 state.loading = track.is_some();
-                track
+                let ahead = state.ahead.take();
+                (track, ahead)
             };
             let Some(track) = track else {
                 return self.refresh().await;
             };
             let label = track.label();
-            let loaded = self.load(track).await;
+            let ready = match ahead.filter(|ahead| ahead.is_for(&track)) {
+                Some(ahead) => ahead.finish().await,
+                None => None,
+            };
+            let loaded = match ready {
+                Some(ready) => Ok(ready),
+                None => self.load(track).await,
+            };
             let mut state = self.state.lock().await;
             if state.turn != turn {
                 return;
@@ -302,6 +313,7 @@ impl Bot {
                     state.playing = Some(call.lock().await.play(song));
                     state.player.current = Some(track);
                     drop(state);
+                    self.load_ahead().await;
                     return self.refresh().await;
                 }
                 Err(error) => {
@@ -310,6 +322,22 @@ impl Bot {
                 }
             }
         }
+    }
+
+    pub async fn load_ahead(self: &Arc<Self>) {
+        let mut state = self.state.lock().await;
+        if state.playing.is_none() {
+            return;
+        }
+        let next = state.player.next().cloned();
+        let loading = |next| state.ahead.as_ref().is_some_and(|ahead| ahead.is_for(next));
+        if next.as_ref().is_some_and(loading) {
+            return;
+        }
+        state.ahead = next.map(|track| {
+            let (bot, wanted) = (self.clone(), track.clone());
+            Ahead::start(track, async move { bot.load(wanted).await })
+        });
     }
 
     async fn finished(self: Arc<Self>, handle: &TrackHandle, failed: bool) {
@@ -368,6 +396,7 @@ impl Bot {
             let mut state = self.state.lock().await;
             state.drop_track();
             state.player.stop();
+            state.ahead = None;
             state.failures = 0;
             state.alone_since = None;
             state.idle_since = None;
