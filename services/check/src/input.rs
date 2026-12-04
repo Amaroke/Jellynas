@@ -7,6 +7,7 @@ pub struct Input {
     pub indexers: BTreeMap<String, Vec<String>>,
     pub logs: BTreeMap<String, Vec<String>>,
     pub jobs: Vec<String>,
+    pub nas: BTreeMap<String, Vec<String>>,
 }
 
 pub fn parse(text: &str) -> Input {
@@ -26,6 +27,7 @@ pub fn parse(text: &str) -> Input {
             "indexer" => input.indexers.entry(name.into()).or_default().push(value),
             "log" => input.logs.entry(name.into()).or_default().push(value),
             "job" => input.jobs.push(value),
+            "nas" => input.nas.entry(name.into()).or_default().push(value),
             _ => {}
         }
     }

@@ -65,6 +65,14 @@ see it, the Admin is not told, an Arrival does not bring it back, and it differs
 from marking it played.
 _Avoid_: drop, ignore, remove, mark played
 
+### Upkeep
+
+**Leftover**:
+Something the NAS keeps but no longer needs: an unused part of Docker, a
+temporary file, a recycled file whose content the Library still holds, or a
+backup in excess. Only the Admin decides to delete one.
+_Avoid_: junk, garbage, trash, waste
+
 ### Discord
 
 **Music bot**:

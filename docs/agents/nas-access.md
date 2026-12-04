@@ -67,7 +67,8 @@ ssh jellynas 'sudo sh -c "cd /mnt/tank/jellynas \
   && sh scripts/check.sh radarr"'
 ```
 
-The app is `radarr`, `sonarr`, `lazylibrarian` or `aurral`. The script refuses
+The app is `radarr`, `sonarr`, `lazylibrarian` or `aurral`, and `nas` checks the
+whole NAS. The script refuses
 to run when the Clone is not on `main` or has local changes. Report that to the
 Admin as it is, since the Clone is theirs to clean.
 
@@ -77,6 +78,10 @@ qBittorrent and ratio, and runs it in the internal zone with the keys of `.env`.
 For `aurral` it feeds the jobs of its database and the logs of slskd and
 Gluetun instead, and reads the Library read-only. `check.sh repair-aurral`
 rewrites the broken files of the Library, with no network.
+
+For `nas` it feeds the state of every container, the ZFS pools and snapshots,
+the backups and the Leftovers it finds, and reads the Media tree read-only.
+`check.sh clean-nas` deletes the groups of Leftovers it is given.
 
 ## Calling an API
 
