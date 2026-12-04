@@ -363,6 +363,12 @@ form.number .save,
   text-align: left;
   padding-left: 0;
 }
+.credits form.number {
+  justify-content: flex-end;
+}
+.credits form.number input {
+  width: 60px;
+}
 .earned tfoot td {
   font-weight: 600;
 }
