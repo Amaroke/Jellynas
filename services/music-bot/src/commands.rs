@@ -148,12 +148,12 @@ fn caller(bot: &Bot, context: &Context, member: Option<&Member>) -> Caller {
     }
 }
 
-fn message(text: &str, ephemeral: bool) -> CreateInteractionResponse {
+fn message(text: &str) -> CreateInteractionResponse {
     CreateInteractionResponse::Message(
         CreateInteractionResponseMessage::new()
             .content(cut(text, MESSAGE_SIZE))
             .allowed_mentions(CreateAllowedMentions::new())
-            .ephemeral(ephemeral),
+            .ephemeral(true),
     )
 }
 
@@ -177,14 +177,12 @@ pub async fn command(bot: &Arc<Bot>, context: &Context, command: &CommandInterac
         _ => control_refusal(who.dj, who.channel, bot.channel().await),
     };
     if let Some(refusal) = refusal {
-        command
-            .create_response(context, message(&refusal, true))
-            .await?;
+        command.create_response(context, message(&refusal)).await?;
         return Ok(());
     }
     let option = command.data.options.first().map(|option| &option.value);
     if adds(name) {
-        command.defer(context).await?;
+        command.defer_ephemeral(context).await?;
         let wanted = option.and_then(|value| value.as_str()).unwrap_or_default();
         let wanted = wanted.trim();
         let kind = kind(name).or_else(|| Kind::of(wanted).filter(|_| !is_link(wanted)));
@@ -206,7 +204,7 @@ pub async fn command(bot: &Arc<Bot>, context: &Context, command: &CommandInterac
     }
     if name == "stop" {
         command
-            .create_response(context, message("Stopped.", false))
+            .create_response(context, message("Stopped."))
             .await?;
         bot.halt().await;
         return Ok(());
@@ -220,9 +218,7 @@ pub async fn command(bot: &Arc<Bot>, context: &Context, command: &CommandInterac
         }
         _ => queue(bot).await,
     };
-    command
-        .create_response(context, message(&answer, name == "queue"))
-        .await?;
+    command.create_response(context, message(&answer)).await?;
     if name == "pause" {
         bot.refresh().await;
     }
@@ -290,9 +286,7 @@ async fn choose(bot: &Arc<Bot>, context: &Context, press: &ComponentInteraction)
         _ => refusal_to_play(bot, &who).await,
     };
     if let Some(refusal) = refusal {
-        press
-            .create_response(context, message(&refusal, true))
-            .await?;
+        press.create_response(context, message(&refusal)).await?;
         return Ok(());
     }
     press
@@ -401,6 +395,7 @@ async fn add(
         }
     };
     tokio::spawn(bot.clone().play_next());
+    bot.load_ahead().await;
     bot.show_in(text).await;
     Ok(answer)
 }
@@ -464,9 +459,7 @@ pub async fn button(bot: &Arc<Bot>, context: &Context, press: &ComponentInteract
     }
     let who = caller(bot, context, press.member.as_ref());
     if let Some(refusal) = control_refusal(who.dj, who.channel, bot.channel().await) {
-        press
-            .create_response(context, message(&refusal, true))
-            .await?;
+        press.create_response(context, message(&refusal)).await?;
         return Ok(());
     }
     press
