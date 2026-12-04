@@ -1073,15 +1073,6 @@ pub fn slskd(application: &Value, downloads: &Value, uploads: &Value) -> Parsed 
     ]))
 }
 
-pub fn autobrr(stats: &Value, filters: &Value, indexers: &Value) -> Parsed {
-    Ok(reading(vec![
-        ("Approved", count(whole(stats, "push_approved_count")?)),
-        ("Rejected", count(whole(stats, "push_rejected_count")?)),
-        ("Filters", count(items(filters)?.len() as u64)),
-        ("Indexers", count(items(indexers)?.len() as u64)),
-    ]))
-}
-
 pub fn uptime_kuma(status: &Value, heartbeat: &Value) -> Parsed {
     let monitors = field(heartbeat, "heartbeatList")?
         .as_object()
@@ -1800,21 +1791,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(("Status", "Disconnected"), figures(&offline)[0]);
-    }
-
-    #[test]
-    fn autobrr_counts_the_pushes_filters_and_indexers() {
-        let stats = json!({"push_approved_count": 1200, "push_rejected_count": 30});
-        let reading = autobrr(&stats, &json!([{}, {}, {}]), &json!([{}])).unwrap();
-        assert_eq!(
-            vec![
-                ("Approved", "1,200"),
-                ("Rejected", "30"),
-                ("Filters", "3"),
-                ("Indexers", "1")
-            ],
-            figures(&reading)
-        );
     }
 
     #[test]
