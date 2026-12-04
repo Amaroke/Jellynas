@@ -4,6 +4,8 @@ mod aurral;
 mod input;
 mod lazylibrarian;
 mod logs;
+mod nas;
+mod recycled;
 mod report;
 mod slskd;
 mod upstream;
@@ -17,11 +19,13 @@ use std::path::Path;
 use std::time::SystemTime;
 use std::{env, io, process};
 
-const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral < facts
+const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral|nas < facts
        check repair-aurral|clean-slskd
        check api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts METHOD PATH [JSON|-]";
 const LIBRARY: &str = "/data/media/aurral";
 const AURRAL_SCAN_CACHE: &str = "/cache/aurral-scan.json";
+const MEDIA: &str = "/data/media";
+const UPS: &str = "http://ups:8000";
 const SOULSEEK: &str = "/data/torrents/soulseek";
 const QBITTORRENT: &str = "http://gluetun:8080/api/v2/app/version";
 
@@ -69,6 +73,16 @@ fn check(app: &str) -> Result<(), String> {
     let input = input::parse(&text);
     let now = Timestamp::now();
     let mut report = Report::default();
+    if app == "nas" {
+        let ups = Http {
+            base: UPS.into(),
+            key: Key::None,
+        };
+        report.fact("health", nas::health(&input, ups.get("/status"), now));
+        let recycled = recycled::leftovers(Path::new(MEDIA));
+        report.fact("leftovers", nas::leftovers(&input, recycled, now));
+        return print(report, &input, app);
+    }
     if app == "aurral" {
         upstream::containers(&mut report, &input, &["aurral", "slskd", "gluetun"]);
         aurral::check(
@@ -142,7 +156,7 @@ fn call(args: &[String]) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some(app @ ("radarr" | "sonarr" | "lazylibrarian" | "aurral")) => check(app),
+        Some(app @ ("radarr" | "sonarr" | "lazylibrarian" | "aurral" | "nas")) => check(app),
         Some("repair-aurral") => aurral::repair(Path::new(LIBRARY), Path::new(AURRAL_SCAN_CACHE))
             .map(|out| println!("{out:#}")),
         Some("clean-slskd") => {
