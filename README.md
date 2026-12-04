@@ -2184,7 +2184,8 @@ When it starts and each time it leaves a voice channel, it takes back the
 nickname `BigG du RJ`. Every command but `/queue` needs the DJ in the voice
 channel of the music bot, and a `/play` from another voice channel waits until
 it stops there. It leaves a voice channel after one minute alone or five minutes
-without playing.
+without playing. While a track plays, the bot gets the next one ready, since
+YouTube takes several seconds to open its audio.
 
 ### Links
 

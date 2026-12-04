@@ -395,6 +395,7 @@ async fn add(
         }
     };
     tokio::spawn(bot.clone().play_next());
+    bot.load_ahead().await;
     bot.show_in(text).await;
     Ok(answer)
 }
