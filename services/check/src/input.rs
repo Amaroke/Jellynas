@@ -8,6 +8,8 @@ pub struct Input {
     pub logs: BTreeMap<String, Vec<String>>,
     pub jobs: Vec<String>,
     pub nas: BTreeMap<String, Vec<String>>,
+    pub definitions: BTreeMap<String, Vec<String>>,
+    pub torrents: BTreeMap<String, String>,
 }
 
 pub fn parse(text: &str) -> Input {
@@ -28,6 +30,14 @@ pub fn parse(text: &str) -> Input {
             "log" => input.logs.entry(name.into()).or_default().push(value),
             "job" => input.jobs.push(value),
             "nas" => input.nas.entry(name.into()).or_default().push(value),
+            "definition" => input
+                .definitions
+                .entry(name.into())
+                .or_default()
+                .push(value),
+            "torrent" => {
+                input.torrents.insert(name.into(), value);
+            }
             _ => {}
         }
     }
