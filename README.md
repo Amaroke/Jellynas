@@ -2139,15 +2139,18 @@ copy its login into `MUSIC_BOT_AURRAL_USERNAME` and `MUSIC_BOT_AURRAL_PASSWORD`.
 An admin sees the playlists and flows of every Friend, a normal account only its
 own. Aurral refuses API keys on Subsonic.
 
-### Help message
+### Panel
 
-The music bot keeps one message in French at the very bottom of a channel, which
-explains to the DJs how to use it. While music plays, the message stays where it
-is, and it goes back to the bottom once the music ends. Create a webhook in that
-channel, and copy its id and token into `DISCORD_MUSIC_WEBHOOK_ID` and
-`DISCORD_MUSIC_WEBHOOK_TOKEN`. While they are empty, the bot runs without the
-message. The text is in `services/music-bot/src/help.rs`. Keep this webhook for
-the music bot alone, since it deletes the other messages the webhook posted.
+The music bot keeps one message at the very bottom of a channel. It lists the
+commands in French, then shows the cover, the track, what comes next and the
+Pause, Skip and Stop buttons, or that nothing is playing. Create a webhook in
+that channel, and copy its id and token into `DISCORD_MUSIC_WEBHOOK_ID` and
+`DISCORD_MUSIC_WEBHOOK_TOKEN`. The webhook only tells the bot which channel to
+use: the bot posts the message itself, since a webhook cannot have buttons. While
+they are empty, the message shows only while music plays, without the commands,
+in the channel of the last command that added music. The text is in
+`services/music-bot/src/help.rs`. Keep this webhook for the music bot alone, since
+it deletes the messages the webhook posted.
 
 Restart doco-cd to apply `.env`:
 
@@ -2175,10 +2178,8 @@ A DJ joins a voice channel, then:
 - `/volume <0-100>` sets the volume
 
 The results show while the DJ types. A menu of results closes after two minutes.
-One message, below the help message, shows the cover, the track, what comes next
-and the Pause, Skip and Stop buttons. Without a help message, it goes to the
-channel of the last command that added music. The track also shows as the status
-of the music bot and of its voice channel. When it starts and each time it leaves a voice channel, it
+The track shows in the [panel](#panel) and as the status of the music bot and of
+its voice channel. When it starts and each time it leaves a voice channel, it
 takes back the nickname `BigG du RJ`. Every command but `/queue` needs the DJ in
 the voice channel of the music bot, and a `/play` from another voice channel
 waits until it stops there. It leaves a voice channel after one minute alone or

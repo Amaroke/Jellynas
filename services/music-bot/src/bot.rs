@@ -1,6 +1,6 @@
 use crate::aurral::{Aurral, Hit};
 use crate::commands;
-use crate::help::Help;
+use crate::help::{Help, PAUSE, TEXT};
 use crate::links::Links;
 use crate::player::{Player, Source, Track};
 use crate::rules::{NICKNAME, activity, cut, should_leave, voice_status};
@@ -10,7 +10,7 @@ use serenity::all::{
     ActivityData, ButtonStyle, ChannelId, ConnectionStage, Context, CreateActionRow,
     CreateAttachment, CreateButton, CreateEmbed, CreateEmbedAuthor, CreateEmbedFooter,
     CreateMessage, EditAttachments, EditMessage, EventHandler, GuildId, Interaction, Message,
-    MessageId, Ready, ShardStageUpdateEvent, UserId,
+    MessageFlags, MessageId, Ready, ShardStageUpdateEvent, UserId,
 };
 use serenity::async_trait;
 use songbird::events::EventData;
@@ -26,6 +26,7 @@ use tokio::sync::Mutex;
 
 const TICK: Duration = Duration::from_secs(15);
 const ANNOUNCE: Duration = Duration::from_secs(5);
+const RETRY: Duration = Duration::from_secs(60);
 const FAILURES: u32 = 5;
 const VOLUME: f32 = 0.5;
 
@@ -116,17 +117,18 @@ pub async fn blocking<T: Send + 'static>(
         .unwrap_or_else(|error| Err(error.to_string()))
 }
 
-fn buttons() -> Vec<CreateActionRow> {
+fn buttons(idle: bool) -> Vec<CreateActionRow> {
     let button = |id: &str, label: &str, emoji: char, style| {
-        CreateButton::new(format!("music-bot:{id}"))
+        CreateButton::new(id)
             .label(label)
             .emoji(emoji)
             .style(style)
+            .disabled(idle)
     };
     vec![CreateActionRow::Buttons(vec![
-        button("pause", "Pause", '⏯', ButtonStyle::Secondary),
-        button("skip", "Skip", '⏭', ButtonStyle::Primary),
-        button("stop", "Stop", '⏹', ButtonStyle::Danger),
+        button(PAUSE, "Pause", '⏯', ButtonStyle::Secondary),
+        button("music-bot:skip", "Skip", '⏭', ButtonStyle::Primary),
+        button("music-bot:stop", "Stop", '⏹', ButtonStyle::Danger),
     ])]
 }
 
@@ -205,8 +207,7 @@ impl Bot {
     }
 
     pub async fn show_in(&self, channel: ChannelId) {
-        let home = self.help.as_ref().and_then(Help::channel);
-        self.state.lock().await.text = Some(home.unwrap_or(channel));
+        self.state.lock().await.text = Some(channel);
         self.refresh().await;
     }
 
@@ -435,21 +436,20 @@ impl Bot {
             return;
         };
         let mut panel = self.panel.lock().await;
+        let home = self.help.as_ref().and_then(Help::channel);
         let (track, next, paused, channel) = {
             let state = self.state.lock().await;
-            if let Some(help) = &self.help {
-                help.hold(state.busy());
-            }
             (
                 state.player.current.clone(),
                 state.player.next().map(Track::label),
                 state.paused,
-                state.text,
+                home.or(state.text),
             )
         };
+        let shown = home.is_some() || track.is_some();
         context.set_activity(activity(track.as_ref()).map(ActivityData::listening));
         if let Some(old) = panel.as_ref()
-            && (track.is_none() || channel != Some(old.channel))
+            && (!shown || channel != Some(old.channel))
         {
             let _ = context
                 .http
@@ -457,18 +457,20 @@ impl Bot {
                 .await;
             *panel = None;
         }
-        let (Some(track), Some(channel)) = (track, channel) else {
+        let Some(channel) = channel.filter(|_| shown) else {
             return;
         };
-        let (embed, cover) = self.embed(&track, next, paused).await;
+        let text = if home.is_some() { TEXT } else { "" };
+        let (embed, cover) = self.embed(track.as_ref(), next, paused).await;
         if let Some(old) = panel.as_ref() {
             let attachments = cover
                 .clone()
                 .into_iter()
                 .fold(EditAttachments::new(), EditAttachments::add);
             let edit = EditMessage::new()
+                .content(text)
                 .embed(embed.clone())
-                .components(buttons())
+                .components(buttons(track.is_none()))
                 .attachments(attachments);
             match old.channel.edit_message(&context, old.message, edit).await {
                 Ok(_) => return,
@@ -481,8 +483,10 @@ impl Bot {
             *panel = None;
         }
         let post = CreateMessage::new()
+            .content(text)
+            .flags(MessageFlags::SUPPRESS_NOTIFICATIONS)
             .embed(embed)
-            .components(buttons())
+            .components(buttons(track.is_none()))
             .add_files(cover);
         match channel.send_message(&context, post).await {
             Ok(message) => {
@@ -497,10 +501,14 @@ impl Bot {
 
     async fn embed(
         &self,
-        track: &Track,
+        track: Option<&Track>,
         next: Option<String>,
         paused: bool,
     ) -> (CreateEmbed, Option<CreateAttachment>) {
+        let Some(track) = track else {
+            let idle = CreateEmbedAuthor::new("Nothing is playing");
+            return (CreateEmbed::new().author(idle), None);
+        };
         let state = if paused { "Paused" } else { "Now playing" };
         let next = next.unwrap_or_else(|| "Nothing".into());
         let embed = CreateEmbed::new()
@@ -532,6 +540,47 @@ impl Bot {
                 None,
             ),
             Source::Unknown => (embed, None),
+        }
+    }
+
+    async fn drop_panel(&self, context: &Context, next: Option<Panel>) {
+        let old = std::mem::replace(&mut *self.panel.lock().await, next);
+        if let Some(old) = old {
+            let _ = context
+                .http
+                .delete_message(old.channel, old.message, None)
+                .await;
+        }
+    }
+
+    async fn covered(&self, last: u64) -> bool {
+        let panel = self.panel.lock().await;
+        panel
+            .as_ref()
+            .is_none_or(|panel| last > panel.message.get())
+    }
+
+    async fn keep_panel(&self, help: &Help) {
+        let Some(context) = self.context() else {
+            return;
+        };
+        let found = loop {
+            match help.find(&context).await {
+                Ok(found) => break found,
+                Err(error) => eprintln!("Cannot find the panel: {error}"),
+            }
+            tokio::time::sleep(RETRY).await;
+        };
+        let found = found.map(|(channel, message)| Panel { channel, message });
+        self.drop_panel(&context, found).await;
+        loop {
+            self.refresh().await;
+            if self.panel.lock().await.is_none() {
+                tokio::time::sleep(RETRY).await;
+                continue;
+            }
+            while !self.covered(help.settled().await).await {}
+            self.drop_panel(&context, None).await;
         }
     }
 
@@ -662,7 +711,7 @@ impl EventHandler for Handler {
             let keeper = bot.clone();
             tokio::spawn(async move {
                 if let Some(help) = &keeper.help {
-                    help.keep(&context.http).await;
+                    keeper.keep_panel(help).await;
                 }
             });
         }
