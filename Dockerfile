@@ -42,7 +42,7 @@ FROM scratch AS discord-posts
 COPY --from=builder /src/target/release/discord-posts /discord-posts
 ENTRYPOINT ["/discord-posts"]
 
-FROM node:26.13.1-alpine3.24 AS music-bot
+FROM node:26.14.0-alpine3.24 AS music-bot
 # renovate: datasource=github-releases depName=yt-dlp/yt-dlp versioning=loose
 ARG YT_DLP_VERSION=2026.11.23
 ADD https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp_musllinux.zip /tmp/yt-dlp.zip
