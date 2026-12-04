@@ -7,6 +7,8 @@ use std::fs;
 use std::path::PathBuf;
 
 const RENEWED: u64 = 48 * 3600;
+const LONGEST_NAME: usize = 16;
+const LONGEST_TABLE: usize = 1600;
 const HEAD: [&str; 6] = ["Compte", "Poids", "Part", "Crédit", "Gagné", "Dépensé"];
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -99,7 +101,10 @@ fn weight(value: &Value) -> String {
 
 fn content(credit: &Value, passed: u64, next: u64) -> String {
     let size = |value: &Value| figure(value.as_f64(), 1);
-    let name = |value: &Value| value["name"].as_str().unwrap_or_default().replace('`', "'");
+    let name = |value: &Value| -> String {
+        let name = value["name"].as_str().unwrap_or_default();
+        name.replace('`', "'").chars().take(LONGEST_NAME).collect()
+    };
     let admin = &credit["admin"];
     let mut rows = vec![
         HEAD.map(String::from),
@@ -126,7 +131,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
         let cells = rows.iter().map(|row| row[column].chars().count());
         cells.max().unwrap_or_default()
     });
-    let table: Vec<String> = rows
+    let mut table: Vec<String> = rows
         .iter()
         .map(|row| {
             let mut text = format!("{:<width$}", row[0], width = widths[0]);
@@ -136,6 +141,11 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
             text
         })
         .collect();
+    let fitting = LONGEST_TABLE / (widths.iter().sum::<usize>() + widths.len());
+    if table.len() > fitting {
+        table.truncate(fitting);
+        table.push("...".into());
+    }
     format!(
         "Calculé <t:{passed}:f>, prochain calcul <t:{next}:t>\nRatio du compte **{}**, part de l'Admin **{}**, partagé sur 24 h **{} Go**\n```\n{}\n```\nTailles en Go, gagné et dépensé sur 24 h. La part de chaque compte porte sur ce que l'Admin partage.",
         figure(credit["ratio"].as_f64(), 2),
@@ -183,6 +193,15 @@ mod tests {
             table
         );
         assert!(text.contains("<t:1:f>") && text.contains("<t:2:t>") && text.contains("**2,29**"));
+    }
+
+    #[test]
+    fn many_accounts_with_long_names_still_fit_in_one_message() {
+        let mut many = at(5, 8);
+        let mut line = many["accounts"][0].clone();
+        line["name"] = json!("a".repeat(40));
+        many["accounts"] = json!(vec![line; 80]);
+        assert!(content(&many, 1_800_000_000, 1_800_028_800).chars().count() <= 2000);
     }
 
     #[test]

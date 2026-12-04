@@ -1,4 +1,4 @@
-use crate::clients::{Account, Torrent};
+use crate::clients::Account;
 use crate::farm::{DAY, Torrents, origin_of, tracker_of};
 use crate::ledger::{gigabytes, timestamp_text};
 use crate::sources::{Accounts, Member, Requesters};
@@ -40,7 +40,8 @@ pub struct Credit {
     pub admin: String,
     pub members: BTreeMap<String, String>,
     pub credits: BTreeMap<String, f64>,
-    pub downloaded: BTreeMap<String, i64>,
+    pub downloaded: BTreeMap<String, (i64, i64)>,
+    pub waiting: BTreeMap<String, (String, i64)>,
     pub passes: Vec<Pass>,
 }
 
@@ -110,6 +111,9 @@ pub fn pass(
         return;
     };
     let started = state.credit.started_at > 0.0;
+    if started {
+        count(state, settings, site, torrents);
+    }
     if now < state.credit.next_at || (!started && account.is_none()) {
         return;
     }
@@ -136,14 +140,12 @@ pub fn pass(
         ..Pass::default()
     };
     if started {
-        charge(
-            state, sources, settings, site, torrents, &members, &mut done,
-        );
+        charge(&mut state.credit, sources, &members, &mut done);
     } else {
         state.credit.started_at = now;
         state.credit.downloaded = torrents
             .values()
-            .map(|t| (t.hash.clone(), t.downloaded))
+            .map(|t| (t.hash.clone(), (t.added_on, t.downloaded)))
             .collect();
     }
     let credit = &mut state.credit;
@@ -245,39 +247,38 @@ fn share(
     );
 }
 
-fn charge(
-    state: &mut State,
-    sources: &Sources,
-    settings: &Settings,
-    site: &Site,
-    torrents: &Torrents,
-    members: &[Member],
-    done: &mut Pass,
-) {
-    let mut grown: Vec<(&Torrent, i64)> = vec![];
-    let mut asked: Vec<(String, String)> = vec![];
+fn count(state: &mut State, settings: &Settings, site: &Site, torrents: &Torrents) {
     for t in torrents.values() {
-        let growth = match state.credit.downloaded.get(&t.hash) {
-            Some(before) if t.downloaded >= *before => t.downloaded - before,
-            Some(_) => t.downloaded,
-            None if t.added_on as f64 >= state.credit.started_at => t.downloaded,
-            None => 0,
+        let current = (t.added_on, t.downloaded);
+        let growth = match state.credit.downloaded.insert(t.hash.clone(), current) {
+            Some((added_on, before)) if added_on == t.added_on && t.downloaded >= before => {
+                t.downloaded - before
+            }
+            None if (t.added_on as f64) < state.credit.started_at => 0,
+            _ => t.downloaded,
         };
         let origin = origin_of(t).filter(|origin| ["radarr", "sonarr"].contains(origin));
         if let Some(origin) = origin
             && growth > 0
             && tracker_of(state, settings, t) == site.name
         {
-            grown.push((t, growth));
-            asked.push((t.hash.clone(), origin.into()));
-        } else {
-            state.credit.downloaded.insert(t.hash.clone(), t.downloaded);
+            let waiting = state.credit.waiting.entry(t.hash.clone()).or_default();
+            waiting.0 = origin.into();
+            waiting.1 += growth;
         }
     }
-    if grown.is_empty() {
+}
+
+fn charge(credit: &mut Credit, sources: &Sources, members: &[Member], done: &mut Pass) {
+    if credit.waiting.is_empty() {
         println!("Credit: nothing charged, the Library downloaded nothing");
         return;
     }
+    let asked: Vec<(String, String)> = credit
+        .waiting
+        .iter()
+        .map(|(hash, (origin, _))| (hash.clone(), origin.clone()))
+        .collect();
     let grabs = match sources.requesters.grabs(&asked) {
         Ok(grabs) => grabs,
         Err(error) => {
@@ -285,13 +286,12 @@ fn charge(
             return;
         }
     };
-    let credit = &mut state.credit;
-    for (t, growth) in grown {
-        credit.downloaded.insert(t.hash.clone(), t.downloaded);
-        let Some(grab) = grabs.get(&t.hash).filter(|grab| !grab.free) else {
-            continue;
-        };
-        let Some(id) = grab.requester.as_ref() else {
+    for (hash, (_, growth)) in std::mem::take(&mut credit.waiting) {
+        let Some(id) = grabs
+            .get(&hash)
+            .filter(|grab| !grab.free)
+            .and_then(|grab| grab.requester.as_ref())
+        else {
             continue;
         };
         let member = members.iter().find(|member| member.id == *id);
@@ -595,6 +595,21 @@ mod tests {
         assert_eq!(0.0, held(&nas.run(8.0, Some((0.0, 100.0))), "a"));
         nas.requesters.down.set(false);
         assert_eq!(-4.0, held(&nas.run(16.0, Some((0.0, 100.0))), "a"));
+    }
+
+    #[test]
+    fn a_torrent_removed_taken_again_or_let_go_between_two_passes_is_charged() {
+        let mut nas = Nas::new(&["boss", "a"]);
+        nas.requested("new", Some("a"), false);
+        nas.run(0.0, Some((0.0, 100.0)));
+        nas.add("new", "movies", 4.0, 1.0);
+        nas.run(2.0, Some((0.0, 100.0)));
+        nas.add("new", "movies", 4.0, 3.0);
+        nas.run(4.0, Some((0.0, 100.0)));
+        nas.add("new", "farm", 4.0, 3.0);
+        nas.run(5.0, Some((0.0, 100.0)));
+        nas.qbt.torrents.borrow_mut().clear();
+        assert_eq!(-8.0, held(&nas.run(8.0, Some((0.0, 100.0))), "a"));
     }
 
     #[test]

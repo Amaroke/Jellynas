@@ -378,6 +378,7 @@ fn main() {
                 let waiting = ledger::waiting_board(&state, &settings.with(&snapshot), &snapshot);
                 let mut board = shared.board.lock().expect("board lock");
                 board["trackers"] = waiting["trackers"].clone();
+                board["credit"] = waiting["credit"].clone();
                 ledger::show_entries(&mut board, &settings.with(&snapshot), &snapshot, &state);
                 board["controls"] = serde_json::to_value(&snapshot).unwrap_or(Value::Null);
             }

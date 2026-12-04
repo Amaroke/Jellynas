@@ -446,6 +446,7 @@ function numberForm(
     step: limits.step,
     min: String(limits.min),
     max: String(limits.max),
+    required: "",
     value: String(value),
     "aria-label": WORDS.numbers[baseOf(name)],
   });
@@ -463,6 +464,7 @@ function numberForm(
       input.reportValidity();
       return;
     }
+    if (save) input.blur();
     farmControl(save || input, name, parsed);
   };
   return form;
@@ -701,10 +703,15 @@ function credits(board) {
   const percent = (value) => `${number(100 * value, 0)} %`;
   const lines = credit.accounts.map((line) => {
     const name = `weight:${line.account}`;
-    const form = numberForm(name, weights[line.account] ?? line.weight);
+    const draft = `${name} value`;
+    const form = numberForm(
+      name,
+      drafts.get(draft) ?? weights[line.account] ?? line.weight,
+    );
     const input = form.querySelector("input");
     input.setAttribute("aria-label", `Weight of ${line.name}`);
-    input.dataset.focus = name;
+    input.dataset.focus = draft;
+    input.addEventListener("input", () => drafts.set(draft, input.value));
     return row(
       line.name,
       form,
