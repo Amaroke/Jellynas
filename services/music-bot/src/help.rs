@@ -1,6 +1,6 @@
 use serenity::all::{
-    ActionRowComponent, ButtonKind, ChannelId, Context, Http, Message as Posted, MessageId,
-    MessagePagination, UserId, WebhookId,
+    ActionRowComponent, ButtonKind, ChannelId, Context, Http, Message as Posted, MessageFlags,
+    MessageId, MessagePagination, UserId, WebhookId,
 };
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -19,12 +19,7 @@ pub const TEXT: &str = "\
 `/play <lien>` un lien YouTube, Spotify, Deezer ou Aurral
 `/artist <recherche>` les titres d'un artiste, dans le désordre
 `/album <recherche>` un album, dans l'ordre
-`/playlist <recherche>` une playlist ou un flow d'Aurral, dans l'ordre
-`/pause` met en pause ou reprend
-`/skip` passe au titre suivant
-`/stop` vide la file, arrête tout et quitte le salon
-`/volume <0-100>` règle le volume
-`/queue` montre la file d'attente";
+`/playlist <recherche>` une playlist ou un flow d'Aurral, dans l'ordre";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
@@ -87,7 +82,10 @@ impl Help {
     }
 
     pub fn seen(&self, message: &Posted) {
-        if self.channel.get() == Some(&message.channel_id) {
+        let private = message
+            .flags
+            .is_some_and(|flags| flags.contains(MessageFlags::EPHEMERAL));
+        if self.channel.get() == Some(&message.channel_id) && !private {
             self.last.fetch_max(message.id.get(), Ordering::Relaxed);
             self.below.notify_one();
         }
