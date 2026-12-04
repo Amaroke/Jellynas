@@ -3,10 +3,11 @@ use crate::links::POPULAR;
 use crate::matching::from_video;
 use crate::player::{Source, Track};
 use serde_json::Value;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::process::Command;
 
 const TIMEOUT: Duration = Duration::from_secs(90);
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
 const FORMAT: &str = "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio";
 const VIDEO: &str = "https://www.youtube.com/watch?v=";
 
@@ -129,12 +130,22 @@ fn audio_of(found: &Value) -> Audio {
     }
 }
 
+fn wait(found: &Value, now: Duration) -> Duration {
+    let opens = Duration::from_secs(found["available_at"].as_u64().unwrap_or_default());
+    opens.saturating_sub(now).min(LONGEST_WAIT)
+}
+
 pub async fn audio(track: &Track) -> Result<Audio, String> {
     let target = match &track.source {
         Source::YouTube(id) => format!("{VIDEO}{id}"),
         _ => format!("ytsearch1:{}", track.label()),
     };
-    single(&target).await.map(|found| audio_of(&found))
+    let found = single(&target).await?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    tokio::time::sleep(wait(&found, now)).await;
+    Ok(audio_of(&found))
 }
 
 pub fn thumbnail(id: &str) -> String {
@@ -167,6 +178,18 @@ mod tests {
             .map(|track| track.title)
             .collect();
         assert_eq!(vec!["Lost", "Numb"], titles);
+    }
+
+    #[test]
+    fn the_audio_waits_until_youtube_opens_it() {
+        let now = Duration::from_secs(100);
+        assert_eq!(
+            Duration::from_secs(14),
+            wait(&json!({"available_at": 114}), now)
+        );
+        assert_eq!(Duration::ZERO, wait(&json!({"available_at": 98}), now));
+        assert_eq!(Duration::ZERO, wait(&json!({}), now));
+        assert_eq!(LONGEST_WAIT, wait(&json!({"available_at": 9000}), now));
     }
 
     #[test]
