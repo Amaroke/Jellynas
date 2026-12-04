@@ -28,18 +28,18 @@ impl Kind {
         }
     }
 
-    fn owns(self, id: &str) -> bool {
-        let prefixes: &[&str] = match self {
-            Kind::Artist => &["artist:"],
-            Kind::Album => &["album:"],
-            Kind::Playlist => &["shared:", "flow:"],
-            Kind::Song => &["song:"],
-        };
-        prefixes.iter().any(|prefix| id.starts_with(prefix))
+    pub fn of(id: &str) -> Option<Kind> {
+        match id.split_once(':').filter(|_| !id.contains(' '))?.0 {
+            "artist" => Some(Kind::Artist),
+            "album" => Some(Kind::Album),
+            "shared" | "flow" => Some(Kind::Playlist),
+            "song" => Some(Kind::Song),
+            _ => None,
+        }
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Hit {
     pub id: String,
     pub name: String,
@@ -161,44 +161,57 @@ impl Aurral {
             .map_err(|error| format!("Aurral did not answer {path}: {error}"))
     }
 
-    pub fn search(&self, kind: Kind, query: &str, count: usize) -> Result<Vec<Hit>, String> {
-        if kind == Kind::Playlist {
-            let reply = self.call("getPlaylists", &[])?;
-            let query = query.to_lowercase();
-            return Ok(items(&reply["playlists"], "playlist")
-                .iter()
-                .map(|item| hit(kind, item))
-                .filter(|hit| hit.name.to_lowercase().contains(&query))
-                .take(count)
-                .collect());
-        }
-        let count = count.to_string();
-        let wanted = |other| if kind == other { count.as_str() } else { "0" };
-        let reply = self.call(
-            "search3",
-            &[
-                ("query", query),
-                ("artistCount", wanted(Kind::Artist)),
-                ("albumCount", wanted(Kind::Album)),
-                ("songCount", wanted(Kind::Song)),
-            ],
-        )?;
-        let key = match kind {
-            Kind::Artist => "artist",
-            Kind::Album => "album",
-            _ => "song",
-        };
-        Ok(items(&reply["searchResult3"], key)
+    fn playlists(&self, query: &str, count: usize) -> Result<Vec<Hit>, String> {
+        let reply = self.call("getPlaylists", &[])?;
+        let query = query.to_lowercase();
+        Ok(items(&reply["playlists"], "playlist")
             .iter()
-            .map(|item| hit(kind, item))
+            .map(|item| hit(Kind::Playlist, item))
+            .filter(|hit| hit.name.to_lowercase().contains(&query))
+            .take(count)
             .collect())
     }
 
+    pub fn search(&self, query: &str, wanted: &[(Kind, usize)]) -> Result<Vec<Hit>, String> {
+        let count = |kind| {
+            let found = wanted.iter().find(|(other, _)| *other == kind);
+            found.map_or(0, |(_, count)| *count).to_string()
+        };
+        let reply = if wanted.iter().any(|(kind, _)| *kind != Kind::Playlist) {
+            self.call(
+                "search3",
+                &[
+                    ("query", query),
+                    ("artistCount", &count(Kind::Artist)),
+                    ("albumCount", &count(Kind::Album)),
+                    ("songCount", &count(Kind::Song)),
+                ],
+            )?
+        } else {
+            Value::Null
+        };
+        let mut hits = vec![];
+        for &(kind, count) in wanted {
+            let key = match kind {
+                Kind::Playlist => {
+                    hits.extend(self.playlists(query, count)?);
+                    continue;
+                }
+                Kind::Artist => "artist",
+                Kind::Album => "album",
+                Kind::Song => "song",
+            };
+            let found = items(&reply["searchResult3"], key);
+            hits.extend(found.iter().map(|item| hit(kind, item)));
+        }
+        Ok(hits)
+    }
+
     pub fn open(&self, kind: Kind, wanted: &str) -> Result<Option<Found>, String> {
-        if kind.owns(wanted) {
+        if Kind::of(wanted) == Some(kind) {
             return self.tracks(kind, wanted).map(Some);
         }
-        let hits = self.search(kind, wanted, 25)?;
+        let hits = self.search(wanted, &[(kind, 25)])?;
         let best = hits
             .iter()
             .find(|hit| hit.name.to_lowercase() == wanted.to_lowercase())
@@ -206,7 +219,7 @@ impl Aurral {
         best.map(|hit| self.tracks(kind, &hit.id)).transpose()
     }
 
-    fn tracks(&self, kind: Kind, id: &str) -> Result<Found, String> {
+    pub fn tracks(&self, kind: Kind, id: &str) -> Result<Found, String> {
         let id = [("id", id)];
         Ok(match kind {
             Kind::Song => {
@@ -403,13 +416,20 @@ pub mod tests {
     }
 
     #[test]
+    fn only_an_id_names_its_kind() {
+        assert_eq!(Some(Kind::Playlist), Kind::of("flow:2"));
+        assert_eq!(None, Kind::of("album: Discovery"));
+        assert_eq!(None, Kind::of("album"));
+    }
+
+    #[test]
     fn a_search_asks_one_kind_and_signs_in() {
         let (aurral, queries) = aurral(|_, _| {
             ok(json!({"searchResult3": {"album": [
                 {"id": "album:1", "name": "Discovery", "artist": "Daft Punk"}
             ]}}))
         });
-        let hits = aurral.search(Kind::Album, "disco", 25).unwrap();
+        let hits = aurral.search("disco", &[(Kind::Album, 25)]).unwrap();
         assert_eq!("Discovery, Daft Punk", hits[0].label);
         let (path, query) = queries.lock().unwrap()[0].clone();
         assert_eq!("/rest/search3", path);
@@ -434,7 +454,7 @@ pub mod tests {
                 {"id": "shared:3", "name": "Sleep"}
             ]}}))
         });
-        let hits = aurral.search(Kind::Playlist, "PART", 25).unwrap();
+        let hits = aurral.search("PART", &[(Kind::Playlist, 25)]).unwrap();
         let labels: Vec<&str> = hits.iter().map(|hit| hit.label.as_str()).collect();
         assert_eq!(vec!["Party, alice", "Party flow"], labels);
     }

@@ -1,7 +1,7 @@
 use crate::player::Track;
 
 pub const ROLE: &str = "MusicDJ";
-pub const NICKNAME: &str = "MusicBot by Amaroke";
+pub const NICKNAME: &str = "BigG du RJ";
 const ALONE_SECONDS: u64 = 60;
 const IDLE_SECONDS: u64 = 300;
 const LOST_SECONDS: u64 = 30;
