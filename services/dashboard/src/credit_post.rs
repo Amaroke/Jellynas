@@ -133,7 +133,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
         list.push_str(&format!("et {hidden} autres\n"));
     }
     format!(
-        "{list}\n-# Entre parenthèses : total gagné / total dépensé\n-# Calculated <t:{passed}:R>, next calculation <t:{next}:t>"
+        "{list}\nLe but n'est pas de limiter, juste d'éviter qu'une personne prenne tout le quota.\n-# Entre parenthèses : total gagné / total dépensé\n-# Calculated <t:{passed}:R>, next calculation <t:{next}:t>"
     )
 }
 
