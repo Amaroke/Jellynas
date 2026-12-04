@@ -114,8 +114,7 @@ fn amounts(credit: f64, earned: f64, spent: f64) -> String {
 fn content(credit: &Value, passed: u64, next: u64) -> String {
     let kept = credit["admin"]["earned_gb"].as_f64().unwrap_or_default();
     let mut list = format!(
-        "{} : {}
-",
+        "{} : {}\n",
         name(&credit["admin"]),
         amounts(kept, kept, 0.0)
     );
@@ -123,12 +122,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
     for account in credit["accounts"].as_array().into_iter().flatten() {
         let [left, earned, spent] = ["credit_gb", "earned_gb", "spent_gb"]
             .map(|key| account[key].as_f64().unwrap_or_default());
-        let line = format!(
-            "{} : {}
-",
-            name(account),
-            amounts(left, earned, spent)
-        );
+        let line = format!("{} : {}\n", name(account), amounts(left, earned, spent));
         if hidden > 0 || list.chars().count() + line.chars().count() > LONGEST_LIST {
             hidden += 1;
         } else {
@@ -136,16 +130,10 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
         }
     }
     if hidden > 0 {
-        list.push_str(&format!(
-            "et {hidden} autres
-"
-        ));
+        list.push_str(&format!("et {hidden} autres\n"));
     }
     format!(
-        "## Crédits
-{list}
--# Entre parenthèses : total gagné / total dépensé
--# Calculé <t:{passed}:R>, prochain calcul <t:{next}:t>"
+        "{list}\n-# Entre parenthèses : total gagné / total dépensé\n-# Calculated <t:{passed}:R>, next calculation <t:{next}:t>"
     )
 }
 
@@ -178,12 +166,11 @@ mod tests {
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             vec![
-                "## Crédits",
                 "Amaroke : **12,3 Go** (+12,3)",
                 "Elea\\_t : **1 042,5 Go** (+7,0)",
                 "Théo : **-3,2 Go** (+5,3 / -8,5)",
             ],
-            lines[..4]
+            lines[..3]
         );
         assert!(!text.contains('`') && text.contains("<t:1:R>") && text.contains("<t:2:t>"));
     }
@@ -196,10 +183,7 @@ mod tests {
         many["accounts"] = json!(vec![line; 80]);
         let text = content(&many, 1_800_000_000, 1_800_028_800);
         assert!(text.chars().count() <= 2000);
-        assert!(text.contains(
-            " autres
-"
-        ));
+        assert!(text.contains(" autres\n"));
     }
 
     #[test]
