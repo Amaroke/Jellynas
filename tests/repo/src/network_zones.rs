@@ -35,12 +35,14 @@ const ZONE_MEMBERS: &[(&str, &[&str])] = &[
         &["uptime-kuma", "uptime-kuma-socket-proxy"],
     ),
     ("dozzle-docker-zone", &["dozzle", "dozzle-socket-proxy"]),
+    ("check-docker-zone", &["check-socket-proxy"]),
 ];
-const PROXIES: [&str; 4] = [
+const PROXIES: [&str; 5] = [
     "socket-proxy",
     "dashboard-socket-proxy",
     "uptime-kuma-socket-proxy",
     "dozzle-socket-proxy",
+    "check-socket-proxy",
 ];
 const INSPECTORS: [&str; 2] = ["uptime-kuma-socket-proxy", "dozzle-socket-proxy"];
 const OUTSIDE_INTERNAL_ZONE: [&str; 7] = [
@@ -284,6 +286,7 @@ fn every_proxy_sits_alone_with_its_readers() {
         "autokuma-docker-zone",
         "uptime-kuma-docker-zone",
         "dozzle-docker-zone",
+        "check-docker-zone",
     ] {
         assert_eq!(expected(zone), zone_members(zone), "{zone}");
     }
@@ -388,6 +391,29 @@ fn the_dozzle_proxy_reads_the_logs_and_events() {
         ]),
         allowed_flags(&service("dozzle-socket-proxy"))
     );
+}
+
+#[test]
+fn the_check_proxy_lists_the_containers_and_reads_their_logs_only() {
+    assert_eq!(
+        set(["CONTAINERS", "PING", "VERSION", "ALLOW_LOGS"]),
+        allowed_flags(&service("check-socket-proxy"))
+    );
+}
+
+#[test]
+fn only_the_check_tool_reaches_the_check_proxy() {
+    let tool = service_blocks(&root().join("services/check/compose.yaml"));
+    let readers: BTreeSet<String> = tool
+        .iter()
+        .filter(|(_, lines)| networks(lines).contains("check-docker-zone"))
+        .map(|(service, _)| service.clone())
+        .collect();
+    assert_eq!(set(["check"]), readers);
+    assert!(read(&root().join("services/check/compose.yaml")).contains(
+        "    name: jellynas_check-docker-zone
+"
+    ));
 }
 
 #[test]
