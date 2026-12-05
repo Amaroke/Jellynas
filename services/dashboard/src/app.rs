@@ -24,8 +24,8 @@ fn now() -> u64 {
         .map_or(0, |elapsed| elapsed.as_secs())
 }
 
-fn due(watched: bool, since: Option<Duration>) -> bool {
-    watched || since.is_none_or(|elapsed| elapsed >= SAMPLE)
+fn due(opened: bool, watched: bool, since: Option<Duration>) -> bool {
+    opened || watched && since.is_none_or(|elapsed| elapsed >= REFRESH)
 }
 
 fn latest_deploy(containers: &Value) -> u64 {
@@ -44,7 +44,8 @@ fn latest_deploy(containers: &Value) -> u64 {
 
 pub type Snapshot = Arc<Vec<Service>>;
 
-const POLL: Duration = Duration::from_secs(2);
+const TICK: Duration = Duration::from_secs(2);
+const REFRESH: Duration = Duration::from_secs(20);
 const FEEDS: Duration = Duration::from_secs(120);
 const SAMPLE: Duration = Duration::from_secs(20);
 const POINTS: usize = 90;
@@ -98,6 +99,7 @@ pub struct App {
     farm_changes: AtomicU64,
     farm_wake: Mutex<Option<Sender<()>>>,
     answers: AtomicU64,
+    views: AtomicU64,
     samples: Mutex<HashMap<String, (String, Sample)>>,
     history: Mutex<History>,
     recorded: Mutex<Option<Instant>>,
@@ -126,6 +128,7 @@ impl App {
             farm_changes: AtomicU64::new(0),
             farm_wake: Mutex::new(None),
             answers: AtomicU64::new(0),
+            views: AtomicU64::new(0),
             samples: Mutex::new(HashMap::new()),
             history: Mutex::new(History::default()),
             recorded: Mutex::new(None),
@@ -136,14 +139,21 @@ impl App {
 
     pub fn poll(&self) {
         let mut collected: Option<Instant> = None;
+        let mut seen = 0;
         loop {
+            let views = self.views.load(Ordering::SeqCst);
             let watched = self.board.receiver_count() > 0;
-            if due(watched, collected.map(|at| at.elapsed())) {
+            if due(views != seen, watched, collected.map(|at| at.elapsed())) {
+                seen = views;
                 self.collect();
                 collected = Some(Instant::now());
             }
-            thread::sleep(POLL);
+            thread::sleep(TICK);
         }
+    }
+
+    pub fn opened(&self) {
+        self.views.fetch_add(1, Ordering::SeqCst);
     }
 
     pub fn poll_feeds(&self) {
@@ -762,19 +772,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nobody_watching_waits_for_the_history_sample() {
-        assert!(!due(false, Some(Duration::from_secs(2))));
-        assert!(!due(false, Some(SAMPLE - Duration::from_secs(1))));
-        assert!(due(false, Some(SAMPLE)));
+    fn nobody_watching_collects_nothing() {
+        assert!(!due(false, false, None));
+        assert!(!due(false, false, Some(REFRESH * 10)));
     }
 
     #[test]
-    fn a_watcher_gets_every_poll() {
-        assert!(due(true, Some(Duration::from_secs(2))));
+    fn opening_the_dashboard_collects_at_once() {
+        assert!(due(true, false, Some(Duration::from_secs(2))));
+        assert!(due(true, true, Some(Duration::from_secs(2))));
     }
 
     #[test]
-    fn the_first_pass_runs_at_once() {
-        assert!(due(false, None));
+    fn a_watcher_gets_a_refresh_every_20_seconds() {
+        assert!(!due(false, true, Some(REFRESH - Duration::from_secs(1))));
+        assert!(due(false, true, Some(REFRESH)));
     }
 }
