@@ -11,7 +11,7 @@ md5 = "0.8"
 regex.workspace = true
 reqwest = { version = "0.12", default-features = false }
 rustls = { version = "0.23", default-features = false, features = [
-  "ring",
+  "aws-lc-rs",
   "std",
 ] }
 serde_json.workspace = true
