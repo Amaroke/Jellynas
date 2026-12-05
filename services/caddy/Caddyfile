@@ -42,6 +42,18 @@
 }
 
 *.{$DOMAIN} {
+	log {
+		output file /var/log/caddy/public.log {
+			roll_size 10MiB
+			roll_keep 10
+		}
+		format filter {
+			request>uri regexp \?.*$ ""
+			request>headers delete
+			resp_headers delete
+			request>tls delete
+		}
+	}
 	header Strict-Transport-Security "max-age=31536000"
 	@jellyfin host jellyfin.{$DOMAIN}
 	handle @jellyfin {
