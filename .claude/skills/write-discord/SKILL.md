@@ -41,9 +41,14 @@ has no `Closes` line. Done when the branch holds the latest `main`.
    without writing a note.
 5. Write `discord-posts/patch/<today>.md`: the header with the last merged pull
    request read in step 2, even one left out, then one list item per change, in
-   French, in the tone of the other messages, for someone who does not know the
-   NAS, with an emoji at the front like the other messages. No `#` heading: the
-   title comes from the date.
+   French, in the tone of the other notes, for someone who does not know the
+   NAS. Each item opens with the bold name of what changed, then says in plain
+   words what the Friend sees or does now. No emoji, no `#` heading: the title
+   comes from the date.
+6. Cut what reads as written by an AI: selling words such as "désormais",
+   "nouveau", "plus fluide" or "amélioré", vague gains such as "plus vite" with
+   nothing behind them, and the how of a change when the Friend only sees its
+   effect. Keep a change to one or two short sentences.
 
 ## 2b. Another message
 
