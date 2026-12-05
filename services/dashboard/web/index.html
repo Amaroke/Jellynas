@@ -1089,6 +1089,11 @@
         period = localStorage.getItem("speeds-period") || "live";
       } catch {}
 
+      const VOLUMES = {
+        live: (value) => `${bytes(value)}/s`,
+        day: (value) => `${bytes(value * 3600)}/h`,
+        week: (value) => `${bytes(value * 86400)}/d`,
+      };
       const PHONE = matchMedia("(max-width: 600px)");
       const POOLS = { day: 4, week: 24 };
 
@@ -1167,6 +1172,7 @@
               }
             : pooled(speeds[period] || {}, period);
         const uploads = Object.entries(series.uploads || {});
+        const volume = VOLUMES[period] || VOLUMES.live;
         const tabs = element(
           "div",
           { class: "periods", role: "group", "aria-label": "Period" },
@@ -1185,9 +1191,9 @@
           { class: "throughputs" },
           title,
           tabs,
-          speed("Down", series.download || [], "var(--downloads)"),
+          speed("Down", series.download || [], "var(--downloads)", volume),
           ...uploads.map(([tracker, points]) =>
-            speed(`Up ${tracker}`, points || [], "var(--watch)"),
+            speed(`Up ${tracker}`, points || [], "var(--watch)", volume),
           ),
         );
       }
