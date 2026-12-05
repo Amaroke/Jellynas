@@ -4,8 +4,8 @@
     {
       "label": "Tests",
       "type": "process",
-      "command": "python",
-      "args": ["-m", "unittest"],
+      "command": "cargo",
+      "args": ["test", "--workspace"],
       "group": { "kind": "test", "isDefault": true },
       "problemMatcher": []
     },
