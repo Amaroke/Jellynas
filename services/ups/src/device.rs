@@ -1,7 +1,6 @@
 use serde_json::{Value, json};
 use std::fs::{self, File, OpenOptions};
 use std::io;
-use std::os::fd::AsRawFd;
 use std::path::Path;
 
 const UNKNOWN_RUNTIME: u32 = 0xFFFF;
@@ -84,14 +83,9 @@ fn claim(file: &File) -> Result<(), String> {
         flags: 0,
         driver: [0; 256],
     };
-    let got = unsafe { libc::ioctl(file.as_raw_fd(), DISCONNECT_CLAIM as _, &mut claim) };
-    if got < 0 {
-        return Err(format!(
-            "cannot claim the UPS: {}",
-            io::Error::last_os_error()
-        ));
-    }
-    Ok(())
+    ioctl(file, DISCONNECT_CLAIM, &mut claim)
+        .map(drop)
+        .map_err(|error| format!("cannot claim the UPS: {error}"))
 }
 
 fn feature(file: &File, report: u8) -> Result<Vec<u8>, String> {
@@ -105,14 +99,24 @@ fn feature(file: &File, report: u8) -> Result<Vec<u8>, String> {
         timeout: 1000,
         data: buffer.as_mut_ptr().cast(),
     };
-    let got = unsafe { libc::ioctl(file.as_raw_fd(), CONTROL as _, &mut control) };
+    let got = ioctl(file, CONTROL, &mut control)
+        .map_err(|error| format!("cannot read the report {report:#04x}: {error}"))?;
+    Ok(buffer[..got].to_vec())
+}
+
+#[cfg(unix)]
+fn ioctl<T>(file: &File, request: u64, arg: &mut T) -> io::Result<usize> {
+    use std::os::fd::AsRawFd;
+    let got = unsafe { libc::ioctl(file.as_raw_fd(), request as _, arg) };
     if got < 0 {
-        return Err(format!(
-            "cannot read the report {report:#04x}: {}",
-            io::Error::last_os_error()
-        ));
+        return Err(io::Error::last_os_error());
     }
-    Ok(buffer[..got as usize].to_vec())
+    Ok(got as usize)
+}
+
+#[cfg(not(unix))]
+fn ioctl<T>(_: &File, _: u64, _: &mut T) -> io::Result<usize> {
+    Err(io::ErrorKind::Unsupported.into())
 }
 
 pub fn parse(status: &[u8], capacity: &[u8]) -> Result<Reading, String> {

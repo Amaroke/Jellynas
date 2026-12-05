@@ -26,13 +26,6 @@
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true
   },
-  "[python]": {
-    "editor.defaultFormatter": "charliermarsh.ruff",
-    "editor.formatOnSave": true,
-    "editor.codeActionsOnSave": {
-      "source.fixAll.ruff": "explicit"
-    }
-  },
   "yaml.schemas": {
     "https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json": [
       "compose.yaml",
@@ -42,25 +35,6 @@
   "[dockercompose]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true
-  },
-  "python.testing.unittestEnabled": true,
-  "python.testing.pytestEnabled": false,
-  "python.testing.unittestArgs": [
-    "-v",
-    "-s",
-    "tests",
-    "-p",
-    "test_*.py",
-    "-t",
-    "."
-  ],
-  "search.exclude": {
-    "**/__pycache__": true,
-    "**/.ruff_cache": true
-  },
-  "files.exclude": {
-    "**/__pycache__": true,
-    "**/.ruff_cache": true
   },
   "[rust]": {
     "editor.defaultFormatter": "rust-lang.rust-analyzer",
