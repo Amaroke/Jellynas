@@ -46,6 +46,10 @@ impl Player {
         !std::mem::replace(&mut self.shuffle, true)
     }
 
+    pub fn mix_queue(&mut self) {
+        self.rng.shuffle(self.queue.make_contiguous());
+    }
+
     pub fn needs_library(&self) -> bool {
         self.shuffle && self.queue.is_empty() && self.deck.is_empty()
     }
@@ -167,6 +171,17 @@ pub mod tests {
         let mut player = player();
         assert!(player.start_shuffle());
         assert!(!player.start_shuffle());
+    }
+
+    #[test]
+    fn mixing_the_queue_keeps_its_tracks_and_leaves_the_shuffle_alone() {
+        let mut player = player();
+        player.add(library(), false);
+        player.mix_queue();
+        let queued: Vec<Track> = player.queue.iter().cloned().collect();
+        assert_ne!(library(), queued);
+        assert_eq!(library(), sorted(queued));
+        assert!(!player.shuffle);
     }
 
     #[test]
