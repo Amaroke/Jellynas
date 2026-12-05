@@ -86,13 +86,32 @@ async fn run() -> Result<(), String> {
     client.start().await.map_err(|error| error.to_string())
 }
 
+fn install_crypto() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 #[tokio::main]
 async fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
         process::exit(if healthy() { 0 } else { 1 });
     }
+    install_crypto();
     if let Err(error) = run().await {
         eprintln!("{error}");
         process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::install_crypto;
+
+    #[test]
+    fn tls_clients_find_a_crypto_provider() {
+        install_crypto();
+        let roots = rustls::RootCertStore::empty();
+        rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
     }
 }
