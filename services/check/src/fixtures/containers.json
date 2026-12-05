@@ -1,0 +1,77 @@
+[
+  {
+    "Id": "8dfafdbc3a40",
+    "Names": ["/radarr"],
+    "Image": "lscr.io/linuxserver/radarr:6.0.4",
+    "State": "running",
+    "Status": "Up 3 hours (healthy)",
+    "Labels": { "dashboard.name": "Radarr" },
+    "Mounts": [
+      {
+        "Type": "bind",
+        "Source": "/mnt/tank/appdata/radarr",
+        "Destination": "/config",
+        "Mode": "",
+        "RW": true
+      },
+      {
+        "Type": "bind",
+        "Source": "/mnt/tank/data",
+        "Destination": "/data",
+        "Mode": "",
+        "RW": true
+      }
+    ]
+  },
+  {
+    "Id": "5c1f0e2a9b11",
+    "Names": ["/lazylibrarian"],
+    "Image": "lscr.io/linuxserver/lazylibrarian:latest",
+    "State": "running",
+    "Status": "Up 2 days",
+    "Labels": {},
+    "Mounts": [
+      {
+        "Type": "bind",
+        "Source": "/mnt/tank/appdata/lazylibrarian",
+        "Destination": "/config",
+        "Mode": "",
+        "RW": true
+      },
+      {
+        "Type": "bind",
+        "Source": "/mnt/tank/data/media/books",
+        "Destination": "/data/media/books",
+        "Mode": "",
+        "RW": true
+      }
+    ]
+  },
+  {
+    "Id": "e41b7a0c22d3",
+    "Names": ["/gluetun"],
+    "Image": "qmcgaw/gluetun:v3.40.0",
+    "State": "running",
+    "Status": "Up 5 minutes (unhealthy)",
+    "Labels": {},
+    "Mounts": []
+  },
+  {
+    "Id": "a07c55e9f1b2",
+    "Names": ["/prowlarr"],
+    "Image": "lscr.io/linuxserver/prowlarr:2.0.5",
+    "State": "running",
+    "Status": "Up 12 seconds (health: starting)",
+    "Labels": {},
+    "Mounts": []
+  },
+  {
+    "Id": "b3d9e0f4c6a8",
+    "Names": ["/qbittorrent"],
+    "Image": "lscr.io/linuxserver/qbittorrent:5.1.2",
+    "State": "exited",
+    "Status": "Exited (137) 2 hours ago",
+    "Labels": {},
+    "Mounts": []
+  }
+]

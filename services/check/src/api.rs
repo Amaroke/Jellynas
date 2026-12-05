@@ -41,7 +41,7 @@ pub struct Http {
     pub key: Key,
 }
 
-fn agent() -> ureq::Agent {
+pub fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .http_status_as_error(false)
@@ -49,7 +49,7 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
-fn clean(error: impl ToString) -> String {
+pub fn clean(error: impl ToString) -> String {
     mask(&error.to_string()).0
 }
 

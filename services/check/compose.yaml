@@ -6,13 +6,14 @@ services:
     image: ghcr.io/amaroke/jellynas-check:main
     networks:
       - internal-zone
+      - check-docker-zone
     security_opt:
       - no-new-privileges
     cap_drop:
       - ALL
     user: ${PUID}:${PGID}
     read_only: true
-    mem_limit: 64m
+    mem_limit: 128m
     environment:
       RADARR_API_KEY: ${RADARR_API_KEY}
       SONARR_API_KEY: ${SONARR_API_KEY}
@@ -23,7 +24,13 @@ services:
       QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD:-}
       DOMAIN: ${DOMAIN}
       CADDY_HTTPS_PORT: ${CADDY_HTTPS_PORT:-443}
+      CHECK_ANY_BRANCH: ${CHECK_ANY_BRANCH:-}
     volumes:
+      - ../..:/clone:ro
+      - ${APPDATA_ROOT}/radarr:/facts/radarr:ro
+      - ${APPDATA_ROOT}/sonarr:/facts/sonarr:ro
+      - ${APPDATA_ROOT}/jellyfin/data/data:/facts/jellyfin:ro
+      - ${APPDATA_ROOT}/aurral:/facts/aurral:ro
       - ${DATA_ROOT}/media:/data/media:ro
       - ${APPDATA_ROOT}/check:/cache
       - ${DATA_ROOT}/torrents/soulseek:/data/torrents/soulseek:ro
@@ -39,7 +46,10 @@ services:
     user: ${PUID}:${PGID}
     read_only: true
     mem_limit: 512m
+    environment:
+      CHECK_ANY_BRANCH: ${CHECK_ANY_BRANCH:-}
     volumes:
+      - ../..:/clone:ro
       - ${DATA_ROOT}/media/aurral:/data/media/aurral
       - ${APPDATA_ROOT}/check:/cache
       - ${DATA_ROOT}/torrents/soulseek:/data/torrents/soulseek
@@ -48,3 +58,6 @@ networks:
   internal-zone:
     external: true
     name: jellynas_internal-zone
+  check-docker-zone:
+    external: true
+    name: jellynas_check-docker-zone
