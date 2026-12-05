@@ -120,6 +120,22 @@ cd /mnt/tank/jellynas
 On another host, clone the repo anywhere and run the commands from there, with
 the paths of the host.
 
+### Swap
+
+TrueNAS has no swap. When the RAM runs out, the kernel evicts the code and the
+databases of the services and reads them back from the disks, and every service
+freezes. `scripts/zram.sh` gives the NAS 4 GB of swap compressed in RAM with
+zstd, then raises the swappiness to 100 so that the kernel uses it.
+
+Run it at every boot from the Clone, as a Post Init command:
+
+```sh
+midclt call initshutdownscript.create '{"type": "COMMAND", "command": "sh /mnt/tank/jellynas/scripts/zram.sh", "when": "POSTINIT", "enabled": true, "timeout": 30, "comment": "zram swap"}'
+sh /mnt/tank/jellynas/scripts/zram.sh
+```
+
+On another host, run the same script at boot, or skip it if the host has swap.
+
 ## Settings
 
 Requires [TrueNAS](#truenas).
@@ -616,12 +632,15 @@ into Jellyfin on their phone, without typing their password on the TV.
 
 ### Transcoding
 
-The NAS has no GPU, so Jellyfin transcodes on the CPU, which holds only a few
-streams at a time, and policy keeps hardware acceleration at "None". A
-client that plays the file as it is needs no transcoding at all. With an Intel
-or AMD GPU passed to the NAS, map `/dev/dri` into the container and change
-`HardwareAccelerationType` in `services/policy/src/jellyfin.rs` to `qsv` or
-`vaapi`.
+Jellyfin transcodes and builds the trickplay images on the Intel GPU of the NAS,
+through Quick Sync. Its container gets `/dev/dri/renderD128`, and its image gives
+the Jellyfin user access to it at startup. policy keeps the settings. A client
+that plays the file as it is needs no transcoding at all.
+
+On a NAS without an Intel GPU, remove `devices` from
+`services/jellyfin/compose.yaml`, or the container does not start, and change
+`HardwareAccelerationType` in `services/policy/src/jellyfin.rs` to `none` to
+transcode on the CPU.
 
 ### Rules of the server and the Accounts
 
@@ -642,10 +661,10 @@ Dashboard. The server:
 | Kept logs                         | 3 days                                 |
 | Kept activity                     | 30 days                                |
 | Bitrate limit of remote clients   | None                                   |
-| Hardware acceleration             | None, the NAS has no GPU               |
+| Hardware acceleration             | Quick Sync, on the Intel GPU           |
 | Throttle transcodes               | On, the CPU stops once it is ahead     |
 | Delete segments                   | On, so transcodes do not fill the disk |
-| Tone mapping                      | Off, too heavy for the CPU             |
+| Tone mapping                      | Off                                    |
 | Known proxies                     | `caddy`                                |
 | Remote access                     | On                                     |
 | UPnP                              | Off                                    |
@@ -658,7 +677,7 @@ restart it as in [Jellyfin behind Caddy](#jellyfin-behind-caddy). The Accounts:
 | --------------------------------------- | ------------------------------------------ |
 | Live TV                                 | Off                                        |
 | Public sharing                          | Off                                        |
-| Media conversion                        | Off, it transcodes on the CPU              |
+| Media conversion                        | Off                                        |
 | Media downloading                       | On, for videos, books, manga               |
 | Remote control of other users           | Off                                        |
 | Active sessions                         | 3 at a time                                |
@@ -2123,8 +2142,8 @@ Aurral.
    the token into `DISCORD_TOKEN`.
 3. In OAuth2 > URL Generator, tick the scopes `bot` and `applications.commands`,
    then the permissions View Channels, Send Messages, Embed Links, Attach Files,
-   Read Message History, Change Nickname, Connect and Speak. Open the generated
-   URL and add the bot to your server.
+   Read Message History, Change Nickname, Connect, Speak and Set Voice Channel
+   Status. Open the generated URL and add the bot to your server.
 4. In Discord, User Settings > Advanced, turn on Developer Mode. Right click the
    server, click "Copy Server ID" and paste it into `DISCORD_GUILD_ID`.
 5. In Server Settings > Roles, create the `MusicDJ` role and give it to each DJ.
@@ -2136,15 +2155,18 @@ copy its login into `MUSIC_BOT_AURRAL_USERNAME` and `MUSIC_BOT_AURRAL_PASSWORD`.
 An admin sees the playlists and flows of every Friend, a normal account only its
 own. Aurral refuses API keys on Subsonic.
 
-### Help message
+### Panel
 
-The music bot keeps one message in French at the very bottom of a channel, which
-explains to the DJs how to use it. While music plays, the message stays where it
-is, and it goes back to the bottom once the music ends. Create a webhook in that
-channel, and copy its id and token into `DISCORD_MUSIC_WEBHOOK_ID` and
-`DISCORD_MUSIC_WEBHOOK_TOKEN`. While they are empty, the bot runs without the
-message. The text is in `services/music-bot/src/help.rs`. Keep this webhook for
-the music bot alone, since it deletes the other messages the webhook posted.
+The music bot keeps one message at the very bottom of a channel. It lists the
+commands that add music in French, then shows the cover, the track, what comes
+next and the Pause, Skip and Stop buttons, or that nothing is playing. Create a
+webhook in that channel, and copy its id and token into
+`DISCORD_MUSIC_WEBHOOK_ID` and `DISCORD_MUSIC_WEBHOOK_TOKEN`. The webhook only
+tells the bot which channel to use: the bot posts the message itself, since a
+webhook cannot have buttons. While they are empty, the message shows only while
+music plays, without the commands, in the channel of the last command that added
+music. The text is in `services/music-bot/src/help.rs`. Keep this webhook for
+the music bot alone, since it deletes the messages the webhook posted.
 
 Restart doco-cd to apply `.env`:
 
@@ -2172,14 +2194,14 @@ A DJ joins a voice channel, then:
 - `/volume <0-100>` sets the volume
 
 The results show while the DJ types. A menu of results closes after two minutes.
-One message, below the help message, shows the cover, the track, what comes next
-and the Pause, Skip and Stop buttons. Without a help message, it goes to the
-channel of the last command that added music. The track also shows as the status
-of the music bot. When it starts and each time it leaves a voice channel, it
-takes back the nickname `BigG du RJ`. Every command but `/queue` needs the DJ in
-the voice channel of the music bot, and a `/play` from another voice channel
-waits until it stops there. It leaves a voice channel after one minute alone or
-five minutes without playing.
+Only the DJ who sends a command sees its reply. The track shows in the
+[panel](#panel) and as the status of the music bot and of its voice channel.
+When it starts and each time it leaves a voice channel, it takes back the
+nickname `BigG du RJ`. Every command but `/queue` needs the DJ in the voice
+channel of the music bot, and a `/play` from another voice channel waits until
+it stops there. It leaves a voice channel after one minute alone or five minutes
+without playing. While a track plays, the bot gets the next one ready, since
+YouTube takes several seconds to open its audio.
 
 ### Links
 
@@ -3306,7 +3328,7 @@ runs once in the internal zone and reads the API keys of `.env`, then feeds it
 the logs and container states it reads through Docker.
 `sudo sh scripts/check.sh api <app> <METHOD> <path>` sends one request to the
 API of Radarr, Sonarr, Prowlarr or LazyLibrarian with its key, or of
-`discord-posts`, which needs none, and prints the reply with every key masked.
+`discord-posts` or `ratio`, which need none, and prints the reply with every key masked.
 doco-cd never deploys the tool: its compose file stays out of `compose.yaml`.
 
 The Claude Code skills `check-radarr`, `check-sonarr` and `check-lazylibrarian`
@@ -3319,6 +3341,14 @@ SSH access they need.
 its Leftovers with the space each one frees. `check.sh clean-nas` deletes the
 groups of Leftovers it is given, among `docker`, `temporary`, `recycled` and
 `backups`. The skill `check-nas` shows both, and deletes what the Admin ticks.
+
+`sudo sh scripts/check.sh farm` reports the Farm: the Account ratio of each
+Tracker against its Ratio tiers, its Seed count, the room left in the disk budget
+and the torrents at risk of a Hit and run. Such a torrent was downloaded from its
+Tracker and is short of the Seeding goal in the Prowlarr definition of that
+Tracker, the seeding time when there is one, else the ratio. A cross-seed
+downloaded nothing, so it is never at risk. The skill `check-farm` shows the
+report, and flips a Switch only once the Admin agrees.
 
 The skill `check-cross-seed` reads the database and the logs of cross-seed over
 the same SSH access, and shows its progress on each private tracker.

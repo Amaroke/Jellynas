@@ -1,16 +1,17 @@
+use crate::ahead::Ahead;
 use crate::aurral::{Aurral, Hit};
 use crate::commands;
-use crate::help::Help;
+use crate::help::{Help, PAUSE, TEXT};
 use crate::links::Links;
 use crate::player::{Player, Source, Track};
-use crate::rules::{NICKNAME, activity, cut, should_leave};
+use crate::rules::{NICKNAME, activity, cut, should_leave, voice_status};
 use crate::status::{Status, summary};
 use crate::youtube;
 use serenity::all::{
     ActivityData, ButtonStyle, ChannelId, ConnectionStage, Context, CreateActionRow,
     CreateAttachment, CreateButton, CreateEmbed, CreateEmbedAuthor, CreateEmbedFooter,
     CreateMessage, EditAttachments, EditMessage, EventHandler, GuildId, Interaction, Message,
-    MessageId, Ready, ShardStageUpdateEvent, UserId,
+    MessageFlags, MessageId, Ready, ShardStageUpdateEvent, UserId,
 };
 use serenity::async_trait;
 use songbird::events::EventData;
@@ -25,11 +26,14 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 const TICK: Duration = Duration::from_secs(15);
+const ANNOUNCE: Duration = Duration::from_secs(5);
+const RETRY: Duration = Duration::from_secs(60);
 const FAILURES: u32 = 5;
 const VOLUME: f32 = 0.5;
 
 pub struct State {
     pub player: Player,
+    ahead: Option<Ahead<(Track, Input)>>,
     playing: Option<TrackHandle>,
     paused: bool,
     loading: bool,
@@ -46,6 +50,7 @@ impl State {
     fn new() -> State {
         State {
             player: Player::default(),
+            ahead: None,
             playing: None,
             paused: false,
             loading: false,
@@ -104,6 +109,7 @@ pub struct Bot {
     started: OnceLock<()>,
     voice: Mutex<()>,
     panel: Mutex<Option<Panel>>,
+    announced: Mutex<Option<(u64, String)>>,
 }
 
 pub async fn blocking<T: Send + 'static>(
@@ -114,17 +120,18 @@ pub async fn blocking<T: Send + 'static>(
         .unwrap_or_else(|error| Err(error.to_string()))
 }
 
-fn buttons() -> Vec<CreateActionRow> {
+fn buttons(idle: bool) -> Vec<CreateActionRow> {
     let button = |id: &str, label: &str, emoji: char, style| {
-        CreateButton::new(format!("music-bot:{id}"))
+        CreateButton::new(id)
             .label(label)
             .emoji(emoji)
             .style(style)
+            .disabled(idle)
     };
     vec![CreateActionRow::Buttons(vec![
-        button("pause", "Pause", '⏯', ButtonStyle::Secondary),
-        button("skip", "Skip", '⏭', ButtonStyle::Primary),
-        button("stop", "Stop", '⏹', ButtonStyle::Danger),
+        button(PAUSE, "Pause", '⏯', ButtonStyle::Secondary),
+        button("music-bot:skip", "Skip", '⏭', ButtonStyle::Primary),
+        button("music-bot:stop", "Stop", '⏹', ButtonStyle::Danger),
     ])]
 }
 
@@ -155,6 +162,7 @@ impl Bot {
             started: OnceLock::new(),
             voice: Mutex::default(),
             panel: Mutex::default(),
+            announced: Mutex::default(),
         }
     }
 
@@ -202,8 +210,7 @@ impl Bot {
     }
 
     pub async fn show_in(&self, channel: ChannelId) {
-        let home = self.help.as_ref().and_then(Help::channel);
-        self.state.lock().await.text = Some(home.unwrap_or(channel));
+        self.state.lock().await.text = Some(channel);
         self.refresh().await;
     }
 
@@ -261,7 +268,7 @@ impl Bot {
             } else {
                 None
             };
-            let track = {
+            let (track, ahead) = {
                 let mut state = self.state.lock().await;
                 if state.turn != turn {
                     return;
@@ -276,13 +283,21 @@ impl Bot {
                 }
                 let track = state.player.advance();
                 state.loading = track.is_some();
-                track
+                let ahead = state.ahead.take();
+                (track, ahead)
             };
             let Some(track) = track else {
                 return self.refresh().await;
             };
             let label = track.label();
-            let loaded = self.load(track).await;
+            let ready = match ahead.filter(|ahead| ahead.is_for(&track)) {
+                Some(ahead) => ahead.finish().await,
+                None => None,
+            };
+            let loaded = match ready {
+                Some(ready) => Ok(ready),
+                None => self.load(track).await,
+            };
             let mut state = self.state.lock().await;
             if state.turn != turn {
                 return;
@@ -298,6 +313,7 @@ impl Bot {
                     state.playing = Some(call.lock().await.play(song));
                     state.player.current = Some(track);
                     drop(state);
+                    self.load_ahead().await;
                     return self.refresh().await;
                 }
                 Err(error) => {
@@ -306,6 +322,22 @@ impl Bot {
                 }
             }
         }
+    }
+
+    pub async fn load_ahead(self: &Arc<Self>) {
+        let mut state = self.state.lock().await;
+        if state.playing.is_none() {
+            return;
+        }
+        let next = state.player.next().cloned();
+        let loading = |next| state.ahead.as_ref().is_some_and(|ahead| ahead.is_for(next));
+        if next.as_ref().is_some_and(loading) {
+            return;
+        }
+        state.ahead = next.map(|track| {
+            let (bot, wanted) = (self.clone(), track.clone());
+            Ahead::start(track, async move { bot.load(wanted).await })
+        });
     }
 
     async fn finished(self: Arc<Self>, handle: &TrackHandle, failed: bool) {
@@ -364,11 +396,13 @@ impl Bot {
             let mut state = self.state.lock().await;
             state.drop_track();
             state.player.stop();
+            state.ahead = None;
             state.failures = 0;
             state.alone_since = None;
             state.idle_since = None;
             state.lost_since = None;
         }
+        self.announce().await;
         {
             let _voice = self.voice.lock().await;
             let _ = self.songbird.remove(self.guild).await;
@@ -396,26 +430,55 @@ impl Bot {
         }
     }
 
+    async fn announce(&self) {
+        let Some(context) = self.context() else {
+            return;
+        };
+        let mut announced = self.announced.lock().await;
+        let Some(channel) = self.channel().await else {
+            *announced = None;
+            return;
+        };
+        let text = voice_status(self.state.lock().await.player.current.as_ref());
+        let shown = announced
+            .as_ref()
+            .filter(|(old, _)| *old == channel)
+            .map_or("", |(_, shown)| shown);
+        if shown == text {
+            return;
+        }
+        let body = serde_json::json!({"status": text});
+        let edit = context
+            .http
+            .edit_voice_status(ChannelId::new(channel), &body, None);
+        match tokio::time::timeout(ANNOUNCE, edit).await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => eprintln!("Cannot set the status of the voice channel: {error}"),
+            Err(_) => eprintln!("Cannot set the status of the voice channel in time"),
+        }
+        *announced = Some((channel, text));
+    }
+
     pub async fn refresh(&self) {
+        self.announce().await;
         let Some(context) = self.context() else {
             return;
         };
         let mut panel = self.panel.lock().await;
+        let home = self.help.as_ref().and_then(Help::channel);
         let (track, next, paused, channel) = {
             let state = self.state.lock().await;
-            if let Some(help) = &self.help {
-                help.hold(state.busy());
-            }
             (
                 state.player.current.clone(),
                 state.player.next().map(Track::label),
                 state.paused,
-                state.text,
+                home.or(state.text),
             )
         };
+        let shown = home.is_some() || track.is_some();
         context.set_activity(activity(track.as_ref()).map(ActivityData::listening));
         if let Some(old) = panel.as_ref()
-            && (track.is_none() || channel != Some(old.channel))
+            && (!shown || channel != Some(old.channel))
         {
             let _ = context
                 .http
@@ -423,18 +486,20 @@ impl Bot {
                 .await;
             *panel = None;
         }
-        let (Some(track), Some(channel)) = (track, channel) else {
+        let Some(channel) = channel.filter(|_| shown) else {
             return;
         };
-        let (embed, cover) = self.embed(&track, next, paused).await;
+        let text = if home.is_some() { TEXT } else { "" };
+        let (embed, cover) = self.embed(track.as_ref(), next, paused).await;
         if let Some(old) = panel.as_ref() {
             let attachments = cover
                 .clone()
                 .into_iter()
                 .fold(EditAttachments::new(), EditAttachments::add);
             let edit = EditMessage::new()
+                .content(text)
                 .embed(embed.clone())
-                .components(buttons())
+                .components(buttons(track.is_none()))
                 .attachments(attachments);
             match old.channel.edit_message(&context, old.message, edit).await {
                 Ok(_) => return,
@@ -447,8 +512,10 @@ impl Bot {
             *panel = None;
         }
         let post = CreateMessage::new()
+            .content(text)
+            .flags(MessageFlags::SUPPRESS_NOTIFICATIONS)
             .embed(embed)
-            .components(buttons())
+            .components(buttons(track.is_none()))
             .add_files(cover);
         match channel.send_message(&context, post).await {
             Ok(message) => {
@@ -463,10 +530,14 @@ impl Bot {
 
     async fn embed(
         &self,
-        track: &Track,
+        track: Option<&Track>,
         next: Option<String>,
         paused: bool,
     ) -> (CreateEmbed, Option<CreateAttachment>) {
+        let Some(track) = track else {
+            let idle = CreateEmbedAuthor::new("Nothing is playing");
+            return (CreateEmbed::new().author(idle), None);
+        };
         let state = if paused { "Paused" } else { "Now playing" };
         let next = next.unwrap_or_else(|| "Nothing".into());
         let embed = CreateEmbed::new()
@@ -498,6 +569,47 @@ impl Bot {
                 None,
             ),
             Source::Unknown => (embed, None),
+        }
+    }
+
+    async fn drop_panel(&self, context: &Context, next: Option<Panel>) {
+        let old = std::mem::replace(&mut *self.panel.lock().await, next);
+        if let Some(old) = old {
+            let _ = context
+                .http
+                .delete_message(old.channel, old.message, None)
+                .await;
+        }
+    }
+
+    async fn covered(&self, last: u64) -> bool {
+        let panel = self.panel.lock().await;
+        panel
+            .as_ref()
+            .is_none_or(|panel| last > panel.message.get())
+    }
+
+    async fn keep_panel(&self, help: &Help) {
+        let Some(context) = self.context() else {
+            return;
+        };
+        let found = loop {
+            match help.find(&context).await {
+                Ok(found) => break found,
+                Err(error) => eprintln!("Cannot find the panel: {error}"),
+            }
+            tokio::time::sleep(RETRY).await;
+        };
+        let found = found.map(|(channel, message)| Panel { channel, message });
+        self.drop_panel(&context, found).await;
+        loop {
+            self.refresh().await;
+            if self.panel.lock().await.is_none() {
+                tokio::time::sleep(RETRY).await;
+                continue;
+            }
+            while !self.covered(help.settled().await).await {}
+            self.drop_panel(&context, None).await;
         }
     }
 
@@ -628,7 +740,7 @@ impl EventHandler for Handler {
             let keeper = bot.clone();
             tokio::spawn(async move {
                 if let Some(help) = &keeper.help {
-                    help.keep(&context.http).await;
+                    keeper.keep_panel(help).await;
                 }
             });
         }
@@ -658,5 +770,25 @@ impl EventHandler for Handler {
         if let Err(error) = answered {
             eprintln!("Cannot answer Discord: {error}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use songbird::input::Input;
+    use songbird::input::codecs::{get_codec_registry, get_probe};
+
+    async fn plays(name: &str, audio: &'static [u8]) {
+        let opened = Input::from(audio)
+            .make_playable_async(get_codec_registry(), get_probe())
+            .await;
+        assert!(opened.is_ok(), "{name}: {:?}", opened.err());
+    }
+
+    #[tokio::test]
+    async fn songbird_plays_the_formats_of_aurral_and_youtube() {
+        plays("flac", include_bytes!("../fixtures/tone.flac")).await;
+        plays("m4a", include_bytes!("../fixtures/tone.m4a")).await;
+        plays("webm", include_bytes!("../fixtures/tone.webm")).await;
     }
 }

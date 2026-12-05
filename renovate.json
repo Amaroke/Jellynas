@@ -61,6 +61,12 @@
   ],
   "packageRules": [
     {
+      "description": "songbird decodes with symphonia 0.5",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["symphonia"],
+      "allowedVersions": "<0.6"
+    },
+    {
       "matchPackageNames": ["/gitleaks/"],
       "groupName": "gitleaks"
     },

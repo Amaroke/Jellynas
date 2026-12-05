@@ -1,6 +1,8 @@
 mod api;
 mod arr;
+mod audio;
 mod aurral;
+mod farm;
 mod input;
 mod lazylibrarian;
 mod logs;
@@ -10,7 +12,7 @@ mod report;
 mod slskd;
 mod upstream;
 
-use api::{Api, Http, Key, reach};
+use api::{Api, Http, Key, reach, torrents};
 use arr::Kind;
 use jiff::Timestamp;
 use report::Report;
@@ -19,15 +21,15 @@ use std::path::Path;
 use std::time::SystemTime;
 use std::{env, io, process};
 
-const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral|nas < facts
+const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral|nas|farm < facts
        check repair-aurral|clean-slskd
-       check api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts METHOD PATH [JSON|-]";
+       check api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts|ratio METHOD PATH [JSON|-]";
 const LIBRARY: &str = "/data/media/aurral";
 const AURRAL_SCAN_CACHE: &str = "/cache/aurral-scan.json";
 const MEDIA: &str = "/data/media";
 const UPS: &str = "http://ups:8000";
 const SOULSEEK: &str = "/data/torrents/soulseek";
-const QBITTORRENT: &str = "http://gluetun:8080/api/v2/app/version";
+const QBITTORRENT: &str = "http://gluetun:8080";
 
 fn http(app: &str) -> Result<Http, String> {
     let (base, variable) = match app {
@@ -39,6 +41,12 @@ fn http(app: &str) -> Result<Http, String> {
         "discord-posts" => {
             return Ok(Http {
                 base: "http://discord-posts:8000".into(),
+                key: Key::None,
+            });
+        }
+        "ratio" => {
+            return Ok(Http {
+                base: "http://ratio:8000".into(),
                 key: Key::None,
             });
         }
@@ -83,6 +91,17 @@ fn check(app: &str) -> Result<(), String> {
         report.fact("leftovers", nas::leftovers(&input, recycled, now));
         return print(report, &input, app);
     }
+    if app == "farm" {
+        upstream::containers(&mut report, &input, &["ratio", "qbittorrent", "gluetun"]);
+        let login = |name: &str| env::var(name).unwrap_or_default();
+        let listed = torrents(
+            QBITTORRENT,
+            &login("QBITTORRENT_USER"),
+            &login("QBITTORRENT_PASSWORD"),
+        );
+        farm::check(&mut report, &http("ratio")?, listed, &input);
+        return print(report, &input, app);
+    }
     if app == "aurral" {
         upstream::containers(&mut report, &input, &["aurral", "slskd", "gluetun"]);
         aurral::check(
@@ -109,11 +128,15 @@ fn check(app: &str) -> Result<(), String> {
             };
             let statuses = input.indexers.get(app).cloned().unwrap_or_default();
             arr::check(&mut report, &http(app)?, kind, now, &statuses);
+            audio::quebec_only(&mut report, app, &input.audio);
         }
         _ => lazylibrarian::check(&mut report, &http(app)?, &input),
     }
     upstream::prowlarr(&mut report, &http("prowlarr")?, now);
-    upstream::qbittorrent(&mut report, reach(QBITTORRENT));
+    upstream::qbittorrent(
+        &mut report,
+        reach(&format!("{QBITTORRENT}/api/v2/app/version")),
+    );
     upstream::ratio(&mut report, &input);
     upstream::query_limits(&mut report, &input);
     print(report, &input, app)
@@ -156,7 +179,9 @@ fn call(args: &[String]) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some(app @ ("radarr" | "sonarr" | "lazylibrarian" | "aurral" | "nas")) => check(app),
+        Some(app @ ("radarr" | "sonarr" | "lazylibrarian" | "aurral" | "nas" | "farm")) => {
+            check(app)
+        }
         Some("repair-aurral") => aurral::repair(Path::new(LIBRARY), Path::new(AURRAL_SCAN_CACHE))
             .map(|out| println!("{out:#}")),
         Some("clean-slskd") => {

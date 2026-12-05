@@ -2,10 +2,10 @@
 set -eu
 
 usage() {
-  echo "Usage: check.sh radarr|sonarr|lazylibrarian|aurral|nas" >&2
+  echo "Usage: check.sh radarr|sonarr|lazylibrarian|aurral|nas|farm" >&2
   echo "       check.sh clean-nas docker|temporary|recycled|backups..." >&2
   echo "       check.sh repair-aurral|clean-slskd" >&2
-  echo "       check.sh api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts METHOD PATH [JSON|-]" >&2
+  echo "       check.sh api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts|ratio METHOD PATH [JSON|-]" >&2
   exit 2
 }
 
@@ -46,6 +46,26 @@ facts() {
   done
 }
 
+audio() {
+  case "$1" in
+    radarr) folders="b.Path like '/data/media/movies/%'" ;;
+    sonarr) folders="b.Path like '/data/media/shows/%' or b.Path like '/data/media/anime/%'" ;;
+    *) return 0 ;;
+  esac
+  db="$(value APPDATA_ROOT)/jellyfin/data/data/jellyfin.db"
+  [ -f "$db" ] && command -v sqlite3 >/dev/null || return 0
+  sqlite3 -readonly "file:$db?immutable=1" "
+    with quebec as (
+      select distinct ItemId from MediaStreamInfos
+      where StreamType = 0 and (Title like '%vfq%' or Title like '%qu_bec%'))
+    select 'audio|$1|' || b.Path || '|' || ifnull(s.Language, '') || '|' ||
+      replace(replace(ifnull(s.Title, ''), char(10), ' '), '|', ' ')
+    from quebec q
+    join MediaStreamInfos s on s.ItemId = q.ItemId and s.StreamType = 0
+    join BaseItems b on b.Id = q.ItemId
+    where $folders" 2>/dev/null
+}
+
 jobs() {
   appdata=$(sed -n 's/^APPDATA_ROOT=//p' "$env_file" | tr -d "\"'")
   db="$appdata/aurral/aurral.db"
@@ -79,7 +99,7 @@ temporary() {
     find "$(getent passwd "$SUDO_USER" | cut -d: -f6)" -mindepth 1 -maxdepth 1 -type f ! -name '.*' -mtime +0
   fi
   find "$root" -maxdepth 1 -type f -name '.env.bak*'
-  find "$(value APPDATA_ROOT)" -mindepth 2 -maxdepth 4 -name '*.before-*' -prune
+  find "$(value APPDATA_ROOT)" -mindepth 2 -maxdepth 3 -name '*.before-*' -prune
 }
 
 build_cache() {
@@ -125,6 +145,23 @@ nas_facts() {
   unused_images
   orphan_volumes
   temporary | sizes temporary
+}
+
+farm_facts() {
+  appdata=$(value APPDATA_ROOT)
+  for name in ratio qbittorrent gluetun; do
+    echo "state|$name|$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$name" 2>/dev/null || echo missing)"
+  done
+  jq -r '.origins | to_entries[] | "torrent|\(.key)|\(.value[1])"' "$appdata/ratio/state.json"
+  sed -n 's/^TRACKER_\([0-9]*\)_NAME=..*/\1/p' "$env_file" | while read -r slot; do
+    name=$(value "TRACKER_${slot}_NAME" | tr '[:upper:]' '[:lower:]')
+    echo "definition|$name|"
+    for id in $(value "TRACKER_${slot}_INDEXER_IDS" | tr ',' ' '); do
+      file=$(sqlite3 -readonly "file:$appdata/prowlarr/prowlarr.db?mode=ro" \
+        "select json_extract(Settings, '$.definitionFile') from Indexers where Id = $id")
+      find "$appdata/prowlarr/Definitions" -name "$file.yml" -exec sed "s/^/definition|$name|/" {} +
+    done
+  done
 }
 
 shown=/run/jellynas-check-nas.json
@@ -183,7 +220,7 @@ history_folder() {
 case "${1:-}" in
   radarr | sonarr | lazylibrarian)
     compose pull --quiet check
-    facts "$1" prowlarr gluetun qbittorrent ratio | compose run --rm -T check "$1"
+    { facts "$1" prowlarr gluetun qbittorrent ratio; audio "$1"; } | compose run --rm -T check "$1"
     ;;
   aurral)
     history_folder
@@ -194,6 +231,13 @@ case "${1:-}" in
     history_folder
     compose --profile repair pull --quiet repair
     compose --profile repair run --rm -T repair "$1"
+    ;;
+  farm)
+    compose pull --quiet check
+    (
+      set +e
+      farm_facts
+    ) | compose run --rm -T check farm
     ;;
   nas)
     nas_report
