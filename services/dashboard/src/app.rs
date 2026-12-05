@@ -24,8 +24,30 @@ fn now() -> u64 {
         .map_or(0, |elapsed| elapsed.as_secs())
 }
 
-fn due(opened: bool, watched: bool, since: Option<Duration>) -> bool {
-    opened || watched && since.is_none_or(|elapsed| elapsed >= REFRESH)
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Pass {
+    Full,
+    Stats,
+}
+
+fn due(
+    opened: bool,
+    watched: bool,
+    read: Option<Duration>,
+    measured: Option<Duration>,
+) -> Option<Pass> {
+    let (refresh, stats) = if watched {
+        (REFRESH, STATS)
+    } else {
+        (IDLE_REFRESH, IDLE_STATS)
+    };
+    if opened || read.is_none_or(|elapsed| elapsed >= refresh) {
+        Some(Pass::Full)
+    } else if measured.is_none_or(|elapsed| elapsed >= stats) {
+        Some(Pass::Stats)
+    } else {
+        None
+    }
 }
 
 fn latest_deploy(containers: &Value) -> u64 {
@@ -46,9 +68,13 @@ pub type Snapshot = Arc<Vec<Service>>;
 
 const TICK: Duration = Duration::from_secs(2);
 const REFRESH: Duration = Duration::from_secs(20);
+const STATS: Duration = Duration::from_secs(5);
+const IDLE_REFRESH: Duration = Duration::from_secs(300);
+const IDLE_STATS: Duration = Duration::from_secs(60);
 const FEEDS: Duration = Duration::from_secs(120);
 const SAMPLE: Duration = Duration::from_secs(20);
 const POINTS: usize = 90;
+const STATS_POINTS: usize = 360;
 const ARCHIVES: &str = "/backup";
 
 fn archives(folder: &Path) -> Vec<widgets::parse::Archive> {
@@ -138,15 +164,26 @@ impl App {
     }
 
     pub fn poll(&self) {
-        let mut collected: Option<Instant> = None;
+        let mut read: Option<Instant> = None;
+        let mut measured: Option<Instant> = None;
         let mut seen = 0;
         loop {
             let views = self.views.load(Ordering::SeqCst);
+            let opened = views != seen;
             let watched = self.board.receiver_count() > 0;
-            if due(views != seen, watched, collected.map(|at| at.elapsed())) {
-                seen = views;
-                self.collect();
-                collected = Some(Instant::now());
+            let since = |at: Option<Instant>| at.map(|at| at.elapsed());
+            match due(opened, watched, since(read), since(measured)) {
+                Some(Pass::Full) => {
+                    seen = views;
+                    self.collect();
+                    read = Some(Instant::now());
+                    measured = if opened { None } else { read };
+                }
+                Some(Pass::Stats) => {
+                    self.collect_stats();
+                    measured = Some(Instant::now());
+                }
+                None => {}
             }
             thread::sleep(TICK);
         }
@@ -216,24 +253,8 @@ impl App {
         found
     }
 
-    fn collect(&self) {
-        let services = self.snapshot.borrow().clone();
-        let previous = self.board.borrow().clone();
-        let answered = self.answers.load(Ordering::SeqCst);
-        let now = now();
-        let watched = services.iter().filter(|service| {
-            !service.shutdown
-                && service.state != State::Stopped
-                && (service.card.widget.is_some() || service.card.monitor.is_some())
-        });
-        fn joined<T>(handle: thread::ScopedJoinHandle<'_, Result<T, String>>) -> Result<T, String> {
-            handle
-                .join()
-                .unwrap_or_else(|_| Err("the reading crashed".to_string()))
-        }
-        let (host, readings, usage, uptime, health) = thread::scope(|scope| {
-            let uptime = scope.spawn(|| self.client.uptime());
-            let health = scope.spawn(|| self.client.health(now));
+    fn measure(&self, services: &[Service]) -> Vec<(String, String, Result<Value, String>)> {
+        thread::scope(|scope| {
             let measured: Vec<_> = services
                 .iter()
                 .filter(|service| !service.shutdown && service.state != State::Stopped)
@@ -255,6 +276,48 @@ impl App {
                     )
                 })
                 .collect();
+            measured
+                .into_iter()
+                .map(|(name, id, stats)| {
+                    let stats = stats
+                        .join()
+                        .unwrap_or_else(|_| Err("the reading crashed".to_string()));
+                    (name, id, stats)
+                })
+                .collect()
+        })
+    }
+
+    fn collect_stats(&self) {
+        let services = self.snapshot.borrow().clone();
+        let usage = self.measure(&services);
+        let history = self.remember(&usage, &[]);
+        self.board.send_modify(|board| {
+            let mut changed = (**board).clone();
+            changed.history = history;
+            *board = Arc::new(changed);
+        });
+    }
+
+    fn collect(&self) {
+        let services = self.snapshot.borrow().clone();
+        let previous = self.board.borrow().clone();
+        let answered = self.answers.load(Ordering::SeqCst);
+        let now = now();
+        let watched = services.iter().filter(|service| {
+            !service.shutdown
+                && service.state != State::Stopped
+                && (service.card.widget.is_some() || service.card.monitor.is_some())
+        });
+        fn joined<T>(handle: thread::ScopedJoinHandle<'_, Result<T, String>>) -> Result<T, String> {
+            handle
+                .join()
+                .unwrap_or_else(|_| Err("the reading crashed".to_string()))
+        }
+        let (host, readings, usage, uptime, health) = thread::scope(|scope| {
+            let uptime = scope.spawn(|| self.client.uptime());
+            let health = scope.spawn(|| self.client.health(now));
+            let usage = scope.spawn(|| self.measure(&services));
             let host = scope.spawn(|| self.client.host());
             let pending: Vec<_> = watched
                 .map(|service| {
@@ -266,10 +329,7 @@ impl App {
                 .into_iter()
                 .map(|(name, reading)| (name, joined(reading)))
                 .collect();
-            let usage: Vec<_> = measured
-                .into_iter()
-                .map(|(name, id, stats)| (name, id, joined(stats)))
-                .collect();
+            let usage = usage.join().unwrap_or_default();
             (
                 joined(host),
                 readings,
@@ -368,7 +428,7 @@ impl App {
                 .recorded
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
-            let due = recorded.is_none_or(|at| at.elapsed() >= SAMPLE);
+            let due = !readings.is_empty() && recorded.is_none_or(|at| at.elapsed() >= SAMPLE);
             if due {
                 *recorded = Some(Instant::now());
             }
@@ -395,9 +455,7 @@ impl App {
                 metrics.push(("received", received));
                 metrics.push(("sent", sent));
             }
-            if due {
-                history.record(name, &metrics, POINTS);
-            }
+            history.record(name, &metrics, STATS_POINTS);
             samples.insert(name.clone(), (id.clone(), sample));
         }
         for (name, reading) in readings {
@@ -771,21 +829,29 @@ impl App {
 mod tests {
     use super::*;
 
-    #[test]
-    fn nobody_watching_collects_nothing() {
-        assert!(!due(false, false, None));
-        assert!(!due(false, false, Some(REFRESH * 10)));
+    fn secs(seconds: u64) -> Option<Duration> {
+        Some(Duration::from_secs(seconds))
     }
 
     #[test]
-    fn opening_the_dashboard_collects_at_once() {
-        assert!(due(true, false, Some(Duration::from_secs(2))));
-        assert!(due(true, true, Some(Duration::from_secs(2))));
+    fn opening_the_dashboard_reads_everything_at_once() {
+        assert_eq!(Some(Pass::Full), due(true, false, secs(2), secs(2)));
+        assert_eq!(Some(Pass::Full), due(true, true, secs(2), secs(2)));
     }
 
     #[test]
-    fn a_watcher_gets_a_refresh_every_20_seconds() {
-        assert!(!due(false, true, Some(REFRESH - Duration::from_secs(1))));
-        assert!(due(false, true, Some(REFRESH)));
+    fn a_watcher_gets_docker_stats_every_5_seconds_and_widgets_every_20() {
+        assert_eq!(None, due(false, true, secs(4), secs(4)));
+        assert_eq!(Some(Pass::Stats), due(false, true, secs(5), secs(5)));
+        assert_eq!(Some(Pass::Stats), due(false, true, secs(19), None));
+        assert_eq!(Some(Pass::Full), due(false, true, secs(20), secs(1)));
+    }
+
+    #[test]
+    fn nobody_watching_gets_docker_stats_every_minute_and_widgets_every_5_minutes() {
+        assert_eq!(None, due(false, false, secs(59), secs(59)));
+        assert_eq!(Some(Pass::Stats), due(false, false, secs(60), secs(60)));
+        assert_eq!(None, due(false, false, secs(299), secs(30)));
+        assert_eq!(Some(Pass::Full), due(false, false, secs(300), secs(30)));
     }
 }
