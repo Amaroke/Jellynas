@@ -2886,6 +2886,9 @@ own with its readers:
   Kuma, plus the logs and the events.
 - `dashboard-socket-proxy`, in `dashboard-docker-zone`, for the
   [Dashboard](#dashboard).
+- `check-socket-proxy`, in `check-docker-zone`, for the [check
+  tool](#check-the-automation-stack): the list of the containers, with their
+  state, health and mounts, and their logs. It serves no inspect.
 
 The Docker monitors of Uptime Kuma read the state of a container from its
 inspect, and Dozzle its details, so each gets a proxy no other service reaches.
@@ -3341,8 +3344,13 @@ sudo sh scripts/check.sh radarr
 ```
 
 It pulls the image of `services/check` that the CI builds, a Rust tool that
-runs once in the internal zone and reads the API keys of `.env`, then feeds it
-the logs and container states it reads through Docker.
+runs once in the internal zone with the API keys of `.env`. The tool gathers its
+own facts: the state, health, mounts and logs of the containers through
+`check-socket-proxy`, which only reads, and the databases of Radarr, Sonarr,
+Jellyfin and Aurral and the Clone from read-only mounts. It refuses to run
+unless the Clone is on `main` without local changes, a check that
+`CHECK_ANY_BRANCH=1` skips. `CHECK_ENV_FILE` points `check.sh` at another
+`.env`.
 `sudo sh scripts/check.sh api <app> <METHOD> <path>` sends one request to the
 API of Radarr, Sonarr, Prowlarr or LazyLibrarian with its key, or of
 `discord-posts` or `ratio`, which need none, and prints the reply with every key masked.
@@ -3355,7 +3363,9 @@ or a fix runs once the Admin agrees. `docs/agents/nas-access.md` sets out the
 SSH access they need.
 
 `sudo sh scripts/check.sh nas` reports the health of the whole NAS instead, and
-its Leftovers with the space each one frees. `check.sh clean-nas` deletes the
+its Leftovers with the space each one frees. Its facts come from the Host, ZFS
+included, so `check.sh` hands `nas`, `farm` and `clean-nas` to
+`scripts/nas.sh`, which reads them there and feeds them to the tool. `check.sh clean-nas` deletes the
 groups of Leftovers it is given, among `docker`, `temporary`, `recycled` and
 `backups`. The skill `check-nas` shows both, and deletes what the Admin ticks.
 

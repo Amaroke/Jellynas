@@ -72,23 +72,26 @@ Farm, and `nas` checks the whole NAS. The script refuses
 to run when the Clone is not on `main` or has local changes. Report that to the
 Admin as it is, since the Clone is theirs to clean.
 
-The script pulls the image of `services/check` that the CI builds, feeds
-it the state, mounts and last 24 hours of logs of the app, Prowlarr, Gluetun,
-qBittorrent and ratio, and runs it in the internal zone with the keys of `.env`.
-For `radarr` and `sonarr` it also feeds the audio tracks Jellyfin read in each
+The script pulls the image of `services/check` that the CI builds and runs it
+in the internal zone with the keys of `.env`. The tool reads the state, mounts
+and last 24 hours of logs of the app, Prowlarr, Gluetun, qBittorrent and ratio
+through a socket proxy that only reads.
+For `radarr` and `sonarr` it also reads the audio tracks Jellyfin read in each
 file with a VFQ track, so the report flags a file whose only French audio is
 VFQ: a release named VFF can hold a VFQ track, and Radarr and Sonarr only see
 the name.
-For `aurral` it feeds the jobs of its database and the logs of slskd and
+For `aurral` it reads the jobs of its database and the logs of slskd and
 Gluetun instead, and reads the Library read-only. `check.sh repair-aurral`
 rewrites the broken files of the Library, with no network.
 
-For `nas` it feeds the state of every container, the ZFS pools and snapshots,
-the backups and the Leftovers it finds, and reads the Media tree read-only.
-`check.sh clean-nas` deletes the groups of Leftovers it is given.
+For `nas`, `scripts/nas.sh` feeds it the state of every container, the ZFS
+pools and snapshots, the backups and the Leftovers it finds on the Host, and
+the tool reads the Media tree read-only. `check.sh clean-nas` deletes the
+groups of Leftovers it is given.
 
-For `farm` it feeds the Tracker of each torrent, from the state of ratio, and the
-Prowlarr definition of each Tracker, which holds its Seeding goal.
+For `farm`, `scripts/nas.sh` feeds it the Tracker of each torrent, from the
+state of ratio, and the Prowlarr definition of each Tracker, which holds its
+Seeding goal.
 
 ## Calling an API
 
