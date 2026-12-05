@@ -474,7 +474,7 @@ pub async fn button(bot: &Arc<Bot>, context: &Context, press: &ComponentInteract
             bot.skip().await;
         }
         "music-bot:stop" => bot.halt().await,
-        SHUFFLE => bot.toggle_shuffle().await,
+        SHUFFLE => bot.mix_queue().await,
         _ => {}
     }
     Ok(())

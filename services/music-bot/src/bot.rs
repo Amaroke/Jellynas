@@ -121,7 +121,7 @@ pub async fn blocking<T: Send + 'static>(
         .unwrap_or_else(|error| Err(error.to_string()))
 }
 
-fn buttons(idle: bool, shuffle: bool) -> Vec<CreateActionRow> {
+fn buttons(idle: bool, queued: usize) -> Vec<CreateActionRow> {
     let button = |id: &str, label: &str, emoji: char, style| {
         CreateButton::new(id)
             .label(label)
@@ -133,16 +133,7 @@ fn buttons(idle: bool, shuffle: bool) -> Vec<CreateActionRow> {
         button(PAUSE, "Pause", '⏯', ButtonStyle::Secondary),
         button("music-bot:skip", "Skip", '⏭', ButtonStyle::Primary),
         button("music-bot:stop", "Stop", '⏹', ButtonStyle::Danger),
-        button(
-            SHUFFLE,
-            "Shuffle",
-            '🔀',
-            if shuffle {
-                ButtonStyle::Success
-            } else {
-                ButtonStyle::Secondary
-            },
-        ),
+        button(SHUFFLE, "Shuffle", '🔀', ButtonStyle::Secondary).disabled(idle || queued < 2),
     ])]
 }
 
@@ -393,8 +384,8 @@ impl Bot {
         if paused { "Paused." } else { "Resumed." }.into()
     }
 
-    pub async fn toggle_shuffle(self: &Arc<Self>) {
-        self.state.lock().await.player.toggle_shuffle();
+    pub async fn mix_queue(self: &Arc<Self>) {
+        self.state.lock().await.player.mix_queue();
         self.load_ahead().await;
         self.refresh().await;
     }
@@ -483,13 +474,13 @@ impl Bot {
         };
         let mut panel = self.panel.lock().await;
         let home = self.help.as_ref().and_then(Help::channel);
-        let (track, next, paused, shuffle, channel) = {
+        let (track, next, paused, queued, channel) = {
             let state = self.state.lock().await;
             (
                 state.player.current.clone(),
                 state.player.next().map(Track::label),
                 state.paused,
-                state.player.shuffle,
+                state.player.queue.len(),
                 home.or(state.text),
             )
         };
@@ -517,7 +508,7 @@ impl Bot {
             let edit = EditMessage::new()
                 .content(text)
                 .embed(embed.clone())
-                .components(buttons(track.is_none(), shuffle))
+                .components(buttons(track.is_none(), queued))
                 .attachments(attachments);
             match old.channel.edit_message(&context, old.message, edit).await {
                 Ok(_) => return,
@@ -533,7 +524,7 @@ impl Bot {
             .content(text)
             .flags(MessageFlags::SUPPRESS_NOTIFICATIONS)
             .embed(embed)
-            .components(buttons(track.is_none(), shuffle))
+            .components(buttons(track.is_none(), queued))
             .add_files(cover);
         match channel.send_message(&context, post).await {
             Ok(message) => {
@@ -805,8 +796,8 @@ mod tests {
         assert!(opened.is_ok(), "{name}: {:?}", opened.err());
     }
 
-    fn shown(idle: bool, shuffle: bool) -> Vec<(Value, Value, Value)> {
-        let rows = serde_json::to_value(buttons(idle, shuffle)).unwrap();
+    fn shown(idle: bool, queued: usize) -> Vec<(Value, Value, Value)> {
+        let rows = serde_json::to_value(buttons(idle, queued)).unwrap();
         rows[0]["components"]
             .as_array()
             .unwrap()
@@ -822,8 +813,8 @@ mod tests {
     }
 
     #[test]
-    fn the_shuffle_button_sits_after_stop_and_lights_up_when_on() {
-        let ids: Vec<Value> = shown(false, false).into_iter().map(|b| b.0).collect();
+    fn the_shuffle_button_sits_after_stop_and_needs_two_queued_tracks() {
+        let ids: Vec<Value> = shown(false, 2).into_iter().map(|b| b.0).collect();
         assert_eq!(
             json!([
                 "music-bot:pause",
@@ -833,9 +824,9 @@ mod tests {
             ]),
             json!(ids)
         );
-        assert_eq!(json!(2), shown(false, false)[3].1);
-        assert_eq!(json!(3), shown(false, true)[3].1);
-        assert_eq!(json!(true), shown(true, true)[3].2);
+        assert_eq!(json!(false), shown(false, 2)[3].2);
+        assert_eq!(json!(true), shown(false, 1)[3].2);
+        assert_eq!(json!(true), shown(true, 2)[3].2);
     }
 
     #[tokio::test]

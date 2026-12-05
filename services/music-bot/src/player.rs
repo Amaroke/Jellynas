@@ -46,9 +46,8 @@ impl Player {
         !std::mem::replace(&mut self.shuffle, true)
     }
 
-    pub fn toggle_shuffle(&mut self) -> bool {
-        self.shuffle = !self.shuffle;
-        self.shuffle
+    pub fn mix_queue(&mut self) {
+        self.rng.shuffle(self.queue.make_contiguous());
     }
 
     pub fn needs_library(&self) -> bool {
@@ -61,7 +60,7 @@ impl Player {
             let last = deck.len() - 1;
             deck.swap(0, last);
         }
-        self.shuffle = self.shuffle && !deck.is_empty();
+        self.shuffle = !deck.is_empty();
         self.deck = deck;
     }
 
@@ -175,26 +174,14 @@ pub mod tests {
     }
 
     #[test]
-    fn the_shuffle_turns_off_and_back_on() {
+    fn mixing_the_queue_keeps_its_tracks_and_leaves_the_shuffle_alone() {
         let mut player = player();
-        player.start_shuffle();
-        player.refill(library());
-        player.add(vec![track(99)], false);
-        assert!(!player.toggle_shuffle());
-        assert_eq!(Some(track(99)), player.advance());
-        assert_eq!(None, player.next());
-        assert!(player.toggle_shuffle());
-        assert!(library().contains(player.next().unwrap()));
-    }
-
-    #[test]
-    fn a_library_read_after_the_shuffle_turned_off_keeps_it_off() {
-        let mut player = player();
-        player.start_shuffle();
-        player.toggle_shuffle();
-        player.refill(library());
+        player.add(library(), false);
+        player.mix_queue();
+        let queued: Vec<Track> = player.queue.iter().cloned().collect();
+        assert_ne!(library(), queued);
+        assert_eq!(library(), sorted(queued));
         assert!(!player.shuffle);
-        assert_eq!(None, player.advance());
     }
 
     #[test]
