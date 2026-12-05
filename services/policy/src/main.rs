@@ -8,6 +8,7 @@ mod hiding;
 mod jellyfin;
 mod kavita;
 mod lazylibrarian;
+mod seerr;
 mod shelver;
 mod watching;
 
@@ -33,6 +34,7 @@ enum App {
     Arr(arr::Arr, Http, Option<String>),
     Prowlarr(Http, Option<String>),
     Aurral(Http),
+    Seerr(Http),
     LazyLibrarian(Http),
     Beszel(beszel::Beszel),
 }
@@ -45,6 +47,7 @@ impl App {
             App::Arr(arr, ..) => arr.name,
             App::Prowlarr(..) => "Prowlarr",
             App::Aurral(_) => "Aurral",
+            App::Seerr(_) => "Seerr",
             App::LazyLibrarian(_) => "LazyLibrarian",
             App::Beszel(_) => "Beszel",
         }
@@ -75,6 +78,7 @@ impl App {
             App::Prowlarr(api, Some(webhook)) => alerts::enforce("Prowlarr", api, webhook),
             App::Prowlarr(_, None) => Ok(0),
             App::Aurral(api) => aurral::enforce(api),
+            App::Seerr(api) => seerr::enforce(api),
             App::LazyLibrarian(api) => lazylibrarian::enforce(api),
             App::Beszel(beszel) => beszel.enforce(),
         }
@@ -161,6 +165,12 @@ fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
     if let (Some(domain), Some(key)) = (read("DOMAIN"), read("AURRAL_API_KEY")) {
         apps.push(App::Aurral(Http {
             base: format!("https://aurral.{domain}:{port}/api"),
+            header: Some(("X-Api-Key", key)),
+        }));
+    }
+    if let (Some(domain), Some(key)) = (read("DOMAIN"), read("SEERR_API_KEY")) {
+        apps.push(App::Seerr(Http {
+            base: format!("https://seerr.{domain}:{port}/api/v1"),
             header: Some(("X-Api-Key", key)),
         }));
     }
@@ -384,6 +394,7 @@ mod tests {
             ("DISCORD_ALERTS_WEBHOOK_ID", "1"),
             ("DISCORD_ALERTS_WEBHOOK_TOKEN", "secret"),
             ("AURRAL_API_KEY", "a"),
+            ("SEERR_API_KEY", "e"),
             ("LAZYLIBRARIAN_API_KEY", "l"),
             ("BESZEL_EMAIL", "admin@example.org"),
             ("BESZEL_PASSWORD", "b"),
@@ -398,6 +409,7 @@ mod tests {
             "Sonarr",
             "Prowlarr",
             "Aurral",
+            "Seerr",
             "LazyLibrarian",
             "Beszel",
         ];
@@ -434,13 +446,18 @@ mod tests {
         };
         assert_eq!("https://aurral.example.org:50000/api", api.base);
         assert_eq!(Some("a"), secret(api));
-        let App::LazyLibrarian(api) = &found[6] else {
-            panic!("LazyLibrarian comes seventh")
+        let App::Seerr(api) = &found[6] else {
+            panic!("Seerr comes seventh")
+        };
+        assert_eq!("https://seerr.example.org:50000/api/v1", api.base);
+        assert_eq!(Some("e"), secret(api));
+        let App::LazyLibrarian(api) = &found[7] else {
+            panic!("LazyLibrarian comes eighth")
         };
         assert_eq!("http://lazylibrarian:5299/api?apikey=l", api.base);
         assert_eq!(None, secret(api));
-        let App::Beszel(beszel) = &found[7] else {
-            panic!("Beszel comes eighth")
+        let App::Beszel(beszel) = &found[8] else {
+            panic!("Beszel comes ninth")
         };
         assert_eq!("http://beszel:8090/api", beszel.base);
         assert_eq!("discord://secret@1", beszel.webhook);
