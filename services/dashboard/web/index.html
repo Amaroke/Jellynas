@@ -1089,6 +1089,38 @@
         period = localStorage.getItem("speeds-period") || "live";
       } catch {}
 
+      const PHONE = matchMedia("(max-width: 600px)");
+      const POOLS = { day: 4, week: 24 };
+
+      function pool(points, size) {
+        const pooled = [];
+        for (let start = 0; start < points.length; start += size) {
+          const known = points
+            .slice(start, start + size)
+            .filter(Number.isFinite);
+          pooled.push(
+            known.length
+              ? known.reduce((sum, point) => sum + point, 0) / known.length
+              : null,
+          );
+        }
+        return pooled;
+      }
+
+      function pooled(line, key) {
+        const size = POOLS[key];
+        if (!PHONE.matches || !size) return line;
+        return {
+          download: pool(line.download || [], size),
+          uploads: Object.fromEntries(
+            Object.entries(line.uploads || {}).map(([tracker, points]) => [
+              tracker,
+              pool(points || [], size),
+            ]),
+          ),
+        };
+      }
+
       function choose(chosen) {
         period = chosen;
         try {
@@ -1133,7 +1165,7 @@
                   ]),
                 ),
               }
-            : speeds[period] || {};
+            : pooled(speeds[period] || {}, period);
         const uploads = Object.entries(series.uploads || {});
         const tabs = element(
           "div",
@@ -1451,6 +1483,7 @@
 
       const dark = matchMedia("(prefers-color-scheme: dark)");
       dark.addEventListener("change", () => refresh());
+      PHONE.addEventListener("change", () => refresh());
 
       function icon(service) {
         const letter = () =>
