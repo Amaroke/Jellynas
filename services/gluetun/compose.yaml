@@ -36,6 +36,12 @@ services:
       dashboard.description: VPN and kill switch of qBittorrent
       dashboard.widget: gluetun
       dashboard.icon: gluetun.svg
+    healthcheck:
+      test: ["CMD-SHELL", "/gluetun-entrypoint healthcheck"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 10s
     volumes:
       - ./entrypoint.sh:/jellynas-entrypoint.sh:ro
       - ${APPDATA_ROOT}/gluetun:/gluetun
