@@ -2427,7 +2427,7 @@ webhook, or `failed` with the reason.
 The `pr-radar` service follows the pull requests of every GitHub repo of the
 Admin, whoever opened them, Renovate and Dependabot included, and the pull
 requests the Admin opened elsewhere. Every 3 minutes,
-`services/pr-radar/radar.py` reads them through the GraphQL API of GitHub and
+`services/pr-radar` reads them through the GraphQL API of GitHub and
 posts to the PR channel of the Discord server dedicated to the NAS:
 
 - a new pull request, in green, with its author and the state of its CI,
