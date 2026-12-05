@@ -3,8 +3,6 @@
     "davidanson.vscode-markdownlint",
     "dnut.rewrap-revived",
     "bierner.markdown-mermaid",
-    "ms-python.python",
-    "charliermarsh.ruff",
     "redhat.vscode-yaml",
     "ms-azuretools.vscode-containers",
     "exiasr.hadolint",
@@ -15,6 +13,5 @@
     "rust-lang.rust-analyzer",
     "tamasfe.even-better-toml",
     "editorconfig.editorconfig"
-  ],
-  "unwantedRecommendations": ["ms-python.black-formatter"]
+  ]
 }
