@@ -1,5 +1,5 @@
 use crate::aurral::{Found, Hit, Kind};
-use crate::bot::{Bot, Menu, blocking};
+use crate::bot::{Bot, Menu, SHUFFLE, blocking};
 use crate::links::{Link, is_link, parse};
 use crate::rules::{ROLE, control_refusal, cut, dj_refusal, play_refusal};
 use crate::youtube;
@@ -474,6 +474,7 @@ pub async fn button(bot: &Arc<Bot>, context: &Context, press: &ComponentInteract
             bot.skip().await;
         }
         "music-bot:stop" => bot.halt().await,
+        SHUFFLE => bot.mix_queue().await,
         _ => {}
     }
     Ok(())
