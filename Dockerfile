@@ -31,7 +31,7 @@ FROM scratch AS aurral-guard
 COPY --from=builder /src/target/release/aurral-guard /aurral-guard
 ENTRYPOINT ["/aurral-guard"]
 
-FROM scratch AS check
+FROM docker:29.10.1-cli-alpine3.24 AS check
 COPY --from=builder /src/target/release/check /check
 ENTRYPOINT ["/check"]
 

@@ -1435,7 +1435,7 @@ fail.
    firewall.
 3. Restart doco-cd to apply `.env`.
 
-`./scripts/verify.sh` checks that `SLSKD_LISTEN_PORT` is one of the ports of
+`scripts/check.sh verify` checks that `SLSKD_LISTEN_PORT` is one of the ports of
 `VPN_FORWARDED_PORT` after the qBittorrent one, and fails slskd until it is.
 
 ### Sharing
@@ -1696,7 +1696,7 @@ doco-cd to apply `.env`:
 docker restart doco-cd
 ```
 
-`./scripts/verify.sh` checks that the web UI then asks for the login.
+`scripts/check.sh verify` checks that the web UI then asks for the login.
 
 ### Download client of LazyLibrarian
 
@@ -2147,7 +2147,7 @@ server of the Admin. Only a DJ commands it, a member who holds the `MusicDJ`
 role. It searches and streams Aurral through its Subsonic API, and takes from
 YouTube, over the connection of the home, the tracks of a link that Aurral
 lacks. It connects out only, so it has no public name and no lan name.
-`./scripts/verify.sh` checks that it mounts no media. It reports no play to
+`scripts/check.sh verify` checks that it mounts no media. It reports no play to
 Aurral.
 
 ### Discord application
@@ -2894,8 +2894,9 @@ The Docker monitors of Uptime Kuma read the state of a container from its
 inspect, and Dozzle its details, so each gets a proxy no other service reaches.
 The Beszel agent runs in the network of the Host, so `socket-proxy` also listens
 on `127.0.0.1:2375` of the Host, where it serves no inspect. Only the proxies,
-backup and doco-cd mount the socket, which `cargo test` checks, and
-`./scripts/verify.sh` checks that `socket-proxy` refuses a write and an
+backup and doco-cd mount the socket, which `cargo test` checks, along with the
+`verify` profile of the check tool, which runs only on demand, and
+`scripts/check.sh verify` checks that `socket-proxy` refuses a write and an
 inspect.
 
 ### Discord alerts
@@ -3129,7 +3130,7 @@ the address bar in Chrome or Edge, "Add to Home screen" on Android, Share then
 
 Each row comes from the `dashboard.*` labels of its service in its
 `compose.yaml`, which hold no key. The Dashboard reads the keys from `.env` and
-calls the APIs itself, so no key ever reaches the browser. `./scripts/verify.sh`
+calls the APIs itself, so no key ever reaches the browser. `scripts/check.sh verify`
 checks that it mounts neither the Media tree nor the torrents tree. The old name
 `https://homepage.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` redirects to it.
 
@@ -3229,7 +3230,7 @@ checks that every service with an appdata folder either carries the label or is
 listed in `tests/repo/src/backup.rs` as one that keeps running.
 
 The backup service mounts the appdata root read-only, and the Docker socket,
-without the proxy, to stop and start the services. `./scripts/verify.sh` checks
+without the proxy, to stop and start the services. `scripts/check.sh verify` checks
 that it cannot write to the appdata and that `BACKUP_ROOT` is on another dataset
 than the data and appdata roots.
 
@@ -3312,19 +3313,22 @@ It then:
 
 Requires [Domain](#domain) and [qBittorrent](#qbittorrent).
 
-Run the verification script from the Clone:
+Run the verification from the Clone, on `main` without local changes:
 
 ```sh
-./scripts/verify.sh
+sudo sh scripts/check.sh verify
 ```
 
-It checks the NAS from the outside and prints one line per promise, for the
-services `compose.yaml` includes. To prove the kill switch, it cuts the VPN for
+It runs from the image of the check tool, in its `verify` profile, on the
+network of the Host, with the Docker socket to restart containers and the Clone
+mounted read-only. It checks
+the NAS from the outside and prints one line per promise, for the services
+`compose.yaml` includes. To prove the kill switch, it cuts the VPN for
 a few seconds and then restarts Gluetun, qBittorrent and slskd. A failing line
-names the service that broke it, and the script exits with an error if any check
-fails.
+names the service that broke it, and the command exits with an error if any
+check fails.
 
-The script ends with the public addresses to test yourself. Open each one on a
+The command ends with the public addresses to test yourself. Open each one on a
 phone on 4G with wifi off: it must load over HTTPS without a certificate
 warning.
 

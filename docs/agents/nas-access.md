@@ -93,6 +93,10 @@ For `farm`, `scripts/nas.sh` feeds it the Tracker of each torrent, from the
 state of ratio, and the Prowlarr definition of each Tracker, which holds its
 Seeding goal.
 
+`check.sh verify` checks the promises of the whole stack and prints one `PASS`
+or `FAIL` line per promise, as [Verify the NAS](../../README.md#verify-the-nas)
+describes. It cuts the VPN for a few seconds, so run it only when the Admin asks.
+
 ## Calling an API
 
 `check.sh api` sends one request with the key of the app and prints the reply,
