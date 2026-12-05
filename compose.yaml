@@ -46,3 +46,4 @@ networks:
   autokuma-docker-zone:
   uptime-kuma-docker-zone:
   dozzle-docker-zone:
+  check-docker-zone:

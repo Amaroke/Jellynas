@@ -27,3 +27,29 @@ services:
       - ./haproxy.cfg:/templates/haproxy.cfg:ro
     ports:
       - 127.0.0.1:2375:2375
+
+  check-socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: check-socket-proxy
+    restart: unless-stopped
+    networks:
+      - check-docker-zone
+    security_opt:
+      - no-new-privileges
+    read_only: true
+    tmpfs:
+      - /run
+    environment:
+      CONTAINERS: "1"
+      PING: "1"
+      VERSION: "1"
+      ALLOW_LOGS: "1"
+      POST: "0"
+    labels:
+      kuma.check-socket-proxy.docker.name: Check socket proxy
+      dashboard.name: Check socket proxy
+      dashboard.section: Observation
+      dashboard.icon: docker.svg
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./haproxy.cfg:/templates/haproxy.cfg:ro
