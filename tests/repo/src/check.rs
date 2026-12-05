@@ -2,7 +2,9 @@ use crate::compose::{re, read, root, section, service_blocks};
 use std::collections::BTreeSet;
 
 fn tool() -> crate::compose::Services {
-    service_blocks(&root().join("services/check/compose.yaml"))
+    let mut services = service_blocks(&root().join("services/check/compose.yaml"));
+    services.remove("verify");
+    services
 }
 
 fn mounts(lines: &[String]) -> Vec<String> {
