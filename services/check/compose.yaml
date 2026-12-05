@@ -53,6 +53,29 @@ services:
       - ${DATA_ROOT}/media/aurral:/data/media/aurral
       - ${APPDATA_ROOT}/check:/cache
       - ${DATA_ROOT}/torrents/soulseek:/data/torrents/soulseek
+  verify:
+    image: ghcr.io/amaroke/jellynas-check:main
+    profiles:
+      - verify
+    network_mode: host
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_READ_SEARCH
+    user: "0:0"
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    working_dir: ${CLONE_ROOT:?is set by check.sh}
+    environment:
+      DOCKER_CONFIG: /tmp/docker
+      VERIFY_HEALTH_TIMEOUT: ${VERIFY_HEALTH_TIMEOUT:-120}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${CLONE_ROOT:?is set by check.sh}:${CLONE_ROOT:?is set by check.sh}:ro
 
 networks:
   internal-zone:

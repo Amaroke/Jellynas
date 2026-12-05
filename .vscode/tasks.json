@@ -39,7 +39,7 @@
       "args": [
         "-t",
         "${env:JELLYNAS_SSH}",
-        "cd ${env:JELLYNAS_CLONE} && sudo git pull --ff-only && sudo ./scripts/verify.sh"
+        "cd ${env:JELLYNAS_CLONE} && sudo git pull --ff-only && sudo sh scripts/check.sh verify"
       ],
       "problemMatcher": []
     },

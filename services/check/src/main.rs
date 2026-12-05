@@ -12,6 +12,7 @@ mod recycled;
 mod report;
 mod slskd;
 mod upstream;
+mod verify;
 
 use api::{Api, Http, Key, reach, torrents};
 use arr::Kind;
@@ -19,12 +20,14 @@ use jiff::Timestamp;
 use report::Report;
 use std::io::Read;
 use std::path::Path;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use std::{env, io, process};
 
 const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral
        check nas|farm < facts
        check repair-aurral|clean-slskd
+       check verify roots
+       check verify < devices
        check api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts|ratio METHOD PATH [JSON|-]";
 const LIBRARY: &str = "/data/media/aurral";
 const AURRAL_SCAN_CACHE: &str = "/cache/aurral-scan.json";
@@ -224,6 +227,22 @@ fn call(args: &[String]) -> Result<(), String> {
     }
 }
 
+fn verified() -> Result<(), String> {
+    let mut text = String::new();
+    io::stdin()
+        .read_to_string(&mut text)
+        .map_err(|error| error.to_string())?;
+    let seconds = env::var("VERIFY_HEALTH_TIMEOUT")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(120);
+    if verify::run(input::parse(&text).devices, Duration::from_secs(seconds)) {
+        Ok(())
+    } else {
+        process::exit(1)
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let known = matches!(
@@ -260,6 +279,11 @@ fn main() {
             Ok(())
         }
         Some("api") => call(&args[1..]),
+        Some("verify") if args.get(1).map(String::as_str) == Some("roots") => {
+            verify::roots().iter().for_each(|root| println!("{root}"));
+            Ok(())
+        }
+        Some("verify") => verified(),
         _ => Err(USAGE.into()),
     };
     if let Err(error) = result {

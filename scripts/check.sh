@@ -7,6 +7,7 @@ env_file=${CHECK_ENV_FILE:-$root/.env}
 case "${1:-}" in
   nas | farm | clean-nas) exec sh "$root/scripts/nas.sh" "$@" ;;
   repair-aurral | clean-slskd) service=repair ;;
+  verify) service=verify ;;
   *) service=check ;;
 esac
 
@@ -15,9 +16,21 @@ value() {
 }
 
 compose() {
-  docker compose -f "$root/services/check/compose.yaml" --env-file "$env_file" --profile repair "$@"
+  CLONE_ROOT=$root docker compose -f "$root/services/check/compose.yaml" --env-file "$env_file" --profile repair --profile verify "$@"
+}
+
+devices() {
+  while IFS= read -r folder; do
+    if [ -d "$folder" ]; then
+      echo "device|$folder|$(stat -c %d "$folder")"
+    fi
+  done
 }
 
 install -d -o "$(value PUID)" -g "$(value PGID)" "$(value APPDATA_ROOT)/check"
 compose pull --quiet "$service"
-compose run --rm -T "$service" "$@"
+if [ "$service" = verify ]; then
+  compose run --rm -T verify verify roots | devices | compose run --rm -T verify verify
+else
+  compose run --rm -T "$service" "$@"
+fi

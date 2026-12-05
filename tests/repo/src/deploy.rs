@@ -1,4 +1,4 @@
-use crate::compose::{all_services, re, read, root, service_blocks, set};
+use crate::compose::{all_services, re, read, root, section, service_blocks, set};
 use std::collections::BTreeSet;
 
 const REGISTRY: &str = "ghcr.io/amaroke/jellynas-";
@@ -66,5 +66,24 @@ fn the_ci_builds_every_image_of_the_repo_that_a_service_runs() {
             "ghcr.io/amaroke/jellynas-ups:main",
         ]),
         built
+    );
+}
+
+#[test]
+fn only_the_on_demand_verify_of_the_check_tool_holds_the_docker_socket() {
+    let services = service_blocks(&root().join("services/check/compose.yaml"));
+    let holders: Vec<&str> = services
+        .iter()
+        .filter(|(_, lines)| {
+            section(lines, "volumes")
+                .iter()
+                .any(|line| line.contains("/var/run/docker.sock:"))
+        })
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(vec!["verify"], holders);
+    assert_eq!(
+        vec!["      - verify".to_string()],
+        section(&services["verify"], "profiles")
     );
 }

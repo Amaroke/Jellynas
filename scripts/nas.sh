@@ -22,7 +22,7 @@ if [ -z "${CHECK_ANY_BRANCH:-}" ]; then
 fi
 
 compose() {
-  docker compose -f "$root/services/check/compose.yaml" --env-file "$env_file" "$@"
+  CLONE_ROOT=$root docker compose -f "$root/services/check/compose.yaml" --env-file "$env_file" "$@"
 }
 
 value() {
