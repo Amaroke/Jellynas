@@ -46,6 +46,11 @@ impl Player {
         !std::mem::replace(&mut self.shuffle, true)
     }
 
+    pub fn toggle_shuffle(&mut self) -> bool {
+        self.shuffle = !self.shuffle;
+        self.shuffle
+    }
+
     pub fn needs_library(&self) -> bool {
         self.shuffle && self.queue.is_empty() && self.deck.is_empty()
     }
@@ -56,7 +61,7 @@ impl Player {
             let last = deck.len() - 1;
             deck.swap(0, last);
         }
-        self.shuffle = !deck.is_empty();
+        self.shuffle = self.shuffle && !deck.is_empty();
         self.deck = deck;
     }
 
@@ -167,6 +172,29 @@ pub mod tests {
         let mut player = player();
         assert!(player.start_shuffle());
         assert!(!player.start_shuffle());
+    }
+
+    #[test]
+    fn the_shuffle_turns_off_and_back_on() {
+        let mut player = player();
+        player.start_shuffle();
+        player.refill(library());
+        player.add(vec![track(99)], false);
+        assert!(!player.toggle_shuffle());
+        assert_eq!(Some(track(99)), player.advance());
+        assert_eq!(None, player.next());
+        assert!(player.toggle_shuffle());
+        assert!(library().contains(player.next().unwrap()));
+    }
+
+    #[test]
+    fn a_library_read_after_the_shuffle_turned_off_keeps_it_off() {
+        let mut player = player();
+        player.start_shuffle();
+        player.toggle_shuffle();
+        player.refill(library());
+        assert!(!player.shuffle);
+        assert_eq!(None, player.advance());
     }
 
     #[test]

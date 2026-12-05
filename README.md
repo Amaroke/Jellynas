@@ -2176,7 +2176,10 @@ own. Aurral refuses API keys on Subsonic.
 
 The music bot keeps one message at the very bottom of a channel. It lists the
 commands that add music in French, then shows the cover, the track, what comes
-next and the Pause, Skip and Stop buttons, or that nothing is playing. Create a
+next and the Pause, Skip, Stop and Shuffle buttons, or that nothing is playing.
+The Shuffle button turns the Shuffle on or off, and shows green while it is on:
+`/play` without a search turns it on too, and the Queue still plays first.
+Turned off, the track playing and the Queue go on, then the music stops. Create a
 webhook in that channel, and copy its id and token into
 `DISCORD_MUSIC_WEBHOOK_ID` and `DISCORD_MUSIC_WEBHOOK_TOKEN`. The webhook only
 tells the bot which channel to use: the bot posts the message itself, since a

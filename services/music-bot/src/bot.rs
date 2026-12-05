@@ -30,6 +30,7 @@ const ANNOUNCE: Duration = Duration::from_secs(5);
 const RETRY: Duration = Duration::from_secs(60);
 const FAILURES: u32 = 5;
 const VOLUME: f32 = 0.5;
+pub const SHUFFLE: &str = "music-bot:shuffle";
 
 pub struct State {
     pub player: Player,
@@ -120,7 +121,7 @@ pub async fn blocking<T: Send + 'static>(
         .unwrap_or_else(|error| Err(error.to_string()))
 }
 
-fn buttons(idle: bool) -> Vec<CreateActionRow> {
+fn buttons(idle: bool, shuffle: bool) -> Vec<CreateActionRow> {
     let button = |id: &str, label: &str, emoji: char, style| {
         CreateButton::new(id)
             .label(label)
@@ -132,6 +133,16 @@ fn buttons(idle: bool) -> Vec<CreateActionRow> {
         button(PAUSE, "Pause", '⏯', ButtonStyle::Secondary),
         button("music-bot:skip", "Skip", '⏭', ButtonStyle::Primary),
         button("music-bot:stop", "Stop", '⏹', ButtonStyle::Danger),
+        button(
+            SHUFFLE,
+            "Shuffle",
+            '🔀',
+            if shuffle {
+                ButtonStyle::Success
+            } else {
+                ButtonStyle::Secondary
+            },
+        ),
     ])]
 }
 
@@ -382,6 +393,12 @@ impl Bot {
         if paused { "Paused." } else { "Resumed." }.into()
     }
 
+    pub async fn toggle_shuffle(self: &Arc<Self>) {
+        self.state.lock().await.player.toggle_shuffle();
+        self.load_ahead().await;
+        self.refresh().await;
+    }
+
     pub async fn set_volume(&self, percent: i64) -> String {
         let mut state = self.state.lock().await;
         state.volume = percent as f32 / 100.0;
@@ -466,12 +483,13 @@ impl Bot {
         };
         let mut panel = self.panel.lock().await;
         let home = self.help.as_ref().and_then(Help::channel);
-        let (track, next, paused, channel) = {
+        let (track, next, paused, shuffle, channel) = {
             let state = self.state.lock().await;
             (
                 state.player.current.clone(),
                 state.player.next().map(Track::label),
                 state.paused,
+                state.player.shuffle,
                 home.or(state.text),
             )
         };
@@ -499,7 +517,7 @@ impl Bot {
             let edit = EditMessage::new()
                 .content(text)
                 .embed(embed.clone())
-                .components(buttons(track.is_none()))
+                .components(buttons(track.is_none(), shuffle))
                 .attachments(attachments);
             match old.channel.edit_message(&context, old.message, edit).await {
                 Ok(_) => return,
@@ -515,7 +533,7 @@ impl Bot {
             .content(text)
             .flags(MessageFlags::SUPPRESS_NOTIFICATIONS)
             .embed(embed)
-            .components(buttons(track.is_none()))
+            .components(buttons(track.is_none(), shuffle))
             .add_files(cover);
         match channel.send_message(&context, post).await {
             Ok(message) => {
@@ -775,6 +793,8 @@ impl EventHandler for Handler {
 
 #[cfg(test)]
 mod tests {
+    use super::buttons;
+    use serde_json::{Value, json};
     use songbird::input::Input;
     use songbird::input::codecs::{get_codec_registry, get_probe};
 
@@ -783,6 +803,39 @@ mod tests {
             .make_playable_async(get_codec_registry(), get_probe())
             .await;
         assert!(opened.is_ok(), "{name}: {:?}", opened.err());
+    }
+
+    fn shown(idle: bool, shuffle: bool) -> Vec<(Value, Value, Value)> {
+        let rows = serde_json::to_value(buttons(idle, shuffle)).unwrap();
+        rows[0]["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|button| {
+                (
+                    button["custom_id"].clone(),
+                    button["style"].clone(),
+                    button["disabled"].clone(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_shuffle_button_sits_after_stop_and_lights_up_when_on() {
+        let ids: Vec<Value> = shown(false, false).into_iter().map(|b| b.0).collect();
+        assert_eq!(
+            json!([
+                "music-bot:pause",
+                "music-bot:skip",
+                "music-bot:stop",
+                "music-bot:shuffle"
+            ]),
+            json!(ids)
+        );
+        assert_eq!(json!(2), shown(false, false)[3].1);
+        assert_eq!(json!(3), shown(false, true)[3].1);
+        assert_eq!(json!(true), shown(true, true)[3].2);
     }
 
     #[tokio::test]
