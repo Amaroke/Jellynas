@@ -19,6 +19,16 @@ struct Control {
 
 const CONTROL: u64 = (3 << 30) | ((size_of::<Control>() as u64) << 16) | ((b'U' as u64) << 8);
 
+#[repr(C)]
+struct DisconnectClaim {
+    interface: u32,
+    flags: u32,
+    driver: [u8; 256],
+}
+
+const DISCONNECT_CLAIM: u64 =
+    (2 << 30) | ((size_of::<DisconnectClaim>() as u64) << 16) | ((b'U' as u64) << 8) | 27;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reading {
     pub mains: bool,
@@ -68,6 +78,22 @@ pub fn find(vendor: &str, sysfs: &Path, dev: &str) -> Option<String> {
     })
 }
 
+fn claim(file: &File) -> Result<(), String> {
+    let mut claim = DisconnectClaim {
+        interface: 0,
+        flags: 0,
+        driver: [0; 256],
+    };
+    let got = unsafe { libc::ioctl(file.as_raw_fd(), DISCONNECT_CLAIM as _, &mut claim) };
+    if got < 0 {
+        return Err(format!(
+            "cannot claim the UPS: {}",
+            io::Error::last_os_error()
+        ));
+    }
+    Ok(())
+}
+
 fn feature(file: &File, report: u8) -> Result<Vec<u8>, String> {
     let mut buffer = [0u8; 16];
     let mut control = Control {
@@ -115,6 +141,7 @@ pub fn read(vendor: &str) -> Result<Reading, String> {
         .write(true)
         .open(&path)
         .map_err(|error| format!("cannot open {path}: {error}"))?;
+    claim(&file)?;
     parse(&feature(&file, 0x01)?, &feature(&file, 0x06)?)
 }
 
@@ -135,6 +162,11 @@ pub mod tests {
     #[test]
     fn the_control_request_matches_the_usbfs_ioctl() {
         assert_eq!(0xC018_5500, CONTROL);
+    }
+
+    #[test]
+    fn the_claim_request_matches_the_usbfs_ioctl() {
+        assert_eq!(0x8108_551B, DISCONNECT_CLAIM);
     }
 
     #[test]
