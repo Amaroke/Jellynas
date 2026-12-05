@@ -24,6 +24,10 @@ fn now() -> u64 {
         .map_or(0, |elapsed| elapsed.as_secs())
 }
 
+fn due(watched: bool, since: Option<Duration>) -> bool {
+    watched || since.is_none_or(|elapsed| elapsed >= SAMPLE)
+}
+
 fn latest_deploy(containers: &Value) -> u64 {
     containers
         .as_array()
@@ -131,14 +135,14 @@ impl App {
     }
 
     pub fn poll(&self) {
+        let mut collected: Option<Instant> = None;
         loop {
-            self.collect();
-            let waiting = self.snapshot.borrow().is_empty();
-            thread::sleep(if waiting {
-                Duration::from_secs(2)
-            } else {
-                POLL
-            });
+            let watched = self.board.receiver_count() > 0;
+            if due(watched, collected.map(|at| at.elapsed())) {
+                self.collect();
+                collected = Some(Instant::now());
+            }
+            thread::sleep(POLL);
         }
     }
 
@@ -750,5 +754,27 @@ impl App {
                 Outcome::Failed
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nobody_watching_waits_for_the_history_sample() {
+        assert!(!due(false, Some(Duration::from_secs(2))));
+        assert!(!due(false, Some(SAMPLE - Duration::from_secs(1))));
+        assert!(due(false, Some(SAMPLE)));
+    }
+
+    #[test]
+    fn a_watcher_gets_every_poll() {
+        assert!(due(true, Some(Duration::from_secs(2))));
+    }
+
+    #[test]
+    fn the_first_pass_runs_at_once() {
+        assert!(due(false, None));
     }
 }
