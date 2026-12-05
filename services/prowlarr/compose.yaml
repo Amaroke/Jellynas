@@ -30,6 +30,7 @@ services:
       cd.doco.deployment.autostart: "false"
     volumes:
       - ${APPDATA_ROOT}/prowlarr:/config
+      - ./init:/custom-cont-init.d:ro
     healthcheck:
       test:
         - "CMD"
