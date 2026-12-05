@@ -340,6 +340,17 @@ docker compose logs -f caddy
 The line `certificate obtained successfully` shows up once for `*.<DOMAIN>` and
 once for `*.lan.<DOMAIN>`.
 
+Caddy writes every request to a public name in
+`${APPDATA_ROOT}/caddy/logs/public.log`, one JSON line each with the time, the
+client IP, the name, the method, the path and the status. It leaves out the
+query string and every header, so no token, password or cookie lands in it. The
+log rolls over at 10 MiB and keeps the last 10 files, and the backup leaves it
+out. The lan names write no access log. Read the last requests with:
+
+```sh
+tail -f "$APPDATA_ROOT/caddy/logs/public.log"
+```
+
 ## Deploy
 
 Requires [Settings](#settings) and [Domain](#domain).
