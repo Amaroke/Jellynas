@@ -306,7 +306,7 @@ form.number .save,
 }
 .donut circle {
   fill: none;
-  stroke-width: 0.3;
+  stroke-width: 15;
 }
 .donut .center {
   position: absolute;
