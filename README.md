@@ -2084,7 +2084,7 @@ flowchart LR
   Clone and never in git.
 - `renovate.json` is the config of Renovate, as [Renovate](#renovate) sets out.
 - `.pre-commit-config.yaml` lists every formatter and linter of the repo with
-  its version: gitleaks, Prettier, markdownlint, yamllint, a JSON check, ruff,
+  its version: gitleaks, Prettier, markdownlint, yamllint, a JSON check,
   shellcheck, taplo, rustfmt, hadolint, actionlint and zizmor.
   [prek](https://github.com/j178/prek) runs them before each commit on the
   changed files, the Lint job of the CI runs them on every file, and so does
@@ -2101,14 +2101,14 @@ flowchart LR
 - `.editorconfig` sets the line endings, the final newline and the indent of
   every file, for any editor.
 - `.vscode` formats on save every language the CI checks, with the same tools:
-  Prettier, ruff, rustfmt and taplo. It recommends the extensions of the repo
+  Prettier, rustfmt and taplo. It recommends the extensions of the repo
   and holds tasks to test, lint, run clippy, verify the NAS, deploy now and
   follow the logs of a service. The NAS tasks read two environment variables of
   the computer: `JELLYNAS_SSH`, the SSH login of the NAS such as
   `truenas_admin@<ip>`, and `JELLYNAS_CLONE`, the path of the Clone such as
   `/mnt/tank/jellynas`.
-- `.gitignore` keeps `.env`, `node_modules` and the caches of Python and ruff
-  out of git.
+- `.gitignore` keeps `.env`, `node_modules`, `target` and `trackers.md` out of
+  git.
 - `.gitattributes` stores every text file with LF line endings, so a script
   edited on Windows still runs on the NAS.
 - `CONTEXT.md` defines the words of the project, such as Friend, Library or
@@ -2134,7 +2134,6 @@ pinned, so Renovate keeps them up to date:
 | Lint     | prek runs every hook of `.pre-commit-config.yaml` on every file |
 | Compose  | both compose files parse with `.env.example`                    |
 | Images   | every `build` image builds, Caddy validates its config          |
-| Python   | the `unittest` tests pass                                       |
 | Rust     | clippy and the workspace tests pass, `tests/repo` included      |
 | Renovate | `renovate.json` is a valid Renovate config                      |
 
