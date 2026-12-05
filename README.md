@@ -340,6 +340,17 @@ docker compose logs -f caddy
 The line `certificate obtained successfully` shows up once for `*.<DOMAIN>` and
 once for `*.lan.<DOMAIN>`.
 
+Caddy writes every request to a public name in
+`${APPDATA_ROOT}/caddy/logs/public.log`, one JSON line each with the time, the
+client IP, the name, the method, the path and the status. It leaves out the
+query string and every header, so no token, password or cookie lands in it. The
+log rolls over at 10 MiB and keeps the last 10 files, and the backup leaves it
+out. The lan names write no access log. Read the last requests with:
+
+```sh
+tail -f "$APPDATA_ROOT/caddy/logs/public.log"
+```
+
 ## Deploy
 
 Requires [Settings](#settings) and [Domain](#domain).
@@ -914,8 +925,13 @@ Jellyfin Account. Seerr has no access to the Library files. Ombi can replace it.
    `https://seerr.<DOMAIN>:<CADDY_HTTPS_PORT>`, without the port if it is 443,
    and set the display language, the discover region and the streaming region,
    here French and France.
-2. In Settings > Network, check "Enable Proxy Support" so Seerr sees the real
-   address of each Friend.
+2. Settings > Network is kept by [policy](#policy) once `SEERR_API_KEY` is in
+   `.env`: "Enable Proxy Support" stays checked so Seerr sees the real address
+   of each Friend, and "Enable CSRF Protection" stays unchecked. Seerr checks
+   CSRF on every POST, the ones that carry its API key included, so with it on
+   the Dashboard could no longer approve or decline a Request. Seerr reads both
+   at its start, so a change from policy applies once Seerr restarts, at the
+   latest during the nightly backup, which stops it.
 3. In Settings > Jellyfin, set "External URL" to
    `https://jellyfin.<DOMAIN>:<CADDY_HTTPS_PORT>` so links to a movie open the
    public Jellyfin.
@@ -1419,7 +1435,7 @@ fail.
    firewall.
 3. Restart doco-cd to apply `.env`.
 
-`./scripts/verify.sh` checks that `SLSKD_LISTEN_PORT` is one of the ports of
+`scripts/check.sh verify` checks that `SLSKD_LISTEN_PORT` is one of the ports of
 `VPN_FORWARDED_PORT` after the qBittorrent one, and fails slskd until it is.
 
 ### Sharing
@@ -1680,7 +1696,7 @@ doco-cd to apply `.env`:
 docker restart doco-cd
 ```
 
-`./scripts/verify.sh` checks that the web UI then asks for the login.
+`scripts/check.sh verify` checks that the web UI then asks for the login.
 
 ### Download client of LazyLibrarian
 
@@ -1814,8 +1830,9 @@ It keeps the settings listed in
 [Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr),
 [Settings of Aurral kept by policy](#settings-of-aurral-kept-by-policy),
 [Settings of Kavita kept by policy](#settings-of-kavita-kept-by-policy),
-[Settings of LazyLibrarian kept by policy](#settings-of-lazylibrarian-kept-by-policy)
-and the [Alerts](#alerts) of Beszel.
+[Settings of LazyLibrarian kept by policy](#settings-of-lazylibrarian-kept-by-policy),
+the network settings of [Seerr](#settings-of-seerr) and the [Alerts](#alerts)
+of Beszel.
 
 Radarr and Sonarr only search an item when it is added or shows up in the RSS.
 So after its nightly pass, once a day, policy starts "Search All" of Wanted >
@@ -1825,12 +1842,12 @@ tracker still lands stopped in qBittorrent, see
 [Approve the private grabs](#approve-the-private-grabs).
 
 It keeps an app once its API key is in `.env`: `JELLYFIN_API_KEY`,
-`KAVITA_API_KEY`, `RADARR_API_KEY`, `SONARR_API_KEY`, `AURRAL_API_KEY` or
-`LAZYLIBRARIAN_API_KEY`. It keeps Prowlarr, with `PROWLARR_API_KEY`, only for
+`KAVITA_API_KEY`, `RADARR_API_KEY`, `SONARR_API_KEY`, `AURRAL_API_KEY`,
+`SEERR_API_KEY` or `LAZYLIBRARIAN_API_KEY`. It keeps Prowlarr, with `PROWLARR_API_KEY`, only for
 its [Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr).
 It keeps the alerts of Beszel with `BESZEL_EMAIL` and `BESZEL_PASSWORD`.
 It reaches Radarr, Sonarr, Prowlarr, LazyLibrarian and Beszel in the internal zone, and
-Jellyfin, Kavita and Aurral through Caddy. Aurral takes
+Jellyfin, Kavita, Aurral and Seerr through Caddy. Aurral takes
 `AURRAL_API_KEY` as its own API key in place of the one it generates. Its logs
 name each setting it puts back:
 
@@ -2130,7 +2147,7 @@ server of the Admin. Only a DJ commands it, a member who holds the `MusicDJ`
 role. It searches and streams Aurral through its Subsonic API, and takes from
 YouTube, over the connection of the home, the tracks of a link that Aurral
 lacks. It connects out only, so it has no public name and no lan name.
-`./scripts/verify.sh` checks that it mounts no media. It reports no play to
+`scripts/check.sh verify` checks that it mounts no media. It reports no play to
 Aurral.
 
 ### Discord application
@@ -2410,7 +2427,7 @@ webhook, or `failed` with the reason.
 The `pr-radar` service follows the pull requests of every GitHub repo of the
 Admin, whoever opened them, Renovate and Dependabot included, and the pull
 requests the Admin opened elsewhere. Every 3 minutes,
-`services/pr-radar/radar.py` reads them through the GraphQL API of GitHub and
+`services/pr-radar` reads them through the GraphQL API of GitHub and
 posts to the PR channel of the Discord server dedicated to the NAS:
 
 - a new pull request, in green, with its author and the state of its CI,
@@ -2869,13 +2886,17 @@ own with its readers:
   Kuma, plus the logs and the events.
 - `dashboard-socket-proxy`, in `dashboard-docker-zone`, for the
   [Dashboard](#dashboard).
+- `check-socket-proxy`, in `check-docker-zone`, for the [check
+  tool](#check-the-automation-stack): the list of the containers, with their
+  state, health and mounts, and their logs. It serves no inspect.
 
 The Docker monitors of Uptime Kuma read the state of a container from its
 inspect, and Dozzle its details, so each gets a proxy no other service reaches.
 The Beszel agent runs in the network of the Host, so `socket-proxy` also listens
 on `127.0.0.1:2375` of the Host, where it serves no inspect. Only the proxies,
-backup and doco-cd mount the socket, which `cargo test` checks, and
-`./scripts/verify.sh` checks that `socket-proxy` refuses a write and an
+backup and doco-cd mount the socket, which `cargo test` checks, along with the
+`verify` profile of the check tool, which runs only on demand, and
+`scripts/check.sh verify` checks that `socket-proxy` refuses a write and an
 inspect.
 
 ### Discord alerts
@@ -3109,7 +3130,7 @@ the address bar in Chrome or Edge, "Add to Home screen" on Android, Share then
 
 Each row comes from the `dashboard.*` labels of its service in its
 `compose.yaml`, which hold no key. The Dashboard reads the keys from `.env` and
-calls the APIs itself, so no key ever reaches the browser. `./scripts/verify.sh`
+calls the APIs itself, so no key ever reaches the browser. `scripts/check.sh verify`
 checks that it mounts neither the Media tree nor the torrents tree. The old name
 `https://homepage.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` redirects to it.
 
@@ -3209,7 +3230,7 @@ checks that every service with an appdata folder either carries the label or is
 listed in `tests/repo/src/backup.rs` as one that keeps running.
 
 The backup service mounts the appdata root read-only, and the Docker socket,
-without the proxy, to stop and start the services. `./scripts/verify.sh` checks
+without the proxy, to stop and start the services. `scripts/check.sh verify` checks
 that it cannot write to the appdata and that `BACKUP_ROOT` is on another dataset
 than the data and appdata roots.
 
@@ -3292,19 +3313,22 @@ It then:
 
 Requires [Domain](#domain) and [qBittorrent](#qbittorrent).
 
-Run the verification script from the Clone:
+Run the verification from the Clone, on `main` without local changes:
 
 ```sh
-./scripts/verify.sh
+sudo sh scripts/check.sh verify
 ```
 
-It checks the NAS from the outside and prints one line per promise, for the
-services `compose.yaml` includes. To prove the kill switch, it cuts the VPN for
+It runs from the image of the check tool, in its `verify` profile, on the
+network of the Host, with the Docker socket to restart containers and the Clone
+mounted read-only. It checks
+the NAS from the outside and prints one line per promise, for the services
+`compose.yaml` includes. To prove the kill switch, it cuts the VPN for
 a few seconds and then restarts Gluetun, qBittorrent and slskd. A failing line
-names the service that broke it, and the script exits with an error if any check
-fails.
+names the service that broke it, and the command exits with an error if any
+check fails.
 
-The script ends with the public addresses to test yourself. Open each one on a
+The command ends with the public addresses to test yourself. Open each one on a
 phone on 4G with wifi off: it must load over HTTPS without a certificate
 warning.
 
@@ -3324,8 +3348,13 @@ sudo sh scripts/check.sh radarr
 ```
 
 It pulls the image of `services/check` that the CI builds, a Rust tool that
-runs once in the internal zone and reads the API keys of `.env`, then feeds it
-the logs and container states it reads through Docker.
+runs once in the internal zone with the API keys of `.env`. The tool gathers its
+own facts: the state, health, mounts and logs of the containers through
+`check-socket-proxy`, which only reads, and the databases of Radarr, Sonarr,
+Jellyfin and Aurral and the Clone from read-only mounts. It refuses to run
+unless the Clone is on `main` without local changes, a check that
+`CHECK_ANY_BRANCH=1` skips. `CHECK_ENV_FILE` points `check.sh` at another
+`.env`.
 `sudo sh scripts/check.sh api <app> <METHOD> <path>` sends one request to the
 API of Radarr, Sonarr, Prowlarr or LazyLibrarian with its key, or of
 `discord-posts` or `ratio`, which need none, and prints the reply with every key masked.
@@ -3338,7 +3367,9 @@ or a fix runs once the Admin agrees. `docs/agents/nas-access.md` sets out the
 SSH access they need.
 
 `sudo sh scripts/check.sh nas` reports the health of the whole NAS instead, and
-its Leftovers with the space each one frees. `check.sh clean-nas` deletes the
+its Leftovers with the space each one frees. Its facts come from the Host, ZFS
+included, so `check.sh` hands `nas`, `farm` and `clean-nas` to
+`scripts/nas.sh`, which reads them there and feeds them to the tool. `check.sh clean-nas` deletes the
 groups of Leftovers it is given, among `docker`, `temporary`, `recycled` and
 `backups`. The skill `check-nas` shows both, and deletes what the Admin ticks.
 

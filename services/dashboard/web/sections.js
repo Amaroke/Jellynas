@@ -561,18 +561,19 @@ function donut(farm) {
   const budget = farm.budget_gb || 1;
   const used = farm.slices.reduce((sum, slice) => sum + slice.gb, 0);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "-1 -1 2 2");
+  svg.setAttribute("viewBox", "-50 -50 100 100");
+  const radius = 42;
+  const turn = 2 * Math.PI * radius;
   const circle = (stroke, part, offset) => {
     const node = document.createElementNS(
       "http://www.w3.org/2000/svg",
       "circle",
     );
     for (const [name, value] of Object.entries({
-      r: "0.84",
-      pathLength: "100",
+      r: String(radius),
       stroke,
-      "stroke-dasharray": `${part} ${100 - part}`,
-      "stroke-dashoffset": String(-offset),
+      "stroke-dasharray": `${(turn * part) / 100} ${turn}`,
+      "stroke-dashoffset": String((-turn * offset) / 100),
     }))
       node.setAttribute(name, value);
     return node;

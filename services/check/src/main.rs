@@ -3,6 +3,7 @@ mod arr;
 mod audio;
 mod aurral;
 mod farm;
+mod gather;
 mod input;
 mod lazylibrarian;
 mod logs;
@@ -11,6 +12,7 @@ mod recycled;
 mod report;
 mod slskd;
 mod upstream;
+mod verify;
 
 use api::{Api, Http, Key, reach, torrents};
 use arr::Kind;
@@ -18,11 +20,14 @@ use jiff::Timestamp;
 use report::Report;
 use std::io::Read;
 use std::path::Path;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use std::{env, io, process};
 
-const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral|nas|farm < facts
+const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral
+       check nas|farm < facts
        check repair-aurral|clean-slskd
+       check verify roots
+       check verify < devices
        check api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts|ratio METHOD PATH [JSON|-]";
 const LIBRARY: &str = "/data/media/aurral";
 const AURRAL_SCAN_CACHE: &str = "/cache/aurral-scan.json";
@@ -30,6 +35,11 @@ const MEDIA: &str = "/data/media";
 const UPS: &str = "http://ups:8000";
 const SOULSEEK: &str = "/data/torrents/soulseek";
 const QBITTORRENT: &str = "http://gluetun:8080";
+const DOCKER: &str = "http://check-socket-proxy:2375";
+const CLONE: &str = "/clone";
+const FACTS: &str = "/facts";
+const JELLYFIN_DATABASE: &str = "/facts/jellyfin/jellyfin.db";
+const AURRAL_DATABASE: &str = "/facts/aurral/aurral.db";
 
 fn http(app: &str) -> Result<Http, String> {
     let (base, variable) = match app {
@@ -73,14 +83,55 @@ fn http(app: &str) -> Result<Http, String> {
     })
 }
 
-fn check(app: &str) -> Result<(), String> {
+fn piped() -> Result<input::Input, String> {
     let mut text = String::new();
     io::stdin()
         .read_to_string(&mut text)
         .map_err(|error| error.to_string())?;
-    let input = input::parse(&text);
+    Ok(input::parse(&text))
+}
+
+fn gathered(app: &str, report: &mut Report, now: Timestamp) -> input::Input {
+    let names: &[&str] = if app == "aurral" {
+        &["aurral", "slskd", "gluetun"]
+    } else {
+        &[app, "prowlarr", "gluetun", "qbittorrent", "ratio"]
+    };
+    let docker = gather::Proxy(DOCKER.into());
+    let mut input = input::Input::default();
+    if let Err(error) = gather::containers(&docker, names, &mut input) {
+        report.failed("Docker", &error);
+    }
+    for (name, error) in gather::logs(&docker, names, now, &mut input) {
+        if input
+            .states
+            .get(&name)
+            .is_some_and(|state| state != "missing")
+        {
+            report.failed(&format!("logs of {name}"), &error);
+        }
+    }
+    match app {
+        "radarr" | "sonarr" => {
+            let database = Path::new(FACTS).join(app).join(format!("{app}.db"));
+            input
+                .indexers
+                .insert(app.into(), gather::indexers(&database));
+            input.audio = gather::audio(Path::new(JELLYFIN_DATABASE), app);
+        }
+        "aurral" => input.jobs = gather::jobs(Path::new(AURRAL_DATABASE)),
+        _ => {}
+    }
+    input
+}
+
+fn check(app: &str) -> Result<(), String> {
     let now = Timestamp::now();
     let mut report = Report::default();
+    let input = match app {
+        "nas" | "farm" => piped()?,
+        _ => gathered(app, &mut report, now),
+    };
     if app == "nas" {
         let ups = Http {
             base: UPS.into(),
@@ -176,8 +227,46 @@ fn call(args: &[String]) -> Result<(), String> {
     }
 }
 
+fn verified() -> Result<(), String> {
+    let mut text = String::new();
+    io::stdin()
+        .read_to_string(&mut text)
+        .map_err(|error| error.to_string())?;
+    let seconds = env::var("VERIFY_HEALTH_TIMEOUT")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(120);
+    if verify::run(input::parse(&text).devices, Duration::from_secs(seconds)) {
+        Ok(())
+    } else {
+        process::exit(1)
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    let known = matches!(
+        args.first().map(String::as_str),
+        Some(
+            "radarr"
+                | "sonarr"
+                | "lazylibrarian"
+                | "aurral"
+                | "nas"
+                | "farm"
+                | "repair-aurral"
+                | "clean-slskd"
+                | "api"
+        )
+    );
+    let any_branch = env::var("CHECK_ANY_BRANCH").is_ok_and(|value| !value.is_empty());
+    if known
+        && !any_branch
+        && let Err(error) = gather::clean_main(Path::new(CLONE))
+    {
+        eprintln!("{error}");
+        process::exit(1);
+    }
     let result = match args.first().map(String::as_str) {
         Some(app @ ("radarr" | "sonarr" | "lazylibrarian" | "aurral" | "nas" | "farm")) => {
             check(app)
@@ -190,6 +279,11 @@ fn main() {
             Ok(())
         }
         Some("api") => call(&args[1..]),
+        Some("verify") if args.get(1).map(String::as_str) == Some("roots") => {
+            verify::roots().iter().for_each(|root| println!("{root}"));
+            Ok(())
+        }
+        Some("verify") => verified(),
         _ => Err(USAGE.into()),
     };
     if let Err(error) = result {

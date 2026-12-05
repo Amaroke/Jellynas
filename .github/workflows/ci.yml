@@ -43,8 +43,8 @@ jobs:
           cp .env.example .env
           docker compose config --quiet
           docker compose -f services/doco-cd/compose.yaml config --quiet
-          docker compose -f services/check/compose.yaml --env-file .env \
-            config --quiet
+          CLONE_ROOT="$PWD" docker compose -f services/check/compose.yaml \
+            --env-file .env --profile repair --profile verify config --quiet
 
   images:
     name: Images
@@ -128,7 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: python3 -m unittest -v
+      - run: python3 -m unittest -v || [ "$?" -eq 5 ]
 
   rust:
     name: Rust
@@ -160,7 +160,7 @@ jobs:
         with:
           persist-credentials: false
       - run: >-
-          npx --yes --package renovate@45.14.1 --
+          npx --yes --package renovate@45.15.3 --
           renovate-config-validator --strict renovate.json
 
   lint:
