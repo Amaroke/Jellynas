@@ -46,6 +46,26 @@ facts() {
   done
 }
 
+audio() {
+  case "$1" in
+    radarr) folders="b.Path like '/data/media/movies/%'" ;;
+    sonarr) folders="b.Path like '/data/media/shows/%' or b.Path like '/data/media/anime/%'" ;;
+    *) return 0 ;;
+  esac
+  db="$(value APPDATA_ROOT)/jellyfin/data/data/jellyfin.db"
+  [ -f "$db" ] && command -v sqlite3 >/dev/null || return 0
+  sqlite3 -readonly "file:$db?immutable=1" "
+    with quebec as (
+      select distinct ItemId from MediaStreamInfos
+      where StreamType = 0 and (Title like '%vfq%' or Title like '%qu_bec%'))
+    select 'audio|$1|' || b.Path || '|' || ifnull(s.Language, '') || '|' ||
+      replace(replace(ifnull(s.Title, ''), char(10), ' '), '|', ' ')
+    from quebec q
+    join MediaStreamInfos s on s.ItemId = q.ItemId and s.StreamType = 0
+    join BaseItems b on b.Id = q.ItemId
+    where $folders" 2>/dev/null
+}
+
 jobs() {
   appdata=$(sed -n 's/^APPDATA_ROOT=//p' "$env_file" | tr -d "\"'")
   db="$appdata/aurral/aurral.db"
@@ -200,7 +220,7 @@ history_folder() {
 case "${1:-}" in
   radarr | sonarr | lazylibrarian)
     compose pull --quiet check
-    facts "$1" prowlarr gluetun qbittorrent ratio | compose run --rm -T check "$1"
+    { facts "$1" prowlarr gluetun qbittorrent ratio; audio "$1"; } | compose run --rm -T check "$1"
     ;;
   aurral)
     history_folder

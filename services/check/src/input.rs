@@ -10,6 +10,7 @@ pub struct Input {
     pub nas: BTreeMap<String, Vec<String>>,
     pub definitions: BTreeMap<String, Vec<String>>,
     pub torrents: BTreeMap<String, String>,
+    pub audio: Vec<String>,
 }
 
 pub fn parse(text: &str) -> Input {
@@ -29,6 +30,7 @@ pub fn parse(text: &str) -> Input {
             "indexer" => input.indexers.entry(name.into()).or_default().push(value),
             "log" => input.logs.entry(name.into()).or_default().push(value),
             "job" => input.jobs.push(value),
+            "audio" => input.audio.push(value),
             "nas" => input.nas.entry(name.into()).or_default().push(value),
             "definition" => input
                 .definitions
