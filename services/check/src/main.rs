@@ -1,5 +1,6 @@
 mod api;
 mod arr;
+mod audio;
 mod aurral;
 mod farm;
 mod input;
@@ -127,6 +128,7 @@ fn check(app: &str) -> Result<(), String> {
             };
             let statuses = input.indexers.get(app).cloned().unwrap_or_default();
             arr::check(&mut report, &http(app)?, kind, now, &statuses);
+            audio::quebec_only(&mut report, app, &input.audio);
         }
         _ => lazylibrarian::check(&mut report, &http(app)?, &input),
     }

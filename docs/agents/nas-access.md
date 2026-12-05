@@ -75,6 +75,10 @@ Admin as it is, since the Clone is theirs to clean.
 The script pulls the image of `services/check` that the CI builds, feeds
 it the state, mounts and last 24 hours of logs of the app, Prowlarr, Gluetun,
 qBittorrent and ratio, and runs it in the internal zone with the keys of `.env`.
+For `radarr` and `sonarr` it also feeds the audio tracks Jellyfin read in each
+file with a VFQ track, so the report flags a file whose only French audio is
+VFQ: a release named VFF can hold a VFQ track, and Radarr and Sonarr only see
+the name.
 For `aurral` it feeds the jobs of its database and the logs of slskd and
 Gluetun instead, and reads the Library read-only. `check.sh repair-aurral`
 rewrites the broken files of the Library, with no network.
