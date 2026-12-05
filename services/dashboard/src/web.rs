@@ -140,6 +140,7 @@ fn follow<T: Serialize + Send + Sync + 'static>(
 }
 
 async fn events(State(app): State<Arc<App>>) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    app.opened();
     let stream = futures_util::stream::select(
         follow(app.snapshot.subscribe(), "services"),
         follow(app.board.subscribe(), "board"),
