@@ -120,6 +120,22 @@ cd /mnt/tank/jellynas
 On another host, clone the repo anywhere and run the commands from there, with
 the paths of the host.
 
+### Swap
+
+TrueNAS has no swap. When the RAM runs out, the kernel evicts the code and the
+databases of the services and reads them back from the disks, and every service
+freezes. `scripts/zram.sh` gives the NAS 4 GB of swap compressed in RAM with
+zstd, then raises the swappiness to 100 so that the kernel uses it.
+
+Run it at every boot from the Clone, as a Post Init command:
+
+```sh
+midclt call initshutdownscript.create '{"type": "COMMAND", "command": "sh /mnt/tank/jellynas/scripts/zram.sh", "when": "POSTINIT", "enabled": true, "timeout": 30, "comment": "zram swap"}'
+sh /mnt/tank/jellynas/scripts/zram.sh
+```
+
+On another host, run the same script at boot, or skip it if the host has swap.
+
 ## Settings
 
 Requires [TrueNAS](#truenas).

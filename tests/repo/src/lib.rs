@@ -7,6 +7,7 @@ mod compose;
 mod dashboard;
 mod deploy;
 mod doco_cd;
+mod freeze;
 mod network_zones;
 mod startup_order;
 mod uptime_kuma;
