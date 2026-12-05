@@ -3,6 +3,7 @@
 mod addresses;
 mod authelia;
 mod backup;
+mod caddy;
 mod compose;
 mod dashboard;
 mod deploy;

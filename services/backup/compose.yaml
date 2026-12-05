@@ -14,7 +14,7 @@ services:
       BACKUP_FILENAME: appdata-%Y-%m-%dT%H-%M-%S.tar.gz
       BACKUP_PRUNING_PREFIX: appdata-
       BACKUP_RETENTION_DAYS: "30"
-      BACKUP_EXCLUDE_REGEXP: ^/backup/appdata/((jellyfin/cache|jellyfin/data/metadata|jellyfin/data/transcodes|kavita/backups|lazylibrarian/cache|radarr/MediaCover|recyclarr/resources|sonarr/MediaCover|tdarr/cache|tdarr/logs)/|seerr/settings\.old\.json\z)
+      BACKUP_EXCLUDE_REGEXP: ^/backup/appdata/((caddy/logs|jellyfin/cache|jellyfin/data/metadata|jellyfin/data/transcodes|kavita/backups|lazylibrarian/cache|radarr/MediaCover|recyclarr/resources|sonarr/MediaCover|tdarr/cache|tdarr/logs)/|seerr/settings\.old\.json\z)
       NOTIFICATION_URLS: discord://${DISCORD_ALERTS_WEBHOOK_TOKEN}@${DISCORD_ALERTS_WEBHOOK_ID}
       NOTIFICATION_LEVEL: error
     labels:

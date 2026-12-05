@@ -199,7 +199,7 @@ Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
 | Aurral        | `aurral/aurral.db`, table `settings` of `key` and `value`. `check.sh api aurral` also reads them                                                  |
 | Authelia      | `services/authelia/configuration.yml` in the repo. `authelia/db.sqlite3` holds sessions, second factors and bans only                             |
 | Beszel        | `beszel/config.yml`, written from `services/beszel/compose.yaml`, then tables `systems` and `alerts` of `beszel/data.db`                          |
-| Caddy         | `services/caddy/Caddyfile` in the repo. `caddy/data` and `caddy/config` hold certificates and state only                                          |
+| Caddy         | `services/caddy/Caddyfile` in the repo. `caddy/data` and `caddy/config` hold certificates and state only, `caddy/logs` the access log             |
 | cross-seed    | `services/cross-seed/config.js` in the repo, mounted over the empty `cross-seed/config.js`. `cross-seed/cross-seed.db` holds its state            |
 | Dashboard     | `dashboard/speeds.json`, `farm-discord.json` and `shutdown.json`, its state                                                                       |
 | discord-posts | `discord-posts/friends.toml`, then `state.json`, `arrivals.json` and `issues.json` for what it posted                                             |
