@@ -135,7 +135,6 @@ pub struct Board {
     pub host: Option<Panel>,
     pub widgets: BTreeMap<String, Panel>,
     pub farm: Option<Panel<Value>>,
-    pub pulls: Option<Panel<Value>>,
     pub history: History,
     pub speeds: crate::speeds::View,
     pub health: Option<Panel<crate::health::View>>,

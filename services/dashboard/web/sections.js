@@ -872,97 +872,12 @@ function age(created) {
   return "just now";
 }
 
-function pullsBlock(panel) {
-  const pulls = ((panel && panel.reading) || {}).pulls || [];
-  const tones = pulls.map((pull) => pull.tone);
-  const count = (name) => tones.filter((tone) => tone === name).length;
-  const head = tag(
-    "div",
-    { class: "summary" },
-    tag("b", {}, `${pulls.length} open`),
-    tag(
-      "span",
-      {},
-      `${count("ok")} ready · ${count("wait")} waiting · ${count("bad")} to fix`,
-    ),
-  );
-  const rows = pulls.map((pull) => {
-    const ci = CI[pull.ci] || ["none", ""];
-    const chips = [
-      tag("span", { class: "chip" }, pull.repo),
-      tag("span", { class: "chip" }, pull.author),
-      tag("span", { class: `chip ${ci[1]}` }, `CI ${ci[0]}`),
-    ];
-    if (MERGE[pull.merge])
-      chips.push(
-        tag(
-          "span",
-          { class: `chip ${MERGE[pull.merge][1]}` },
-          MERGE[pull.merge][0],
-        ),
-      );
-    if (REVIEW[pull.review])
-      chips.push(tag("span", { class: "chip" }, REVIEW[pull.review]));
-    for (const label of pull.labels || [])
-      chips.push(tag("span", { class: "chip" }, label));
-    chips.push(
-      tag(
-        "span",
-        { class: "size" },
-        tag("span", { class: "add" }, `+${pull.additions || 0}`),
-        " ",
-        tag("span", { class: "del" }, `−${pull.deletions || 0}`),
-        ` · ${pull.files || 0} file(s)`,
-      ),
-    );
-    const when = age(pull.created);
-    if (when) chips.push(tag("span", {}, when));
-    const link = (text, suffix) =>
-      tag(
-        "a",
-        { href: `${pull.url}${suffix}`, target: "_blank", rel: "noopener" },
-        text,
-      );
-    return tag(
-      "article",
-      { class: `pull ${pull.tone}` },
-      tag(
-        "div",
-        { class: "what" },
-        tag(
-          "a",
-          { class: "title", href: pull.url, target: "_blank", rel: "noopener" },
-          tag("span", {}, `#${pull.number}`),
-          ` ${pull.title}`,
-        ),
-        tag("div", { class: "meta" }, ...chips),
-      ),
-      tag(
-        "nav",
-        {},
-        link("Files", "/files"),
-        link("Checks", "/checks"),
-        link("Merge", "#partial-pull-merging"),
-      ),
-    );
-  });
-  const empty = tag("p", { class: "empty" }, "No open pull request");
-  return tag(
-    "div",
-    { class: "native pulls" },
-    note(panel),
-    head,
-    ...(rows.length ? rows : [empty]),
-  );
-}
-
 function native(slug) {
   const draws = [];
   let node = null;
   if (slug === "farm") node = farmBlock(board.farm);
   if (slug.startsWith("tracker:"))
     node = trackerBlock(board.farm, slug.slice(8), draws);
-  if (slug === "pull-requests") node = pullsBlock(board.pulls);
   if (slug === "health") node = healthBlock(board.health);
   if (node) node.draws = draws;
   return node;

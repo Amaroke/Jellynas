@@ -32,11 +32,11 @@ has no `Closes` line. Done when the branch holds the latest `main`.
 
    Keep the ones merged after the `mergedAt` of the covered pull request.
 
-3. Leave out Renovate and Dependabot, and anything a Friend does not notice:
+3. Leave out Renovate, Dependabot, and Radarr, and anything a Friend does not notice:
    CI, tests, docs for the Admin, internal tooling, services only the Admin
    uses. Keep new or removed services, new features, fixes of what the Friends
    use, and changes of addresses, apps or rules. Read the body of a pull
-   request when its title does not say.
+   request when its title does not say. If there is multiple changes of this type, specify "server optimizations".
 4. With nothing left, tell the Admin nothing changed for the Friends, and stop
    without writing a note.
 5. Write `discord-posts/patch/<today>.md`: the header with the last merged pull
@@ -48,7 +48,7 @@ has no `Closes` line. Done when the branch holds the latest `main`.
 6. Cut what reads as written by an AI: selling words such as "désormais",
    "nouveau", "plus fluide" or "amélioré", vague gains such as "plus vite" with
    nothing behind them, and the how of a change when the Friend only sees its
-   effect. Keep a change to one or two short sentences.
+   effect. Keep a change to one or two short sentences. Also don't use emojis/emoticons, and don't say "vous" or "tu": the note is for all Friends, not one.
 
 ## 2b. Another message
 
