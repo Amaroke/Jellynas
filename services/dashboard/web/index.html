@@ -888,7 +888,7 @@
       const answers = new Map();
       const switching = new Map();
       const opened = new Set();
-      const folded = new Set(["pull-requests", "farm", "health"]);
+      const folded = new Set(["farm", "health"]);
       const busy = new Set();
       const missing = new Set();
       const RAIL = [
@@ -912,7 +912,7 @@
         paused: "restarting",
         failing: "unhealthy",
       };
-      const NATIVE = new Set(["pull-requests", "farm"]);
+      const NATIVE = new Set(["farm"]);
       const ARTWORK = new Set(["jellyfin", "music-bot"]);
 
       function powerGlyph() {

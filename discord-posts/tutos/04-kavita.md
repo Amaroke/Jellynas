@@ -15,9 +15,7 @@ dans le navigateur, avec ta progression gardée d'un appareil à l'autre.
 - **Réglages de lecture** · la roue dentée du lecteur, pour la taille du texte,
   le thème et le sens de lecture des mangas
 
-## ⭐ T'organiser
+## ❓Demander un livre
 
-"Want to Read" garde de côté ce que tu veux lire plus tard, et les listes de
-lecture rangent tes séries dans l'ordre que tu veux.
-
--# Pour en demander un, écris-moi en privé.
+- **Demander un livre** · Pour ajouter un livre ou un manga, envoie moi le titre et l'auteur, ou le lien vers sa page
+  sur <https://www.amazon.fr> ou <https://www.manga-news.com>.

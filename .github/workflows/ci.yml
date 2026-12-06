@@ -97,7 +97,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      packages: write # push the images to GHCR
+      packages: write # push images to GHCR
     env:
       SOURCE_DATE_EPOCH: 0
     steps:

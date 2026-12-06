@@ -196,16 +196,7 @@ impl App {
     pub fn poll_feeds(&self) {
         loop {
             let changes = self.farm_changes.load(Ordering::SeqCst);
-            let (farm, pulls) = thread::scope(|scope| {
-                let farm = scope.spawn(|| self.feed("RATIO", "/board", "the Farm"));
-                let pulls =
-                    scope.spawn(|| self.feed("PR_RADAR", "/pulls.json", "the Pull requests"));
-                let failed = || Err("the reading crashed".to_string());
-                (
-                    farm.join().unwrap_or_else(|_| failed()),
-                    pulls.join().unwrap_or_else(|_| failed()),
-                )
-            });
+            let farm = self.feed("RATIO", "/board", "the Farm");
             let now = now();
             let mut crossed = false;
             self.board.send_modify(|board| {
@@ -216,7 +207,6 @@ impl App {
                     crossed =
                         farm_post::crossed(&tier_before, &Self::farm_tier(changed.farm.as_ref()));
                 }
-                changed.pulls = Some(widgets::settle(changed.pulls.as_ref(), pulls, now));
                 *board = Arc::new(changed);
             });
             if crossed {
@@ -389,7 +379,6 @@ impl App {
                 host,
                 widgets,
                 farm: board.farm.clone(),
-                pulls: board.pulls.clone(),
                 history,
                 speeds: self
                     .speeds

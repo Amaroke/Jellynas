@@ -25,8 +25,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      security-events: write # upload the CodeQL results
-      actions: read # read the workflow runs CodeQL analyzes
+      security-events: write # upload CodeQL results
+      actions: read # read workflow runs CodeQL analyzes
     strategy:
       fail-fast: false
       matrix:
