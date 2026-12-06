@@ -3385,6 +3385,21 @@ report, and flips a Switch only once the Admin agrees.
 The skill `check-cross-seed` reads the database and the logs of cross-seed over
 the same SSH access, and shows its progress on each private tracker.
 
+`tools/checkup` does the same by hand, without an agent, from the machine of
+the Admin over the same SSH access. It prints the state of one app as tables,
+then lists the actions that fit and runs only the one the Admin picks:
+
+```sh
+cargo run -q -p checkup -- radarr
+cargo run -q -p checkup -- sonarr
+cargo run -q -p checkup -- cross-seed
+```
+
+For Radarr and Sonarr it offers a search of the ten oldest missing items, of one
+series, or a bulk search, one bulk at a time. For cross-seed it offers its
+search, the deletion of its dead ends, and a restart when qBittorrent keeps
+refusing it.
+
 ## On hold
 
 These services stay in the repo with their setup, but the NAS runs none of them
