@@ -1183,7 +1183,12 @@ pub fn host(systems: &Value, name: &str) -> Parsed {
         }
     }
     if let Some((first_disk, first_used)) = disks.first() {
-        figures.push((format!("{first_disk} disk"), format!("{:.1}%", first_used)));
+        let total_gb = info["efs_total_gb"].as_f64().unwrap_or(0.0);
+        let used_gb = total_gb * first_used / 100.0;
+        figures.push((
+            format!("{first_disk} disk"),
+            format!("{:.0}/{:.0} Go", used_gb, total_gb),
+        ));
     }
     figures.push(("Uptime".into(), duration(whole(info, "u")?)));
     Ok(reading(figures))
@@ -1861,20 +1866,23 @@ mod tests {
             {"system": "6oy4", "stats": {"b": [938_761, 83_557]}},
             {"system": "6oy4", "stats": {"b": [1, 1]}}
         ]});
-        let reading = host(&with_stats(systems(), &stats), "NAS").unwrap();
+        let mut sys = systems();
+        sys["items"][1]["info"]["efs_total_gb"] = json!(1000.0);
+        let reading = host(&with_stats(sys, &stats), "NAS").unwrap();
         assert_eq!(
             vec![
                 ("CPU", "6.4%"),
                 ("RAM", "76.6%"),
                 ("Disk I/O", "? mo/s"),
                 ("Network", "↓ 81.6 ↑ 916.8 KiB/s"),
-                ("Data disk", "71.2%"),
+                ("Data disk", "712/1000 Go"),
                 ("Uptime", "14h 43m")
             ],
             figures(&reading)
         );
         let mut warm = systems();
         warm["items"][1]["info"]["dt"] = json!(47.6);
+        warm["items"][1]["info"]["efs_total_gb"] = json!(2000.0);
         let reading = host(&warm, "6oy4").unwrap();
         assert_eq!(("Temperature", "48 °C"), figures(&reading)[3]);
     }
