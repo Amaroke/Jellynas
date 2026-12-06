@@ -1167,6 +1167,7 @@ pub fn host(systems: &Value, name: &str) -> Parsed {
     let mut figures = vec![
         ("CPU".to_string(), percent(number(info, "cpu")?)),
         ("RAM".to_string(), percent(number(info, "mp")?)),
+        ("Disk I/O".to_string(), "? mo/s".to_string()),
     ];
     if let Ok(temperature) = number(info, "dt") {
         figures.push(("Temperature".into(), format!("{temperature:.0} °C")));
@@ -1175,7 +1176,6 @@ pub fn host(systems: &Value, name: &str) -> Parsed {
         let (down_str, up_str) = bytes_down_up(down, up);
         figures.push(("Network".into(), format!("↓ {down_str} ↑ {up_str}")));
     }
-    figures.push(("Uptime".into(), duration(whole(info, "u")?)));
     let mut disks = Vec::new();
     for (disk, used) in info["efs"].as_object().into_iter().flatten() {
         if let Some(used) = used.as_f64() {
@@ -1183,11 +1183,9 @@ pub fn host(systems: &Value, name: &str) -> Parsed {
         }
     }
     if let Some((first_disk, first_used)) = disks.first() {
-        figures.push((format!("{first_disk} disk"), percent(*first_used)));
+        figures.push((format!("{first_disk} disk"), format!("{:.1}%", first_used)));
     }
-    for (disk, used) in disks {
-        figures.push((format!("{disk} usage"), format!("{:.1}%", used)));
-    }
+    figures.push(("Uptime".into(), duration(whole(info, "u")?)));
     Ok(reading(figures))
 }
 
@@ -1868,17 +1866,17 @@ mod tests {
             vec![
                 ("CPU", "6.4%"),
                 ("RAM", "76.6%"),
+                ("Disk I/O", "? mo/s"),
                 ("Network", "↓ 81.6 ↑ 916.8 KiB/s"),
-                ("Uptime", "14h 43m"),
                 ("Data disk", "71.2%"),
-                ("Data usage", "71.2%")
+                ("Uptime", "14h 43m")
             ],
             figures(&reading)
         );
         let mut warm = systems();
         warm["items"][1]["info"]["dt"] = json!(47.6);
         let reading = host(&warm, "6oy4").unwrap();
-        assert_eq!(("Temperature", "48 °C"), figures(&reading)[2]);
+        assert_eq!(("Temperature", "48 °C"), figures(&reading)[3]);
     }
 
     fn arc_heavy() -> Value {
