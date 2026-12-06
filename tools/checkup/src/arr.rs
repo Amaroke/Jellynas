@@ -406,23 +406,35 @@ fn show_queue(queue: &Value) {
     );
 }
 
-fn show_problems(report: &Value) {
-    let mut rows: Vec<Vec<String>> = list(&report["findings"])
+fn problems(report: &Value) -> Vec<String> {
+    let mut found: Vec<String> = list(&report["findings"])
         .iter()
         .map(|finding| {
-            vec![
+            format!(
+                "[{}] {}: {}",
                 table::text(&finding["severity"]),
                 table::text(&finding["source"]),
-                table::cut(&table::text(&finding["detail"]), 140),
-            ]
+                table::text(&finding["detail"])
+            )
         })
         .collect();
-    rows.extend(
+    found.extend(
         list(&report["errors"])
             .iter()
-            .map(|error| vec!["error".into(), String::new(), table::text(error)]),
+            .map(|error| format!("[error] {}", table::text(error))),
     );
-    table::print("Problems", &["Severity", "Source", "Detail"], &rows);
+    found
+}
+
+fn show_problems(report: &Value) {
+    println!("\nProblems");
+    let found = problems(report);
+    if found.is_empty() {
+        println!("  none");
+    }
+    for problem in found {
+        println!("  {problem}\n");
+    }
 }
 
 fn search(kind: Kind, body: &Value, follow: bool) -> Result<(), String> {
@@ -596,6 +608,22 @@ mod tests {
                 "Search every monitored missing episode (bulk)",
             ],
             found.iter().map(Offer::label).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_problem_is_shown_whole() {
+        let detail = "x".repeat(300);
+        let report = json!({
+            "findings": [{"severity": "medium", "source": "radarr", "detail": detail}],
+            "errors": ["queue: timed out"]
+        });
+        assert_eq!(
+            vec![
+                format!("[medium] radarr: {detail}"),
+                "[error] queue: timed out".to_string()
+            ],
+            problems(&report)
         );
     }
 
