@@ -1,4 +1,4 @@
-use super::format::{bytes, count, day, duration, epoch, percent, rate};
+use super::format::{bytes, bytes_down_up, count, day, duration, epoch, percent, rate};
 use super::{Figure, Health, Link, Poster, Reading, Row, Tracker, Uptime};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
@@ -1154,11 +1154,11 @@ pub fn with_stats(mut systems: Value, stats: &Value) -> Value {
     systems
 }
 
-fn network(system: &Value) -> Option<(String, String)> {
+fn network(system: &Value) -> Option<(f64, f64)> {
     let bandwidth = system["stats"]["b"].as_array()?;
     let up = bandwidth.first()?.as_f64()?;
     let down = bandwidth.get(1)?.as_f64()?;
-    Some((rate(down), rate(up)))
+    Some((down, up))
 }
 
 pub fn host(systems: &Value, name: &str) -> Parsed {
@@ -1171,15 +1171,22 @@ pub fn host(systems: &Value, name: &str) -> Parsed {
     if let Ok(temperature) = number(info, "dt") {
         figures.push(("Temperature".into(), format!("{temperature:.0} °C")));
     }
-    if let Some((download, upload)) = network(system) {
-        figures.push(("Download".into(), download));
-        figures.push(("Upload".into(), upload));
+    if let Some((down, up)) = network(system) {
+        let (down_str, up_str) = bytes_down_up(down, up);
+        figures.push(("Network".into(), format!("↓ {down_str} ↑ {up_str}")));
     }
     figures.push(("Uptime".into(), duration(whole(info, "u")?)));
+    let mut disks = Vec::new();
     for (disk, used) in info["efs"].as_object().into_iter().flatten() {
         if let Some(used) = used.as_f64() {
-            figures.push((format!("{disk} disk"), percent(used)));
+            disks.push((disk.clone(), used));
         }
+    }
+    if let Some((first_disk, first_used)) = disks.first() {
+        figures.push((format!("{first_disk} disk"), percent(*first_used)));
+    }
+    for (disk, used) in disks {
+        figures.push((format!("{disk} usage"), format!("{:.1}%", used)));
     }
     Ok(reading(figures))
 }
@@ -1861,10 +1868,10 @@ mod tests {
             vec![
                 ("CPU", "6.4%"),
                 ("RAM", "76.6%"),
-                ("Download", "81.6 KiB/s"),
-                ("Upload", "916.8 KiB/s"),
+                ("Network", "↓ 81.6 ↑ 916.8 KiB/s"),
                 ("Uptime", "14h 43m"),
-                ("Data disk", "71.2%")
+                ("Data disk", "71.2%"),
+                ("Data usage", "71.2%")
             ],
             figures(&reading)
         );
