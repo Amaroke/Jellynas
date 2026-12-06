@@ -28,6 +28,27 @@ pub fn rate(value: f64) -> String {
     format!("{}/s", bytes(value))
 }
 
+pub fn bytes_down_up(down: f64, up: f64) -> (String, String) {
+    const UNITS: [&str; 5] = ["KiB", "MiB", "GiB", "TiB", "PiB"];
+    let max = down.max(up);
+    if max < 1024.0 {
+        return (format!("{down:.1}"), format!("{up:.1} B/s"));
+    }
+    let mut scaled_max = max / 1024.0;
+    let mut unit = 0;
+    while scaled_max >= 1024.0 && unit < UNITS.len() - 1 {
+        scaled_max /= 1024.0;
+        unit += 1;
+    }
+    let divisor = 1024.0_f64.powi((unit + 1) as i32);
+    let down_scaled = down / divisor;
+    let up_scaled = up / divisor;
+    (
+        format!("{down_scaled:.1}"),
+        format!("{up_scaled:.1} {}/s", UNITS[unit]),
+    )
+}
+
 pub fn percent(value: f64) -> String {
     format!("{value:.1}%")
 }

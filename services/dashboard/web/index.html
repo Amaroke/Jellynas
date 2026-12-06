@@ -1084,9 +1084,9 @@
         ["day", "24 h"],
         ["week", "7 d"],
       ];
-      let period = "live";
+      let period = "day";
       try {
-        period = localStorage.getItem("speeds-period") || "live";
+        period = localStorage.getItem("speeds-period") || "day";
       } catch {}
 
       const VOLUMES = {
@@ -2045,20 +2045,30 @@
             element("span", { class: "date" }),
           ),
           ...(host.reading
-            ? host.reading.figures.map((figure) =>
-                element(
+            ? host.reading.figures.map((figure) => {
+                const isNetwork = figure.label === "Network";
+                const isDiskUsage = figure.label.endsWith(" usage");
+                const isMainDisk =
+                  figure.label.endsWith(" disk") &&
+                  !figure.label.endsWith(" usage");
+                const isUptime = figure.label === "Uptime";
+                return element(
                   "div",
                   { class: "figure" },
                   element("b", {}, figure.value),
                   element(
                     "span",
                     {},
-                    ...(figure.label === "Uptime"
-                      ? overall(figure.label)
-                      : [figure.label]),
+                    isNetwork
+                      ? "Network"
+                      : isDiskUsage
+                        ? figure.label
+                        : isMainDisk
+                          ? "Disk"
+                          : figure.label,
                   ),
-                ),
-              )
+                );
+              })
             : []),
           ...trouble(host),
         );
