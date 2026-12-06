@@ -3394,6 +3394,8 @@ cargo run -q -p checkup -- sonarr
 cargo run -q -p checkup -- cross-seed
 cargo run -q -p checkup -- lazylibrarian
 cargo run -q -p checkup -- aurral
+cargo run -q -p checkup -- nas
+cargo run -q -p checkup -- farm
 cargo run -q -p checkup -- all
 ```
 
@@ -3402,7 +3404,9 @@ series, or a bulk search, one bulk at a time. For cross-seed it offers its
 search, the deletion of its dead ends, and a restart when qBittorrent keeps
 refusing it. For LazyLibrarian it searches wanted books. For Aurral it repairs
 broken files, cleans slskd leftovers, searches missing and failed tracks, and
-upgrades lossy tracks.
+upgrades lossy tracks. For NAS it shows health and offers to clean leftovers.
+For Farm it shows tracker ratios, disk budget, hit-and-run torrents, and offers
+to flip switches.
 
 ## On hold
 
