@@ -71,17 +71,17 @@ pub fn sections(text: &str) -> BTreeMap<String, String> {
     found
 }
 
+pub fn text(sections: &BTreeMap<String, String>, name: &str) -> String {
+    reply(sections.get(name).map_or("", String::as_str))
+        .trim()
+        .to_string()
+}
+
 pub fn reply(text: &str) -> String {
     text.lines()
         .filter(|line| !line.starts_with("HTTP ") && !line.starts_with(" check "))
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-pub fn text(sections: &BTreeMap<String, String>, name: &str) -> String {
-    reply(sections.get(name).map_or("", String::as_str))
-        .trim()
-        .to_string()
 }
 
 pub fn json(sections: &BTreeMap<String, String>, name: &str) -> Result<Value, String> {
