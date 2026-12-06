@@ -16,9 +16,10 @@ COPY services/pr-radar/Cargo.toml services/pr-radar/
 COPY services/ratio/Cargo.toml services/ratio/
 COPY services/ups/Cargo.toml services/ups/
 COPY tests/repo/Cargo.toml tests/repo/
+COPY tools/checkup/Cargo.toml tools/checkup/
 RUN mkdir -p tests/repo/src && \
     touch tests/repo/src/lib.rs && \
-    for manifest in services/*/Cargo.toml; do \
+    for manifest in services/*/Cargo.toml tools/*/Cargo.toml; do \
         mkdir -p "${manifest%/Cargo.toml}/src" && \
         echo 'fn main() {}' > "${manifest%/Cargo.toml}/src/main.rs"; \
     done && \

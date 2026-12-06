@@ -1,8 +1,10 @@
 # Automation check
 
-The procedure the `check-radarr`, `check-sonarr`, `check-lazylibrarian` and
-`check-aurral` skills follow. Reaching the NAS is in
+The procedure the `checkup` CLI tool follows. Reaching the NAS is in
 [nas-access.md](nas-access.md).
+
+Run it with `checkup all` for all apps, or `checkup <app>` for one:
+radarr, sonarr, lazylibrarian, aurral, cross-seed.
 
 The Admin wants to see the state of their libraries first and act on it, not a
 technical diagnosis. The check relaunches the missing items on its own, then the

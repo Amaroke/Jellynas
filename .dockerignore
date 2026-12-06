@@ -4,3 +4,4 @@
 !services/*/Cargo.toml
 !services/*/src
 !tests/repo/Cargo.toml
+!tools/*/Cargo.toml

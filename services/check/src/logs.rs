@@ -121,7 +121,7 @@ pub fn summarize(report: &mut Report, source: &str, lines: &[String]) {
             Severity::High,
             source,
             format!(
-                "{leaked} log lines of {source} show a secret in clear, like: {}",
+                "{leaked} log lines of {source} contain a secret (masked in report), like: {}",
                 example.unwrap_or_default()
             ),
         );

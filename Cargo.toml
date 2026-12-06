@@ -11,6 +11,7 @@ members = [
   "services/ratio",
   "services/ups",
   "tests/repo",
+  "tools/checkup",
 ]
 
 [workspace.package]
