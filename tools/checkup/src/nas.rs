@@ -36,6 +36,21 @@ pub fn run(script: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+pub fn list(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
+pub fn check(app: &str) -> String {
+    format!(
+        "set -e
+cd {CLONE}
+git -c safe.directory={CLONE} pull --ff-only -q
+{}sh scripts/check.sh {app} < /dev/null
+",
+        mark("report")
+    )
+}
+
 pub fn mark(name: &str) -> String {
     format!("echo '{MARK}{name}'\n")
 }
@@ -61,6 +76,12 @@ pub fn reply(text: &str) -> String {
         .filter(|line| !line.starts_with("HTTP ") && !line.starts_with(" check "))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+pub fn text(sections: &BTreeMap<String, String>, name: &str) -> String {
+    reply(sections.get(name).map_or("", String::as_str))
+        .trim()
+        .to_string()
 }
 
 pub fn json(sections: &BTreeMap<String, String>, name: &str) -> Result<Value, String> {

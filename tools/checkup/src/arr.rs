@@ -1,5 +1,5 @@
-use crate::nas::{self, CLONE};
-use crate::{menu, table};
+use crate::nas::{self, list};
+use crate::{menu, report, table};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -85,8 +85,8 @@ pub fn run(kind: Kind) -> Result<(), String> {
 fn gather(kind: Kind) -> Result<Snapshot, String> {
     let app = kind.app();
     let mut script = format!(
-        "set -e\ncd {CLONE}\ngit -c safe.directory={CLONE} pull --ff-only -q\n{}sh scripts/check.sh {app} < /dev/null\n{}{}",
-        nas::mark("report"),
+        "{}{}{}",
+        nas::check(app),
         nas::mark("queue"),
         nas::api_call(app, "GET", QUEUE, None),
     );
@@ -108,10 +108,6 @@ fn gather(kind: Kind) -> Result<Snapshot, String> {
 
 fn records(page: &Value) -> &[Value] {
     page["records"].as_array().map_or(&[], Vec::as_slice)
-}
-
-fn list(value: &Value) -> &[Value] {
-    value.as_array().map_or(&[], Vec::as_slice)
 }
 
 fn approve(item: &Value) -> bool {
@@ -261,21 +257,14 @@ fn offers(kind: Kind, snapshot: &Snapshot) -> Vec<Offer> {
 
 fn show(kind: Kind, snapshot: &Snapshot) {
     let facts = &snapshot.report["facts"];
-    let containers: Vec<String> = facts["containers"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .map(|(name, state)| format!("{name} {}", table::text(state)))
-        .collect();
-    println!("\n{} {}", kind.title(), table::text(&facts["version"]));
-    println!("Containers: {}", containers.join(", "));
+    report::header(kind.title(), &snapshot.report);
     let queued = queued(kind, &snapshot.queue);
     match kind {
         Kind::Radarr => show_movies(facts, &queued),
         Kind::Sonarr => show_series(snapshot),
     }
     show_queue(&snapshot.queue);
-    show_problems(&snapshot.report);
+    report::show_problems(&snapshot.report);
 }
 
 fn by_folder<'a>(items: impl Iterator<Item = &'a Value>) -> Vec<Vec<String>> {
@@ -404,37 +393,6 @@ fn show_queue(queue: &Value) {
         &["Title", "Client", "Status", "State", "Left"],
         &rows,
     );
-}
-
-fn problems(report: &Value) -> Vec<String> {
-    let mut found: Vec<String> = list(&report["findings"])
-        .iter()
-        .map(|finding| {
-            format!(
-                "[{}] {}: {}",
-                table::text(&finding["severity"]),
-                table::text(&finding["source"]),
-                table::text(&finding["detail"])
-            )
-        })
-        .collect();
-    found.extend(
-        list(&report["errors"])
-            .iter()
-            .map(|error| format!("[error] {}", table::text(error))),
-    );
-    found
-}
-
-fn show_problems(report: &Value) {
-    println!("\nProblems");
-    let found = problems(report);
-    if found.is_empty() {
-        println!("  none");
-    }
-    for problem in found {
-        println!("  {problem}\n");
-    }
 }
 
 fn search(kind: Kind, body: &Value, follow: bool) -> Result<(), String> {
@@ -608,22 +566,6 @@ mod tests {
                 "Search every monitored missing episode (bulk)",
             ],
             found.iter().map(Offer::label).collect::<Vec<_>>()
-        );
-    }
-
-    #[test]
-    fn a_problem_is_shown_whole() {
-        let detail = "x".repeat(300);
-        let report = json!({
-            "findings": [{"severity": "medium", "source": "radarr", "detail": detail}],
-            "errors": ["queue: timed out"]
-        });
-        assert_eq!(
-            vec![
-                format!("[medium] radarr: {detail}"),
-                "[error] queue: timed out".to_string()
-            ],
-            problems(&report)
         );
     }
 
