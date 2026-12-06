@@ -3361,11 +3361,10 @@ API of Radarr, Sonarr, Prowlarr or LazyLibrarian with its key, or of
 `discord-posts` or `ratio`, which need none, and prints the reply with every key masked.
 doco-cd never deploys the tool: its compose file stays out of `compose.yaml`.
 
-The Claude Code skills `check-radarr`, `check-sonarr` and `check-lazylibrarian`
-run it over SSH, show each library as tables, offer searches of what is
-missing, trace each real problem to its cause and propose the fixes. A search
-or a fix runs once the Admin agrees. `docs/agents/nas-access.md` sets out the
-SSH access they need.
+The `checkup` CLI tool runs it over SSH, shows each library as tables, offers
+searches of what is missing, traces each real problem to its cause and proposes
+the fixes. A search or a fix runs once the Admin agrees. `docs/agents/nas-access.md`
+sets out the SSH access it needs.
 
 `sudo sh scripts/check.sh nas` reports the health of the whole NAS instead, and
 its Leftovers with the space each one frees. Its facts come from the Host, ZFS
@@ -3382,8 +3381,32 @@ Tracker, the seeding time when there is one, else the ratio. A cross-seed
 downloaded nothing, so it is never at risk. The skill `check-farm` shows the
 report, and flips a Switch only once the Admin agrees.
 
-The skill `check-cross-seed` reads the database and the logs of cross-seed over
+`checkup cross-seed` reads the database and the logs of cross-seed over
 the same SSH access, and shows its progress on each private tracker.
+
+`tools/checkup` does the same by hand, without an agent, from the machine of
+the Admin over the same SSH access. It prints the state of one app as tables,
+then lists the actions that fit and runs only the one the Admin picks:
+
+```sh
+cargo run -q -p checkup -- radarr
+cargo run -q -p checkup -- sonarr
+cargo run -q -p checkup -- cross-seed
+cargo run -q -p checkup -- lazylibrarian
+cargo run -q -p checkup -- aurral
+cargo run -q -p checkup -- nas
+cargo run -q -p checkup -- farm
+cargo run -q -p checkup -- all
+```
+
+For Radarr and Sonarr it offers a search of the ten oldest missing items, of one
+series, or a bulk search, one bulk at a time. For cross-seed it offers its
+search, the deletion of its dead ends, and a restart when qBittorrent keeps
+refusing it. For LazyLibrarian it searches wanted books. For Aurral it repairs
+broken files, cleans slskd leftovers, searches missing and failed tracks, and
+upgrades lossy tracks. For NAS it shows health and offers to clean leftovers.
+For Farm it shows tracker ratios, disk budget, hit-and-run torrents, and offers
+to flip switches.
 
 ## On hold
 
