@@ -173,6 +173,9 @@
         border: 1px solid var(--line);
         padding: 10px 12px;
       }
+      #status .figure.network {
+        min-width: 225px;
+      }
       #status .figure b {
         font-size: 18px;
       }
@@ -887,7 +890,7 @@
       const errors = new Map();
       const answers = new Map();
       const switching = new Map();
-      const opened = new Set();
+      const opened = new Set(["qbittorrent speeds"]);
       const folded = new Set(["farm", "health"]);
       const busy = new Set();
       const missing = new Set();
@@ -2047,6 +2050,7 @@
           ...(host.reading
             ? host.reading.figures.map((figure) => {
                 const isNetwork = figure.label === "Network";
+                const networkClass = isNetwork ? " network" : "";
                 const isDiskUsage = figure.label.endsWith(" usage");
                 const isMainDisk =
                   figure.label.endsWith(" disk") &&
@@ -2054,7 +2058,7 @@
                 const isUptime = figure.label === "Uptime";
                 return element(
                   "div",
-                  { class: "figure" },
+                  { class: "figure" + networkClass },
                   element("b", {}, figure.value),
                   element(
                     "span",
@@ -2210,6 +2214,8 @@
 
       let current = JSON.parse(document.getElementById("services").textContent);
       let board = JSON.parse(document.getElementById("board").textContent);
+      for (const section of trackerSections(board.farm))
+        folded.add(section.slug);
 
       function render(services) {
         current = services;
@@ -2252,6 +2258,8 @@
         );
         stream.addEventListener("board", (event) => {
           board = JSON.parse(event.data);
+          for (const section of trackerSections(board.farm))
+            folded.add(section.slug);
           refresh();
         });
         stream.onopen = () => {
