@@ -28,23 +28,24 @@ guide is written so that an AI agent can follow it as well as a person.
 10. [Prowlarr](#prowlarr)
 11. [Radarr](#radarr)
 12. [Sonarr](#sonarr)
-13. [slskd](#slskd)
-14. [Requests](#requests)
-15. [Music bot](#music-bot)
-16. [Discord messages](#discord-messages)
-17. [PR radar](#pr-radar)
-18. [Private tracker ratio](#private-tracker-ratio)
-19. [Observation](#observation)
-20. [Beszel](#beszel)
-21. [Uptime Kuma](#uptime-kuma)
-22. [Dozzle](#dozzle)
-23. [Dashboard](#dashboard)
-24. [Backup](#backup)
-25. [UPS](#ups)
-26. [Verify the NAS](#verify-the-nas)
-27. [Check the Automation stack](#check-the-automation-stack)
-28. [On hold](#on-hold)
-29. [Contributing](#contributing)
+13. [Recyclarr](#recyclarr)
+14. [slskd](#slskd)
+15. [Requests](#requests)
+16. [Music bot](#music-bot)
+17. [Discord messages](#discord-messages)
+18. [PR radar](#pr-radar)
+19. [Private tracker ratio](#private-tracker-ratio)
+20. [Observation](#observation)
+21. [Beszel](#beszel)
+22. [Uptime Kuma](#uptime-kuma)
+23. [Dozzle](#dozzle)
+24. [Dashboard](#dashboard)
+25. [Backup](#backup)
+26. [UPS](#ups)
+27. [Verify the NAS](#verify-the-nas)
+28. [Check the Automation stack](#check-the-automation-stack)
+29. [On hold](#on-hold)
+30. [Contributing](#contributing)
 
 ## Prerequisites
 
@@ -1430,6 +1431,97 @@ The steps are the same as in Radarr, with these differences:
 - An episode that stays unmatched is often an anime in absolute numbering with
   the type "Standard": switch its "Series Type" to "Anime" in "Edit", then
   "Refresh & Scan".
+
+## Recyclarr
+
+Requires [Radarr](#radarr) and [Sonarr](#sonarr).
+
+Recyclarr creates the quality profiles of Radarr and Sonarr, so that most
+downloads already come in a compact format that most devices play directly. It
+sees no media file and only talks to the Radarr and Sonarr APIs, with the
+`RADARR_API_KEY` and `SONARR_API_KEY` already in `.env`. Profilarr can replace
+it, or the profiles of the [TRaSH Guides](https://trash-guides.info/) copied by
+hand. Its config is `services/recyclarr/recyclarr.yml`, with a few custom
+formats of our own in `services/recyclarr/custom-formats`.
+
+Each tool gets two profiles, built from the French profiles of the [TRaSH
+Guides](https://trash-guides.info/Radarr/radarr-setup-quality-profiles-french-en/):
+
+- **MULTi 1080p**, for movies and shows: French and original audio required,
+  H265 preferred, 1080p first.
+- **Anime 1080p**, for anime: a `MULTi` with French subtitles first, then a
+  VOSTFR, then any other `MULTi`.
+
+The profiles favour MKV H265 releases and refuse a release without a French
+audio track. Quality always ranks before score, and H265 outweighs the release
+group, since it makes much smaller files without a lossy re-encode. Change a
+rule in the config, never in Radarr or Sonarr, since each sync overwrites the
+profiles.
+
+The quality definitions cap every quality at 60 MB a minute, about 7 GB for a
+two-hour movie, with no minimum. That lets in H265 and most H264 WEB releases,
+and keeps out the heavy BluRay encodes and the remuxes.
+
+`MULTi 1080p` allows no upgrade: Radarr and Sonarr only fetch what has no file,
+and never replace a movie or show they already have with a better release.
+
+`Anime 1080p` allows upgrades until a file is 1080p with a score of 6000, that
+is French audio or subtitles (4000) in H265 (2000). It also refuses any release
+below 6000, so an upgrade always reaches that cutoff at once, and an anime
+without a French H265 release stays missing rather than coming in a worse one.
+Below that cutoff, Radarr and Sonarr replace the file when a better release
+turns up by RSS. Each night, the
+pass of [policy](#policy) also searches three anime below that cutoff in Sonarr
+and three in Radarr, the next three each night in turn, so the old anime get
+better a few at a time rather than all at once.
+
+### Sync
+
+Recyclarr syncs every day at midnight in the time zone of `TZ`, not at its
+start. Sync right away after the first start, or after changing anything under
+`services/recyclarr/`:
+
+```sh
+docker exec recyclarr recyclarr sync
+```
+
+Each tool ends with a `Completed` line and no error. Lines about `conflicting
+scores` are expected: they show the config overriding a TRaSH score. The logs of
+the container only show the schedule. Each nightly sync writes its own log under
+`$APPDATA_ROOT/recyclarr/logs/cli`.
+
+### Assign the profiles
+
+Recyclarr creates the profiles but never assigns them.
+
+1. In Settings > Profiles of Radarr and of Sonarr, delete the profiles that came
+   with the tool, so a new movie or show can only get a Recyclarr one.
+2. If a library was imported before, in Sonarr, Series, click "Select Series",
+   select every show, pick `MULTi 1080p` under "Quality Profile" at the bottom,
+   and save. Then select every anime, those with the "Anime" series type, and
+   pick `Anime 1080p`. In Radarr, Movies, do the same with `MULTi 1080p` for
+   every movie, then `Anime 1080p` for each Japanese animated movie.
+
+Radarr cannot tell an anime movie apart, so give `Anime 1080p` by hand to each
+anime movie Request too.
+
+### Check a release
+
+Interactive Search, in a movie or an episode, shows the score of each release
+and why any is refused. To score a release name without searching, use the parse
+endpoint of Radarr. The name must match a movie already in Radarr, here Your
+Name, otherwise no profile applies and the score stays at 0:
+
+```bash
+. <(grep -E '^(RADARR_API_KEY|DOMAIN|CADDY_HTTPS_PORT)=' .env)
+curl -s -G -H "X-Api-Key: $RADARR_API_KEY" \
+  --data-urlencode "title=Your.Name.2016.MULTi.1080p.WEB.x265-GROUP" \
+  "https://radarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/v3/parse"
+```
+
+The answer holds `customFormats` and `customFormatScore`. A score below -5000
+means refused, or below 6000 for `Anime 1080p`. Sonarr answers the same on its own name with the name of an
+episode of a show it has.
 
 ## slskd
 
@@ -3522,97 +3614,6 @@ docker restart doco-cd
 ```
 
 Then follow its section below.
-
-### Recyclarr
-
-Requires [Radarr](#radarr) and [Sonarr](#sonarr).
-
-Recyclarr creates the quality profiles of Radarr and Sonarr, so that most
-downloads already come in a compact format that most devices play directly. It
-sees no media file and only talks to the Radarr and Sonarr APIs, with the
-`RADARR_API_KEY` and `SONARR_API_KEY` already in `.env`. Profilarr can replace
-it, or the profiles of the [TRaSH Guides](https://trash-guides.info/) copied by
-hand. Its config is `services/recyclarr/recyclarr.yml`, with a few custom
-formats of our own in `services/recyclarr/custom-formats`.
-
-While it is on hold, the profiles it made stay in Radarr and Sonarr as they
-are, and nothing syncs them.
-
-Each tool gets two profiles, built from the French profiles of the [TRaSH
-Guides](https://trash-guides.info/Radarr/radarr-setup-quality-profiles-french-en/):
-
-- **MULTi 1080p**, for movies and shows: French and original audio required,
-  H265 preferred, 1080p first.
-- **Anime 1080p**, for anime: a `MULTi` with French subtitles first, then a
-  VOSTFR, then any other `MULTi`.
-
-The profiles favour MKV H265 releases and refuse a release without a French
-audio track. Quality always ranks before score, and H265 outweighs the release
-group, since it makes much smaller files without a lossy re-encode. Change a
-rule in the config, never in Radarr or Sonarr, since each sync overwrites the
-profiles.
-
-The quality definitions cap every quality at 60 MB a minute, about 7 GB for a
-two-hour movie, with no minimum. That lets in H265 and most H264 WEB releases,
-and keeps out the heavy BluRay encodes and the remuxes.
-
-`MULTi 1080p` allows no upgrade: Radarr and Sonarr only fetch what has no file,
-and never replace a movie or show they already have with a better release.
-
-`Anime 1080p` allows upgrades until a file is 1080p with a score of 6000, that
-is French audio or subtitles (4000) in H265 (2000). Below that, Radarr and
-Sonarr replace the file when a better release turns up by RSS. Each night, the
-pass of [policy](#policy) also searches three anime below that cutoff in Sonarr
-and three in Radarr, the next three each night in turn, so the old anime get
-better a few at a time rather than all at once.
-
-#### Sync
-
-Recyclarr syncs every day at midnight in the time zone of `TZ`, not at its
-start. Sync right away after the first start, or after changing anything under
-`services/recyclarr/`:
-
-```sh
-docker exec recyclarr recyclarr sync
-```
-
-Each tool ends with a `Completed` line and no error. Lines about `conflicting
-scores` are expected: they show the config overriding a TRaSH score. The logs of
-the container only show the schedule. Each nightly sync writes its own log under
-`$APPDATA_ROOT/recyclarr/logs/cli`.
-
-#### Assign the profiles
-
-Recyclarr creates the profiles but never assigns them.
-
-1. In Settings > Profiles of Radarr and of Sonarr, delete the profiles that came
-   with the tool, so a new movie or show can only get a Recyclarr one.
-2. If a library was imported before, in Sonarr, Series, click "Select Series",
-   select every show, pick `MULTi 1080p` under "Quality Profile" at the bottom,
-   and save. Then select every anime, those with the "Anime" series type, and
-   pick `Anime 1080p`. In Radarr, Movies, do the same with `MULTi 1080p` for
-   every movie, then `Anime 1080p` for each Japanese animated movie.
-
-Radarr cannot tell an anime movie apart, so give `Anime 1080p` by hand to each
-anime movie Request too.
-
-#### Check a release
-
-Interactive Search, in a movie or an episode, shows the score of each release
-and why any is refused. To score a release name without searching, use the parse
-endpoint of Radarr. The name must match a movie already in Radarr, here Your
-Name, otherwise no profile applies and the score stays at 0:
-
-```bash
-. <(grep -E '^(RADARR_API_KEY|DOMAIN|CADDY_HTTPS_PORT)=' .env)
-curl -s -G -H "X-Api-Key: $RADARR_API_KEY" \
-  --data-urlencode "title=Your.Name.2016.MULTi.1080p.WEB.x265-GROUP" \
-  "https://radarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/v3/parse"
-```
-
-The answer holds `customFormats` and `customFormatScore`. A score below -5000
-means refused. Sonarr answers the same on its own name with the name of an
-episode of a show it has.
 
 ### Tdarr
 
