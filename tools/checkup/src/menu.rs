@@ -1,5 +1,35 @@
 use std::io::{self, BufRead, Write};
 
+pub enum Done {
+    Yes,
+    Cancelled,
+}
+
+pub fn serve<T>(
+    mut offers: Vec<T>,
+    label: impl Fn(&T) -> String,
+    mut act: impl FnMut(&T, &mut Vec<T>) -> Result<Done, String>,
+) -> Result<(), String> {
+    while let Some(index) = pick(&offers.iter().map(&label).collect::<Vec<_>>())? {
+        let offer = offers.remove(index);
+        let kept = match act(&offer, &mut offers) {
+            Ok(Done::Yes) => false,
+            Ok(Done::Cancelled) => {
+                println!("Cancelled, nothing changed.");
+                true
+            }
+            Err(error) => {
+                println!("Failed: {error}");
+                true
+            }
+        };
+        if kept {
+            offers.insert(index.min(offers.len()), offer);
+        }
+    }
+    Ok(())
+}
+
 pub fn pick(labels: &[String]) -> Result<Option<usize>, String> {
     if labels.is_empty() {
         println!("\nNothing to do.");

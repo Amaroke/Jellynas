@@ -1,142 +1,183 @@
-use crate::{menu, nas, report, table};
+use crate::menu::{self, Done};
+use crate::nas::{self, CLONE, list};
+use crate::report::{self, Report};
+use crate::table;
 use serde_json::Value;
 
-const READ_NAS: &str = r#"set -e
-cd /mnt/tank/jellynas
-git -c safe.directory=/mnt/tank/jellynas pull --ff-only -q
-echo '@@ report'
-sh scripts/check.sh nas < /dev/null
-"#;
-
-const CLEAN_NAS: &str = "cd /mnt/tank/jellynas\nsh scripts/check.sh clean-nas %s < /dev/null\n";
+const FACTS: [(&str, &str); 2] = [("health", "health"), ("leftovers", "leftovers")];
+const CLEANED: [&str; 4] = ["docker", "temporary", "recycled", "backups"];
 
 #[derive(Debug, PartialEq)]
 enum Offer {
-    Clean(Vec<String>),
+    Clean {
+        kind: String,
+        items: usize,
+        megabytes: String,
+    },
 }
 
 impl Offer {
     fn label(&self) -> String {
-        match self {
-            Offer::Clean(groups) => format!("Clean: {}", groups.join(", ")),
+        let Offer::Clean {
+            kind,
+            items,
+            megabytes,
+        } = self;
+        if kind == "docker" {
+            format!(
+                "Delete every unused docker image, volume and build cache ({items} listed, {megabytes} MB)"
+            )
+        } else {
+            format!("Delete the {items} {kind} leftovers ({megabytes} MB)")
         }
     }
 }
 
 pub fn run() -> Result<(), String> {
     println!("Reading NAS health on the NAS…");
-    let sections = nas::sections(&nas::run(READ_NAS)?);
-    let report_json = nas::json(&sections, "report")?;
-    show(&report_json);
-    let mut offers = offers(&report_json);
-    while let Some(index) = menu::pick(&offers.iter().map(Offer::label).collect::<Vec<_>>())? {
-        let offer = offers.remove(index);
-        if let Err(error) = act(&offer) {
-            println!("{error}");
-        }
-    }
-    Ok(())
+    let report = parse(&nas::run(&nas::check("nas"))?);
+    show(&report);
+    menu::serve(offers(&report), Offer::label, |offer, _| act(offer))
 }
 
-fn list(value: &Value) -> &[Value] {
-    value.as_array().map_or(&[], Vec::as_slice)
+fn parse(text: &str) -> Report {
+    Report::read(&nas::sections(text), &FACTS)
 }
 
-fn text(value: &Value, key: &str) -> String {
-    value
-        .get(key)
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string()
-}
-
-fn offers(report: &Value) -> Vec<Offer> {
-    let leftovers = &report["facts"]["leftovers"];
-    let mut groups: Vec<String> = list(leftovers)
+fn offers(report: &Report) -> Vec<Offer> {
+    let mut found: Vec<Offer> = report
+        .fact("leftovers")
+        .map(list)
+        .unwrap_or_default()
         .iter()
-        .map(|item| {
-            let kind = text(item, "kind");
-            let mb = text(item, "megabytes");
-            format!("{kind} ({mb} MB)")
+        .filter_map(|group| {
+            let kind = group["kind"].as_str()?;
+            CLEANED.contains(&kind).then(|| Offer::Clean {
+                kind: kind.to_string(),
+                items: list(&group["items"]).len(),
+                megabytes: table::known(&group["megabytes"]),
+            })
         })
         .collect();
-    if groups.is_empty() {
-        return vec![];
-    }
-    groups.sort();
-    vec![Offer::Clean(groups)]
+    found.sort_by_key(|Offer::Clean { kind, .. }| kind.clone());
+    found
 }
 
-fn show(report: &Value) {
-    report::header("NAS", report);
-    let facts = &report["facts"];
-
-    let rows: Vec<Vec<String>> = list(&facts["health"])
+fn leftover_rows(leftovers: &Value) -> Vec<Vec<String>> {
+    list(leftovers)
         .iter()
-        .map(|row| vec![text(row, "item"), text(row, "status"), text(row, "detail")])
-        .collect();
-    table::print("Health", &["Item", "Status", "Detail"], &rows);
+        .map(|group| {
+            let items: Vec<String> = list(&group["items"])
+                .iter()
+                .map(|item| {
+                    format!(
+                        "{} ({} MB)",
+                        table::text(&item["path"]),
+                        table::known(&item["megabytes"])
+                    )
+                })
+                .collect();
+            vec![
+                table::text(&group["kind"]),
+                table::known(&group["megabytes"]),
+                items.join(", "),
+            ]
+        })
+        .collect()
+}
 
-    let leftovers = &facts["leftovers"];
-    if list(leftovers).is_empty() {
-        println!("\nLeftovers: none");
-    } else {
-        let rows: Vec<Vec<String>> = list(leftovers)
+fn show(report: &Report) {
+    report.header("NAS");
+    let rows = report.fact("health").map(|health| {
+        list(health)
             .iter()
-            .map(|group| {
-                let kind = text(group, "kind");
-                let mb = text(group, "megabytes");
-                let items: Vec<String> = list(&group["items"])
-                    .iter()
-                    .map(|item| {
-                        let path = text(item, "path");
-                        let item_mb = text(item, "megabytes");
-                        format!("{path} ({item_mb} MB)")
-                    })
-                    .collect();
-                vec![kind, mb, items.join(", ")]
+            .map(|row| {
+                vec![
+                    table::text(&row["item"]),
+                    table::text(&row["status"]),
+                    table::text(&row["detail"]),
+                ]
             })
-            .collect();
-        table::print("Leftovers", &["Kind", "MB", "Items"], &rows);
-    }
-    report::show_problems(report);
+            .collect()
+    });
+    table::print_known("Health", &["Item", "Status", "Detail"], rows);
+    table::print_known(
+        "Leftovers",
+        &["Kind", "MB", "Items"],
+        report.fact("leftovers").map(leftover_rows),
+    );
+    report::show_problems(&report.problems());
 }
 
-fn act(offer: &Offer) -> Result<(), String> {
-    let Offer::Clean(groups) = offer;
-    let kinds: Vec<String> = groups
-        .iter()
-        .map(|g| g.split(' ').next().unwrap_or("").to_string())
-        .collect();
-    if !menu::confirm(&format!("Delete {}?", kinds.join(" ")))? {
-        return Ok(());
+fn act(offer: &Offer) -> Result<Done, String> {
+    let Offer::Clean { kind, .. } = offer;
+    if !menu::confirm(&format!("{}?", offer.label()))? {
+        return Ok(Done::Cancelled);
     }
-    let script = CLEAN_NAS.replace("%s", &kinds.join(" "));
-    let out = nas::run(&script)?;
-    println!("{}", nas::reply(&out).trim());
-    Ok(())
+    let out = nas::run(&format!(
+        "cd {CLONE}\nsh scripts/check.sh clean-nas {kind} < /dev/null 2>&1\n"
+    ))?;
+    println!("Done. The NAS answered:\n{}", nas::reply(&out).trim());
+    Ok(Done::Yes)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn offers_nothing_when_no_leftover() {
-        let report = json!({"facts": {"leftovers": []}});
+        let report = parse("@@ report\n{\"facts\": {\"health\": [], \"leftovers\": []}}\n");
+        assert!(offers(&report).is_empty());
+        assert!(report.problems().is_empty());
+    }
+
+    #[test]
+    fn offers_each_leftover_group_it_can_clean() {
+        let report = parse(
+            r#"@@ report
+{"facts": {"health": [], "leftovers": [
+  {"kind": "temporary", "megabytes": 100, "items": [{"path": "/tmp/a", "megabytes": 100}]},
+  {"kind": "docker", "megabytes": 500, "items": [{"path": "build cache"}, {"path": "image x"}]},
+  {"kind": "strange", "megabytes": 1, "items": []}
+]}}"#,
+        );
+        assert_eq!(
+            vec![
+                "Delete every unused docker image, volume and build cache (2 listed, 500 MB)",
+                "Delete the 1 temporary leftovers (100 MB)"
+            ],
+            offers(&report).iter().map(Offer::label).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn unknown_leftovers_are_listed_and_offer_nothing() {
+        let report = parse("@@ report\n{\"facts\": {\"health\": []}}\n");
+        assert_eq!(
+            vec!["[unknown] leftovers: not read on the NAS".to_string()],
+            report.problems()
+        );
         assert!(offers(&report).is_empty());
     }
 
     #[test]
-    fn offers_all_leftover_groups() {
-        let report = json!({"facts": {"leftovers": [
-            {"kind": "docker", "megabytes": 500, "items": []},
-            {"kind": "temporary", "megabytes": 100, "items": []},
-        ]}});
-        let found = offers(&report);
-        assert_eq!(1, found.len());
-        assert!(found[0].label().contains("docker"));
-        assert!(found[0].label().contains("temporary"));
+    fn a_garbled_report_offers_nothing() {
+        let report = parse("@@ report\nError\n");
+        assert!(report.problems()[0].starts_with("[unknown] report: "));
+        assert!(offers(&report).is_empty());
+    }
+
+    #[test]
+    fn sizes_show_in_the_leftovers() {
+        let leftovers = serde_json::json!([{"kind": "temporary", "megabytes": 100, "items": [{"path": "/tmp/a", "megabytes": 100}]}]);
+        assert_eq!(
+            vec![vec![
+                "temporary".to_string(),
+                "100".into(),
+                "/tmp/a (100 MB)".into()
+            ]],
+            leftover_rows(&leftovers)
+        );
     }
 }

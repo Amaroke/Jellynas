@@ -1,7 +1,18 @@
+use crate::menu::{self, Done};
 use crate::nas::{self, CLONE, list};
-use crate::{menu, report, table};
+use crate::report::{self, Report};
+use crate::table;
 use serde_json::Value;
 use std::collections::BTreeMap;
+
+const FACTS: [(&str, &str); 6] = [
+    ("containers", "containers"),
+    ("status", "status of Aurral"),
+    ("broken", "broken files"),
+    ("failed", "failed tracks"),
+    ("lossy", "lossy tracks"),
+    ("slskdLeftovers", "slskd leftovers"),
+];
 
 #[derive(Debug, PartialEq)]
 enum Offer {
@@ -15,7 +26,7 @@ impl Offer {
     fn label(&self) -> String {
         match self {
             Offer::Repair(count) => format!("Repair the {count} broken files"),
-            Offer::Clean(count) => format!("Clean the {count} files slskd left"),
+            Offer::Clean(count) => format!("Delete the {count} files slskd left"),
             Offer::Missing(count) => format!("Search the {count} failed and missing tracks again"),
             Offer::Upgrades(count) => format!("Search FLAC for the {count} lossy tracks"),
         }
@@ -24,56 +35,62 @@ impl Offer {
 
 pub fn run() -> Result<(), String> {
     println!("Reading Aurral on the NAS…");
-    let sections = nas::sections(&nas::run(&nas::check("aurral"))?);
-    let report = nas::json(&sections, "report")?;
+    let report = parse(&nas::run(&nas::check("aurral"))?);
     show(&report);
-    let mut offers = offers(&report);
-    while let Some(index) = menu::pick(&offers.iter().map(Offer::label).collect::<Vec<_>>())? {
-        let offer = offers.remove(index);
-        if let Err(error) = act(&offer) {
-            println!("{error}");
+    menu::serve(offers(&report), Offer::label, |offer, _| act(offer))
+}
+
+fn parse(text: &str) -> Report {
+    let mut report = Report::read(&nas::sections(text), &FACTS);
+    if report.fact("slskdLeftovers").is_some() && leftovers(&report).is_none() {
+        report.unknown("slskd leftovers: the file counts are missing".into());
+    }
+    report
+}
+
+fn count(value: &Value) -> Option<u64> {
+    value.as_u64()
+}
+
+fn leftovers(report: &Report) -> Option<u64> {
+    let left = report.fact("slskdLeftovers")?;
+    Some(count(&left["downloads"]["files"])? + count(&left["incomplete"]["files"])?)
+}
+
+fn offers(report: &Report) -> Vec<Offer> {
+    let mut found = vec![];
+    if let Some(broken) = report.fact("broken") {
+        let repairable = list(broken)
+            .iter()
+            .filter(|file| file["repairable"] == Value::Bool(true))
+            .count();
+        if repairable > 0 {
+            found.push(Offer::Repair(repairable));
         }
     }
-    Ok(())
-}
-
-fn count(value: &Value) -> u64 {
-    value.as_u64().unwrap_or(0)
-}
-
-fn leftovers(facts: &Value) -> u64 {
-    count(&facts["slskdLeftovers"]["downloads"]["files"])
-        + count(&facts["slskdLeftovers"]["incomplete"]["files"])
-}
-
-fn offers(report: &Value) -> Vec<Offer> {
-    let facts = &report["facts"];
-    let mut found = vec![];
-    let repairable = list(&facts["broken"])
-        .iter()
-        .filter(|file| file["repairable"] == Value::Bool(true))
-        .count();
-    if repairable > 0 {
-        found.push(Offer::Repair(repairable));
-    }
-    let left = leftovers(facts);
-    if left > 0 {
+    if let Some(left) = leftovers(report).filter(|left| *left > 0) {
         found.push(Offer::Clean(left));
     }
-    let failed = count(&facts["failed"]["count"]);
-    if failed > 0 {
+    if let Some(failed) = report
+        .fact("failed")
+        .and_then(|failed| count(&failed["count"]))
+        .filter(|failed| *failed > 0)
+    {
         found.push(Offer::Missing(failed));
     }
-    let lossy = count(&facts["lossy"]["count"]);
-    if lossy > 0 {
+    if let Some(lossy) = report
+        .fact("lossy")
+        .and_then(|lossy| count(&lossy["count"]))
+        .filter(|lossy| *lossy > 0)
+    {
         found.push(Offer::Upgrades(lossy));
     }
     found
 }
 
-fn formats(facts: &Value) -> Vec<Vec<String>> {
+fn formats(lossy: &Value) -> Vec<Vec<String>> {
     let mut counts: BTreeMap<String, u64> = BTreeMap::new();
-    for track in list(&facts["lossy"]["items"]) {
+    for track in list(&lossy["items"]) {
         *counts.entry(table::text(&track["format"])).or_default() += 1;
     }
     counts
@@ -82,105 +99,165 @@ fn formats(facts: &Value) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn show(report: &Value) {
-    report::header("Aurral", report);
-    let facts = &report["facts"];
-    let stats = &facts["status"]["stats"];
-    println!(
-        "Tracks: {} done, {} downloading, {} pending, {} failed, {} in all",
-        table::text(&stats["done"]),
-        table::text(&stats["downloading"]),
-        table::text(&stats["pending"]),
-        table::text(&stats["failed"]),
-        table::text(&stats["total"])
-    );
-    if facts["status"]["worker"]["paused"] == Value::Bool(true) {
-        println!("The download worker is paused.");
-    }
-    let rows: Vec<Vec<String>> = list(&facts["broken"])
-        .iter()
-        .map(|file| {
-            let problems: Vec<String> = list(&file["problems"]).iter().map(table::text).collect();
-            vec![
-                table::text(&file["path"]),
-                problems.join(", "),
-                table::text(&file["repairable"]),
-            ]
-        })
-        .collect();
-    table::print("Broken files", &["File", "Problems", "Repairable"], &rows);
-    let rows: Vec<Vec<String>> = list(&facts["failed"]["items"])
-        .iter()
-        .map(|track| {
-            vec![
-                table::text(&track["artist"]),
-                table::cut(&table::text(&track["track"]), 50),
-                table::cut(&table::text(&track["error"]), 80),
-            ]
-        })
-        .collect();
-    table::print(
-        &format!("Failed tracks ({})", table::text(&facts["failed"]["count"])),
-        &["Artist", "Track", "Error"],
-        &rows,
-    );
-    table::print(
-        &format!("Lossy tracks ({})", table::text(&facts["lossy"]["count"])),
-        &["Format", "Tracks"],
-        &formats(facts),
-    );
-    println!("\nslskd leftovers: {} files", leftovers(facts));
-    report::show_problems(report);
+fn titled(title: &str, fact: Option<&Value>) -> String {
+    fact.map_or(title.to_string(), |fact| {
+        format!("{title} ({})", table::known(&fact["count"]))
+    })
 }
 
-fn act(offer: &Offer) -> Result<(), String> {
+fn show(report: &Report) {
+    report.header("Aurral");
+    match report.fact("status") {
+        Some(status) => {
+            let stats = &status["stats"];
+            println!(
+                "Tracks: {} done, {} downloading, {} pending, {} failed, {} in all",
+                table::known(&stats["done"]),
+                table::known(&stats["downloading"]),
+                table::known(&stats["pending"]),
+                table::known(&stats["failed"]),
+                table::known(&stats["total"])
+            );
+            if status["worker"]["paused"] == Value::Bool(true) {
+                println!("The download worker is paused.");
+            }
+        }
+        None => println!("Tracks: {}", table::UNKNOWN),
+    }
+    let rows = report.fact("broken").map(|broken| {
+        list(broken)
+            .iter()
+            .map(|file| {
+                let problems: Vec<String> =
+                    list(&file["problems"]).iter().map(table::text).collect();
+                vec![
+                    table::text(&file["path"]),
+                    problems.join(", "),
+                    table::text(&file["repairable"]),
+                ]
+            })
+            .collect()
+    });
+    table::print_known("Broken files", &["File", "Problems", "Repairable"], rows);
+    let failed = report.fact("failed");
+    let rows = failed.map(|failed| {
+        list(&failed["items"])
+            .iter()
+            .map(|track| {
+                vec![
+                    table::text(&track["artist"]),
+                    table::cut(&table::text(&track["track"]), 50),
+                    table::cut(&table::text(&track["error"]), 80),
+                ]
+            })
+            .collect()
+    });
+    table::print_known(
+        &titled("Failed tracks", failed),
+        &["Artist", "Track", "Error"],
+        rows,
+    );
+    let lossy = report.fact("lossy");
+    table::print_known(
+        &titled("Lossy tracks", lossy),
+        &["Format", "Tracks"],
+        lossy.map(formats),
+    );
+    println!(
+        "\nslskd leftovers: {} files",
+        leftovers(report).map_or(table::UNKNOWN.into(), |left| left.to_string())
+    );
+    report::show_problems(&report.problems());
+}
+
+fn act(offer: &Offer) -> Result<Done, String> {
     let script = match offer {
         Offer::Repair(_) => format!("cd {CLONE}\nsh scripts/check.sh repair-aurral < /dev/null\n"),
-        Offer::Clean(_) => format!("cd {CLONE}\nsh scripts/check.sh clean-slskd < /dev/null\n"),
+        Offer::Clean(count) => {
+            if !menu::confirm(&format!("Delete the {count} files slskd left?"))? {
+                return Ok(Done::Cancelled);
+            }
+            format!("cd {CLONE}\nsh scripts/check.sh clean-slskd < /dev/null\n")
+        }
         Offer::Missing(_) => nas::api_call("aurral", "POST", "/playlists/research-missing", None),
         Offer::Upgrades(_) => nas::api_call("aurral", "POST", "/playlists/quality-upgrades", None),
     };
-    println!("{}", nas::reply(&nas::run(&script)?).trim());
-    Ok(())
+    let out = nas::reply(&nas::run(&script)?);
+    println!("Done. The NAS answered:\n{}", out.trim());
+    Ok(Done::Yes)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+
+    const OUTPUT: &str = r#"@@ report
+{"facts": {
+  "containers": {},
+  "status": {"stats": {"done": 3}},
+  "broken": [
+    {"path": "a.flac", "repairable": true},
+    {"path": "b.mp3", "repairable": false}
+  ],
+  "slskdLeftovers": {"downloads": {"files": 9}, "incomplete": {"files": 5}},
+  "failed": {"count": 57, "items": []},
+  "lossy": {"count": 0, "items": []}
+}}
+"#;
 
     #[test]
     fn each_offer_fits_the_report() {
-        let report = json!({"facts": {
-            "broken": [
-                {"path": "a.flac", "repairable": true},
-                {"path": "b.mp3", "repairable": false}
-            ],
-            "slskdLeftovers": {"downloads": {"files": 9}, "incomplete": {"files": 5}},
-            "failed": {"count": 57},
-            "lossy": {"count": 0}
-        }});
         assert_eq!(
             vec![Offer::Repair(1), Offer::Clean(14), Offer::Missing(57)],
-            offers(&report)
+            offers(&parse(OUTPUT))
         );
     }
 
     #[test]
     fn a_clean_library_offers_nothing() {
-        assert!(offers(&json!({"facts": {}})).is_empty());
+        let text = r#"@@ report
+{"facts": {"containers": {}, "status": {}, "broken": [], "slskdLeftovers": {"downloads": {"files": 0}, "incomplete": {"files": 0}},
+ "failed": {"count": 0}, "lossy": {"count": 0}}}"#;
+        let report = parse(text);
+        assert!(offers(&report).is_empty());
+        assert!(report.problems().is_empty());
+    }
+
+    #[test]
+    fn missing_facts_are_unknown_and_offer_nothing() {
+        let text = r#"@@ report
+{"facts": {"containers": {}, "status": {}, "slskdLeftovers": {"downloads": {"files": 9}}}}"#;
+        let report = parse(text);
+        assert_eq!(
+            vec![
+                "[unknown] broken files: not read on the NAS",
+                "[unknown] failed tracks: not read on the NAS",
+                "[unknown] lossy tracks: not read on the NAS",
+                "[unknown] slskd leftovers: the file counts are missing",
+            ],
+            report.problems()
+        );
+        assert_eq!(None, leftovers(&report));
+        assert!(offers(&report).is_empty());
+    }
+
+    #[test]
+    fn a_garbled_report_offers_nothing() {
+        let report = parse("@@ report\nnot json\n");
+        assert!(report.problems()[0].starts_with("[unknown] report: "));
+        assert!(offers(&report).is_empty());
     }
 
     #[test]
     fn the_lossy_tracks_count_by_format() {
-        let facts =
-            json!({"lossy": {"items": [{"format": "mp3"}, {"format": "m4a"}, {"format": "mp3"}]}});
+        let lossy =
+            serde_json::json!({"items": [{"format": "mp3"}, {"format": "m4a"}, {"format": "mp3"}]});
         assert_eq!(
             vec![
                 vec!["m4a".to_string(), "1".to_string()],
                 vec!["mp3".to_string(), "2".to_string()]
             ],
-            formats(&facts)
+            formats(&lossy)
         );
     }
 }
