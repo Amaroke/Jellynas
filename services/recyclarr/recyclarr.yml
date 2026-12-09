@@ -75,9 +75,9 @@ radarr:
         min_format_score: -5000
         min_upgrade_format_score: 1
         upgrade:
-          allowed: false
+          allowed: true
           until_quality: 1080p
-          until_score: 100000
+          until_score: 6000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p, HDTV-1080p]
@@ -269,9 +269,9 @@ sonarr:
         min_format_score: -5000
         min_upgrade_format_score: 1
         upgrade:
-          allowed: false
+          allowed: true
           until_quality: 1080p
-          until_score: 100000
+          until_score: 6000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p, HDTV-1080p]

@@ -1338,7 +1338,7 @@ not start on its own: Wanted > Missing > "Search All" fetches it.
 8. Pick what to fetch. Radarr only searches a movie that is monitored: in
    Movies, click the bookmark of a movie to unmonitor it, and Radarr ignores it
    for good, even when a better release shows up. Then Wanted > Missing >
-   "Search All" fetches the movies without a file. The profiles allow no
+   "Search All" fetches the movies without a file. `MULTi 1080p` allows no
    upgrade, so a movie that has a file stays as it is.
 
 Jellyfin sees the renamed files as new items: a movie already watched loses its
@@ -3355,7 +3355,7 @@ night, or the settings of the service in its web UI.
 | 4:15                                       | Detect and Analyze Media Segments of [Intro Skipper](#intro-skipper)                                                      | Finds the intros and credits of the new files                                                                                                                                                           | policy                                       |
 | 4:25                                       | Media segments of Jellyfin                                                                                                | Reads the segments Intro Skipper found                                                                                                                                                                  | policy                                       |
 | 4:30                                       | Chapter images of Jellyfin                                                                                                | Extracts the images of the chapters                                                                                                                                                                     | policy                                       |
-| 4:45                                       | Pass of [policy](#policy)                                                                                                 | Puts back the settings, keeps the [Idle Accounts](#idle-accounts), then searches the missing items of Radarr and Sonarr                                                                                 | `services/policy`                            |
+| 4:45                                       | Pass of [policy](#policy)                                                                                                 | Puts back the settings, keeps the [Idle Accounts](#idle-accounts), then searches the missing items of Radarr and Sonarr and three anime to upgrade in each                                              | `services/policy`                            |
 | 4:55                                       | Radarr scan of Seerr                                                                                                      | Reads the movies of Radarr                                                                                                                                                                              | policy                                       |
 | 5:00                                       | Sonarr scan of Seerr                                                                                                      | Reads the shows of Sonarr                                                                                                                                                                               | policy                                       |
 | 5:05                                       | Jellyfin full scan of Seerr                                                                                               | Reads the whole Library of Jellyfin                                                                                                                                                                     | policy                                       |
@@ -3556,8 +3556,15 @@ The quality definitions cap every quality at 60 MB a minute, about 7 GB for a
 two-hour movie, with no minimum. That lets in H265 and most H264 WEB releases,
 and keeps out the heavy BluRay encodes and the remuxes.
 
-No profile allows upgrades: Radarr and Sonarr only fetch what has no file, and
-never replace a file they already have with a better release.
+`MULTi 1080p` allows no upgrade: Radarr and Sonarr only fetch what has no file,
+and never replace a movie or show they already have with a better release.
+
+`Anime 1080p` allows upgrades until a file is 1080p with a score of 6000, that
+is French audio or subtitles (4000) in H265 (2000). Below that, Radarr and
+Sonarr replace the file when a better release turns up by RSS. Each night, the
+pass of [policy](#policy) also searches three anime below that cutoff in Sonarr
+and three in Radarr, the next three each night in turn, so the old anime get
+better a few at a time rather than all at once.
 
 #### Sync
 
