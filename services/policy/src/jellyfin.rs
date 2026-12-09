@@ -1,10 +1,8 @@
 use crate::accounts::{Account, PRIVATE_ROOT, owner};
 use crate::api::{Api, drift, encode, keys, merged, report, rules, settle};
-use jiff::{SignedDuration, Timestamp};
 use serde_json::{Map, Value, json};
 
 pub const TEST_ACCOUNT: &str = "test";
-const IDLE: SignedDuration = SignedDuration::from_hours(30 * 24);
 const LDAP_PLUGIN: &str = "/Plugins/958aad6637844d2ab89aa7b6fab6e25c/Configuration";
 const INJECTOR_PLUGIN: &str = "/Plugins/f5a34f7b2e8a4e6aa7223a216a81b374/Configuration";
 const BACK_TO_SHOW: &str = r##"new MutationObserver(() => {
@@ -647,20 +645,13 @@ pub fn configuration() -> Map<String, Value> {
     }))
 }
 
-pub fn idle(user: &Value, now: Timestamp) -> bool {
-    user["LastActivityDate"]
-        .as_str()
-        .and_then(|date| date.parse::<Timestamp>().ok())
-        .is_some_and(|last| now.duration_since(last) >= IDLE)
-}
-
-pub fn wanted_policy(user: &Value, now: Timestamp, shelves: &Shelves) -> Map<String, Value> {
+pub fn wanted_policy(user: &Value, disabled: bool, shelves: &Shelves) -> Map<String, Value> {
     let mut wanted = policy();
     let name = user["Name"].as_str().unwrap_or_default();
     wanted.extend(access(&user["Policy"], &shelves.of(name)));
     if user["Policy"]["IsAdministrator"] != json!(true) {
         wanted.insert("EnableContentDeletion".into(), json!(false));
-        if idle(user, now) || name.eq_ignore_ascii_case(TEST_ACCOUNT) {
+        if disabled || name.eq_ignore_ascii_case(TEST_ACCOUNT) {
             wanted.insert("IsDisabled".into(), json!(true));
         }
     }
@@ -680,10 +671,10 @@ fn preview(api: &impl Api) -> Result<usize, String> {
 }
 
 pub fn enforce(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
-    pass(api, Timestamp::now(), accounts)
+    pass(api, accounts)
 }
 
-fn pass(api: &impl Api, now: Timestamp, accounts: &[Account]) -> Result<usize, String> {
+fn pass(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     let mut changed = 0;
     for (page, path, wanted) in server() {
         let changes = settle(api, "POST", path, &api.get(path)?, &wanted)?;
@@ -714,7 +705,16 @@ fn pass(api: &impl Api, now: Timestamp, accounts: &[Account]) -> Result<usize, S
             "POST",
             &format!("/Users/{id}/Policy"),
             &user["Policy"],
-            &wanted_policy(user, now, &shelves),
+            &wanted_policy(
+                user,
+                accounts.iter().any(|account| {
+                    account.disabled
+                        && user["Name"]
+                            .as_str()
+                            .is_some_and(|name| name.eq_ignore_ascii_case(&account.id))
+                }),
+                &shelves,
+            ),
         )?;
         let configuration = settle(
             api,
@@ -767,6 +767,7 @@ mod tests {
             id: id.into(),
             name: name.into(),
             admin: true,
+            ..Default::default()
         }
     }
 
@@ -779,14 +780,6 @@ mod tests {
             admin: false,
             ..account(id, name)
         }
-    }
-
-    fn now() -> Timestamp {
-        "2026-11-23T03:30:00Z".parse().unwrap()
-    }
-
-    fn seen(admin: bool, date: &str) -> Value {
-        json!({"LastActivityDate": date, "Policy": {"IsAdministrator": admin}})
     }
 
     fn friend() -> Value {
@@ -832,14 +825,14 @@ mod tests {
 
     #[test]
     fn a_friend_may_not_delete_content() {
-        let wanted = wanted_policy(&friend(), now(), &Shelves::default());
+        let wanted = wanted_policy(&friend(), false, &Shelves::default());
         assert_eq!(Some(&json!(false)), wanted.get("EnableContentDeletion"));
     }
 
     #[test]
     fn the_admin_keeps_the_right_to_delete() {
         let admin = json!({"Policy": {"IsAdministrator": true}});
-        let wanted = wanted_policy(&admin, now(), &Shelves::default());
+        let wanted = wanted_policy(&admin, false, &Shelves::default());
         assert!(!wanted.contains_key("EnableContentDeletion"));
     }
 
@@ -847,43 +840,36 @@ mod tests {
     fn every_account_gets_three_sessions_and_three_attempts() {
         for admin in [true, false] {
             let user = json!({"Policy": {"IsAdministrator": admin}});
-            let wanted = wanted_policy(&user, now(), &Shelves::default());
+            let wanted = wanted_policy(&user, false, &Shelves::default());
             assert_eq!(Some(&json!(3)), wanted.get("MaxActiveSessions"));
             assert_eq!(Some(&json!(3)), wanted.get("LoginAttemptsBeforeLockout"));
         }
     }
 
     #[test]
-    fn a_friend_idle_for_thirty_days_is_disabled() {
-        let user = seen(false, "2026-10-24T03:30:00Z");
-        let wanted = wanted_policy(&user, now(), &Shelves::default());
+    fn a_friend_disabled_in_lldap_is_disabled() {
+        let wanted = wanted_policy(&friend(), true, &Shelves::default());
         assert_eq!(Some(&json!(true)), wanted.get("IsDisabled"));
     }
 
     #[test]
-    fn a_friend_seen_within_thirty_days_is_left_alone() {
-        let user = seen(false, "2026-10-24T03:30:01Z");
-        let wanted = wanted_policy(&user, now(), &Shelves::default());
+    fn a_friend_left_in_jellynas_users_is_left_alone() {
+        let user = json!({"LastActivityDate": "2020-01-01T00:00:00Z", "Policy": {"IsAdministrator": false}});
+        let wanted = wanted_policy(&user, false, &Shelves::default());
         assert!(!wanted.contains_key("IsDisabled"));
     }
 
     #[test]
     fn the_test_account_is_disabled_at_every_pass() {
         let user = json!({"Name": "test", "LastActivityDate": "2026-11-23T03:00:00Z", "Policy": {"IsAdministrator": false}});
-        let wanted = wanted_policy(&user, now(), &Shelves::default());
+        let wanted = wanted_policy(&user, false, &Shelves::default());
         assert_eq!(Some(&json!(true)), wanted.get("IsDisabled"));
     }
 
     #[test]
     fn the_admin_is_never_disabled() {
-        let user = seen(true, "2020-01-01T00:00:00Z");
-        let wanted = wanted_policy(&user, now(), &Shelves::default());
-        assert!(!wanted.contains_key("IsDisabled"));
-    }
-
-    #[test]
-    fn an_account_without_activity_is_left_alone() {
-        let wanted = wanted_policy(&friend(), now(), &Shelves::default());
+        let admin = json!({"Policy": {"IsAdministrator": true}});
+        let wanted = wanted_policy(&admin, true, &Shelves::default());
         assert!(!wanted.contains_key("IsDisabled"));
     }
 
@@ -952,7 +938,7 @@ mod tests {
         admin["Policy"]["EnableAllFolders"] = json!(true);
         pages.insert("/Users".into(), json!([admin]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(json!(false), fake.body(0)["EnableAllFolders"]);
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
@@ -963,7 +949,7 @@ mod tests {
         let theo = user("theo", false, json!({"EnabledFolders": [MOVIES, ELEA]}));
         pages.insert("/Users".into(), json!([theo]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
 
@@ -973,7 +959,7 @@ mod tests {
         pages.insert("/Users".into(), json!([user("elea_t", false, json!({}))]));
         let fake = Fake::new(pages);
         let accounts = [friend_account("elea_t", "Eléa")];
-        assert_eq!(Ok(1), pass(&fake, now(), &accounts));
+        assert_eq!(Ok(1), pass(&fake, &accounts));
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
 
@@ -983,7 +969,7 @@ mod tests {
         let elea = user("elea_t", false, json!({"EnabledFolders": [ELEA, MOVIES]}));
         pages.insert("/Users".into(), json!([elea]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(0), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(0), pass(&fake, &admins()));
     }
 
     #[test]
@@ -994,7 +980,7 @@ mod tests {
             json!({"EnableAllFolders": true, "EnabledFolders": [ELEA], "LdapServer": "lldap"}),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(vec![format!("POST {LDAP_PLUGIN}")], fake.paths());
         assert_eq!(
             json!({"EnableAllFolders": false, "EnabledFolders": [MOVIES], "LdapServer": "lldap"}),
@@ -1034,7 +1020,7 @@ mod tests {
             account("niixe", "Films"),
         ];
         let fake = Fake::new(in_line());
-        assert_eq!(Ok(2), pass(&fake, now(), &accounts));
+        assert_eq!(Ok(2), pass(&fake, &accounts));
         assert_eq!(
             vec![
                 "POST /Library/VirtualFolders?name=Th%C3%A9o%20B&collectionType=mixed&refreshLibrary=true",
@@ -1052,18 +1038,21 @@ mod tests {
     fn a_friend_gets_no_private_library() {
         let accounts = [account("elea_t", "Eléa"), friend_account("theo", "Théo")];
         let fake = Fake::new(in_line());
-        assert_eq!(Ok(0), pass(&fake, now(), &accounts));
+        assert_eq!(Ok(0), pass(&fake, &accounts));
         assert!(fake.paths().is_empty());
     }
 
     #[test]
-    fn an_idle_friend_is_disabled_at_the_pass() {
+    fn a_friend_disabled_in_lldap_is_disabled_at_the_pass() {
         let mut pages = in_line();
-        let mut gone = user("theo", false, json!({}));
-        gone["LastActivityDate"] = json!("2026-09-01T18:00:00.0000000Z");
-        pages.insert("/Users".into(), json!([gone]));
+        pages.insert("/Users".into(), json!([user("theo", false, json!({}))]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        let mut accounts = admins();
+        accounts.push(Account {
+            disabled: true,
+            ..friend_account("theo", "Theo")
+        });
+        assert_eq!(Ok(1), pass(&fake, &accounts));
         assert_eq!(vec!["POST /Users/id-theo/Policy"], fake.paths());
         assert_eq!(json!(true), fake.body(0)["IsDisabled"]);
         assert_eq!(json!(false), fake.body(0)["EnableAllFolders"]);
@@ -1072,7 +1061,7 @@ mod tests {
     #[test]
     fn a_server_in_line_needs_nothing() {
         let fake = Fake::new(in_line());
-        assert_eq!(Ok(0), pass(&fake, now(), &[account("elea_t", "Eléa")]));
+        assert_eq!(Ok(0), pass(&fake, &[account("elea_t", "Eléa")]));
         assert!(fake.paths().is_empty());
     }
 
@@ -1087,7 +1076,7 @@ mod tests {
         fresh["Configuration"]["EnableNextEpisodeAutoPlay"] = json!(false);
         pages.insert("/Users".into(), json!([fresh]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(
             vec![
                 "POST /Users/id-nima/Policy",
@@ -1106,7 +1095,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut("/System/Configuration/encoding").unwrap()["EnableThrottling"] = json!(false);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(vec!["POST /System/Configuration/encoding"], fake.paths());
         assert_eq!(json!(true), fake.body(0)["EnableThrottling"]);
         assert_eq!(json!("kept"), fake.body(0)["Untouched"]);
@@ -1119,7 +1108,7 @@ mod tests {
         encoding["HardwareAccelerationType"] = json!("none");
         encoding["HardwareDecodingCodecs"] = json!(["h264", "vc1"]);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(vec!["POST /System/Configuration/encoding"], fake.paths());
         assert_eq!(json!("qsv"), fake.body(0)["HardwareAccelerationType"]);
         let codecs = fake.body(0)["HardwareDecodingCodecs"].clone();
@@ -1134,7 +1123,7 @@ mod tests {
         pages.get_mut("/System/Configuration").unwrap()["TrickplayOptions"] =
             json!({"EnableHwAcceleration": false, "EnableHwEncoding": false, "Interval": 10000});
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(vec!["POST /System/Configuration"], fake.paths());
         assert_eq!(
             json!({"EnableHwAcceleration": true, "EnableHwEncoding": true, "Interval": 10000}),
@@ -1148,7 +1137,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut("/System/Configuration/branding").unwrap()["CustomCss"] = json!("");
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(vec!["POST /System/Configuration/branding"], fake.paths());
         assert_eq!(json!(THEME), fake.body(0)["CustomCss"]);
     }
@@ -1161,7 +1150,7 @@ mod tests {
         added.push(json!({"Name": "Request button"}));
         pages.get_mut(INJECTOR_PLUGIN).unwrap()["CustomJavaScripts"] = json!(added);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(vec![format!("POST {INJECTOR_PLUGIN}")], fake.paths());
         assert_eq!(scripts, fake.body(0)["CustomJavaScripts"]);
         assert_eq!(json!(BACK_TO_SHOW), scripts[0]["Script"]);
@@ -1176,7 +1165,7 @@ mod tests {
         );
         pages.insert("/Users".into(), json!([]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &[]));
+        assert_eq!(Ok(1), pass(&fake, &[]));
         assert_eq!(
             vec![
                 "POST /Library/VirtualFolders/LibraryOptions",
@@ -1217,7 +1206,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut(SKIPPER_PLUGIN).unwrap()["AnalyzeSeasonZero"] = json!(false);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(
             vec![
                 format!("POST {SKIPPER_PLUGIN}"),
@@ -1237,7 +1226,7 @@ mod tests {
         plugin["MaxParallelism"] = json!(2);
         plugin["ProcessThreads"] = json!(0);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(vec![format!("POST {SKIPPER_PLUGIN}")], fake.paths());
         assert_eq!(json!(false), fake.body(0)["AutoDetectIntros"]);
         assert_eq!(json!(1), fake.body(0)["MaxParallelism"]);
@@ -1257,7 +1246,7 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(3), pass(&fake, now(), &admins()));
+        assert_eq!(Ok(3), pass(&fake, &admins()));
         assert_eq!(
             vec![
                 "POST /ScheduledTasks/scan/Triggers",
@@ -1279,6 +1268,6 @@ mod tests {
         pages.get_mut(SKIPPER_PLUGIN).unwrap()["ScanRecap"] = json!(false);
         pages.insert("/ScheduledTasks".into(), json!([]));
         let fake = Fake::new(pages);
-        assert!(pass(&fake, now(), &admins()).is_err());
+        assert!(pass(&fake, &admins()).is_err());
     }
 }
