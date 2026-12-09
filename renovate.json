@@ -73,6 +73,12 @@
       "allowedVersions": "<0.6"
     },
     {
+      "description": "songbird takes a reqwest 0.12 client",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["reqwest"],
+      "allowedVersions": "<0.13"
+    },
+    {
       "matchPackageNames": ["/gitleaks/"],
       "groupName": "gitleaks"
     },
