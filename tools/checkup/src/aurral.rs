@@ -89,6 +89,12 @@ fn offers(report: &Report) -> Vec<Offer> {
 }
 
 fn formats(lossy: &Value) -> Vec<Vec<String>> {
+    if let Some(counts) = lossy["formats"].as_object() {
+        return counts
+            .iter()
+            .map(|(format, tracks)| vec![format.clone(), table::text(tracks)])
+            .collect();
+    }
     let mut counts: BTreeMap<String, u64> = BTreeMap::new();
     for track in list(&lossy["items"]) {
         *counts.entry(table::text(&track["format"])).or_default() += 1;
@@ -256,6 +262,19 @@ mod tests {
             vec![
                 vec!["m4a".to_string(), "1".to_string()],
                 vec!["mp3".to_string(), "2".to_string()]
+            ],
+            formats(&lossy)
+        );
+    }
+
+    #[test]
+    fn the_counts_of_the_nas_cover_every_lossy_track() {
+        let lossy =
+            serde_json::json!({"formats": {"m4a": 150, "mp3": 116}, "items": [{"format": "mp3"}]});
+        assert_eq!(
+            vec![
+                vec!["m4a".to_string(), "150".to_string()],
+                vec!["mp3".to_string(), "116".to_string()]
             ],
             formats(&lossy)
         );
