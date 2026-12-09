@@ -1,13 +1,15 @@
-use crate::{menu, nas, table};
+use crate::menu::{self, Done};
+use crate::{nas, report, table};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
 const STORM: u64 = 100;
+const UNREADABLE: &str = "unreadable";
 
 const READ: &str = r##"A=/mnt/tank/appdata/cross-seed
 DB="file:$A/cross-seed.db?mode=ro"
 echo '@@ container'
-docker inspect cross-seed --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}'
+docker inspect cross-seed --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' || echo missing
 seeding=$(docker exec cross-seed sh -c 'curl -s -b "" -o /dev/null \
   --data-urlencode "username=$QBITTORRENT_USER" --data-urlencode "password=$QBITTORRENT_PASSWORD" \
   http://gluetun:8080/api/v2/auth/login \
@@ -16,7 +18,7 @@ seeding=$(docker exec cross-seed sh -c 'curl -s -b "" -o /dev/null \
 echo '@@ seeding'
 echo "${seeding:-unreadable}" | jq -r length 2>/dev/null || echo unreadable
 echo '@@ trackers'
-sqlite3 -readonly -json "$DB" <<SQL
+if trackers=$(sqlite3 -readonly -json "$DB" <<SQL
 with sources as (
   select distinct title from client_searchee
   where save_path not like '/data/torrents/cross-seed/%'),
@@ -50,27 +52,41 @@ select i.name as tracker,
     from timestamp where indexer_id = i.id) as lastSearch
 from indexer i where i.active order by i.name;
 SQL
+); then echo "${trackers:-[]}"; else echo unreadable; fi
 echo '@@ waiting'
-ls "$A/cross-seeds" | sed -E 's/^\[[^]]*\]\[([^]]*)\].*/\1/' | sort | uniq -c
-logs() { ls -tr "$A"/logs/info.*.log | tail -2 | xargs cat; }
+if [ -d "$A/cross-seeds" ]; then
+  ls "$A/cross-seeds" | sed -E 's/^\[[^]]*\]\[([^]]*)\].*/\1/' | sort | uniq -c
+else
+  echo unreadable
+fi
+info=$(ls -tr "$A"/logs/info.*.log 2>/dev/null | tail -2)
+logs() { echo "$info" | xargs cat; }
 echo '@@ injection'
+if [ -z "$info" ]; then echo unreadable; else
 logs | grep -F '[inject]' | tac |
   awk '/Injected [0-9]+\//{n++} n==1' |
   grep -E '\([0-9]+/[0-9]+\) .*/cross-seeds/.*\.torrent ' |
   sed -E 's/ using stalled source .*/ using stalled source/
     s/.*\/cross-seeds\/\[[^]]*\]\[([^]]*)\](.*)\[([0-9a-f]+)\.\.\.\]\.torrent (.*)/\1 | \2 | \3 | \4/' |
   sort
+fi
 echo '@@ search'
+if [ -z "$info" ]; then echo unreadable; else
 logs | grep -E '\[search\] (\([0-9]+/[0-9]+\)|Found [0-9]+ cross seeds)' | tail -1 | cut -c1-160
+fi
 echo '@@ now'
 date '+%F %T'
 echo '@@ allowed'
 sqlite3 -readonly "$DB" \
-  "select datetime(last_run / 1000, 'unixepoch', 'localtime') from job_log where name = 'search'"
+  "select datetime(last_run / 1000, 'unixepoch', 'localtime') from job_log where name = 'search'" || echo unreadable
 echo '@@ refusals'
-since=$(date -d "@$(( $(date +%s) - 600 ))" '+%F %T')
-tail -n 50000 "$A/logs/verbose.current.log" |
-  awk -v since="$since" '($1 " " $2) >= since && /Received 403 from API/' | wc -l
+if [ -r "$A/logs/verbose.current.log" ]; then
+  since=$(date -d "@$(( $(date +%s) - 600 ))" '+%F %T')
+  tail -n 50000 "$A/logs/verbose.current.log" |
+    awk -v since="$since" '($1 " " $2) >= since && /Received 403 from API/' | wc -l
+else
+  echo unreadable
+fi
 "##;
 
 const SEARCH: &str = r#"docker exec cross-seed sh -c 'curl -s -X POST -H "X-Api-Key: $CROSS_SEED_API_KEY" \
@@ -79,15 +95,15 @@ const SEARCH: &str = r#"docker exec cross-seed sh -c 'curl -s -X POST -H "X-Api-
 
 #[derive(Debug, Default, PartialEq)]
 pub struct State {
-    container: String,
+    container: Option<String>,
     seeding: Option<u64>,
-    trackers: Vec<Value>,
-    waiting: BTreeMap<String, u64>,
-    injections: Vec<Injection>,
-    search: String,
-    now: String,
-    allowed: String,
-    refusals: u64,
+    trackers: Option<Vec<Value>>,
+    waiting: Option<BTreeMap<String, u64>>,
+    injections: Option<Vec<Injection>>,
+    search: Option<String>,
+    now: Option<String>,
+    allowed: Option<String>,
+    refusals: Option<u64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -101,7 +117,7 @@ struct Injection {
 #[derive(Debug, PartialEq)]
 enum Offer {
     Search,
-    DeadEnds(Vec<String>),
+    DeadEnds(Vec<(String, String)>),
     Restart(u64),
 }
 
@@ -109,7 +125,7 @@ impl Offer {
     fn label(&self) -> String {
         match self {
             Offer::Search => "Launch the search of the new sources".into(),
-            Offer::DeadEnds(hashes) => format!("Delete the {} dead ends", hashes.len()),
+            Offer::DeadEnds(dead) => format!("Delete the {} dead ends", dead.len()),
             Offer::Restart(count) => {
                 format!("Restart cross-seed, qBittorrent refused it {count} times in 10 minutes")
             }
@@ -121,57 +137,66 @@ pub fn run() -> Result<(), String> {
     println!("Reading cross-seed on the NAS…");
     let state = parse(&nas::run(READ)?);
     show(&state);
-    let mut offers = offers(&state);
-    while let Some(index) = menu::pick(&offers.iter().map(Offer::label).collect::<Vec<_>>())? {
-        let offer = offers.remove(index);
-        if let Err(error) = act(&offer) {
-            println!("{error}");
-        }
-    }
-    Ok(())
+    menu::serve(offers(&state), Offer::label, |offer, _| act(offer))
 }
 
 fn number(value: &Value) -> u64 {
     value.as_u64().unwrap_or(0)
 }
 
+fn lines<T>(text: &str, read: impl Fn(&str) -> Option<T>) -> Option<Vec<T>> {
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(read)
+        .collect()
+}
+
+fn injection(line: &str) -> Option<Injection> {
+    let parts: Vec<&str> = line.split(" | ").map(str::trim).collect();
+    let at = (2..parts.len().saturating_sub(1)).find(|at| {
+        !parts[*at].is_empty() && parts[*at].chars().all(|letter| letter.is_ascii_hexdigit())
+    })?;
+    Some(Injection {
+        tracker: parts[0].to_string(),
+        title: parts[1..at].join(" | "),
+        hash: parts[at].to_string(),
+        reason: parts[at + 1..]
+            .join(" | ")
+            .trim_start_matches("- ")
+            .to_string(),
+    })
+}
+
 pub fn parse(text: &str) -> State {
     let sections = nas::sections(text);
-    let section = |name: &str| sections.get(name).map_or("", |text| text.trim());
-    let waiting = section("waiting")
-        .lines()
-        .filter_map(|line| {
-            let (count, tracker) = line.trim().split_once(' ')?;
-            Some((tracker.trim().to_string(), count.parse().ok()?))
-        })
-        .collect();
-    let injections = section("injection")
-        .lines()
-        .filter_map(|line| {
-            let mut parts = line.splitn(4, " | ").map(|part| part.trim().to_string());
-            Some(Injection {
-                tracker: parts.next()?,
-                title: parts.next()?,
-                hash: parts.next()?,
-                reason: parts.next()?.trim_start_matches("- ").to_string(),
-            })
-        })
-        .collect();
+    let section = |name: &str| {
+        sections
+            .get(name)
+            .map(|text| text.trim())
+            .filter(|text| *text != UNREADABLE)
+    };
+    let filled = |name: &str| section(name).filter(|text| !text.is_empty());
     State {
-        container: section("container").to_string(),
-        seeding: section("seeding").parse().ok(),
-        trackers: serde_json::from_str(section("trackers")).unwrap_or_default(),
-        waiting,
-        injections,
-        search: section("search").to_string(),
-        now: section("now").to_string(),
-        allowed: section("allowed").to_string(),
-        refusals: section("refusals").parse().unwrap_or(0),
+        container: filled("container").map(str::to_string),
+        seeding: section("seeding").and_then(|text| text.parse().ok()),
+        trackers: section("trackers").and_then(|text| serde_json::from_str(text).ok()),
+        waiting: section("waiting").and_then(|text| {
+            lines(text, |line| {
+                let (count, tracker) = line.trim().split_once(' ')?;
+                Some((tracker.trim().to_string(), count.parse().ok()?))
+            })
+            .map(|found| found.into_iter().collect())
+        }),
+        injections: section("injection").and_then(|text| lines(text, injection)),
+        search: section("search").map(str::to_string),
+        now: filled("now").map(str::to_string),
+        allowed: section("allowed").map(str::to_string),
+        refusals: section("refusals").and_then(|text| text.parse().ok()),
     }
 }
 
-fn under_way(state: &State) -> bool {
-    state.search.contains("[search] (")
+fn under_way(search: &str) -> bool {
+    search.contains("[search] (")
 }
 
 fn cause(reason: &str) -> &str {
@@ -186,67 +211,149 @@ fn cause(reason: &str) -> &str {
     }
 }
 
-fn dead_ends(state: &State) -> Vec<String> {
-    state
-        .injections
+fn dead_ends(injections: &[Injection]) -> Vec<(String, String)> {
+    injections
         .iter()
         .filter(|injection| injection.reason.contains("has no matches"))
-        .map(|injection| injection.hash.clone())
+        .map(|injection| (injection.hash.clone(), injection.title.clone()))
         .collect()
+}
+
+fn search_allowed(state: &State) -> bool {
+    let (Some(trackers), Some(search), Some(now), Some(allowed)) =
+        (&state.trackers, &state.search, &state.now, &state.allowed)
+    else {
+        return false;
+    };
+    let behind = trackers
+        .iter()
+        .any(|tracker| number(&tracker["searched"]) < number(&tracker["sources"]));
+    behind && !under_way(search) && now >= allowed
 }
 
 fn offers(state: &State) -> Vec<Offer> {
     let mut found = vec![];
-    if state.refusals >= STORM {
-        found.push(Offer::Restart(state.refusals));
+    if let Some(refusals) = state.refusals.filter(|count| *count >= STORM) {
+        found.push(Offer::Restart(refusals));
     }
-    let behind = state
-        .trackers
-        .iter()
-        .any(|tracker| number(&tracker["searched"]) < number(&tracker["sources"]));
-    if behind && !under_way(state) && state.now >= state.allowed {
+    if search_allowed(state) {
         found.push(Offer::Search);
     }
-    let dead = dead_ends(state);
+    let dead = state
+        .injections
+        .as_deref()
+        .map(dead_ends)
+        .unwrap_or_default();
     if !dead.is_empty() {
         found.push(Offer::DeadEnds(dead));
     }
     found
 }
 
+fn unknown(state: &State) -> Vec<String> {
+    let facts = [
+        ("container", state.container.is_none()),
+        ("seeding in qBittorrent", state.seeding.is_none()),
+        ("trackers", state.trackers.is_none()),
+        ("waiting cross-seeds", state.waiting.is_none()),
+        ("last injection", state.injections.is_none()),
+        ("search", state.search.is_none()),
+        ("time on the NAS", state.now.is_none()),
+        ("last search run", state.allowed.is_none()),
+        ("refusals of qBittorrent", state.refusals.is_none()),
+    ];
+    facts
+        .iter()
+        .filter(|(_, missing)| *missing)
+        .map(|(name, _)| format!("{name}: not read on the NAS"))
+        .collect()
+}
+
+fn problems(state: &State) -> Vec<String> {
+    let mut found = vec![];
+    if let Some(container) = state
+        .container
+        .as_deref()
+        .filter(|state| !state.starts_with("running"))
+    {
+        found.push(format!("[high] cross-seed: the container is {container}"));
+    }
+    if let Some(refusals) = state.refusals.filter(|count| *count > 0) {
+        found.push(format!(
+            "[medium] qBittorrent: refused {refusals} requests of cross-seed in the last 10 minutes"
+        ));
+    }
+    for tracker in state.trackers.iter().flatten() {
+        let tracker_state = table::text(&tracker["state"]);
+        if tracker_state != "ok" {
+            found.push(format!(
+                "[low] {}: {tracker_state}",
+                table::text(&tracker["tracker"])
+            ));
+        }
+    }
+    found.extend(report::unknown(&unknown(state)));
+    found
+}
+
+fn search_line(state: &State) -> String {
+    match (&state.search, &state.allowed) {
+        (None, _) => table::UNKNOWN.into(),
+        (Some(search), _) if under_way(search) => format!("under way, {search}"),
+        (Some(_), None) => format!("done, an early search is allowed from {}", table::UNKNOWN),
+        (Some(_), Some(allowed)) if allowed.is_empty() => {
+            "never run, a search is allowed now".into()
+        }
+        (Some(_), Some(allowed)) => format!("done, an early search is allowed from {allowed}"),
+    }
+}
+
 fn show(state: &State) {
-    println!("\ncross-seed: {}", state.container);
+    report::banner(
+        "cross-seed",
+        "",
+        Some(&format!(
+            "cross-seed {}",
+            state.container.as_deref().unwrap_or(table::UNKNOWN)
+        )),
+    );
     println!(
         "Seeding in qBittorrent: {}",
         state
             .seeding
-            .map_or("unreadable".to_string(), |count| count.to_string())
+            .map_or(table::UNKNOWN.into(), |count| count.to_string())
     );
     let known = |value: &Value| {
         if state.seeding.is_some() {
             table::text(value)
         } else {
-            "?".into()
+            table::UNKNOWN.into()
         }
     };
-    let rows: Vec<Vec<String>> = state
-        .trackers
-        .iter()
-        .map(|tracker| {
-            let name = table::text(&tracker["tracker"]);
-            let sources = table::text(&tracker["sources"]);
-            vec![
-                name.clone(),
-                format!("{}/{sources}", table::text(&tracker["searched"])),
-                format!("{}/{sources}", known(&tracker["seeded"])),
-                known(&tracker["crossSeeds"]),
-                state.waiting.get(&name).map_or("0".into(), u64::to_string),
-                table::text(&tracker["state"]),
-                table::text(&tracker["lastSearch"]),
-            ]
-        })
-        .collect();
-    table::print(
+    let rows = state.trackers.as_ref().map(|trackers| {
+        trackers
+            .iter()
+            .map(|tracker| {
+                let name = table::text(&tracker["tracker"]);
+                let sources = table::text(&tracker["sources"]);
+                vec![
+                    name.clone(),
+                    format!("{}/{sources}", table::text(&tracker["searched"])),
+                    format!("{}/{sources}", known(&tracker["seeded"])),
+                    known(&tracker["crossSeeds"]),
+                    state
+                        .waiting
+                        .as_ref()
+                        .map_or(table::UNKNOWN.into(), |waiting| {
+                            waiting.get(&name).map_or("0".into(), u64::to_string)
+                        }),
+                    table::text(&tracker["state"]),
+                    table::text(&tracker["lastSearch"]),
+                ]
+            })
+            .collect()
+    });
+    table::print_known(
         "Progress",
         &[
             "Tracker",
@@ -257,69 +364,61 @@ fn show(state: &State) {
             "State",
             "Last search",
         ],
-        &rows,
+        rows,
     );
-    let rows: Vec<Vec<String>> = state
-        .injections
-        .iter()
-        .map(|injection| {
-            vec![
-                injection.tracker.clone(),
-                injection.title.clone(),
-                injection.hash.clone(),
-                cause(&injection.reason).to_string(),
-            ]
-        })
-        .collect();
-    table::print(
+    let rows = state.injections.as_ref().map(|injections| {
+        injections
+            .iter()
+            .map(|injection| {
+                vec![
+                    injection.tracker.clone(),
+                    injection.title.clone(),
+                    injection.hash.clone(),
+                    cause(&injection.reason).to_string(),
+                ]
+            })
+            .collect()
+    });
+    table::print_known(
         "Last injection",
         &["Tracker", "Title", "Hash", "Cause"],
-        &rows,
+        rows,
     );
-    println!(
-        "\nSearch: {}",
-        if under_way(state) {
-            format!("under way, {}", state.search)
-        } else {
-            format!("done, an early search is allowed from {}", state.allowed)
-        }
-    );
-    let mut problems = vec![];
-    if !state.container.starts_with("running") {
-        problems.push(format!("cross-seed is {}", state.container));
-    }
-    if state.refusals > 0 {
-        problems.push(format!(
-            "qBittorrent refused {} requests of cross-seed in the last 10 minutes",
-            state.refusals
-        ));
-    }
-    println!("\nProblems");
-    if problems.is_empty() {
-        println!("  none");
-    }
-    for problem in problems {
-        println!("  {problem}");
-    }
+    println!("\nSearch: {}", search_line(state));
+    report::show_problems(&problems(state));
 }
 
-fn act(offer: &Offer) -> Result<(), String> {
-    let script = match offer {
-        Offer::Search => SEARCH.to_string(),
-        Offer::DeadEnds(hashes) => {
-            if !menu::confirm(&format!("Delete {}?", hashes.join(" ")))? {
-                return Ok(());
+fn act(offer: &Offer) -> Result<Done, String> {
+    let (script, done) = match offer {
+        Offer::Search => (SEARCH.to_string(), "Search launched"),
+        Offer::DeadEnds(dead) => {
+            let names: Vec<String> = dead
+                .iter()
+                .map(|(hash, title)| format!("  {title} ({hash})"))
+                .collect();
+            println!("Dead ends:\n{}", names.join("\n"));
+            if !menu::confirm(&format!("Delete these {} torrent files?", dead.len()))? {
+                return Ok(Done::Cancelled);
             }
-            format!(
-                "for hash in {}; do\n  find /mnt/tank/appdata/cross-seed/cross-seeds -maxdepth 1 -name \"*\\[$hash*\\].torrent\" -print -delete\ndone\n",
-                hashes.join(" ")
+            let hashes: Vec<&str> = dead.iter().map(|(hash, _)| hash.as_str()).collect();
+            (
+                format!(
+                    "for hash in {}; do\n  find /mnt/tank/appdata/cross-seed/cross-seeds -maxdepth 1 -name \"*\\[$hash*\\].torrent\" -print -delete\ndone\n",
+                    hashes.join(" ")
+                ),
+                "Deleted",
             )
         }
-        Offer::Restart(_) => "docker restart cross-seed\n".into(),
+        Offer::Restart(_) => ("docker restart cross-seed\n".into(), "Restarted"),
     };
     let out = nas::run(&script)?;
-    println!("{}", out.trim());
-    Ok(())
+    let out = out.trim();
+    if out.is_empty() {
+        println!("{done}, the NAS said nothing more.");
+    } else {
+        println!("{done}. The NAS answered:\n{out}");
+    }
+    Ok(Done::Yes)
 }
 
 #[cfg(test)]
@@ -347,13 +446,39 @@ C411 | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
 240
 ";
 
+    fn without(name: &str) -> String {
+        let mut kept = String::new();
+        let mut skipping = false;
+        for line in OUTPUT.lines() {
+            if let Some(found) = line.strip_prefix("@@ ") {
+                skipping = found == name;
+            }
+            if !skipping {
+                kept += line;
+                kept += "\n";
+            }
+        }
+        kept
+    }
+
+    fn replaced(name: &str, body: &str) -> String {
+        format!("{}@@ {name}\n{body}\n", without(name))
+    }
+
     #[test]
     fn the_output_reads_as_a_state() {
         let state = parse(OUTPUT);
-        assert_eq!("running healthy", state.container);
+        assert_eq!(Some("running healthy".to_string()), state.container);
         assert_eq!(Some(120), state.seeding);
-        assert_eq!(1, state.trackers.len());
-        assert_eq!(Some(&2), state.waiting.get("C411"));
+        assert_eq!(Some(1), state.trackers.as_ref().map(Vec::len));
+        assert_eq!(
+            Some(&2),
+            state
+                .waiting
+                .as_ref()
+                .and_then(|waiting| waiting.get("C411"))
+        );
+        let injections = state.injections.unwrap_or_default();
         assert_eq!(
             Injection {
                 tracker: "C411".into(),
@@ -361,18 +486,25 @@ C411 | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
                 hash: "0a1b2c3d".into(),
                 reason: "has no matches".into(),
             },
-            state.injections[0]
+            injections[0]
         );
-        assert_eq!("TORRENT_NOT_COMPLETE", state.injections[1].reason);
-        assert_eq!(240, state.refusals);
-        assert!(!under_way(&state));
+        assert_eq!("TORRENT_NOT_COMPLETE", injections[1].reason);
+        assert_eq!(Some(240), state.refusals);
+    }
+
+    #[test]
+    fn a_complete_output_has_no_unknown_fact() {
+        assert!(unknown(&parse(OUTPUT)).is_empty());
     }
 
     #[test]
     fn an_unreadable_qbittorrent_leaves_the_seeding_unknown() {
-        let state = parse("@@ seeding\nunreadable\n@@ trackers\n");
+        let state = parse(&replaced("seeding", "unreadable"));
         assert_eq!(None, state.seeding);
-        assert!(state.trackers.is_empty());
+        assert!(
+            problems(&state)
+                .contains(&"[unknown] seeding in qBittorrent: not read on the NAS".to_string())
+        );
     }
 
     #[test]
@@ -381,26 +513,148 @@ C411 | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
             vec![
                 Offer::Restart(240),
                 Offer::Search,
-                Offer::DeadEnds(vec!["0a1b2c3d".into()])
+                Offer::DeadEnds(vec![("0a1b2c3d".into(), "Heat 1995".into())])
             ],
             offers(&parse(OUTPUT))
         );
     }
 
     #[test]
+    fn unreadable_refusals_are_unknown_and_offer_no_restart() {
+        for text in [without("refusals"), replaced("refusals", "unreadable")] {
+            let state = parse(&text);
+            assert_eq!(None, state.refusals);
+            assert!(
+                problems(&state).contains(
+                    &"[unknown] refusals of qBittorrent: not read on the NAS".to_string()
+                )
+            );
+            assert!(
+                !offers(&state)
+                    .iter()
+                    .any(|offer| matches!(offer, Offer::Restart(_)))
+            );
+        }
+    }
+
+    #[test]
+    fn garbled_trackers_are_unknown_and_offer_no_search() {
+        for text in [
+            without("trackers"),
+            replaced("trackers", "Error: no such table"),
+            replaced("trackers", "unreadable"),
+        ] {
+            let state = parse(&text);
+            assert_eq!(None, state.trackers);
+            assert!(
+                problems(&state).contains(&"[unknown] trackers: not read on the NAS".to_string())
+            );
+            assert!(!offers(&state).contains(&Offer::Search));
+        }
+    }
+
+    #[test]
+    fn a_title_may_hold_the_separator() {
+        assert_eq!(
+            Some(Injection {
+                tracker: "C411".into(),
+                title: "Show | Part 2".into(),
+                hash: "0a1b".into(),
+                reason: "has no matches".into(),
+            }),
+            injection("C411 | Show | Part 2 | 0a1b | has no matches")
+        );
+    }
+
+    #[test]
+    fn a_missing_container_is_a_problem() {
+        assert!(
+            problems(&parse(&replaced("container", "missing")))
+                .contains(&"[high] cross-seed: the container is missing".to_string())
+        );
+    }
+
+    #[test]
+    fn no_tracker_reads_as_an_empty_list() {
+        assert_eq!(Some(vec![]), parse(&replaced("trackers", "[]")).trackers);
+    }
+
+    #[test]
+    fn a_garbled_injection_is_unknown_and_offers_no_dead_end() {
+        for text in [
+            without("injection"),
+            replaced("injection", "C411 | Heat | not-a-hash | has no matches"),
+            replaced("injection", "unreadable"),
+        ] {
+            let state = parse(&text);
+            assert_eq!(None, state.injections);
+            assert!(
+                problems(&state)
+                    .contains(&"[unknown] last injection: not read on the NAS".to_string())
+            );
+            assert!(
+                !offers(&state)
+                    .iter()
+                    .any(|offer| matches!(offer, Offer::DeadEnds(_)))
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_times_or_search_offer_no_search() {
+        for name in ["search", "now", "allowed"] {
+            let state = parse(&replaced(name, "unreadable"));
+            assert!(!offers(&state).contains(&Offer::Search), "{name}");
+            assert!(!unknown(&state).is_empty(), "{name}");
+        }
+    }
+
+    #[test]
+    fn unreadable_waiting_and_container_are_unknown() {
+        let state = parse(&replaced("waiting", "unreadable"));
+        assert_eq!(None, state.waiting);
+        assert_eq!(None, parse(&replaced("container", "")).container);
+        assert_eq!(
+            Some(BTreeMap::new()),
+            parse(&replaced("waiting", "")).waiting
+        );
+    }
+
+    #[test]
+    fn a_search_never_run_is_allowed() {
+        let state = parse(&replaced("allowed", ""));
+        assert!(offers(&state).contains(&Offer::Search));
+        assert_eq!("never run, a search is allowed now", search_line(&state));
+    }
+
+    #[test]
     fn no_search_is_offered_while_one_runs() {
-        let mut state = parse(OUTPUT);
-        state.search = "2026-12-06 09:22:35 info: [search] (182/199) Searching for Heat".into();
-        state.refusals = 0;
-        state.injections.clear();
-        assert!(offers(&state).is_empty());
+        let state = parse(&replaced(
+            "search",
+            "2026-12-06 09:22:35 info: [search] (182/199) Searching for Heat",
+        ));
+        assert!(!offers(&state).contains(&Offer::Search));
     }
 
     #[test]
     fn no_search_is_offered_before_an_early_search_is_allowed() {
-        let mut state = parse(OUTPUT);
-        state.allowed = "2026-12-07 08:06:41".into();
+        let state = parse(&replaced("allowed", "2026-12-07 08:06:41"));
         assert!(!offers(&state).contains(&Offer::Search));
+    }
+
+    #[test]
+    fn a_stopped_container_and_a_resting_tracker_are_problems() {
+        let state = parse(&replaced("container", "exited"));
+        let found = problems(&state);
+        assert!(found.contains(&"[high] cross-seed: the container is exited".to_string()));
+        let state = parse(&replaced(
+            "trackers",
+            "[{\"tracker\":\"C411\",\"sources\":1,\"searched\":1,\"state\":\"RATE_LIMITED until 2026-12-06 11:00:00\"}]",
+        ));
+        assert!(
+            problems(&state)
+                .contains(&"[low] C411: RATE_LIMITED until 2026-12-06 11:00:00".to_string())
+        );
     }
 
     #[test]
