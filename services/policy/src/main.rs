@@ -102,9 +102,13 @@ impl App {
         }
     }
 
-    fn search(&self) -> Result<(), String> {
+    fn search(&self, turn: usize) -> Result<(), String> {
         match self {
-            App::Arr(arr, api, _) => arr::search_missing(arr, api),
+            App::Arr(arr, api, _) => {
+                let missing = arr::search_missing(arr, api);
+                let upgrades = arr::search_upgrades(arr, api, turn);
+                missing.and(upgrades)
+            }
             _ => Ok(()),
         }
     }
@@ -349,6 +353,12 @@ fn housekept_at_start(now: &ZonedDateTime) -> Option<Date> {
     due(None, now, HOUSEKEEPING_AT).then(|| now.date())
 }
 
+fn night(today: Date) -> usize {
+    Date::constant(1970, 1, 1).until(today).map_or(0, |span| {
+        usize::try_from(span.get_days()).unwrap_or_default()
+    })
+}
+
 fn hiding_news(
     last: &mut Option<String>,
     outcome: Result<usize, String>,
@@ -461,9 +471,13 @@ fn main() {
             }
         }
         if searched != Some(today) {
+            let turn = night(today);
             for app in &apps {
-                if let Err(error) = app.search() {
-                    eprintln!("Cannot search the missing items of {}: {error}", app.name());
+                if let Err(error) = app.search(turn) {
+                    eprintln!(
+                        "Cannot search the missing items and upgrades of {}: {error}",
+                        app.name()
+                    );
                 }
             }
             searched = Some(today);
@@ -710,6 +724,16 @@ mod tests {
         assert_eq!(
             at("2026-11-22T04:45:00+01:00[Europe/Paris]"),
             next_pass(false, &at("2026-11-21T04:45:00+01:00[Europe/Paris]")).unwrap()
+        );
+    }
+
+    #[test]
+    fn each_night_has_the_next_number() {
+        let today = Date::constant(2026, 12, 9);
+        assert_eq!(night(today) + 1, night(today.tomorrow().unwrap()));
+        assert_eq!(
+            night(Date::constant(2026, 12, 31)) + 1,
+            night(Date::constant(2027, 1, 1))
         );
     }
 
