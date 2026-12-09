@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 pub const LASTING: Duration = Duration::from_secs(10 * 60);
+pub const DAILY: [&str; 3] = ["CleanUpHistory", "Housekeeping", "IndexerDefinitionUpdate"];
 const ORANGE: u32 = 0xF5_A6_23;
 const RED: u32 = 0xE7_4C_3C;
 const GREEN: u32 = 0x2E_CC_71;

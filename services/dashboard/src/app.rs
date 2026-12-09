@@ -76,6 +76,8 @@ const SAMPLE: Duration = Duration::from_secs(20);
 const POINTS: usize = 90;
 const STATS_POINTS: usize = 360;
 const ARCHIVES: &str = "/backup";
+const NIGHT: Duration = Duration::from_secs(300);
+const NIGHT_LOGS: u32 = 20_000;
 
 fn archives(folder: &Path) -> Vec<widgets::parse::Archive> {
     let Ok(entries) = fs::read_dir(folder) else {
@@ -129,6 +131,7 @@ pub struct App {
     samples: Mutex<HashMap<String, (String, Sample)>>,
     history: Mutex<History>,
     recorded: Mutex<Option<Instant>>,
+    night_read: Mutex<Option<Instant>>,
     speeds: Mutex<Speeds>,
     speeds_file: PathBuf,
 }
@@ -158,6 +161,7 @@ impl App {
             samples: Mutex::new(HashMap::new()),
             history: Mutex::new(History::default()),
             recorded: Mutex::new(None),
+            night_read: Mutex::new(None),
             speeds: Mutex::new(Speeds::load(&speeds_file)),
             speeds_file,
         }
@@ -289,6 +293,70 @@ impl App {
         });
     }
 
+    fn night(&self) -> Option<crate::night::View> {
+        {
+            let mut read = self
+                .night_read
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if read.is_some_and(|at| at.elapsed() < NIGHT) {
+                return None;
+            }
+            *read = Some(Instant::now());
+        }
+        let zoned = jiff::ZonedDateTime::now();
+        let since = crate::night::night(&zoned)
+            .to_zoned_datetime(zoned.time_zone().clone())
+            .map_or(0, |midnight| midnight.timestamp().as_second().max(0) as u64);
+        let containers = self.docker.containers();
+        let logs = |name: &str| -> Result<crate::night::Logs, String> {
+            let listed = containers.as_ref().map_err(String::clone)?;
+            let created = listed
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|container| container["Names"][0] == format!("/{name}"))
+                .and_then(|container| container["Created"].as_u64())
+                .ok_or_else(|| format!("no container {name}"))?;
+            Ok(crate::night::Logs {
+                created,
+                text: self.docker.stamped_logs(name, since, NIGHT_LOGS)?,
+            })
+        };
+        let sources = thread::scope(|scope| {
+            let jellyfin = scope.spawn(|| self.client.jellyfin_tasks());
+            let radarr = scope.spawn(|| self.client.arr_tasks("RADARR"));
+            let sonarr = scope.spawn(|| self.client.arr_tasks("SONARR"));
+            let prowlarr = scope.spawn(|| self.client.arr_tasks("PROWLARR"));
+            let truenas = scope.spawn(|| self.client.truenas_night());
+            let seerr = scope.spawn(|| logs("seerr"));
+            let kavita = scope.spawn(|| logs("kavita"));
+            let policy = scope.spawn(|| logs("policy"));
+            fn joined<T>(
+                handle: thread::ScopedJoinHandle<'_, Result<T, String>>,
+            ) -> Result<T, String> {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err("the reading crashed".to_string()))
+            }
+            crate::night::Sources {
+                archives: archives(Path::new(ARCHIVES))
+                    .into_iter()
+                    .map(|archive| archive.at)
+                    .collect(),
+                jellyfin: joined(jellyfin),
+                radarr: joined(radarr),
+                sonarr: joined(sonarr),
+                prowlarr: joined(prowlarr),
+                truenas: joined(truenas),
+                seerr: joined(seerr),
+                kavita: joined(kavita),
+                policy: joined(policy),
+            }
+        });
+        Some(crate::night::view(&sources, &zoned))
+    }
+
     fn collect(&self) {
         let services = self.snapshot.borrow().clone();
         let previous = self.board.borrow().clone();
@@ -304,7 +372,8 @@ impl App {
                 .join()
                 .unwrap_or_else(|_| Err("the reading crashed".to_string()))
         }
-        let (host, readings, usage, uptime, health) = thread::scope(|scope| {
+        let (host, readings, usage, uptime, health, night) = thread::scope(|scope| {
+            let night = scope.spawn(|| self.night());
             let uptime = scope.spawn(|| self.client.uptime());
             let health = scope.spawn(|| self.client.health(now));
             let usage = scope.spawn(|| self.measure(&services));
@@ -326,6 +395,7 @@ impl App {
                 usage,
                 joined(uptime),
                 joined(health),
+                night.join().ok().flatten(),
             )
         });
         let history = self.remember(&usage, &readings);
@@ -357,6 +427,10 @@ impl App {
             eprintln!("Cannot read the health history: {error}");
         }
         let health = Some(widgets::settle(previous.health.as_ref(), health, now));
+        let night = match night {
+            Some(view) => Some(widgets::settle(previous.night.as_ref(), Ok(view), now)),
+            None => previous.night.clone(),
+        };
         let uptime = uptime.unwrap_or_else(|error| {
             eprintln!("Cannot read the uptimes: {error}");
             previous.uptime.clone()
@@ -394,6 +468,7 @@ impl App {
                             .collect::<Vec<_>>(),
                     ),
                 health,
+                night,
                 uptime,
             });
         });

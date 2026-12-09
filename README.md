@@ -375,8 +375,8 @@ in git, so the deploy never touches them. Back up the appdata root to keep them.
 ### doco-cd
 
 [doco-cd](https://doco.cd) is a container, outside the NAS project, that polls
-`main` every minute, but from 3:00 to 4:00, the hour of the [Backup](#backup),
-and deploys `compose.yaml` with `.env`, as set in `.doco-cd.yml`. Komodo or
+`main` every minute, but in the hour of the [Backup](#backup), as
+[Scheduled tasks](#scheduled-tasks) lists, and deploys `compose.yaml` with `.env`, as set in `.doco-cd.yml`. Komodo or
 Portainer can do the same with a web UI and a database. doco-cd pulls, so nothing opens on the router, and no
 workflow of a public pull request can run on the NAS. Start doco-cd once from
 the Clone, its first poll starts the whole NAS:
@@ -572,7 +572,8 @@ it turns one back on it starts the task "Detect and Analyze Media Segments" at
 once. The plugin is installed by hand from its own repository,
 `https://intro-skipper.org/manifest.json`, in Dashboard > Plugins > Repositories.
 
-The task runs every night at midnight for the new files. policy keeps the
+The task runs every night for the new files, at the time listed in
+[Scheduled tasks](#scheduled-tasks). policy keeps the
 automatic analysis of each new file off, so a wave of imports does not load the
 NAS while Friends watch, and a new episode gets its segments after the next
 night. The task analyses one season at a time, with two threads for each ffmpeg.
@@ -582,21 +583,13 @@ browser or the app, not on the server, so policy cannot set it. The web client
 asks to skip the intros and credits by default. Each Friend chooses the rest in
 Settings > Playback > Media segments.
 
-### Scheduled tasks
+### Scheduled tasks of Jellyfin
 
 Jellyfin counts a task that runs every 6, 12 or 24 hours from its own start, and
 the [backup](#backup) restarts it every night. The 24 hour ones would never run
-and the others would run in the daytime, so policy gives these a fixed time:
-
-| Task                                     | Time           |
-| ---------------------------------------- | -------------- |
-| Scan of the libraries                    | 5:00           |
-| Check for metadata updates               | 5:15           |
-| Media segments                           | 5:20           |
-| Cleaning of the cache, logs and activity | 5:40           |
-| Sign-out of the idle devices             | 5:40           |
-| Optimization of the database             | 5:45           |
-| Refresh of the people                    | Monday at 6:00 |
+and the others would run in the daytime, so policy gives each daily and weekly
+task of Jellyfin and its plugins a fixed time in the night, listed in
+[Scheduled tasks](#scheduled-tasks).
 
 New files do not wait for the scan: Jellyfin watches the folders of its libraries.
 
@@ -639,7 +632,7 @@ Each Friend gets their own Account, so their watch history and progress are
 theirs. The Accounts live in lldap, as [Accounts](#accounts) sets out, and
 Jellyfin creates its user at the first sign-in of a Friend, with access to the
 public libraries only and without the right to manage the server. At the next
-pass of policy, at 4:30 in the morning, it gets the rules below. Restart policy
+pass of policy, listed in [Scheduled tasks](#scheduled-tasks), it gets the rules below. Restart policy
 to give them at once.
 
 Quick Connect stays on: a Friend signs in on a TV by typing the code it shows
@@ -1670,22 +1663,23 @@ Kavita never dies while Kavita still holds it.
 
 ### Settings of Kavita kept by policy
 
-| Setting                  | Value                                |
-| ------------------------ | ------------------------------------ |
-| OpenID Connect authority | `https://auth.<DOMAIN>:<port>`       |
-| Client ID                | `kavita`                             |
-| Provision Accounts       | On                                   |
-| Require verified email   | Off, the Accounts have no real email |
-| Sync user settings       | Off                                  |
-| Auto login               | On                                   |
-| Disable password login   | On, except for the admins            |
-| Provider name            | Authelia                             |
-| Default roles            | Login, Download, Bookmark            |
-| Default libraries        | The public libraries                 |
-| Default age rating       | None, unknown ratings included       |
-| OPDS                     | On                                   |
-| Cover image size         | Extra large                          |
-| Backups of itself kept   | 3                                    |
+| Setting                  | Value                                         |
+| ------------------------ | --------------------------------------------- |
+| OpenID Connect authority | `https://auth.<DOMAIN>:<port>`                |
+| Client ID                | `kavita`                                      |
+| Provision Accounts       | On                                            |
+| Require verified email   | Off, the Accounts have no real email          |
+| Sync user settings       | Off                                           |
+| Auto login               | On                                            |
+| Disable password login   | On, except for the admins                     |
+| Provider name            | Authelia                                      |
+| Default roles            | Login, Download, Bookmark                     |
+| Default libraries        | The public libraries                          |
+| Default age rating       | None, unknown ratings included                |
+| OPDS                     | On                                            |
+| Cover image size         | Extra large                                   |
+| Backups of itself kept   | 3                                             |
+| Times of its tasks       | Listed in [Scheduled tasks](#scheduled-tasks) |
 
 Kavita sends every visitor straight to Authelia, and refuses a password from
 anyone but an admin. To sign in as `admin`, open
@@ -1875,7 +1869,8 @@ Requires [Jellyfin](#jellyfin), [Radarr](#radarr), [Sonarr](#sonarr) and
 [Aurral](#aurral).
 
 policy keeps the settings of the apps the way this README sets them. At its
-start, then every day at 4:30 in the time zone of `TZ`, it reads them through
+start, then every night at the time listed in
+[Scheduled tasks](#scheduled-tasks), it reads them through
 the API of each app, and puts back only what differs, so a setting changed by
 hand in a Dashboard comes back the next night. A pass that cannot reach an
 app, as when the whole stack starts at once, tries again 30 seconds later
@@ -1893,8 +1888,10 @@ It keeps the settings listed in
 [Settings of Aurral kept by policy](#settings-of-aurral-kept-by-policy),
 [Settings of Kavita kept by policy](#settings-of-kavita-kept-by-policy),
 [Settings of LazyLibrarian kept by policy](#settings-of-lazylibrarian-kept-by-policy),
-the network settings of [Seerr](#settings-of-seerr) and the [Alerts](#alerts)
-of Beszel. It also disables the [Idle Accounts](#idle-accounts). For that it
+the network settings of [Seerr](#settings-of-seerr), the [Alerts](#alerts)
+of Beszel, and the times of the nightly tasks of Jellyfin, Seerr and Kavita
+listed in [Scheduled tasks](#scheduled-tasks). It starts the daily tasks of
+Radarr, Sonarr and Prowlarr itself, at the time listed there. It also disables the [Idle Accounts](#idle-accounts). For that it
 reads the databases of Aurral and Authelia read-only, and keeps its own state in
 `${APPDATA_ROOT}/policy`, which needs to exist before its first start:
 
@@ -2361,7 +2358,8 @@ file, such as a placeholder missing from `.env` or a name without its number, is
 left alone until the file is fixed, so its order never breaks. It keeps the id
 of each message in `${APPDATA_ROOT}/discord-posts/state.json`.
 
-The service runs every day at 00:30, in the time zone of `TZ`. A message
+The service runs every night, at the time listed in
+[Scheduled tasks](#scheduled-tasks). A message
 then follows the repo by itself, and its footer gives the date of its last
 publication. A failure on one channel leaves the others alone and waits for the
 next night.
@@ -3214,8 +3212,19 @@ service and its lines, the folded ones included: red when a line is failing,
 orange when one is paused by ratio, grey when one is off or unknown, green
 otherwise. A warning that only says
 every download client or every indexer is off counts as no trouble, since a
-switch turned them off. The Pull requests, the Farm, one section per tracker and
-the Health follow the table, all folded by default but those of the trackers.
+switch turned them off. The Pull requests, the Farm, one section per tracker,
+the Health and Last night follow the table, all folded by default but those of
+the trackers and Last night.
+
+Last night lists the nightly tasks of [Scheduled tasks](#scheduled-tasks), from
+1:00 on, with the time each ran and how long it took, or Failed with the error,
+Missed when it did not run, Later before its time and Not due for a scrub
+TrueNAS skipped. Until 1:00 it shows the night before. It reads the last run of
+each task of Jellyfin, Radarr, Sonarr and Prowlarr in their API, the archives
+of the [backup](#backup), the logs of Seerr, Kavita and policy, and the
+snapshots and scrubs of TrueNAS through `http://ups:8000/night` of the
+[UPS](#ups) service, every five minutes. A task logged by a container created
+after its time reads Unknown, since its logs went with the old container.
 On a phone, the strip shows two boxes a row, and each service puts its figures,
 CPU, memory and traffic on lines under its name. The uptimes stay off the phone,
 in the strip and in the rows.
@@ -3290,7 +3299,8 @@ Requires [Observation](#observation).
 The settings made in the web UIs of the services live in the appdata root,
 outside git. The backup service,
 [docker-volume-backup](https://offen.github.io/docker-volume-backup/), archives
-the whole appdata root every night at 3:30 into `BACKUP_ROOT`, a dataset of its
+the whole appdata root every night, at the time listed in
+[Scheduled tasks](#scheduled-tasks), into `BACKUP_ROOT`, a dataset of its
 own, and deletes the archives older than 30 days. A failed backup sends an alert
 to the [Discord alerts](#discord-alerts) channel. What a service rebuilds on its
 own stays out of the archive, since keeping it would take gigabytes per archive:
@@ -3300,16 +3310,18 @@ own stays out of the archive, since keeping it would take gigabytes per archive:
   Sonarr, fetched again at the next library scan or refresh,
 - the `resources` of Recyclarr, the copy of the guides it clones again at its
   next sync,
-- the `backups` of Kavita, the archive Kavita writes of itself every night,
+- the `backups` of Kavita, the archive Kavita writes of itself every week,
   about 2 GB each, which this backup already holds the content of. policy has
   Kavita keep the last three.
 
 The `settings.old.json` of Seerr stays out too: Seerr writes it again at each
 start, and it holds a second copy of the API keys that `settings.json` already
 brings. The covers of Kavita stay in, since a cover the Admin chose by hand
-cannot be rebuilt. No copy leaves the NAS for now, so a lost pool takes the
-archives with it. restic or Borg can add a copy
-elsewhere, and the snapshots and replication of TrueNAS can replace the service.
+cannot be rebuilt. TrueNAS also snapshots the appdata and data datasets every
+night, as [Scheduled tasks](#scheduled-tasks) lists. No copy leaves the NAS for
+now, so a lost pool takes the archives and the snapshots with it. restic or
+Borg can add a copy elsewhere, and the replication of TrueNAS can replace the
+service.
 
 A service whose database could be copied mid-write is stopped during the backup,
 and started again once the archive is written. It carries the label
@@ -3399,6 +3411,115 @@ sudo rm -rf "$scratch"
 The archive of 2026-12-09 passed: the copy started in under a minute and listed
 the 216 movies of the running Radarr.
 
+## Scheduled tasks
+
+Every task that runs on its own on the NAS, from the Host to the services, in
+the time zone of the Host and of `TZ`, Europe/Paris. The tasks that repeat
+through the day come first, from the most frequent, then the tasks at a fixed
+time, from midnight. The checks of health of the containers, of Uptime Kuma and
+of Beszel stay out, as do the jobs of GitHub, such as Renovate and CodeQL,
+which never run on the NAS.
+
+The nightly tasks follow each other from 1:00 to about 6:00, five minutes or
+more apart, so that none overlaps another. The [backup](#backup) stops most
+services from 3:30 until its archive is written, by 3:40, so what reads the
+apps comes after it, and Jellyfin scans its libraries before Intro Skipper,
+the media segments and Seerr read them. A service that counts its interval from
+its own start runs again at the time of day of its last run, and Jellyfin,
+which forgets its last run at each restart, never reaches a 24 hour interval:
+policy gives their daily tasks a fixed time, and starts the daily tasks of
+Radarr, Sonarr and Prowlarr itself, which then count their next run from
+there. Trickplay comes last, since many new files can keep it busy for hours.
+
+The column Set in says where to change a task: the Host, a TrueNAS task under
+Data Protection, a file of the repo, policy, which puts its value back every
+night, or the settings of the service in its web UI.
+
+| Time                                       | Task                                                                                                                      | What it does                                                                                                                                                                                            | Set in                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Every 5 seconds                            | [UPS](#ups)                                                                                                               | Reads the UPS, alerts on Discord and shuts the Host down on a low battery                                                                                                                               | `services/ups`                         |
+| Every minute, but 3:00 to 4:00             | Poll of [doco-cd](#doco-cd)                                                                                               | Deploys `main` when it changed                                                                                                                                                                          | `services/doco-cd/compose.yaml`        |
+| Every minute                               | Run of [ratio](#ratio)                                                                                                    | Reads the trackers and keeps the Farm                                                                                                                                                                   | `services/ratio`                       |
+| Every minute                               | [Hidden items](#hidden-items) and health of Prowlarr                                                                      | policy hides the blocked items in Jellyfin and posts the [Alerts of Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr)                                                                                    | `services/policy`                      |
+| Every minute                               | Refresh Monitored Downloads of Radarr and Sonarr                                                                          | Imports what qBittorrent finished                                                                                                                                                                       | Settings of Radarr and Sonarr          |
+| Every minute                               | Download sync of Seerr                                                                                                    | Reads the progress of the downloads from Radarr and Sonarr                                                                                                                                              | Settings of Seerr                      |
+| Every minute                               | Webhook Item Added and Item Deleted of Jellyfin                                                                           | Sends what the Webhook plugin queued                                                                                                                                                                    | Jellyfin, its own                      |
+| Every 3 minutes                            | [PR radar](#pr-radar)                                                                                                     | Reads the pull requests of the repo                                                                                                                                                                     | `services/pr-radar`                    |
+| Every 5 minutes                            | Import List Sync, Messaging Cleanup and Clear Expired Cache of Radarr, Sonarr and Prowlarr                                | Housekeeping of the queue and the cache                                                                                                                                                                 | Radarr, Sonarr and Prowlarr, their own |
+| Every 5 minutes                            | Recently added scan of Seerr                                                                                              | Marks as available what Jellyfin added                                                                                                                                                                  | Settings of Seerr                      |
+| Every 5 minutes                            | Friend library sync of Aurral                                                                                             | Reads the libraries shared by friends                                                                                                                                                                   | Aurral, its own                        |
+| Every 10 minutes                           | RSS of [cross-seed](#cross-seed)                                                                                          | Adds each new torrent of the trackers that matches one of qBittorrent                                                                                                                                   | `services/cross-seed/config.js`        |
+| Every 10 minutes                           | [Arrivals on Discord](#arrivals-on-discord)                                                                               | discord-posts announces the new items of the Library                                                                                                                                                    | `services/discord-posts`               |
+| Every 10 minutes                           | Scan of the downloads of LazyLibrarian                                                                                    | Imports the finished books                                                                                                                                                                              | Settings of LazyLibrarian              |
+| Every 10 minutes                           | `sysstat-collect.timer`                                                                                                   | Samples the load of the Host                                                                                                                                                                            | Host, systemd                          |
+| Every 15 minutes                           | RSS Sync of Sonarr                                                                                                        | Reads the new releases of the indexers                                                                                                                                                                  | Settings of Sonarr                     |
+| Every 15 minutes                           | [Shelver](#shelver)                                                                                                       | policy files the new books and manga                                                                                                                                                                    | `services/policy`                      |
+| Every 15 minutes                           | Review timeout, discovery, news and plugin schedules of Aurral                                                            | Upkeep of the pages of Aurral                                                                                                                                                                           | Aurral, its own                        |
+| Every 20 minutes                           | RSS search of LazyLibrarian                                                                                               | Reads the new releases of the indexers                                                                                                                                                                  | Settings of LazyLibrarian              |
+| Every 30 minutes                           | RSS Sync of Radarr                                                                                                        | Reads the new releases of the indexers                                                                                                                                                                  | Settings of Radarr                     |
+| Every 30 minutes                           | Import list sync and flow repair of Aurral                                                                                | Follows the lists and flows of Aurral                                                                                                                                                                   | Aurral, its own                        |
+| Every hour, at :17                         | `cron.hourly`                                                                                                             | Runs the scripts of `/etc/cron.hourly`, none for now                                                                                                                                                    | Host, `/etc/crontab`                   |
+| Every hour                                 | [Issues on Discord](#issues-on-discord)                                                                                   | discord-posts lists the open issues                                                                                                                                                                     | `services/discord-posts`               |
+| Every hour                                 | [Farm board](#farm-board)                                                                                                 | The Dashboard edits the board of the day on Discord                                                                                                                                                     | `services/dashboard`                   |
+| Every hour                                 | Missing tracks, quality upgrades, flows, sessions, history servers and qBittorrent cleanup of Aurral                      | Searches the missing tracks and upgrades, and tidies up                                                                                                                                                 | Aurral, its own                        |
+| Every 2 hours                              | Wishlist of LazyLibrarian                                                                                                 | Reads the wishlists                                                                                                                                                                                     | Settings of LazyLibrarian              |
+| Every 3 hours                              | Update Scene Mapping of Sonarr                                                                                            | Reads the scene names of the shows                                                                                                                                                                      | Sonarr, its own                        |
+| Every 6 hours                              | Check Health and update check of Radarr, Sonarr and Prowlarr                                                              | Checks the setup, and for a new version                                                                                                                                                                 | Radarr, Sonarr and Prowlarr, their own |
+| Every 6 hours                              | Application Indexer Sync of Prowlarr                                                                                      | Pushes the indexers to the apps of Prowlarr                                                                                                                                                             | Prowlarr, its own                      |
+| Every 6 hours                              | Book and magazine search of LazyLibrarian                                                                                 | Searches the wanted books                                                                                                                                                                               | Settings of LazyLibrarian              |
+| Every 6 hours                              | Trending charts and yt-dlp update of Aurral                                                                               | Refreshes the charts and updates yt-dlp                                                                                                                                                                 | Aurral, its own                        |
+| Every 8 hours                              | Pass of the [Credit](#credit)                                                                                             | ratio shares the upload and charges the downloads, the Dashboard edits the message on Discord                                                                                                           | `services/ratio`                       |
+| Every 12 hours                             | Refresh Series of Sonarr                                                                                                  | Reads the new episodes of each show                                                                                                                                                                     | Sonarr, its own                        |
+| Every 12 hours                             | slskd update check of Aurral                                                                                              | Checks for a new slskd                                                                                                                                                                                  | Aurral, its own                        |
+| Every day, from the last run               | Search of [cross-seed](#cross-seed)                                                                                       | Searches again the recent torrents of qBittorrent                                                                                                                                                       | `services/cross-seed/config.js`        |
+| Every day, from the last run               | Comic search, update check and totals of LazyLibrarian                                                                    | Searches the wanted comics                                                                                                                                                                              | Settings of LazyLibrarian              |
+| Every day, from the last run               | Inbox, update checks, shared playlists, release metadata, monitoring and top plays of Aurral                              | Refreshes the pages of Aurral                                                                                                                                                                           | Aurral, its own                        |
+| Every day, 15 minutes after the boot       | `systemd-tmpfiles-clean.timer`                                                                                            | Deletes the old temporary files of the Host                                                                                                                                                             | Host, systemd                          |
+| Every day, at a random time                | `man-db.timer`                                                                                                            | Rebuilds the index of the manual pages                                                                                                                                                                  | Host, systemd                          |
+| Every 5 to 30 days                         | Authors, series, OpenLibrary dump, backup and cache of LazyLibrarian                                                      | Refreshes the authors and series, and backs up its database                                                                                                                                             | Settings of LazyLibrarian              |
+| Every week, from the last run              | Backup of Radarr, Sonarr and Prowlarr                                                                                     | Each writes a zip of its database into its appdata                                                                                                                                                      | Radarr, Sonarr and Prowlarr, their own |
+| 0:00                                       | `logrotate.timer` and `dpkg-db-backup.timer`                                                                              | Rotates the logs of the Host and backs up its package database                                                                                                                                          | Host, systemd                          |
+| 0:07                                       | `sysstat-summary.timer`                                                                                                   | Sums up the load of the day                                                                                                                                                                             | Host, systemd                          |
+| 0:30                                       | [Discord messages](#discord-messages)                                                                                     | discord-posts publishes the messages again                                                                                                                                                              | `services/discord-posts`               |
+| Monday, from 0:00 to 1:40                  | `fstrim.timer`                                                                                                            | Trims the filesystems the Host mounts                                                                                                                                                                   | Host, systemd                          |
+| 1:00                                       | Daily tasks of Radarr, Sonarr and Prowlarr                                                                                | policy starts Refresh Movie, Refresh Collections, Housekeeping and Clean Up Recycle Bin of Radarr, the last two of Sonarr, and Clean Up History, Housekeeping and Indexer Definition Update of Prowlarr | `services/policy`                      |
+| 1:10                                       | Download sync reset of Seerr                                                                                              | Starts the download sync over                                                                                                                                                                           | policy                                 |
+| 1:30                                       | Profile images of LDAP, audio normalization, lyrics, subtitles, plugin updates and cleaning of the transcodes of Jellyfin | Fetches what the new items lack, updates the plugins and deletes the old transcodes                                                                                                                     | policy                                 |
+| Monday at 1:30                             | Upcoming and missing episodes of Jellyfin                                                                                 | Reads the upcoming episodes from TheMovieDb                                                                                                                                                             | policy                                 |
+| 1:40, on the 1st, 8th, 15th, 22nd and 29th | Blocklisted tags of Seerr                                                                                                 | Hides the items with a blocked tag                                                                                                                                                                      | policy                                 |
+| Sunday at 1:45                             | Scrub of `tank`                                                                                                           | Reads every block of the pool, about half an hour, when the last scrub is 35 days old                                                                                                                   | TrueNAS, Scrub Tasks                   |
+| Monday at 1:50                             | Refresh of the people of Jellyfin                                                                                         | Refreshes the actors and crews, about 25 minutes                                                                                                                                                        | policy                                 |
+| 2:27                                       | `update.download`                                                                                                         | Downloads the next version of TrueNAS, without installing it                                                                                                                                            | TrueNAS, `/etc/cron.d/middlewared`     |
+| 3:00                                       | Snapshots of `tank/appdata` and `tank/data`                                                                               | Recursive, kept two weeks                                                                                                                                                                               | TrueNAS, Periodic Snapshot Tasks       |
+| Sunday at 3:05                             | Backup of Kavita                                                                                                          | Writes a zip of its database into its appdata, the last three kept                                                                                                                                      | policy                                 |
+| Sunday at 3:10                             | `e2scrub_all.timer`                                                                                                       | Checks the ext4 volumes of LVM                                                                                                                                                                          | Host, systemd                          |
+| 3:20                                       | SmartLists backup of Jellyfin                                                                                             | Backs up the smart lists                                                                                                                                                                                | policy                                 |
+| 3:30                                       | [Backup](#backup)                                                                                                         | Archives the appdata, stopping most services                                                                                                                                                            | `services/backup/compose.yaml`         |
+| 3:30                                       | `directoryservices.cache_refresh`                                                                                         | Refreshes the cache of the directory services of TrueNAS                                                                                                                                                | TrueNAS, `/etc/cron.d/middlewared`     |
+| 3:45                                       | `config.backup`                                                                                                           | Backs up the configuration of TrueNAS                                                                                                                                                                   | TrueNAS, `/etc/cron.d/middlewared`     |
+| 3:45                                       | Scrub of `boot-pool`                                                                                                      | Runs when the last scrub is 7 days old                                                                                                                                                                  | TrueNAS, `/etc/cron.d/middlewared`     |
+| 3:50                                       | Scan of [Kavita](#kavita)                                                                                                 | Scans the libraries                                                                                                                                                                                     | policy                                 |
+| 3:55                                       | Cleanup of Kavita                                                                                                         | Cleans the cache and the old backups                                                                                                                                                                    | policy                                 |
+| 4:00                                       | CBL sync of Kavita                                                                                                        | Reads the reading lists                                                                                                                                                                                 | Kavita, its own                        |
+| 4:05                                       | Scan of the libraries of Jellyfin                                                                                         | Reads the new and changed files                                                                                                                                                                         | policy                                 |
+| 4:10                                       | Check for metadata updates of Jellyfin                                                                                    | Refreshes the metadata that changed                                                                                                                                                                     | policy                                 |
+| 4:15                                       | Detect and Analyze Media Segments of [Intro Skipper](#intro-skipper)                                                      | Finds the intros and credits of the new files                                                                                                                                                           | policy                                 |
+| 4:25                                       | Media segments of Jellyfin                                                                                                | Reads the segments Intro Skipper found                                                                                                                                                                  | policy                                 |
+| 4:30                                       | Chapter images of Jellyfin                                                                                                | Extracts the images of the chapters                                                                                                                                                                     | policy                                 |
+| 4:45                                       | Pass of [policy](#policy)                                                                                                 | Puts back the settings, keeps the [Idle Accounts](#idle-accounts), then searches the missing items of Radarr and Sonarr                                                                                 | `services/policy`                      |
+| 4:55                                       | Radarr scan of Seerr                                                                                                      | Reads the movies of Radarr                                                                                                                                                                              | policy                                 |
+| 5:00                                       | Sonarr scan of Seerr                                                                                                      | Reads the shows of Sonarr                                                                                                                                                                               | policy                                 |
+| 5:05                                       | Jellyfin full scan of Seerr                                                                                               | Reads the whole Library of Jellyfin                                                                                                                                                                     | policy                                 |
+| 5:10                                       | Availability sync of Seerr                                                                                                | Marks as gone what left the Library                                                                                                                                                                     | policy                                 |
+| 5:15                                       | Image cache cleanup of Seerr                                                                                              | Deletes the old cached images                                                                                                                                                                           | policy                                 |
+| 5:20                                       | Cleaning of the cache, logs and activity, and sign-out of the idle devices of Jellyfin                                    | Deletes the old files and entries, signs out the devices idle for 30 days                                                                                                                               | policy                                 |
+| 5:25                                       | Optimization of the database of Jellyfin                                                                                  | Compacts the database                                                                                                                                                                                   | policy                                 |
+| 5:30                                       | Trickplay images of Jellyfin                                                                                              | Draws the images of the seek bar of the new files, the longest task                                                                                                                                     | policy                                 |
+| Sunday at 5:30                             | SmartLists cleanup of Jellyfin                                                                                            | Cleans up the smart lists                                                                                                                                                                               | policy                                 |
+| 6:25                                       | `cron.daily`                                                                                                              | Runs `/etc/cron.daily/logrotate`, which does nothing under systemd                                                                                                                                      | Host, `/etc/crontab`                   |
+| Sunday at 6:47                             | `cron.weekly`                                                                                                             | Runs the scripts of `/etc/cron.weekly`, none for now                                                                                                                                                    | Host, `/etc/crontab`                   |
+| 6:52, on the 1st                           | `cron.monthly`                                                                                                            | Runs the scripts of `/etc/cron.monthly`, none for now                                                                                                                                                   | Host, `/etc/crontab`                   |
+
 ## UPS
 
 Requires [Discord alerts](#discord-alerts) and [Dashboard](#dashboard).
@@ -3421,7 +3542,9 @@ It then:
   TrueNAS with `TRUENAS_API_KEY` and shuts the Host down cleanly,
 - serves `http://ups:8000/status` as JSON, which the UPS row of the Dashboard
   shows, and `/health`, which Uptime Kuma watches and which fails once the UPS
-  has not been read for 30 seconds.
+  has not been read for 30 seconds,
+- serves `/night`, the last run of each snapshot task and of the scrub of each
+  pool, read with the same key, for Last night on the [Dashboard](#dashboard).
 
 1. In TrueNAS, top right user menu > My API Keys, add a key named
    `ups-shutdown` and set it as `TRUENAS_API_KEY` in `.env`.

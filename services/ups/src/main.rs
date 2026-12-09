@@ -1,4 +1,5 @@
 mod device;
+mod night;
 mod truenas;
 mod watch;
 
@@ -105,8 +106,16 @@ fn answer(request: tiny_http::Request, code: u16, body: String, kind: &str) {
     let _ = request.respond(response);
 }
 
-fn serve(watch: Arc<Mutex<Watch>>, server: tiny_http::Server) {
+fn serve(watch: Arc<Mutex<Watch>>, server: tiny_http::Server, host: String, key: String) {
     for request in server.incoming_requests() {
+        if request.url() == "/night" {
+            let (host, key) = (host.clone(), key.clone());
+            thread::spawn(move || match truenas::night(&host, &key) {
+                Ok(found) => answer(request, 200, found.to_string(), "application/json"),
+                Err(error) => answer(request, 502, error, "text/plain"),
+            });
+            continue;
+        }
         let watch = watch.lock().expect("watch lock");
         match request.url() {
             "/status" => {
@@ -140,7 +149,8 @@ fn main() {
         process::exit(1);
     });
     let served = Arc::clone(&watch);
-    thread::spawn(move || serve(served, server));
+    let (host, key) = (settings.host.clone(), settings.key.clone());
+    thread::spawn(move || serve(served, server, host, key));
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .build()

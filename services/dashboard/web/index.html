@@ -768,6 +768,66 @@
       .throughputs .throughput svg {
         height: 35px;
       }
+      .night-summary {
+        margin: 0 0 6px;
+        font-size: 13px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+      }
+      .night-summary span {
+        color: var(--muted);
+      }
+      .night-line {
+        display: grid;
+        grid-template-columns: 8px 3.2em minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 4px 10px;
+        padding: 6px 0;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+      }
+      .night-line .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--stopped);
+      }
+      .night-line[data-state="ok"] .dot {
+        background: var(--running);
+      }
+      .night-line[data-state="running"] .dot {
+        background: var(--restarting);
+      }
+      .night-line[data-state="failed"] .dot,
+      .night-line[data-state="missed"] .dot {
+        background: var(--unhealthy);
+      }
+      .night-line .at,
+      .night-line .says {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .night-line .what {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .night-line[data-state="failed"] .says,
+      .night-line[data-state="missed"] .says {
+        color: var(--unhealthy);
+      }
+      .night-line .why {
+        grid-column: 3 / -1;
+        color: var(--muted);
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      .night-line[data-state="failed"] .why {
+        color: var(--unhealthy);
+      }
       .healths {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -1306,6 +1366,72 @@
           charts.length
             ? element("div", { class: "healths" }, ...charts)
             : element("p", { class: "empty" }, "No history yet"),
+        );
+      }
+
+      const NIGHT_STATES = {
+        ok: "Done",
+        failed: "Failed",
+        missed: "Missed",
+        running: "Running",
+        pending: "Later",
+        skipped: "Not due",
+        unknown: "Unknown",
+      };
+
+      function lasted(seconds) {
+        if (seconds == null) return "";
+        if (seconds < 60) return `${seconds} s`;
+        if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+        const minutes = Math.round(seconds / 60);
+        return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+      }
+
+      function nightBlock(panel) {
+        if (!panel) return null;
+        const view = panel.reading || { night: "", lines: [] };
+        const counts = {};
+        for (const line of view.lines)
+          counts[line.state] = (counts[line.state] || 0) + 1;
+        const summary = ["ok", "failed", "missed", "running", "pending"]
+          .filter((state) => counts[state])
+          .map(
+            (state) => `${counts[state]} ${NIGHT_STATES[state].toLowerCase()}`,
+          )
+          .join(" · ");
+        return tag(
+          "div",
+          { class: "native night" },
+          note(panel),
+          element(
+            "p",
+            { class: "night-summary" },
+            view.night ? `Night of ${view.night}` : "",
+            summary ? element("span", {}, summary) : "",
+          ),
+          element(
+            "div",
+            { class: "night-lines" },
+            ...view.lines.map((line) =>
+              element(
+                "div",
+                { class: "night-line", "data-state": line.state },
+                element("span", { class: "dot" }),
+                element("span", { class: "at" }, line.time),
+                element("span", { class: "what" }, line.task),
+                element(
+                  "span",
+                  { class: "says" },
+                  line.state === "ok"
+                    ? lasted(line.seconds) || NIGHT_STATES.ok
+                    : NIGHT_STATES[line.state] || line.state,
+                ),
+                line.detail
+                  ? element("span", { class: "why" }, line.detail)
+                  : "",
+              ),
+            ),
+          ),
         );
       }
 
@@ -2117,7 +2243,10 @@
                 ]
               : [section],
           )
-          .concat([{ slug: "health", title: "Health", accent: "status" }]);
+          .concat([
+            { slug: "health", title: "Health", accent: "status" },
+            { slug: "night", title: "Last night", accent: "status" },
+          ]);
         return shown.flatMap((section) => {
           const extra = native(section.slug);
           if (!extra) return [];
