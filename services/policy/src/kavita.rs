@@ -266,8 +266,7 @@ fn server(current: &Value, authority: &str, libraries: &[i64]) -> Map<String, Va
         "allowStatCollection": false,
         "totalBackups": BACKUPS_KEPT,
         "taskScan": "50 3 * * *",
-        "taskCleanup": "55 3 * * *",
-        "taskBackup": "5 3 * * 0",
+        "taskBackup": "weekly",
     }));
     wanted.insert("oidcConfig".into(), Value::Object(oidc));
     wanted
@@ -341,7 +340,7 @@ mod tests {
         oidc.insert("secret".into(), json!("********"));
         pages.insert(
             "/settings".into(),
-            json!({"enableOpds": true, "coverImageSize": 4, "allowStatCollection": false, "totalBackups": 3, "taskScan": "50 3 * * *", "taskCleanup": "55 3 * * *", "taskBackup": "5 3 * * 0", "oidcConfig": oidc}),
+            json!({"enableOpds": true, "coverImageSize": 4, "allowStatCollection": false, "totalBackups": 3, "taskScan": "50 3 * * *", "taskBackup": "weekly", "oidcConfig": oidc}),
         );
         pages.insert(
             "/users".into(),
@@ -516,7 +515,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tasks_of_kavita_run_around_the_backup_and_its_own_backup_once_a_week() {
+    fn kavita_scans_after_the_backup_and_backs_itself_up_once_a_week() {
         let mut pages = in_line();
         let settings = pages.get_mut("/settings").unwrap();
         settings["taskScan"] = json!("daily");
@@ -525,8 +524,8 @@ mod tests {
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
         assert_eq!(json!("50 3 * * *"), fake.body(0)["taskScan"]);
-        assert_eq!(json!("55 3 * * *"), fake.body(0)["taskCleanup"]);
-        assert_eq!(json!("5 3 * * 0"), fake.body(0)["taskBackup"]);
+        assert_eq!(json!("daily"), fake.body(0)["taskCleanup"]);
+        assert_eq!(json!("weekly"), fake.body(0)["taskBackup"]);
     }
 
     #[test]
