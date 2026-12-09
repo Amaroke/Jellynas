@@ -22,6 +22,7 @@ pub enum Anime {
 
 const ANIME_TAG: &str = "anime";
 const ANIME_DELAY_MINUTES: u64 = 24 * 60;
+const UPGRADES_PER_NIGHT: usize = 3;
 
 pub fn radarr() -> Arr {
     Arr {
@@ -311,6 +312,90 @@ pub fn search_missing(arr: &Arr, api: &impl Api) -> Result<(), String> {
     Ok(())
 }
 
+fn files(arr: &Arr, api: &impl Api, item: &Value) -> Result<Vec<Value>, String> {
+    match arr.anime {
+        Anime::SeriesType => Ok(api
+            .get(&format!("/episodefile?seriesId={}", item["id"]))?
+            .as_array()
+            .cloned()
+            .unwrap_or_default()),
+        Anime::Profile(_) => Ok(Some(item["movieFile"].clone())
+            .filter(Value::is_object)
+            .into_iter()
+            .collect()),
+    }
+}
+
+fn below_cutoff(file: &Value, score: i64) -> bool {
+    file["qualityCutoffNotMet"] == json!(true)
+        || file["customFormatScore"]
+            .as_i64()
+            .is_some_and(|found| found < score)
+}
+
+fn upgrade_search(arr: &Arr, item: &Value) -> Value {
+    match arr.anime {
+        Anime::SeriesType => json!({"name": "SeriesSearch", "seriesId": item["id"]}),
+        Anime::Profile(_) => json!({"name": "MoviesSearch", "movieIds": [item["id"]]}),
+    }
+}
+
+pub fn search_upgrades(arr: &Arr, api: &impl Api, turn: usize) -> Result<(), String> {
+    let Some(tag) = labelled(&api.get("/tag")?) else {
+        return Ok(());
+    };
+    let profiles = api.get("/qualityprofile")?;
+    let cutoff = |id: &Value| {
+        profiles
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|profile| profile["id"] == *id && profile["upgradeAllowed"] == json!(true))
+            .map(|profile| profile["cutoffFormatScore"].as_i64().unwrap_or_default())
+    };
+    let (list, _, _) = arr.rename;
+    let mut below = vec![];
+    for item in api.get(list)?.as_array().into_iter().flatten() {
+        let anime = item["tags"]
+            .as_array()
+            .is_some_and(|tags| tags.contains(&tag));
+        let Some(score) = cutoff(&item["qualityProfileId"]).filter(|_| anime) else {
+            continue;
+        };
+        if files(arr, api, item)?
+            .iter()
+            .any(|file| below_cutoff(file, score))
+        {
+            below.push(item.clone());
+        }
+    }
+    if below.is_empty() {
+        return Ok(());
+    }
+    below.sort_by_key(|item| item["id"].as_i64());
+    let start = turn * UPGRADES_PER_NIGHT % below.len();
+    let picked: Vec<&Value> = below
+        .iter()
+        .cycle()
+        .skip(start)
+        .take(UPGRADES_PER_NIGHT.min(below.len()))
+        .collect();
+    for item in &picked {
+        api.send("POST", "/command", &upgrade_search(arr, item))?;
+    }
+    let titles: Vec<&str> = picked
+        .iter()
+        .map(|item| item["title"].as_str().unwrap_or_default())
+        .collect();
+    println!(
+        "{} upgrades: searched {} of {} anime below the cutoff",
+        arr.name,
+        titles.join(", "),
+        below.len()
+    );
+    Ok(())
+}
+
 pub fn housekeep(name: &str, api: &impl Api, tasks: &[&str]) -> Result<(), String> {
     for task in tasks {
         api.send("POST", "/command", &json!({"name": task}))?;
@@ -520,6 +605,116 @@ mod tests {
             assert_eq!(vec!["POST /command"], fake.paths());
             assert_eq!(json!({"name": command, "monitored": true}), fake.body(0));
         }
+    }
+
+    fn upgradable() -> BTreeMap<String, Value> {
+        let mut pages = BTreeMap::new();
+        pages.insert("/tag".into(), json!([{"id": 4, "label": "anime"}]));
+        pages.insert(
+            "/qualityprofile".into(),
+            json!([
+                {"id": 1, "name": "MULTi 1080p", "upgradeAllowed": false, "cutoffFormatScore": 100000},
+                {"id": 2, "name": "Anime 1080p", "upgradeAllowed": true, "cutoffFormatScore": 6000},
+            ]),
+        );
+        pages
+    }
+
+    fn series(ids: &[i64]) -> BTreeMap<String, Value> {
+        let mut pages = upgradable();
+        let list: Vec<Value> = ids
+            .iter()
+            .map(|id| json!({"id": id, "title": format!("Anime {id}"), "qualityProfileId": 2, "tags": [4]}))
+            .collect();
+        pages.insert("/series".into(), json!(list));
+        for id in ids {
+            pages.insert(
+                format!("/episodefile?seriesId={id}"),
+                json!([{"qualityCutoffNotMet": true, "customFormatScore": -10000}]),
+            );
+        }
+        pages
+    }
+
+    fn searched(fake: &Fake) -> Vec<Value> {
+        (0..fake.paths().len())
+            .map(|sent| fake.body(sent)["seriesId"].clone())
+            .collect()
+    }
+
+    #[test]
+    fn three_anime_below_the_cutoff_are_searched_each_night() {
+        let fake = Fake::new(series(&[5, 1, 3, 2, 4]));
+        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 0));
+        assert_eq!(vec!["POST /command"; 3], fake.paths());
+        assert_eq!(json!({"name": "SeriesSearch", "seriesId": 1}), fake.body(0));
+        assert_eq!(vec![json!(1), json!(2), json!(3)], searched(&fake));
+    }
+
+    #[test]
+    fn the_next_night_searches_the_next_anime() {
+        let fake = Fake::new(series(&[1, 2, 3, 4, 5]));
+        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 1));
+        assert_eq!(vec![json!(4), json!(5), json!(1)], searched(&fake));
+    }
+
+    #[test]
+    fn an_anime_at_the_cutoff_is_not_searched() {
+        let mut pages = series(&[1, 2]);
+        pages.insert(
+            "/episodefile?seriesId=2".into(),
+            json!([{"qualityCutoffNotMet": false, "customFormatScore": 7560}]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 0));
+        assert_eq!(vec![json!(1)], searched(&fake));
+    }
+
+    #[test]
+    fn a_score_under_the_cutoff_is_upgraded_even_in_1080p() {
+        let mut pages = series(&[1]);
+        pages.insert(
+            "/episodefile?seriesId=1".into(),
+            json!([{"qualityCutoffNotMet": false, "customFormatScore": 4020}]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 0));
+        assert_eq!(vec![json!(1)], searched(&fake));
+    }
+
+    #[test]
+    fn a_show_without_the_anime_tag_or_upgrades_is_left_alone() {
+        let mut pages = series(&[1, 2]);
+        pages.insert(
+            "/series".into(),
+            json!([
+                {"id": 1, "title": "Dark", "qualityProfileId": 2, "tags": []},
+                {"id": 2, "title": "Naruto", "qualityProfileId": 1, "tags": [4]},
+            ]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 0));
+        assert!(fake.paths().is_empty());
+    }
+
+    #[test]
+    fn radarr_reads_the_file_of_each_movie() {
+        let mut pages = upgradable();
+        pages.insert(
+            "/movie".into(),
+            json!([
+                {"id": 7, "title": "Suzume", "qualityProfileId": 2, "tags": [4],
+                 "movieFile": {"qualityCutoffNotMet": true, "customFormatScore": 0}},
+                {"id": 8, "title": "Akira", "qualityProfileId": 2, "tags": [4]},
+            ]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(()), search_upgrades(&radarr(), &fake, 0));
+        assert_eq!(vec!["POST /command"], fake.paths());
+        assert_eq!(
+            json!({"name": "MoviesSearch", "movieIds": [7]}),
+            fake.body(0)
+        );
     }
 
     #[test]
