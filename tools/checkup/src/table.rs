@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 const WIDEST: usize = 140;
+pub const UNKNOWN: &str = "unknown";
 
 pub fn print(title: &str, headers: &[&str], rows: &[Vec<String>]) {
     println!("\n{title}");
@@ -8,6 +9,21 @@ pub fn print(title: &str, headers: &[&str], rows: &[Vec<String>]) {
         println!("  none");
     } else {
         print!("{}", render(headers, rows));
+    }
+}
+
+pub fn print_known(title: &str, headers: &[&str], rows: Option<Vec<Vec<String>>>) {
+    match rows {
+        Some(rows) => print(title, headers, &rows),
+        None => println!("\n{title}\n  {UNKNOWN}, see the problems"),
+    }
+}
+
+pub fn known(value: &Value) -> String {
+    if value.is_null() {
+        UNKNOWN.into()
+    } else {
+        text(value)
     }
 }
 
@@ -92,5 +108,11 @@ mod tests {
         assert_eq!("Heat", text(&json!("Heat")));
         assert_eq!("1995", text(&json!(1995)));
         assert_eq!("yes", text(&json!(true)));
+    }
+
+    #[test]
+    fn a_missing_value_reads_as_unknown() {
+        assert_eq!("unknown", known(&json!(null)));
+        assert_eq!("0", known(&json!(0)));
     }
 }
