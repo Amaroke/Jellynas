@@ -27,10 +27,15 @@ pub fn run(script: &str) -> Result<String, String> {
         .map_err(|_| "Cannot write to ssh")?
         .map_err(|error| format!("Cannot write to ssh: {error}"))?;
     if !out.status.success() {
+        let said: Vec<String> = [&out.stderr, &out.stdout]
+            .iter()
+            .map(|bytes| String::from_utf8_lossy(bytes).trim().to_string())
+            .filter(|text| !text.is_empty())
+            .collect();
         return Err(format!(
             "The NAS answered {}: {}",
             out.status,
-            String::from_utf8_lossy(&out.stderr).trim()
+            said.join("\n")
         ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
@@ -98,6 +103,11 @@ pub fn api_call(app: &str, method: &str, path: &str, body: Option<&str>) -> Stri
     }
 }
 
+pub fn going_on(call: &str) -> String {
+    let (first, rest) = call.split_once('\n').unwrap_or((call, ""));
+    format!("{first} || true\n{rest}")
+}
+
 pub fn api(app: &str, method: &str, path: &str, body: Option<&str>) -> Result<Value, String> {
     let script = format!(
         "set -e\n{}{}",
@@ -127,6 +137,18 @@ mod tests {
     fn a_reply_drops_the_lines_of_check_sh() {
         let found = sections("@@ reply\nHTTP 201\n check Pulled\n{\"id\": 4}\n");
         assert_eq!(json!({"id": 4}), json(&found, "reply").unwrap());
+    }
+
+    #[test]
+    fn a_failed_read_lets_the_script_go_on() {
+        assert_eq!(
+            "sh /mnt/tank/jellynas/scripts/check.sh api radarr GET '/q' < /dev/null || true\n",
+            going_on(&api_call("radarr", "GET", "/q", None))
+        );
+        assert_eq!(
+            "sh /mnt/tank/jellynas/scripts/check.sh api ratio POST '/c' - <<'BODY' || true\n{}\nBODY\n",
+            going_on(&api_call("ratio", "POST", "/c", Some("{}")))
+        );
     }
 
     #[test]
