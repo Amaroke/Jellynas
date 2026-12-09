@@ -11,6 +11,7 @@ pub struct Arr {
     pub naming: Map<String, Value>,
     pub category: (&'static str, &'static str),
     pub missing: &'static str,
+    pub daily: &'static [&'static str],
     pub anime: Anime,
 }
 
@@ -36,6 +37,12 @@ pub fn radarr() -> Arr {
         })),
         category: ("movieCategory", "movies"),
         missing: "MissingMoviesSearch",
+        daily: &[
+            "RefreshMovie",
+            "RefreshCollections",
+            "Housekeeping",
+            "CleanUpRecycleBin",
+        ],
         anime: Anime::Profile("Anime 1080p"),
     }
 }
@@ -56,6 +63,7 @@ pub fn sonarr() -> Arr {
         })),
         category: ("tvCategory", "shows"),
         missing: "MissingEpisodeSearch",
+        daily: &["Housekeeping", "CleanUpRecycleBin"],
         anime: Anime::SeriesType,
     }
 }
@@ -303,6 +311,14 @@ pub fn search_missing(arr: &Arr, api: &impl Api) -> Result<(), String> {
     Ok(())
 }
 
+pub fn housekeep(name: &str, api: &impl Api, tasks: &[&str]) -> Result<(), String> {
+    for task in tasks {
+        api.send("POST", "/command", &json!({"name": task}))?;
+    }
+    println!("{name} housekeeping: started {}", tasks.join(", "));
+    Ok(())
+}
+
 fn rename(arr: &Arr, api: &impl Api) -> Result<usize, String> {
     let (list, param, file) = arr.rename;
     let mut changed = 0;
@@ -503,6 +519,29 @@ mod tests {
             assert_eq!(Ok(()), search_missing(&arr, &fake));
             assert_eq!(vec!["POST /command"], fake.paths());
             assert_eq!(json!({"name": command, "monitored": true}), fake.body(0));
+        }
+    }
+
+    #[test]
+    fn each_app_starts_its_daily_tasks() {
+        for (arr, tasks) in [
+            (
+                radarr(),
+                vec![
+                    "RefreshMovie",
+                    "RefreshCollections",
+                    "Housekeeping",
+                    "CleanUpRecycleBin",
+                ],
+            ),
+            (sonarr(), vec!["Housekeeping", "CleanUpRecycleBin"]),
+        ] {
+            let fake = Fake::new(BTreeMap::new());
+            assert_eq!(Ok(()), housekeep(arr.name, &fake, arr.daily));
+            assert_eq!(vec!["POST /command"; tasks.len()], fake.paths());
+            for (sent, task) in tasks.iter().enumerate() {
+                assert_eq!(json!({"name": task}), fake.body(sent));
+            }
         }
     }
 

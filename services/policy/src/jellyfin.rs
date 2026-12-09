@@ -571,15 +571,30 @@ fn skip(api: &impl Api) -> Result<usize, String> {
 }
 
 const MINUTE: i64 = 600_000_000;
-const NIGHTLY: [(&str, i64); 8] = [
-    ("RefreshLibrary", 5 * 60),
-    ("CheckForMetadataUpdatesTask", 5 * 60 + 15),
-    ("TaskExtractMediaSegments", 5 * 60 + 20),
-    ("DeleteCacheFiles", 5 * 60 + 40),
-    ("CleanLogFiles", 5 * 60 + 40),
-    ("CleanActivityLog", 5 * 60 + 40),
-    ("CleanOldSessions", 5 * 60 + 40),
-    ("OptimizeDatabaseTask", 5 * 60 + 45),
+const NIGHTLY: [(&str, i64); 18] = [
+    ("LdapProfileImageSync", 60 + 30),
+    ("AudioNormalization", 60 + 30),
+    ("DownloadLyrics", 60 + 30),
+    ("DownloadSubtitles", 60 + 30),
+    ("PluginUpdates", 60 + 30),
+    ("DeleteTranscodeFiles", 60 + 30),
+    ("SmartListsBackup", 3 * 60 + 20),
+    ("RefreshLibrary", 4 * 60 + 5),
+    ("CheckForMetadataUpdatesTask", 4 * 60 + 10),
+    (SKIPPER_TASK, 4 * 60 + 15),
+    ("TaskExtractMediaSegments", 4 * 60 + 25),
+    ("RefreshChapterImages", 4 * 60 + 30),
+    ("DeleteCacheFiles", 5 * 60 + 20),
+    ("CleanLogFiles", 5 * 60 + 20),
+    ("CleanActivityLog", 5 * 60 + 20),
+    ("CleanOldSessions", 5 * 60 + 20),
+    ("OptimizeDatabaseTask", 5 * 60 + 25),
+    ("RefreshTrickplayImages", 5 * 60 + 30),
+];
+const WEEKLY: [(&str, &str, i64); 3] = [
+    ("TmdbRefreshUpcomingEpisodes", "Monday", 60 + 30),
+    (PEOPLE_TASK, "Monday", 60 + 50),
+    ("SmartListsCleanup", "Sunday", 5 * 60 + 30),
 ];
 const PEOPLE_TASK: &str = "RefreshPeople";
 
@@ -587,18 +602,25 @@ fn daily(minute: i64) -> Map<String, Value> {
     rules(json!({"Type": "DailyTrigger", "TimeOfDayTicks": minute * MINUTE}))
 }
 
+fn weekly(day: &str, minute: i64) -> Map<String, Value> {
+    rules(json!({
+        "Type": "WeeklyTrigger",
+        "DayOfWeek": day,
+        "TimeOfDayTicks": minute * MINUTE,
+    }))
+}
+
 fn trigger(key: &str) -> Option<Map<String, Value>> {
-    if key == PEOPLE_TASK {
-        return Some(rules(json!({
-            "Type": "WeeklyTrigger",
-            "DayOfWeek": "Monday",
-            "TimeOfDayTicks": 6 * 60 * MINUTE,
-        })));
-    }
-    NIGHTLY
+    WEEKLY
         .iter()
-        .find(|(task, _)| *task == key)
-        .map(|(_, minute)| daily(*minute))
+        .find(|(task, ..)| *task == key)
+        .map(|(_, day, minute)| weekly(day, *minute))
+        .or_else(|| {
+            NIGHTLY
+                .iter()
+                .find(|(task, _)| *task == key)
+                .map(|(_, minute)| daily(*minute))
+        })
 }
 
 fn schedule(api: &impl Api) -> Result<usize, String> {
@@ -803,8 +825,8 @@ mod tests {
         pages.insert(
             "/ScheduledTasks".into(),
             json!([
-                {"Id": "scan", "Key": "RefreshLibrary", "Triggers": [daily(5 * 60)]},
-                {"Id": "segments", "Key": SKIPPER_TASK},
+                {"Id": "scan", "Key": "RefreshLibrary", "Triggers": [trigger("RefreshLibrary")]},
+                {"Id": "segments", "Key": SKIPPER_TASK, "Triggers": [trigger(SKIPPER_TASK)]},
             ]),
         );
         pages.insert("/Library/VirtualFolders".into(), libraries());
@@ -1246,20 +1268,68 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(3), pass(&fake, &admins()));
+        assert_eq!(Ok(4), pass(&fake, &admins()));
         assert_eq!(
             vec![
                 "POST /ScheduledTasks/scan/Triggers",
                 "POST /ScheduledTasks/log/Triggers",
                 "POST /ScheduledTasks/people/Triggers",
+                "POST /ScheduledTasks/lyrics/Triggers",
             ],
             fake.paths()
         );
         assert_eq!(
-            json!([{"Type": "DailyTrigger", "TimeOfDayTicks": 180_000_000_000_i64}]),
+            json!([{"Type": "DailyTrigger", "TimeOfDayTicks": 147_000_000_000_i64}]),
             fake.body(0)
         );
-        assert_eq!(json!("Monday"), fake.body(2)[0]["DayOfWeek"]);
+        assert_eq!(
+            json!([{"Type": "WeeklyTrigger", "DayOfWeek": "Monday", "TimeOfDayTicks": 66_000_000_000_i64}]),
+            fake.body(2)
+        );
+        assert_eq!(
+            json!([{"Type": "DailyTrigger", "TimeOfDayTicks": 54_000_000_000_i64}]),
+            fake.body(3)
+        );
+    }
+
+    fn time_of(key: &str) -> String {
+        let wanted = trigger(key).unwrap_or_else(|| panic!("no time for {key}"));
+        let minutes = wanted["TimeOfDayTicks"].as_i64().unwrap() / MINUTE;
+        let clock = format!("{}:{:02}", minutes / 60, minutes % 60);
+        match wanted.get("DayOfWeek").and_then(Value::as_str) {
+            Some(day) => format!("{day} {clock}"),
+            None => clock,
+        }
+    }
+
+    #[test]
+    fn the_tasks_of_the_night_follow_each_other_without_overlap() {
+        let expected = [
+            ("LdapProfileImageSync", "1:30"),
+            ("AudioNormalization", "1:30"),
+            ("DownloadLyrics", "1:30"),
+            ("DownloadSubtitles", "1:30"),
+            ("PluginUpdates", "1:30"),
+            ("DeleteTranscodeFiles", "1:30"),
+            ("TmdbRefreshUpcomingEpisodes", "Monday 1:30"),
+            ("RefreshPeople", "Monday 1:50"),
+            ("SmartListsBackup", "3:20"),
+            ("RefreshLibrary", "4:05"),
+            ("CheckForMetadataUpdatesTask", "4:10"),
+            ("IntroSkipperDetectSegmentsTask", "4:15"),
+            ("TaskExtractMediaSegments", "4:25"),
+            ("RefreshChapterImages", "4:30"),
+            ("DeleteCacheFiles", "5:20"),
+            ("CleanLogFiles", "5:20"),
+            ("CleanActivityLog", "5:20"),
+            ("CleanOldSessions", "5:20"),
+            ("OptimizeDatabaseTask", "5:25"),
+            ("RefreshTrickplayImages", "5:30"),
+            ("SmartListsCleanup", "Sunday 5:30"),
+        ];
+        for (key, time) in expected {
+            assert_eq!(time, time_of(key), "{key}");
+        }
     }
 
     #[test]
