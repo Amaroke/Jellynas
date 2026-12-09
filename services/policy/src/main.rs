@@ -27,7 +27,8 @@ use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process, thread};
 use watching::Watching;
 
-const PASS_AT: Time = time(4, 30, 0, 0);
+const PASS_AT: Time = time(4, 45, 0, 0);
+const HOUSEKEEPING_AT: Time = time(1, 0, 0, 0);
 const STALE: Duration = Duration::from_secs(49 * 3600);
 const HEARTBEAT: &str = "/tmp/heartbeat";
 const RETRY: i64 = 30;
@@ -104,6 +105,14 @@ impl App {
     fn search(&self) -> Result<(), String> {
         match self {
             App::Arr(arr, api, _) => arr::search_missing(arr, api),
+            _ => Ok(()),
+        }
+    }
+
+    fn housekeep(&self) -> Result<(), String> {
+        match self {
+            App::Arr(arr, api, _) => arr::housekeep(arr.name, api, arr.daily),
+            App::Prowlarr(api, _) => arr::housekeep("Prowlarr", api, &prowlarr::DAILY),
             _ => Ok(()),
         }
     }
@@ -332,6 +341,14 @@ fn next_pass(failed: bool, now: &ZonedDateTime) -> Result<ZonedDateTime, String>
         .map_err(|error| error.to_string())
 }
 
+fn due(done: Option<Date>, now: &ZonedDateTime, at: Time) -> bool {
+    now.time() >= at && done != Some(now.date())
+}
+
+fn housekept_at_start(now: &ZonedDateTime) -> Option<Date> {
+    due(None, now, HOUSEKEEPING_AT).then(|| now.date())
+}
+
 fn hiding_news(
     last: &mut Option<String>,
     outcome: Result<usize, String>,
@@ -410,6 +427,7 @@ fn main() {
     let mut searched = Some(ZonedDateTime::now().date());
     let mut idled: Option<Date> = None;
     let mut shelved: Option<Instant> = None;
+    let mut housekept = housekept_at_start(&ZonedDateTime::now());
     let discord = Http {
         base: DISCORD_POSTS.into(),
         header: None,
@@ -467,6 +485,15 @@ fn main() {
             if shelved.is_none_or(|last| last.elapsed() >= SHELVING_EVERY) {
                 shelver::shelve();
                 shelved = Some(Instant::now());
+            }
+            let now = ZonedDateTime::now();
+            if due(housekept, &now, HOUSEKEEPING_AT) {
+                for app in &apps {
+                    if let Err(error) = app.housekeep() {
+                        eprintln!("Cannot start the daily tasks of {}: {error}", app.name());
+                    }
+                }
+                housekept = Some(now.date());
             }
             let left =
                 Duration::try_from(ZonedDateTime::now().duration_until(&next)).unwrap_or_default();
@@ -671,19 +698,44 @@ mod tests {
     }
 
     #[test]
-    fn a_pass_before_half_past_four_waits_for_the_same_night() {
+    fn a_pass_before_a_quarter_to_five_waits_for_the_same_night() {
         assert_eq!(
-            at("2026-11-21T04:30:00+01:00[Europe/Paris]"),
+            at("2026-11-21T04:45:00+01:00[Europe/Paris]"),
             next_pass(false, &at("2026-11-21T01:00:00+01:00[Europe/Paris]")).unwrap()
         );
     }
 
     #[test]
-    fn a_pass_from_half_past_four_waits_for_the_next_night() {
+    fn a_pass_from_a_quarter_to_five_waits_for_the_next_night() {
         assert_eq!(
-            at("2026-11-22T04:30:00+01:00[Europe/Paris]"),
-            next_pass(false, &at("2026-11-21T04:30:00+01:00[Europe/Paris]")).unwrap()
+            at("2026-11-22T04:45:00+01:00[Europe/Paris]"),
+            next_pass(false, &at("2026-11-21T04:45:00+01:00[Europe/Paris]")).unwrap()
         );
+    }
+
+    #[test]
+    fn the_housekeeping_is_due_once_a_night_from_one_oclock() {
+        let night = at("2026-11-21T01:00:00+01:00[Europe/Paris]");
+        assert!(due(None, &night, HOUSEKEEPING_AT));
+        assert!(!due(Some(night.date()), &night, HOUSEKEEPING_AT));
+        let before = at("2026-11-21T00:59:00+01:00[Europe/Paris]");
+        assert!(!due(None, &before, HOUSEKEEPING_AT));
+        let yesterday = at("2026-11-20T01:00:00+01:00[Europe/Paris]").date();
+        assert!(due(Some(yesterday), &night, HOUSEKEEPING_AT));
+    }
+
+    #[test]
+    fn a_start_in_the_day_waits_for_the_next_night_to_housekeep() {
+        let afternoon = at("2026-11-21T14:00:00+01:00[Europe/Paris]");
+        let done = housekept_at_start(&afternoon);
+        assert!(!due(done, &afternoon, HOUSEKEEPING_AT));
+        let after_midnight = at("2026-11-21T00:30:00+01:00[Europe/Paris]");
+        let done = housekept_at_start(&after_midnight);
+        assert!(due(
+            done,
+            &at("2026-11-21T01:00:00+01:00[Europe/Paris]"),
+            HOUSEKEEPING_AT
+        ));
     }
 
     #[test]
@@ -697,7 +749,7 @@ mod tests {
     #[test]
     fn the_pass_keeps_local_time_across_a_change_of_hour() {
         assert_eq!(
-            at("2026-03-29T04:30:00+02:00[Europe/Paris]"),
+            at("2026-03-29T04:45:00+02:00[Europe/Paris]"),
             next_pass(false, &at("2026-03-28T12:00:00+01:00[Europe/Paris]")).unwrap()
         );
     }

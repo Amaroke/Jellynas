@@ -654,6 +654,22 @@ impl Client {
         crate::health::view(day, week, now)
     }
 
+    pub fn arr_tasks(&self, prefix: &str) -> Result<Value, String> {
+        let version = if prefix == "PROWLARR" { "v1" } else { "v3" };
+        let auth = self.key(prefix, "X-Api-Key")?;
+        self.fetch(prefix, &format!("/api/{version}/system/task"), &auth)
+    }
+
+    pub fn jellyfin_tasks(&self) -> Result<Value, String> {
+        let token = self.var("JELLYFIN_API_KEY")?;
+        let auth = vec![("Authorization", format!("MediaBrowser Token=\"{token}\""))];
+        self.fetch("JELLYFIN", "/ScheduledTasks", &auth)
+    }
+
+    pub fn truenas_night(&self) -> Result<Value, String> {
+        self.feed("UPS", "/night")
+    }
+
     pub fn host(&self) -> parse::Parsed {
         parse::host(&self.systems()?, self.var("BESZEL_SYSTEM")?)
     }

@@ -265,6 +265,9 @@ fn server(current: &Value, authority: &str, libraries: &[i64]) -> Map<String, Va
         "coverImageSize": LARGEST_COVERS,
         "allowStatCollection": false,
         "totalBackups": BACKUPS_KEPT,
+        "taskScan": "50 3 * * *",
+        "taskCleanup": "55 3 * * *",
+        "taskBackup": "5 3 * * 0",
     }));
     wanted.insert("oidcConfig".into(), Value::Object(oidc));
     wanted
@@ -338,7 +341,7 @@ mod tests {
         oidc.insert("secret".into(), json!("********"));
         pages.insert(
             "/settings".into(),
-            json!({"enableOpds": true, "coverImageSize": 4, "allowStatCollection": false, "totalBackups": 3, "taskScan": "daily", "oidcConfig": oidc}),
+            json!({"enableOpds": true, "coverImageSize": 4, "allowStatCollection": false, "totalBackups": 3, "taskScan": "50 3 * * *", "taskCleanup": "55 3 * * *", "taskBackup": "5 3 * * 0", "oidcConfig": oidc}),
         );
         pages.insert(
             "/users".into(),
@@ -491,7 +494,7 @@ mod tests {
         assert_eq!(json!(true), sent["oidcConfig"]["provisionAccounts"]);
         assert_eq!(json!([1, 2]), sent["oidcConfig"]["defaultLibraries"]);
         assert_eq!(json!("********"), sent["oidcConfig"]["secret"]);
-        assert_eq!(json!("daily"), sent["taskScan"]);
+        assert_eq!(json!(3), sent["totalBackups"]);
     }
 
     #[test]
@@ -510,6 +513,20 @@ mod tests {
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
         assert_eq!(json!(4), fake.body(0)["coverImageSize"]);
+    }
+
+    #[test]
+    fn the_tasks_of_kavita_run_around_the_backup_and_its_own_backup_once_a_week() {
+        let mut pages = in_line();
+        let settings = pages.get_mut("/settings").unwrap();
+        settings["taskScan"] = json!("daily");
+        settings["taskCleanup"] = json!("daily");
+        settings["taskBackup"] = json!("daily");
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
+        assert_eq!(json!("50 3 * * *"), fake.body(0)["taskScan"]);
+        assert_eq!(json!("55 3 * * *"), fake.body(0)["taskCleanup"]);
+        assert_eq!(json!("5 3 * * 0"), fake.body(0)["taskBackup"]);
     }
 
     #[test]

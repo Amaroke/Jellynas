@@ -204,13 +204,28 @@ pub fn connect(host: &str) -> Result<Socket<StreamOwned<ClientConnection, TcpStr
     Socket::upgrade(StreamOwned::new(tls, tcp), host, "/api/current")
 }
 
-pub fn shutdown(host: &str, key: &str, reason: &str) -> Result<(), String> {
+fn signed_in(
+    host: &str,
+    key: &str,
+) -> Result<Socket<StreamOwned<ClientConnection, TcpStream>>, String> {
     let mut socket = connect(host)?;
     if socket.call("auth.login_with_api_key", json!([key]))? != json!(true) {
         return Err("TrueNAS refused the API key".to_string());
     }
-    socket.call("system.shutdown", json!([reason]))?;
+    Ok(socket)
+}
+
+pub fn shutdown(host: &str, key: &str, reason: &str) -> Result<(), String> {
+    signed_in(host, key)?.call("system.shutdown", json!([reason]))?;
     Ok(())
+}
+
+pub fn night(host: &str, key: &str) -> Result<Value, String> {
+    let mut socket = signed_in(host, key)?;
+    let tasks = socket.call("pool.snapshottask.query", json!([]))?;
+    let pools = socket.call("pool.query", json!([[], {"select": ["name", "scan"]}]))?;
+    let boot = socket.call("boot.get_state", json!([]))?;
+    Ok(crate::night::summary(&tasks, &pools, &boot))
 }
 
 #[cfg(test)]
