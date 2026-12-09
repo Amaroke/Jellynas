@@ -8,6 +8,7 @@ mod hiding;
 mod jellyfin;
 mod kavita;
 mod lazylibrarian;
+mod prowlarr;
 mod seerr;
 mod shelver;
 mod watching;
@@ -75,7 +76,7 @@ impl App {
                 };
                 both(settings, alerts)
             }
-            App::Prowlarr(api, Some(webhook)) => alerts::enforce("Prowlarr", api, webhook),
+            App::Prowlarr(api, Some(_)) => alerts::retire("Prowlarr", api),
             App::Prowlarr(_, None) => Ok(0),
             App::Aurral(api) => aurral::enforce(api),
             App::Seerr(api) => seerr::enforce(api),
@@ -299,6 +300,17 @@ fn main() {
         _ => None,
     });
     let mut last_hiding_error = None;
+    let health = apps.iter().find_map(|app| match app {
+        App::Prowlarr(api, Some(webhook)) => Some((
+            api,
+            Http {
+                base: webhook.clone(),
+                header: None,
+            },
+        )),
+        _ => None,
+    });
+    let mut watch = prowlarr::Watch::default();
     if apps
         .iter()
         .any(|app| matches!(app, App::Arr(_, _, None) | App::Prowlarr(_, None)))
@@ -348,6 +360,9 @@ fn main() {
         println!("Next pass at {next}");
         loop {
             keep_hidden(jellyfin, &mut last_hiding_error);
+            if let Some((api, discord)) = &health {
+                watch.tend(*api, discord, Instant::now());
+            }
             if shelved.is_none_or(|last| last.elapsed() >= SHELVING_EVERY) {
                 shelver::shelve();
                 shelved = Some(Instant::now());

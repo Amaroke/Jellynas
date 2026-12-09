@@ -2930,19 +2930,26 @@ Kuma all speak to them through Shoutrrr URLs or their own notifiers.
 
 Once `DISCORD_ALERTS_WEBHOOK_ID` and `DISCORD_ALERTS_WEBHOOK_TOKEN` are in
 `.env`, [policy](#policy) keeps one Discord connection named `Discord alerts` in
-Settings > Connect of Radarr and Sonarr, and in Settings > Notifications of
-Prowlarr, on the alerts webhook. Only these events are on:
+Settings > Connect of Radarr and Sonarr, on the alerts webhook. Only these
+events are on:
 
 - "On Health Issue", warnings included, such as an indexer or a download client
   that fails.
-- "On Manual Interaction Required", in Radarr and Sonarr, sent when an import
-  fails and waits in Activity > Queue.
+- "On Manual Interaction Required", sent when an import fails and waits in
+  Activity > Queue.
 
 Grabs, imports, upgrades and every other event stay off. policy puts back a
 connection removed or changed by hand, with its name and no tags, and removes
 any other Discord connection of the app. It saves the connection without its test, so a fix posts nothing:
-click "Test" in the connection to see a message in the channel. policy needs
-`PROWLARR_API_KEY` in `.env` for Prowlarr.
+click "Test" in the connection to see a message in the channel.
+
+Prowlarr gets no connection, since a failing indexer flips between failed and
+backed off every minute and each flip would post a message. policy reads the
+health of Prowlarr every minute instead, posts a warning or an error once it
+has lasted 10 minutes, and posts it resolved once it has been gone 10 minutes.
+An issue that clears up within 10 minutes posts nothing. policy needs
+`PROWLARR_API_KEY` in `.env` for Prowlarr, and removes the `Discord alerts`
+connection of Prowlarr.
 
 ## Beszel
 
