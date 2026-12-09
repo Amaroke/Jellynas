@@ -1972,6 +1972,17 @@ library.
 Five views show every service and every link between them. Click the picture
 to open it full size.
 
+`tools/architecture/draw.js` draws the picture. After a change to the
+services, edit its nodes, zones and links, then draw it again:
+
+```sh
+npm ci
+npm run architecture
+```
+
+It lays the views out with ELK and takes the screenshot with a Chromium browser,
+Edge or Chrome. Set `BROWSER` to its path if the script does not find it.
+
 [![Architecture of the NAS in five views: reaching the apps and signing in, from a Request to the Library, watching over the NAS, the Farm, and deploying, backing up and posting](docs/architecture.png)](docs/architecture.png)
 
 ## Root files
