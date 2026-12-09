@@ -879,6 +879,7 @@ function native(slug) {
   if (slug.startsWith("tracker:"))
     node = trackerBlock(board.farm, slug.slice(8), draws);
   if (slug === "health") node = healthBlock(board.health);
+  if (slug === "night") node = nightBlock(board.night);
   if (node) node.draws = draws;
   return node;
 }

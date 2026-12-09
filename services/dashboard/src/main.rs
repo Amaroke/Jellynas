@@ -5,6 +5,7 @@ mod docker;
 mod farm_post;
 mod health;
 mod icons;
+mod night;
 mod shutdown;
 mod speeds;
 mod stats;

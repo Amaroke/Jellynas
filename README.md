@@ -3212,8 +3212,19 @@ service and its lines, the folded ones included: red when a line is failing,
 orange when one is paused by ratio, grey when one is off or unknown, green
 otherwise. A warning that only says
 every download client or every indexer is off counts as no trouble, since a
-switch turned them off. The Pull requests, the Farm, one section per tracker and
-the Health follow the table, all folded by default but those of the trackers.
+switch turned them off. The Pull requests, the Farm, one section per tracker,
+the Health and Last night follow the table, all folded by default but those of
+the trackers and Last night.
+
+Last night lists the nightly tasks of [Scheduled tasks](#scheduled-tasks), from
+1:00 on, with the time each ran and how long it took, or Failed with the error,
+Missed when it did not run, Later before its time and Not due for a scrub
+TrueNAS skipped. Until 1:00 it shows the night before. It reads the last run of
+each task of Jellyfin, Radarr, Sonarr and Prowlarr in their API, the archives
+of the [backup](#backup), the logs of Seerr, Kavita and policy, and the
+snapshots and scrubs of TrueNAS through `http://ups:8000/night` of the
+[UPS](#ups) service, every five minutes. A task logged by a container created
+after its time reads Unknown, since its logs went with the old container.
 On a phone, the strip shows two boxes a row, and each service puts its figures,
 CPU, memory and traffic on lines under its name. The uptimes stay off the phone,
 in the strip and in the rows.
@@ -3531,7 +3542,9 @@ It then:
   TrueNAS with `TRUENAS_API_KEY` and shuts the Host down cleanly,
 - serves `http://ups:8000/status` as JSON, which the UPS row of the Dashboard
   shows, and `/health`, which Uptime Kuma watches and which fails once the UPS
-  has not been read for 30 seconds.
+  has not been read for 30 seconds,
+- serves `/night`, the last run of each snapshot task and of the scrub of each
+  pool, read with the same key, for Last night on the [Dashboard](#dashboard).
 
 1. In TrueNAS, top right user menu > My API Keys, add a key named
    `ups-shutdown` and set it as `TRUENAS_API_KEY` in `.env`.

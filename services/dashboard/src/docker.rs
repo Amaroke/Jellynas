@@ -76,6 +76,14 @@ impl Docker {
     }
 
     pub fn logs(&self, id: &str, since: u64, tail: u32) -> Result<String, String> {
+        self.read_logs(id, since, tail, false)
+    }
+
+    pub fn stamped_logs(&self, id: &str, since: u64, tail: u32) -> Result<String, String> {
+        self.read_logs(id, since, tail, true)
+    }
+
+    fn read_logs(&self, id: &str, since: u64, tail: u32, stamped: bool) -> Result<String, String> {
         let mut response = self
             .agent
             .get(format!("{}/containers/{id}/logs", self.base))
@@ -83,6 +91,7 @@ impl Docker {
             .query("stderr", "true")
             .query("since", since.to_string())
             .query("tail", tail.to_string())
+            .query("timestamps", stamped.to_string())
             .config()
             .timeout_global(Some(Duration::from_secs(10)))
             .build()
