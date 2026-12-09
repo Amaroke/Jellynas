@@ -79,6 +79,18 @@ const fn task(at: (i8, i8), days: Days, name: &'static str, probe: Probe) -> Tas
 
 const TASKS: [Task; 31] = [
     task(
+        (0, 0),
+        Days::Every,
+        "Cleanup of Kavita",
+        Probe::Kavita("Starting Cleanup"),
+    ),
+    task(
+        (0, 0),
+        Days::On(Weekday::Monday),
+        "Backup of Kavita",
+        Probe::Kavita("Beginning backup of Database"),
+    ),
+    task(
         (1, 0),
         Days::Every,
         "Daily tasks of Radarr",
@@ -139,12 +151,6 @@ const TASKS: [Task; 31] = [
         Probe::Snapshots,
     ),
     task(
-        (3, 5),
-        Days::On(Weekday::Sunday),
-        "Backup of Kavita",
-        Probe::Kavita("Beginning backup of Database"),
-    ),
-    task(
         (3, 20),
         Days::Every,
         "SmartLists backup of Jellyfin",
@@ -162,12 +168,6 @@ const TASKS: [Task; 31] = [
         Days::Every,
         "Scan of Kavita",
         Probe::Kavita("Starting Scan of All Libraries"),
-    ),
-    task(
-        (3, 55),
-        Days::Every,
-        "Cleanup of Kavita",
-        Probe::Kavita("Starting Cleanup"),
     ),
     task(
         (4, 5),
@@ -635,7 +635,13 @@ mod tests {
     #[test]
     fn the_lines_follow_the_order_of_the_night_and_skip_the_other_days() {
         let thursday = view(&nothing(), &at(MORNING));
-        assert_eq!("1:00", thursday.lines[0].time);
+        assert_eq!(
+            ("0:00", "Cleanup of Kavita"),
+            (
+                thursday.lines[0].time.as_str(),
+                thursday.lines[0].task.as_str()
+            )
+        );
         assert_eq!("5:30", thursday.lines.last().unwrap().time);
         assert!(
             thursday
