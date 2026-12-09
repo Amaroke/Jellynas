@@ -429,9 +429,10 @@ docker compose -f services/doco-cd/compose.yaml up -d
 
 ### Renovate
 
-[Renovate](https://github.com/apps/renovate) opens a pull request for every new
-version of what the repo pins, where Dependabot could not compare most
-linuxserver tags. Install the app on this repo only, then merge the onboarding
+[Renovate](https://github.com/apps/renovate) opens a pull request for every
+major version of what the repo pins, and one pull request that groups every
+minor and patch update, where Dependabot could not compare most linuxserver
+tags. Install the app on this repo only, then merge the onboarding
 pull request it opens if it still opens one. `renovate.json` holds its config,
 and the Dependency Dashboard issue lists every pending update.
 
@@ -455,10 +456,13 @@ plugins installed by hand inside an app, or TrueNAS.
 
 #### What merges by itself
 
-Every update, major ones included, merges by itself once CI passes and the
-release is 3 days old, and doco-cd deploys it at its next poll. Read the release
-notes of a major update during those 3 days, and close its pull request to hold
-it back. doco-cd is the one update that merges without being deployed, as
+A minor or patch update merges by itself once CI passes and the release is 1
+day old, and doco-cd deploys it at its next poll. A major update waits 3 days
+and a merge by hand: read its release notes, then merge its pull request or
+close it to hold it back. The
+`main` ruleset merges only a branch up to date with `main`, so Renovate rebases
+its branches each time `main` moves, and its pull requests merge one after the
+other without help. doco-cd is the one update that merges without being deployed, as
 [doco-cd](#doco-cd) sets out.
 
 An update whose source gives no release date stays pending on its
