@@ -431,6 +431,27 @@ fn job(line: &str) -> Value {
     })
 }
 
+fn rows(input: &Input, state: &str) -> Vec<Value> {
+    input
+        .jobs
+        .iter()
+        .filter(|line| line.split('|').next() == Some(state))
+        .map(|line| job(line))
+        .collect()
+}
+
+fn lossy(input: &Input) -> Value {
+    let found = rows(input, "lossy");
+    let mut formats: BTreeMap<String, u64> = BTreeMap::new();
+    for track in &found {
+        let format = track["format"].as_str().unwrap_or_default().to_string();
+        *formats.entry(format).or_default() += 1;
+    }
+    let mut fact = trimmed(&json!(found), LIMIT);
+    fact["formats"] = json!(formats);
+    fact
+}
+
 pub fn check(
     report: &mut Report,
     api: &impl Api,
@@ -463,16 +484,7 @@ pub fn check(
             }),
         );
     }
-    let rows = |state: &str| -> Vec<Value> {
-        input
-            .jobs
-            .iter()
-            .filter(|line| line.split('|').next() == Some(state))
-            .map(|line| job(line))
-            .collect()
-    };
-    let failed = rows("failed");
-    let lossy = rows("lossy");
+    let failed = rows(input, "failed");
     if !failed.is_empty() {
         report.flag(
             Severity::Medium,
@@ -481,7 +493,7 @@ pub fn check(
         );
     }
     report.fact("failed", trimmed(&json!(failed), LIMIT));
-    report.fact("lossy", trimmed(&json!(lossy), LIMIT));
+    report.fact("lossy", lossy(input));
     let scan = scan(library, cache_path);
     if let Err(error) = scan.saved {
         report.flag(
@@ -772,5 +784,20 @@ mod tests {
         assert_eq!(report.facts["failed"]["items"][0]["track"], "Song");
         assert_eq!(report.facts["lossy"]["items"][0]["format"], "mp3");
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_lossy_tracks_count_by_format_past_the_limit() {
+        let lines: String = (0..LIMIT + 5)
+            .map(|index| {
+                let format = if index % 3 == 0 { "m4a" } else { "mp3" };
+                format!("job|aurral|lossy|j{index}|Artist|Song {index}|Album|{format}|\n")
+            })
+            .collect();
+        let found = lossy(&crate::input::parse(&lines));
+        assert_eq!(LIMIT, found["items"].as_array().map_or(0, Vec::len));
+        let all = LIMIT as u64 + 5;
+        let m4a = all.div_ceil(3);
+        assert_eq!(json!({"m4a": m4a, "mp3": all - m4a}), found["formats"]);
     }
 }
