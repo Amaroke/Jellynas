@@ -160,6 +160,9 @@
         #status .now {
           grid-column: 1 / -1;
         }
+        #status .uptime {
+          display: none;
+        }
       }
       #status .now {
         display: grid;
@@ -462,12 +465,6 @@
           flex: 1 1 calc((100% - 24px) / 3);
         }
         .service .up {
-          order: 4;
-          flex-basis: 100%;
-          display: flex;
-          gap: 14px;
-        }
-        .service .up:empty {
           display: none;
         }
         .service .error {
@@ -2083,7 +2080,10 @@
                 const isUptime = figure.label === "Uptime";
                 return element(
                   "div",
-                  { class: "figure", title: figure.value },
+                  {
+                    class: isUptime ? "figure uptime" : "figure",
+                    title: figure.value,
+                  },
                   element("b", {}, figure.value),
                   element(
                     "span",
