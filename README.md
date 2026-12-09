@@ -1444,6 +1444,15 @@ it, or the profiles of the [TRaSH Guides](https://trash-guides.info/) copied by
 hand. Its config is `services/recyclarr/recyclarr.yml`, with a few custom
 formats of our own in `services/recyclarr/custom-formats`.
 
+Recyclarr runs as a small server that syncs on its own schedule and does not
+start without `RECYCLARR_API_KEY` in `.env`. Generate it once:
+
+```sh
+openssl rand -hex 32
+```
+
+Its own CLI, run with `docker exec`, sends that key to the server.
+
 Each tool gets two profiles, built from the French profiles of the [TRaSH
 Guides](https://trash-guides.info/Radarr/radarr-setup-quality-profiles-french-en/):
 
