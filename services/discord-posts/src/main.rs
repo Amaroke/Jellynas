@@ -1,6 +1,7 @@
 mod arrivals;
 mod issues;
 mod message;
+mod notice;
 mod publish;
 
 use arrivals::Arrivals;
@@ -179,6 +180,40 @@ impl App {
             }
         }
         entries
+    }
+
+    fn notice(&self, text: &str) -> Reply {
+        let folder = self.state.parent().map(PathBuf::from).unwrap_or_default();
+        let people = issues::people(
+            &std::fs::read_to_string(folder.join("friends.toml")).unwrap_or_default(),
+        );
+        let message = match serde_json::from_str::<Value>(text)
+            .map_err(|error| error.to_string())
+            .and_then(|asked| notice::message(&asked, &people))
+        {
+            Ok(message) => message,
+            Err(error) => return Reply::json(400, &json!({"error": error})),
+        };
+        let Some(hook) = self.publisher().webhook("news") else {
+            return Reply::json(
+                503,
+                &json!({"error": "DISCORD_NEWS_WEBHOOK_ID and DISCORD_NEWS_WEBHOOK_TOKEN are not set in .env"}),
+            );
+        };
+        match self
+            .discord
+            .send("POST", &format!("{hook}?wait=true"), Some(&message))
+        {
+            Ok((200..300, _)) => {
+                println!("Posted a notice in news: {}", message["content"]);
+                Reply::json(200, &message)
+            }
+            Ok((status, reply)) => Reply::json(
+                502,
+                &json!({"error": format!("Discord answered {status}: {reply}")}),
+            ),
+            Err(error) => Reply::json(502, &json!({"error": error})),
+        }
     }
 
     fn board(&self) -> Board<'_> {
@@ -415,7 +450,7 @@ fn next_run(now: &ZonedDateTime) -> ZonedDateTime {
 fn serve(app: Arc<App>) -> Result<(), String> {
     let server = tiny_http::Server::http(("0.0.0.0", PORT)).map_err(|error| error.to_string())?;
     thread::spawn(move || {
-        for request in server.incoming_requests() {
+        for mut request in server.incoming_requests() {
             let app = Arc::clone(&app);
             thread::spawn(move || {
                 let accept = request
@@ -424,7 +459,17 @@ fn serve(app: Arc<App>) -> Result<(), String> {
                     .find(|header| header.field.equiv("Accept"))
                     .map(|header| header.value.to_string())
                     .unwrap_or_default();
-                let reply = app.route(request.method().as_str(), request.url(), &accept);
+                let reply = if request.method().as_str() == "POST" && request.url() == "/api/notice"
+                {
+                    let mut text = String::new();
+                    let _ = std::io::Read::read_to_string(
+                        &mut std::io::Read::take(request.as_reader(), 64 * 1024),
+                        &mut text,
+                    );
+                    app.notice(&text)
+                } else {
+                    app.route(request.method().as_str(), request.url(), &accept)
+                };
                 let mut response = tiny_http::Response::from_string(reply.body)
                     .with_status_code(reply.status)
                     .with_header(
@@ -702,6 +747,51 @@ mod tests {
             404,
             app.route("POST", "/api/publish?channel=..%2F.env", "")
                 .status
+        );
+    }
+
+    #[test]
+    fn a_notice_is_posted_in_news_with_the_tag_of_the_friend() {
+        let folder = TempDir::new().unwrap();
+        let (mut app, _wake) = app(&folder);
+        app.env.insert("DISCORD_NEWS_WEBHOOK_ID".into(), "9".into());
+        app.env
+            .insert("DISCORD_NEWS_WEBHOOK_TOKEN".into(), "n".into());
+        fs::write(
+            folder.path().join("friends.toml"),
+            "[admin]\namaroke = \"1\"\n\n[friends]\nElvarya = \"2\"\n",
+        )
+        .unwrap();
+        let reply = app.notice(r#"{"kind": "disabled", "account": "elvarya", "name": "Elvarya"}"#);
+        assert_eq!(200, reply.status);
+        assert_eq!(
+            json!("<@2>"),
+            json!(body(&reply)["content"].as_str().unwrap()[..4])
+        );
+    }
+
+    #[test]
+    fn a_notice_without_the_news_webhook_fails() {
+        let folder = TempDir::new().unwrap();
+        let (app, _wake) = app(&folder);
+        let reply = app.notice(r#"{"kind": "disabled", "account": "elvarya"}"#);
+        assert_eq!(503, reply.status);
+        assert!(
+            body(&reply)["error"]
+                .as_str()
+                .unwrap()
+                .contains("DISCORD_NEWS_WEBHOOK_ID")
+        );
+    }
+
+    #[test]
+    fn a_notice_that_cannot_be_read_is_refused() {
+        let folder = TempDir::new().unwrap();
+        let (app, _wake) = app(&folder);
+        assert_eq!(400, app.notice("{").status);
+        assert_eq!(
+            400,
+            app.notice(r#"{"kind": "other", "account": "a"}"#).status
         );
     }
 

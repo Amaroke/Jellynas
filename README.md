@@ -684,27 +684,27 @@ Dashboard. The server:
 Jellyfin reads its networking settings when it starts: after a change of them,
 restart it as in [Jellyfin behind Caddy](#jellyfin-behind-caddy). The Accounts:
 
-| Rule                                    | Value                                      |
-| --------------------------------------- | ------------------------------------------ |
-| Live TV                                 | Off                                        |
-| Public sharing                          | Off                                        |
-| Media conversion                        | Off                                        |
-| Media downloading                       | On, for videos, books, manga               |
-| Remote control of other users           | Off                                        |
-| Active sessions                         | 3 at a time                                |
-| Failed sign-ins before lockout          | 3                                          |
-| SyncPlay                                | Create and join groups                     |
-| Libraries                               | Public, plus the Admin's own               |
-| Deletion of media                       | Off, except for the Admin                  |
-| Disabled after 30 days without activity | On, except for the Admin                   |
-| Next episode plays by itself            | On                                         |
-| Account `test` disabled at every pass   | On                                         |
-| Blocked tags, every minute              | Its own, see [Hidden items](#hidden-items) |
+| Rule                                  | Value                                      |
+| ------------------------------------- | ------------------------------------------ |
+| Live TV                               | Off                                        |
+| Public sharing                        | Off                                        |
+| Media conversion                      | Off                                        |
+| Media downloading                     | On, for videos, books, manga               |
+| Remote control of other users         | Off                                        |
+| Active sessions                       | 3 at a time                                |
+| Failed sign-ins before lockout        | 3                                          |
+| SyncPlay                              | Create and join groups                     |
+| Libraries                             | Public, plus the Admin's own               |
+| Deletion of media                     | Off, except for the Admin                  |
+| Disabled while disabled in lldap      | On, except for the Admin                   |
+| Next episode plays by itself          | On                                         |
+| Account `test` disabled at every pass | On                                         |
+| Blocked tags, every minute            | Its own, see [Hidden items](#hidden-items) |
 
-An Account locked out after 3 failed sign-ins, or disabled after 30 days
-without activity, stays so until the Admin enables it again, in Dashboard >
-Users, by unticking "Disable this user". A Friend enabled again must sign in
-before the next pass, or policy disables their Account again. The Account
+An Account locked out after 3 failed sign-ins stays so until the Admin enables
+it again, in Dashboard > Users, by unticking "Disable this user". An idle
+Account is disabled in lldap, and so in Jellyfin too, as
+[Idle Accounts](#idle-accounts) sets out. The Account
 `test`, a member of `jellynas_users` kept for trying things as a Friend, is
 disabled at every pass, so it stays usable only until the next night. The
 preferences of each Friend, such as the languages of the audio and of the
@@ -805,6 +805,60 @@ the ban sooner, for example once the password is right:
 docker exec authelia authelia storage bans user revoke <username>
 ```
 
+Authelia lets in only the members of `jellynas_users`, with two factors for the
+members of `jellynas_admins`, both on the apps behind it and when it signs in to
+Aurral and Kavita. Any other Account of lldap, a disabled one or `admin`
+included, signs in nowhere through it.
+
+### Idle Accounts
+
+policy follows the last activity of each Account of `jellynas_users` and
+`jellynas_disabled`, at its nightly pass. The last activity is the latest of:
+
+| App      | Read from                                                        |
+| -------- | ---------------------------------------------------------------- |
+| Jellyfin | the last activity of the user, through its API                   |
+| Kavita   | the last activity of the user, through its API                   |
+| Seerr    | the latest Request of the user, through its API                  |
+| Aurral   | the latest use of a session and the latest play, in its database |
+| Authelia | the latest successful sign-in, in its database                   |
+
+Authelia alone is not enough: Aurral and Kavita keep their own session for weeks
+after it. An Account that never did anything counts from the day lldap created
+it. The Admin and `test` are left out.
+
+| After the last activity | policy                                                                  |
+| ----------------------- | ----------------------------------------------------------------------- |
+| 1 month                 | Disables the Account and tags the Friend in the news channel of Discord |
+| 6 months less 2 weeks   | Tags the Friend with the day of the deletion                            |
+| 6 months                | Tags the Admin and the Friend, so the Admin deletes the Account by hand |
+
+To disable an Account, policy moves it from `jellynas_users` to
+`jellynas_disabled`, which it creates if missing, gives it a long random
+password that nobody keeps, and sets its user of Aurral to `disabled`. Jellyfin
+then refuses it through its LDAP filter, and policy disables its Jellyfin user
+too, which ends its sessions. Authelia refuses it too.
+
+policy deletes nothing. At 6 months, the Admin deletes the Account from lldap,
+Jellyfin, Seerr with its Requests, Aurral, Kavita, ratio and `friends.toml`.
+
+To enable an Account again, the Admin puts it back in `jellynas_users`, takes it
+out of `jellynas_disabled` and gives it a new password in lldap. At the next
+pass, policy sets its user of Aurral to `active` again, enables its Jellyfin
+user, and counts its idle time from that day.
+
+The messages go through [discord-posts](#discord-messages), which tags each
+Friend of `friends.toml` and names the others. policy keeps what it did, and
+when, in `${APPDATA_ROOT}/policy/idle.json`, so it tags each Friend once per
+step, and tags again at the next pass a Friend it could not tag. An Account the
+Admin disabled by hand is noted without a message. A pass that cannot read one
+of the apps above, or misses the API key of one of them, disables nobody and
+tries again at the next pass. Its logs name each step:
+
+```sh
+docker logs policy | grep "Idle Accounts"
+```
+
 ### Keys of Authelia
 
 Fill the Accounts block of `.env`, then create the signing key of Authelia and
@@ -837,12 +891,16 @@ into Kavita too, as [First start of Kavita](#first-start-of-kavita) sets out.
 Open `https://lldap.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` and sign in with `admin`
 and `LLDAP_ADMIN_PASSWORD`. Then:
 
-1. In Groups, create `jellynas_users` and `jellynas_admins`.
+1. In Groups, create `jellynas_users` and `jellynas_admins`. policy creates
+   `jellynas_disabled` for the [Idle Accounts](#idle-accounts).
 2. In Users, create `authelia` with `LLDAP_AUTHELIA_PASSWORD`, and add it to
    `lldap_strict_readonly`.
-3. Create `policy` with `LLDAP_POLICY_PASSWORD`, and add it to
-   `lldap_strict_readonly`, so that policy reads the Accounts and prepares the
-   [Private library](#private-libraries) of the Admin.
+3. Create `policy` with `LLDAP_POLICY_PASSWORD`, and add it to `lldap_admin`,
+   so that policy reads the Accounts, prepares the
+   [Private library](#private-libraries) of the Admin and disables the
+   [Idle Accounts](#idle-accounts). That group changes any Account, so a flaw in
+   policy could too: policy only moves an Account into `jellynas_disabled` and
+   gives it a random password.
 4. Create `ratio` with `LLDAP_RATIO_PASSWORD`, and add it to
    `lldap_strict_readonly`, so that ratio shares the [Credit](#credit) between
    the Accounts.
@@ -1832,7 +1890,13 @@ It keeps the settings listed in
 [Settings of Kavita kept by policy](#settings-of-kavita-kept-by-policy),
 [Settings of LazyLibrarian kept by policy](#settings-of-lazylibrarian-kept-by-policy),
 the network settings of [Seerr](#settings-of-seerr) and the [Alerts](#alerts)
-of Beszel.
+of Beszel. It also disables the [Idle Accounts](#idle-accounts). For that it
+reads the databases of Aurral and Authelia read-only, and keeps its own state in
+`${APPDATA_ROOT}/policy`, which needs to exist before its first start:
+
+```sh
+install -d -o "$PUID" -g "$PGID" "$APPDATA_ROOT/policy"
+```
 
 Radarr and Sonarr only search an item when it is added or shows up in the RSS.
 So after its nightly pass, once a day, policy starts "Search All" of Wanted >
@@ -1856,7 +1920,7 @@ docker logs policy
 ```
 
 It is a small Rust program in `services/policy`, one module per app, which
-the CI builds into an image of 2 MB that runs in 1 MB of memory. To change a
+the CI builds into a small image that runs in a few MB of memory. To change a
 rule, edit the module of the app and open a pull request: the CI checks its
 format, its lints and its tests.
 
@@ -2422,6 +2486,12 @@ message once posted, its `action` on the next run (`post`, `edit` or
 deletions with `force=true`, and answers with the outcome of each message:
 `posted`, `edited`, `reposted`, `deleted`, `skipped` for a channel without its
 webhook, or `failed` with the reason.
+
+`POST /api/notice` posts one message in French in the news channel, for the
+[Idle Accounts](#idle-accounts) of policy. Its body names the `kind`,
+`disabled`, `warning` with the `date` of the deletion, or `delete`, and the
+`account` and `name` of the Friend, whom it tags from `friends.toml`. A
+`delete` tags the Admin too.
 
 ## PR radar
 

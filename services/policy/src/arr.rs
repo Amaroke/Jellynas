@@ -305,6 +305,7 @@ mod tests {
             id: id.into(),
             name: id.into(),
             admin,
+            ..Default::default()
         }
     }
 
