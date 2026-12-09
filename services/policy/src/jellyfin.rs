@@ -1,5 +1,6 @@
 use crate::accounts::{Account, PRIVATE_ROOT, owner};
 use crate::api::{Api, drift, encode, keys, merged, report, rules, settle};
+use crate::trash;
 use serde_json::{Map, Value, json};
 
 pub const TEST_ACCOUNT: &str = "test";
@@ -591,6 +592,13 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
                 }, {
                     "Name": "History",
                     "Script": HISTORY,
+                    "Src": "",
+                    "Module": false,
+                    "Enabled": true,
+                    "RequiresAuthentication": true,
+                }, {
+                    "Name": "Trash",
+                    "Script": trash::SCRIPT,
                     "Src": "",
                     "Module": false,
                     "Enabled": true,

@@ -14,11 +14,12 @@ mod ldap;
 mod prowlarr;
 mod seerr;
 mod shelver;
+mod trash;
 mod watching;
 
 use accounts::{Account, Directory, PRIVATE_ROOT};
 use api::{Api, Http};
-use jiff::civil::{Date, Time, time};
+use jiff::civil::{Date, Time, Weekday, time};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
 use std::collections::HashMap;
@@ -34,6 +35,9 @@ const HEARTBEAT: &str = "/tmp/heartbeat";
 const RETRY: i64 = 30;
 const HIDING_EVERY: Duration = Duration::from_secs(60);
 const SHELVING_EVERY: Duration = Duration::from_secs(15 * 60);
+const TRASH_EVERY: Duration = Duration::from_secs(5 * 60);
+const EMPTYING_AT: Time = time(3, 0, 0, 0);
+const EMPTYING_RETRY: Duration = Duration::from_secs(60 * 60);
 const IDLE_STATE: &str = "/state/idle.json";
 const AURRAL_DATABASE: &str = "/sources/aurral/aurral.db";
 const AUTHELIA_DATABASE: &str = "/sources/authelia/db.sqlite3";
@@ -130,6 +134,21 @@ fn both(first: Result<usize, String>, second: Result<usize, String>) -> Result<u
     }
 }
 
+fn alerts_webhook(vars: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let read = |name: &str| {
+        vars(name)
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    };
+    match (
+        read("DISCORD_ALERTS_WEBHOOK_ID"),
+        read("DISCORD_ALERTS_WEBHOOK_TOKEN"),
+    ) {
+        (Some(id), Some(token)) => Some(alerts::webhook(&id, &token)),
+        _ => None,
+    }
+}
+
 fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
     let read = |name: &str| {
         vars(name)
@@ -138,13 +157,7 @@ fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
     };
     let mut apps = vec![];
     let port = read("CADDY_HTTPS_PORT").unwrap_or_else(|| "443".into());
-    let alerts = match (
-        read("DISCORD_ALERTS_WEBHOOK_ID"),
-        read("DISCORD_ALERTS_WEBHOOK_TOKEN"),
-    ) {
-        (Some(id), Some(token)) => Some(alerts::webhook(&id, &token)),
-        _ => None,
-    };
+    let alerts = alerts_webhook(&vars);
     if let (Some(domain), Some(key)) = (read("DOMAIN"), read("JELLYFIN_API_KEY")) {
         let base = format!("https://jellyfin.{domain}:{port}");
         let watching = match (
@@ -359,31 +372,94 @@ fn night(today: Date) -> usize {
     })
 }
 
-fn hiding_news(
+fn news(
+    what: &str,
     last: &mut Option<String>,
     outcome: Result<usize, String>,
 ) -> Option<Result<String, String>> {
     match outcome {
         Ok(changed) => {
             *last = None;
-            (changed > 0).then(|| Ok(format!("Jellyfin hidden items: made {changed} changes")))
+            (changed > 0).then(|| Ok(format!("{what}: made {changed} changes")))
         }
         Err(error) if last.as_ref() == Some(&error) => None,
         Err(error) => {
             *last = Some(error.clone());
-            Some(Err(format!(
-                "Cannot keep the hidden items of Jellyfin: {error}"
-            )))
+            Some(Err(format!("Cannot keep the {what}: {error}")))
         }
     }
 }
 
-fn keep_hidden(api: Option<&Http>, last: &mut Option<String>) {
-    match api.and_then(|api| hiding_news(last, hiding::sync(api))) {
+fn hiding_news(
+    last: &mut Option<String>,
+    outcome: Result<usize, String>,
+) -> Option<Result<String, String>> {
+    news("hidden items of Jellyfin", last, outcome)
+}
+
+fn tell(news: Option<Result<String, String>>) {
+    match news {
         Some(Ok(news)) => println!("{news}"),
         Some(Err(error)) => eprintln!("{error}"),
         None => {}
     }
+}
+
+fn keep_hidden(api: Option<&Http>, last: &mut Option<String>) {
+    tell(api.and_then(|api| hiding_news(last, hiding::sync(api))));
+}
+
+struct Trash {
+    jellyfin: Http,
+    seerr: Http,
+    radarr: Option<Http>,
+    sonarr: Option<Http>,
+    discord: Option<Http>,
+}
+
+impl Trash {
+    fn world(&self) -> trash::World<'_> {
+        trash::World {
+            jellyfin: &self.jellyfin,
+            seerr: &self.seerr,
+            radarr: self.radarr.as_ref().map(|api| api as &dyn Api),
+            sonarr: self.sonarr.as_ref().map(|api| api as &dyn Api),
+            discord: self.discord.as_ref().map(|api| api as &dyn Api),
+        }
+    }
+}
+
+fn trash_of(apps: &[App], alerts: Option<String>) -> Option<Trash> {
+    let mut found = Trash {
+        jellyfin: apps.iter().find_map(|app| match app {
+            App::Jellyfin(api, _) => Some(api.clone()),
+            _ => None,
+        })?,
+        seerr: apps.iter().find_map(|app| match app {
+            App::Seerr(api) => Some(api.clone()),
+            _ => None,
+        })?,
+        radarr: None,
+        sonarr: None,
+        discord: alerts.map(|base| Http { base, header: None }),
+    };
+    for app in apps {
+        if let App::Arr(arr, api, _) = app {
+            match arr.name {
+                "Radarr" => found.radarr = Some(api.clone()),
+                _ => found.sonarr = Some(api.clone()),
+            }
+        }
+    }
+    Some(found)
+}
+
+fn emptying_due(done: Option<Date>, now: &ZonedDateTime) -> bool {
+    now.weekday() == Weekday::Sunday && due(done, now, EMPTYING_AT)
+}
+
+fn emptied_at_start(now: &ZonedDateTime) -> Option<Date> {
+    emptying_due(None, now).then(|| now.date())
 }
 
 fn main() {
@@ -415,6 +491,14 @@ fn main() {
         _ => None,
     });
     let mut last_hiding_error = None;
+    let trash = trash_of(&apps, alerts_webhook(|name| env::var(name).ok()));
+    if trash.is_none() {
+        println!("No trash proposals: set JELLYFIN_API_KEY and SEERR_API_KEY in .env");
+    }
+    let mut last_trash_error = None;
+    let mut trashed: Option<Instant> = None;
+    let mut emptied = emptied_at_start(&ZonedDateTime::now());
+    let mut emptying: Option<Instant> = None;
     let health = apps.iter().find_map(|app| match app {
         App::Prowlarr(api, Some(webhook)) => Some((
             api,
@@ -501,6 +585,28 @@ fn main() {
                 shelved = Some(Instant::now());
             }
             let now = ZonedDateTime::now();
+            if let Some(trash) = &trash {
+                if trashed.is_none_or(|last| last.elapsed() >= TRASH_EVERY) {
+                    tell(news(
+                        "trash proposals",
+                        &mut last_trash_error,
+                        trash::sync(&trash.world()),
+                    ));
+                    trashed = Some(Instant::now());
+                }
+                if emptying_due(emptied, &now)
+                    && emptying.is_none_or(|last| last.elapsed() >= EMPTYING_RETRY)
+                {
+                    match trash::empty(&trash.world()) {
+                        Ok(removed) => {
+                            println!("Trash: removed {removed} approved items");
+                            emptied = Some(now.date());
+                        }
+                        Err(error) => eprintln!("Cannot empty the trash: {error}"),
+                    }
+                    emptying = Some(Instant::now());
+                }
+            }
             if due(housekept, &now, HOUSEKEEPING_AT) {
                 for app in &apps {
                     if let Err(error) = app.housekeep() {
@@ -682,7 +788,7 @@ mod tests {
         let mut last = None;
         assert_eq!(None, hiding_news(&mut last, Ok(0)));
         assert_eq!(
-            Some(Ok("Jellyfin hidden items: made 2 changes".to_string())),
+            Some(Ok("hidden items of Jellyfin: made 2 changes".to_string())),
             hiding_news(&mut last, Ok(2))
         );
     }
@@ -776,5 +882,68 @@ mod tests {
             at("2026-03-29T04:45:00+02:00[Europe/Paris]"),
             next_pass(false, &at("2026-03-28T12:00:00+01:00[Europe/Paris]")).unwrap()
         );
+    }
+
+    #[test]
+    fn the_trash_is_emptied_once_on_sunday_from_three_oclock() {
+        let sunday = at("2026-12-13T03:00:00+01:00[Europe/Paris]");
+        assert!(emptying_due(None, &sunday));
+        assert!(!emptying_due(Some(sunday.date()), &sunday));
+        assert!(!emptying_due(
+            None,
+            &at("2026-12-13T02:59:00+01:00[Europe/Paris]")
+        ));
+        assert!(!emptying_due(
+            None,
+            &at("2026-12-12T03:00:00+01:00[Europe/Paris]")
+        ));
+    }
+
+    #[test]
+    fn a_start_on_sunday_after_three_waits_for_the_next_sunday_to_empty() {
+        let afternoon = at("2026-12-13T14:00:00+01:00[Europe/Paris]");
+        assert!(!emptying_due(emptied_at_start(&afternoon), &afternoon));
+        let night = at("2026-12-13T01:00:00+01:00[Europe/Paris]");
+        assert!(emptying_due(
+            emptied_at_start(&night),
+            &at("2026-12-13T03:00:00+01:00[Europe/Paris]")
+        ));
+    }
+
+    #[test]
+    fn the_trash_needs_jellyfin_and_seerr() {
+        let only_jellyfin = vars(&[("DOMAIN", "example.org"), ("JELLYFIN_API_KEY", "j")]);
+        assert!(trash_of(&apps(only_jellyfin), None).is_none());
+        let every = vars(&[
+            ("DOMAIN", "example.org"),
+            ("JELLYFIN_API_KEY", "j"),
+            ("SEERR_API_KEY", "e"),
+            ("RADARR_API_KEY", "r"),
+            ("SONARR_API_KEY", "s"),
+            ("DISCORD_ALERTS_WEBHOOK_ID", "1"),
+            ("DISCORD_ALERTS_WEBHOOK_TOKEN", "secret"),
+        ]);
+        let found = trash_of(&apps(&every), alerts_webhook(&every)).unwrap();
+        assert_eq!("https://seerr.example.org:443/api/v1", found.seerr.base);
+        assert_eq!(Some("r"), found.radarr.as_ref().and_then(secret));
+        assert_eq!(Some("s"), found.sonarr.as_ref().and_then(secret));
+        assert_eq!(
+            Some("https://discord.com/api/webhooks/1/secret"),
+            found.discord.as_ref().map(|api| api.base.as_str())
+        );
+    }
+
+    #[test]
+    fn the_trash_tells_the_admin_without_radarr_or_sonarr() {
+        let some = vars(&[
+            ("DOMAIN", "example.org"),
+            ("JELLYFIN_API_KEY", "j"),
+            ("SEERR_API_KEY", "e"),
+            ("DISCORD_ALERTS_WEBHOOK_ID", "1"),
+            ("DISCORD_ALERTS_WEBHOOK_TOKEN", "secret"),
+        ]);
+        let found = trash_of(&apps(&some), alerts_webhook(&some)).unwrap();
+        assert!(found.radarr.is_none());
+        assert!(found.discord.is_some());
     }
 }

@@ -8,6 +8,7 @@ pub trait Api {
     fn post(&self, path: &str, body: &Value) -> Result<Value, String>;
 }
 
+#[derive(Clone)]
 pub struct Http {
     pub base: String,
     pub header: Option<(&'static str, String)>,
