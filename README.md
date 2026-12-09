@@ -1969,9 +1969,10 @@ library.
 
 ## Architecture
 
-Click the picture to open it full size.
+Five views show every service and every link between them. Click the picture
+to open it full size.
 
-[![Architecture of the NAS: the Friends reach the apps through Caddy and Authelia, the apps request from the Automation stack, which downloads through the Gluetun VPN into the storage, while the observation services watch and deploy the whole NAS](docs/architecture.png)](docs/architecture.png)
+[![Architecture of the NAS in five views: reaching the apps and signing in, from a Request to the Library, watching over the NAS, the Farm, and deploying, backing up and posting](docs/architecture.png)](docs/architecture.png)
 
 ## Root files
 
