@@ -3780,6 +3780,7 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "roxmltree",
+ "rusqlite",
  "serde_json",
  "tempfile",
  "ureq",

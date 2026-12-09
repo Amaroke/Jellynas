@@ -212,7 +212,7 @@ impl Publisher<'_> {
             .collect()
     }
 
-    fn webhook(&self, channel: &str) -> Option<String> {
+    pub fn webhook(&self, channel: &str) -> Option<String> {
         let name = channel.to_uppercase().replace('-', "_");
         let part = |part: &str| {
             self.env

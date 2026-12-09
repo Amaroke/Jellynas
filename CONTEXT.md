@@ -21,6 +21,12 @@ The single identity of a Friend or the Admin, kept in lldap, valid for watching,
 for making Requests and in Aurral.
 _Avoid_: profile
 
+**Disabled Account**:
+An Account policy moved from `jellynas_users` to `jellynas_disabled` after a
+month without activity in any app. It signs in nowhere until the Admin puts it
+back, and the Admin deletes it by hand after six months.
+_Avoid_: suspended, banned, locked
+
 **Request**:
 A movie or show asked for by a Friend or the Admin, waiting to be added to the
 Library.

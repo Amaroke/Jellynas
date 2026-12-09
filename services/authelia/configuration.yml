@@ -26,12 +26,13 @@ authentication_backend:
     user: uid=authelia,ou=people,dc=jellynas
 
 access_control:
-  default_policy: one_factor
+  default_policy: deny
   rules:
     - domain: '*.{{ env "DOMAIN" }}'
       subject: "group:jellynas_admins"
       policy: two_factor
     - domain: '*.{{ env "DOMAIN" }}'
+      subject: "group:jellynas_users"
       policy: one_factor
 
 session:
@@ -72,17 +73,19 @@ identity_providers:
         kavita:
           refresh_token: 8d
     authorization_policies:
-      admin_two_factor:
-        default_policy: one_factor
+      members_only:
+        default_policy: deny
         rules:
           - policy: two_factor
             subject: "group:jellynas_admins"
+          - policy: one_factor
+            subject: "group:jellynas_users"
     clients:
       - client_id: aurral
         client_name: Aurral
         client_secret: '{{ secret "/var/lib/authelia/aurral.digest" }}'
         public: false
-        authorization_policy: admin_two_factor
+        authorization_policy: members_only
         consent_mode: implicit
         claims_policy: id_token_claims
         redirect_uris:
@@ -98,7 +101,7 @@ identity_providers:
         client_name: Kavita
         client_secret: '{{ secret "/var/lib/authelia/kavita.digest" }}'
         public: false
-        authorization_policy: admin_two_factor
+        authorization_policy: members_only
         lifespan: kavita
         consent_mode: implicit
         claims_policy: id_token_claims

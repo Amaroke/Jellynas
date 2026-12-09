@@ -1,4 +1,5 @@
 use crate::api::{Api, Http};
+use jiff::Timestamp;
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -6,14 +7,17 @@ use std::path::Path;
 pub const PRIVATE_ROOT: &str = "/data/media/private";
 const SERVICE_ACCOUNT: &str = "policy";
 const ADMINS: &str = "jellynas_admins";
-const QUERY: &str =
-    "{ users(filters: {memberOf: \"jellynas_users\"}) { id displayName groups { displayName } } }";
+pub const USERS: &str = "jellynas_users";
+pub const DISABLED: &str = "jellynas_disabled";
+const QUERY: &str = "{ users(filters: {any: [{memberOf: \"jellynas_users\"}, {memberOf: \"jellynas_disabled\"}]}) { id displayName creationDate groups { displayName } } }";
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Account {
     pub id: String,
     pub name: String,
     pub admin: bool,
+    pub disabled: bool,
+    pub created: Option<Timestamp>,
 }
 
 impl Account {
@@ -39,21 +43,43 @@ pub fn owner(path: &str) -> Option<&str> {
 
 pub struct Directory {
     pub base: String,
+    pub ldap: String,
+    pub base_dn: String,
     pub password: String,
 }
 
 impl Directory {
-    pub fn accounts(&self) -> Result<Vec<Account>, String> {
+    fn api(&self) -> Result<Http, String> {
         let login = Http {
             base: self.base.clone(),
             header: None,
         };
         let token = token(&login, &self.password)?;
-        let api = Http {
+        Ok(Http {
             base: self.base.clone(),
             header: Some(("Authorization", format!("Bearer {token}"))),
-        };
-        members(&api)
+        })
+    }
+
+    pub fn accounts(&self) -> Result<Vec<Account>, String> {
+        members(&self.api()?)
+    }
+
+    fn dn(&self, user: &str) -> String {
+        format!("uid={user},ou=people,{}", self.base_dn)
+    }
+}
+
+impl crate::idle::Directory for Directory {
+    fn disable(&self, id: &str) -> Result<(), String> {
+        crate::ldap::change_password(
+            &self.ldap,
+            &self.dn(SERVICE_ACCOUNT),
+            &self.password,
+            &self.dn(id),
+            &crate::ldap::random_password()?,
+        )?;
+        move_to_disabled(&self.api()?, id)
     }
 }
 
@@ -78,6 +104,69 @@ pub fn members(api: &impl Api) -> Result<Vec<Account>, String> {
     Ok(accounts)
 }
 
+fn graphql(api: &impl Api, query: &str, variables: Value) -> Result<Value, String> {
+    let reply = api.post(
+        "/api/graphql",
+        &json!({"query": query, "variables": variables}),
+    )?;
+    if let Some(errors) = reply["errors"]
+        .as_array()
+        .filter(|errors| !errors.is_empty())
+    {
+        return Err(format!("lldap refused: {}", Value::Array(errors.clone())));
+    }
+    Ok(reply["data"].clone())
+}
+
+pub fn move_to_disabled(api: &impl Api, user: &str) -> Result<(), String> {
+    let groups = graphql(
+        api,
+        "query($user: String!) { groups { id displayName } user(userId: $user) { groups { id } } }",
+        json!({"user": user}),
+    )?;
+    let member = |group: i64| {
+        groups["user"]["groups"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|joined| joined["id"] == json!(group))
+    };
+    let id = |name: &str| {
+        groups["groups"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|group| group["displayName"] == json!(name))
+            .and_then(|group| group["id"].as_i64())
+    };
+    let users = id(USERS).ok_or("lldap has no group jellynas_users")?;
+    let disabled = match id(DISABLED) {
+        Some(group) => group,
+        None => graphql(
+            api,
+            "mutation($name: String!) { createGroup(name: $name) { id } }",
+            json!({"name": DISABLED}),
+        )?["createGroup"]["id"]
+            .as_i64()
+            .ok_or("lldap gave no id to the group jellynas_disabled")?,
+    };
+    if !member(disabled) {
+        graphql(
+            api,
+            "mutation($user: String!, $group: Int!) { addUserToGroup(userId: $user, groupId: $group) { ok } }",
+            json!({"user": user, "group": disabled}),
+        )?;
+    }
+    if member(users) {
+        graphql(
+            api,
+            "mutation($user: String!, $group: Int!) { removeUserFromGroup(userId: $user, groupId: $group) { ok } }",
+            json!({"user": user, "group": users}),
+        )?;
+    }
+    Ok(())
+}
+
 fn account(user: &Value) -> Option<Account> {
     let id = user["id"].as_str().filter(|id| safe(id))?;
     let name = user["displayName"]
@@ -85,15 +174,21 @@ fn account(user: &Value) -> Option<Account> {
         .map(str::trim)
         .filter(|name| !name.is_empty())
         .unwrap_or(id);
-    let admin = user["groups"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|group| group["displayName"] == json!(ADMINS));
+    let member = |name: &str| {
+        user["groups"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|group| group["displayName"] == json!(name))
+    };
     Some(Account {
         id: id.to_string(),
         name: name.to_string(),
-        admin,
+        admin: member(ADMINS),
+        disabled: member(DISABLED) && !member(USERS),
+        created: user["creationDate"]
+            .as_str()
+            .and_then(|date| date.parse().ok()),
     })
 }
 
@@ -145,6 +240,7 @@ mod tests {
             id: "elea_t".into(),
             name: "Eléa".into(),
             admin: true,
+            ..Default::default()
         }
     }
 
@@ -211,12 +307,139 @@ mod tests {
     }
 
     #[test]
+    fn a_disabled_account_is_read_with_the_day_it_was_created() {
+        let mut pages = BTreeMap::new();
+        pages.insert(
+            "/api/graphql".into(),
+            json!({"data": {"users": [
+                {"id": "yann", "displayName": "Yann", "creationDate": "2026-11-19T19:00:00.123456+00:00", "groups": [{"displayName": "jellynas_disabled"}]},
+                {"id": "theo", "displayName": "Theo", "creationDate": "2026-11-19T19:00:00+00:00", "groups": [{"displayName": "jellynas_users"}]},
+            ]}}),
+        );
+        let fake = Fake::new(pages);
+        let accounts = members(&fake).unwrap();
+        assert!(
+            fake.body(0)["query"]
+                .as_str()
+                .unwrap()
+                .contains("jellynas_disabled")
+        );
+        assert_eq!(
+            vec![("theo", false), ("yann", true)],
+            accounts
+                .iter()
+                .map(|a| (a.id.as_str(), a.disabled))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            Some("2026-11-19T19:00:00.123456Z".parse().unwrap()),
+            accounts[1].created
+        );
+    }
+
+    #[test]
+    fn a_disabled_account_moves_from_jellynas_users_to_jellynas_disabled() {
+        let mut pages = BTreeMap::new();
+        pages.insert(
+            "/api/graphql".into(),
+            json!({"data": {
+                "groups": [
+                    {"id": 3, "displayName": "jellynas_users"},
+                    {"id": 5, "displayName": "jellynas_disabled"},
+                ],
+                "user": {"groups": [{"id": 3}]},
+                "addUserToGroup": {"ok": true},
+                "removeUserFromGroup": {"ok": true},
+            }}),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(()), move_to_disabled(&fake, "yann"));
+        let sent: Vec<Value> = (0..3).map(|index| fake.body(index)).collect();
+        assert!(
+            sent[1]["query"]
+                .as_str()
+                .unwrap()
+                .contains("addUserToGroup")
+        );
+        assert_eq!(json!({"user": "yann", "group": 5}), sent[1]["variables"]);
+        assert!(
+            sent[2]["query"]
+                .as_str()
+                .unwrap()
+                .contains("removeUserFromGroup")
+        );
+        assert_eq!(json!({"user": "yann", "group": 3}), sent[2]["variables"]);
+    }
+
+    #[test]
+    fn an_account_already_moved_is_left_as_it_is() {
+        let mut pages = BTreeMap::new();
+        pages.insert(
+            "/api/graphql".into(),
+            json!({"data": {
+                "groups": [
+                    {"id": 3, "displayName": "jellynas_users"},
+                    {"id": 5, "displayName": "jellynas_disabled"},
+                ],
+                "user": {"groups": [{"id": 5}]},
+            }}),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(()), move_to_disabled(&fake, "yann"));
+        assert_eq!(json!({"user": "yann"}), fake.body(0)["variables"]);
+        assert_eq!(1, fake.paths().len());
+    }
+
+    #[test]
+    fn the_group_of_disabled_accounts_is_created_when_missing() {
+        let mut pages = BTreeMap::new();
+        pages.insert(
+            "/api/graphql".into(),
+            json!({"data": {
+                "groups": [{"id": 3, "displayName": "jellynas_users"}],
+                "createGroup": {"id": 8},
+                "addUserToGroup": {"ok": true},
+                "removeUserFromGroup": {"ok": true},
+            }}),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(()), move_to_disabled(&fake, "yann"));
+        assert!(
+            fake.body(1)["query"]
+                .as_str()
+                .unwrap()
+                .contains("createGroup")
+        );
+        assert_eq!(
+            json!({"user": "yann", "group": 8}),
+            fake.body(2)["variables"]
+        );
+    }
+
+    #[test]
+    fn an_error_of_lldap_stops_the_move() {
+        let mut pages = BTreeMap::new();
+        pages.insert(
+            "/api/graphql".into(),
+            json!({"errors": [{"message": "denied"}]}),
+        );
+        let fake = Fake::new(pages);
+        assert!(
+            move_to_disabled(&fake, "yann")
+                .unwrap_err()
+                .contains("denied")
+        );
+        assert_eq!(1, fake.paths().len());
+    }
+
+    #[test]
     fn an_account_without_display_name_is_named_after_its_id() {
         assert_eq!(
             Some(Account {
                 id: "theo".into(),
                 name: "theo".into(),
                 admin: false,
+                ..Default::default()
             }),
             account(&json!({"id": "theo", "displayName": " "}))
         );
