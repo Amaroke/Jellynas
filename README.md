@@ -3352,22 +3352,52 @@ ls -lh "$BACKUP_ROOT"
 
 ### Restore a service
 
-Each archive holds the appdata root under `backup/appdata`. Pick an archive,
-stop the service, set its folder aside, extract it from the archive, and start
-the service again. With Radarr:
+Each archive holds the appdata root under `/backup/appdata`, with the leading
+slash, and keeps the owners of the files. Pick an archive, stop doco-cd so that
+it does not start the service again, stop the service, set its folder aside,
+extract it from the archive, and start both again. With Radarr:
 
 ```bash
 . <(grep -E '^(APPDATA_ROOT|BACKUP_ROOT)=' .env)
 ls "$BACKUP_ROOT"
-archive="$BACKUP_ROOT"/appdata-2026-11-07T04-00-00.tar.gz
-docker compose stop radarr
-mv "$APPDATA_ROOT"/radarr "$APPDATA_ROOT"/radarr.old
-tar -xzf "$archive" -C "$APPDATA_ROOT" --strip-components=2 backup/appdata/radarr
-docker compose start radarr
+archive="$BACKUP_ROOT"/appdata-2026-12-09T03-30-00.tar.gz
+sudo docker stop doco-cd radarr
+sudo mv "$APPDATA_ROOT"/radarr "$APPDATA_ROOT"/radarr.old
+sudo tar -xzf "$archive" -C "$APPDATA_ROOT" --strip-components=2 /backup/appdata/radarr
+sudo docker start radarr doco-cd
 ```
 
 Once the service works again, delete `radarr.old`. Restore the services that
 talk to each other, such as Radarr and Prowlarr, from the same archive.
+
+### Test a restore
+
+To check that an archive brings a service back without touching the running
+one, extract its folder into a scratch place and start a copy of the service
+from it, without network. With Radarr, the copy answers its API and lists as
+many movies as the running Radarr:
+
+```bash
+. <(grep -E '^(APPDATA_ROOT|BACKUP_ROOT|PUID|PGID)=' .env)
+archive=$(ls -t "$BACKUP_ROOT"/appdata-*.tar.gz | head -1)
+scratch="$APPDATA_ROOT"/../restore-test
+sudo mkdir -p "$scratch"
+sudo tar -xzf "$archive" -C "$scratch" --strip-components=2 /backup/appdata/radarr
+sudo docker run -d --name restore-radarr --network none \
+  -e PUID="$PUID" -e PGID="$PGID" -v "$scratch"/radarr:/config \
+  "$(sudo docker inspect radarr --format '{{.Config.Image}}')"
+until sudo docker exec restore-radarr curl -sf http://localhost:7878/ping; do sleep 5; done
+count() {
+  key=$(sudo sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' "$2"/config.xml)
+  sudo docker exec "$1" curl -s -H "X-Api-Key: $key" http://localhost:7878/api/v3/movie | jq length
+}
+echo "restored $(count restore-radarr "$scratch"/radarr), running $(count radarr "$APPDATA_ROOT"/radarr)"
+sudo docker rm -f restore-radarr
+sudo rm -rf "$scratch"
+```
+
+The archive of 2026-12-09 passed: the copy started in under a minute and listed
+the 216 movies of the running Radarr.
 
 ## UPS
 
