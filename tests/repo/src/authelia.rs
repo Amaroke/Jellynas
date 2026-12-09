@@ -74,3 +74,28 @@ fn the_refresh_token_of_kavita_outlives_its_session_cookie() {
         "{hours}h"
     );
 }
+
+fn block(text: &str, header: &str) -> String {
+    text.lines()
+        .skip_while(|line| *line != header)
+        .skip(1)
+        .take_while(|line| line.starts_with(' ') || line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn an_account_outside_jellynas_users_signs_in_nowhere() {
+    let text = configuration();
+    let access = block(&text, "access_control:");
+    assert!(access.contains("  default_policy: deny"), "{access}");
+    for rule in access.split("    - domain:").skip(1) {
+        assert!(rule.contains("subject: \"group:jellynas_"), "{rule}");
+    }
+    let policies = block(&text, "    authorization_policies:");
+    assert!(policies.contains("default_policy: deny"), "{policies}");
+    assert!(
+        policies.contains("subject: \"group:jellynas_users\""),
+        "{policies}"
+    );
+}

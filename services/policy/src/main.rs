@@ -1,22 +1,27 @@
 mod accounts;
+mod activity;
 mod alerts;
 mod api;
 mod arr;
 mod aurral;
 mod beszel;
 mod hiding;
+mod idle;
 mod jellyfin;
 mod kavita;
 mod lazylibrarian;
+mod ldap;
 mod prowlarr;
 mod seerr;
 mod shelver;
 mod watching;
 
 use accounts::{Account, Directory, PRIVATE_ROOT};
-use api::Http;
-use jiff::ZonedDateTime;
-use jiff::civil::{Time, time};
+use api::{Api, Http};
+use jiff::civil::{Date, Time, time};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process, thread};
@@ -28,6 +33,10 @@ const HEARTBEAT: &str = "/tmp/heartbeat";
 const RETRY: i64 = 30;
 const HIDING_EVERY: Duration = Duration::from_secs(60);
 const SHELVING_EVERY: Duration = Duration::from_secs(15 * 60);
+const IDLE_STATE: &str = "/state/idle.json";
+const AURRAL_DATABASE: &str = "/sources/aurral/aurral.db";
+const AUTHELIA_DATABASE: &str = "/sources/authelia/db.sqlite3";
+const DISCORD_POSTS: &str = "http://discord-posts:8000/api";
 
 enum App {
     Jellyfin(Http, Option<Watching>),
@@ -54,12 +63,19 @@ impl App {
         }
     }
 
-    fn enforce(&self, accounts: Option<&[Account]>) -> Result<usize, String> {
-        let known = accounts;
-        let accounts = accounts.unwrap_or_default();
+    fn enforce(&self, every: Option<&[Account]>) -> Result<usize, String> {
+        let active: Option<Vec<Account>> = every.map(|accounts| {
+            accounts
+                .iter()
+                .filter(|account| !account.disabled)
+                .cloned()
+                .collect()
+        });
+        let known = active.as_deref();
+        let accounts = known.unwrap_or_default();
         match self {
             App::Jellyfin(api, watching) => {
-                let settings = jellyfin::enforce(api, accounts);
+                let settings = jellyfin::enforce(api, every.unwrap_or_default());
                 let playbacks = match (watching, known) {
                     (Some(watching), Some(accounts)) => watching::enforce(api, accounts, watching),
                     (Some(_), None) => Err("cannot tell the Friends without the Accounts".into()),
@@ -206,8 +222,80 @@ fn directory(vars: impl Fn(&str) -> Option<String>) -> Option<Directory> {
         .filter(|value| !value.is_empty())
         .map(|password| Directory {
             base: "http://lldap:17170".into(),
+            ldap: "lldap:3890".into(),
+            base_dn: "dc=jellynas".into(),
             password,
         })
+}
+
+fn day(time: Timestamp) -> Date {
+    time.to_zoned_datetime(TimeZone::system()).date()
+}
+
+fn activity(apps: &[App]) -> Result<HashMap<String, Date>, String> {
+    let missing: Vec<&str> = ["Jellyfin", "Kavita", "Seerr"]
+        .into_iter()
+        .filter(|name| !apps.iter().any(|app| app.name() == *name))
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "no API key for {}, its activity would be missed",
+            missing.join(", ")
+        ));
+    }
+    let mut found = vec![];
+    for app in apps {
+        match app {
+            App::Jellyfin(api, _) => found.extend(activity::jellyfin(api)?),
+            App::Kavita(api, _) => found.extend(activity::kavita(api)?),
+            App::Seerr(api) => found.extend(activity::seerr(api)?),
+            _ => {}
+        }
+    }
+    found.extend(activity::aurral(Path::new(AURRAL_DATABASE))?);
+    found.extend(activity::authelia(Path::new(AUTHELIA_DATABASE))?);
+    let mut seen: HashMap<String, Date> = HashMap::new();
+    for (name, time) in found {
+        let day = day(time);
+        seen.entry(name)
+            .and_modify(|last| *last = (*last).max(day))
+            .or_insert(day);
+    }
+    Ok(seen)
+}
+
+fn idle_accounts(directory: &Directory, apps: &[App], discord: &Http) -> Result<usize, String> {
+    let members: Vec<idle::Member> = directory
+        .accounts()?
+        .into_iter()
+        .map(|account| idle::Member {
+            created: account.created.map(day),
+            id: account.id,
+            name: account.name,
+            admin: account.admin,
+            disabled: account.disabled,
+        })
+        .collect();
+    let seen = activity(apps)?;
+    let path = Path::new(IDLE_STATE);
+    let mut state = idle::load(path)?;
+    idle::save(path, &state)?;
+    let world = idle::World {
+        directory,
+        aurral: apps.iter().find_map(|app| match app {
+            App::Aurral(api) => Some(api as &dyn Api),
+            _ => None,
+        }),
+        jellyfin: apps.iter().find_map(|app| match app {
+            App::Jellyfin(api, _) => Some(api as &dyn Api),
+            _ => None,
+        }),
+        discord,
+    };
+    let today = ZonedDateTime::now().date();
+    let outcome = idle::pass(&world, &members, &seen, &mut state, today);
+    idle::save(path, &state)?;
+    outcome
 }
 
 fn private_accounts(directory: &Directory) -> Result<Vec<Account>, String> {
@@ -320,9 +408,23 @@ fn main() {
         );
     }
     let mut searched = Some(ZonedDateTime::now().date());
+    let mut idled: Option<Date> = None;
     let mut shelved: Option<Instant> = None;
+    let discord = Http {
+        base: DISCORD_POSTS.into(),
+        header: None,
+    };
     loop {
         let mut failed = false;
+        let today = ZonedDateTime::now().date();
+        if let Some(directory) = &directory
+            && idled != Some(today)
+        {
+            match idle_accounts(directory, &apps, &discord) {
+                Ok(_) => idled = Some(today),
+                Err(error) => eprintln!("Cannot keep the idle Accounts: {error}"),
+            }
+        }
         let accounts = match &directory {
             Some(directory) => match private_accounts(directory) {
                 Ok(accounts) => Some(accounts),
@@ -340,7 +442,6 @@ fn main() {
                 failed = true;
             }
         }
-        let today = ZonedDateTime::now().date();
         if searched != Some(today) {
             for app in &apps {
                 if let Err(error) = app.search() {
@@ -392,6 +493,18 @@ mod tests {
 
     fn secret(api: &Http) -> Option<&str> {
         api.header.as_ref().map(|(_, value)| value.as_str())
+    }
+
+    #[test]
+    fn the_activity_is_not_read_without_every_app_that_records_it() {
+        let found = apps(vars(&[
+            ("DOMAIN", "example.org"),
+            ("CADDY_HTTPS_PORT", "50000"),
+            ("JELLYFIN_API_KEY", "j"),
+            ("KAVITA_API_KEY", "k"),
+        ]));
+        let error = activity(&found).unwrap_err();
+        assert!(error.contains("Seerr"), "{error}");
     }
 
     #[test]
@@ -518,6 +631,8 @@ mod tests {
         assert!(directory(vars(&[("LLDAP_POLICY_PASSWORD", " ")])).is_none());
         let found = directory(vars(&[("LLDAP_POLICY_PASSWORD", "p")])).unwrap();
         assert_eq!("http://lldap:17170", found.base);
+        assert_eq!("lldap:3890", found.ldap);
+        assert_eq!("dc=jellynas", found.base_dn);
         assert_eq!("p", found.password);
     }
 

@@ -39,11 +39,15 @@ services:
       BESZEL_MEMORY_ALERT_PERCENT: ${BESZEL_MEMORY_ALERT_PERCENT:-}
       LLDAP_POLICY_PASSWORD: ${LLDAP_POLICY_PASSWORD:-}
     volumes:
+      - ${APPDATA_ROOT}/policy:/state
+      - ${APPDATA_ROOT}/aurral:/sources/aurral:ro
+      - ${APPDATA_ROOT}/authelia/db.sqlite3:/sources/authelia/db.sqlite3:ro
       - ${DATA_ROOT}/media/private:/data/media/private
       - ${DATA_ROOT}/media/books:/data/media/books
       - ${DATA_ROOT}/media/manga:/data/media/manga
     labels:
       kuma.policy.docker.name: Policy
+      docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Policy
       dashboard.section: Hosting
       dashboard.icon: rust.svg

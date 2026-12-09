@@ -190,6 +190,7 @@ mod tests {
             id: "lena_t".into(),
             name: "Léna".into(),
             admin: true,
+            ..Default::default()
         }]
     }
 
