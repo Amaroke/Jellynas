@@ -91,6 +91,24 @@ pub fn enforce(app: &str, api: &impl Api, webhook: &str) -> Result<usize, String
     Ok(changed + report(app, "Discord connection", &[&changes]))
 }
 
+pub fn retire(app: &str, api: &impl Api) -> Result<usize, String> {
+    let list = api.get("/notification")?;
+    let mut removed = 0;
+    for connection in list
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(discord)
+        .filter(|connection| connection["name"] == json!(NAME))
+    {
+        let id = &connection["id"];
+        api.send("DELETE", &format!("/notification/{id}"), &Value::Null)?;
+        println!("{app} connections: removed {NAME}");
+        removed += 1;
+    }
+    Ok(removed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +247,15 @@ mod tests {
         poster["onlyOnce"] = json!(true);
         let fake = Fake::new(pages(json!([poster])));
         assert_eq!(Ok(0), enforce("Radarr", &fake, HOOK));
+    }
+
+    #[test]
+    fn retiring_removes_only_the_connection_of_policy() {
+        let mine = connection(2, "Mine", HOOK);
+        let kept = connection(5, NAME, HOOK);
+        let fake = Fake::new(pages(json!([mine, kept])));
+        assert_eq!(Ok(1), retire("Prowlarr", &fake));
+        assert_eq!(vec!["DELETE /notification/5"], fake.paths());
     }
 
     #[test]
