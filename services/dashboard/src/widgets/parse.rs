@@ -1161,14 +1161,42 @@ fn network(system: &Value) -> Option<(f64, f64)> {
     Some((down, up))
 }
 
+fn disk_io(system: &Value) -> Option<(f64, f64)> {
+    let stats = &system["stats"];
+    let root = stats["dio"].as_array()?;
+    let mut read = root.first()?.as_f64()?;
+    let mut write = root.get(1)?.as_f64()?;
+    for extra in stats["efs"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(_, fs)| fs)
+    {
+        read += extra["rb"].as_f64().unwrap_or(0.0);
+        write += extra["wb"].as_f64().unwrap_or(0.0);
+    }
+    Some((read, write))
+}
+
+fn disk(system: &Value, name: &str, share: f64) -> String {
+    let found = &system["stats"]["efs"][name];
+    match (found["du"].as_f64(), found["d"].as_f64()) {
+        (Some(used), Some(size)) => format!("{used:.0}/{size:.0} Go"),
+        _ => percent(share),
+    }
+}
+
 pub fn host(systems: &Value, name: &str) -> Parsed {
     let system = system(systems, name)?;
     let info = field(system, "info")?;
     let mut figures = vec![
         ("CPU".to_string(), percent(number(info, "cpu")?)),
         ("RAM".to_string(), percent(number(info, "mp")?)),
-        ("Disk I/O".to_string(), "? mo/s".to_string()),
     ];
+    if let Some((read, write)) = disk_io(system) {
+        let (read, write) = bytes_down_up(read, write);
+        figures.push(("Disk I/O".into(), format!("{read} / {write}")));
+    }
     if let Ok(temperature) = number(info, "dt") {
         figures.push(("Temperature".into(), format!("{temperature:.0} °C")));
     }
@@ -1176,19 +1204,13 @@ pub fn host(systems: &Value, name: &str) -> Parsed {
         let (down_str, up_str) = bytes_down_up(down, up);
         figures.push(("Network".into(), format!("↓ {down_str} ↑ {up_str}")));
     }
-    let mut disks = Vec::new();
-    for (disk, used) in info["efs"].as_object().into_iter().flatten() {
-        if let Some(used) = used.as_f64() {
-            disks.push((disk.clone(), used));
-        }
-    }
-    if let Some((first_disk, first_used)) = disks.first() {
-        let total_gb = info["efs_total_gb"].as_f64().unwrap_or(0.0);
-        let used_gb = total_gb * first_used / 100.0;
-        figures.push((
-            format!("{first_disk} disk"),
-            format!("{:.0}/{:.0} Go", used_gb, total_gb),
-        ));
+    let first = info["efs"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .find_map(|(name, share)| Some((name, share.as_f64()?)));
+    if let Some((name, share)) = first {
+        figures.push((format!("{name} disk"), disk(system, name, share)));
     }
     figures.push(("Uptime".into(), duration(whole(info, "u")?)));
     Ok(reading(figures))
@@ -1863,28 +1885,51 @@ mod tests {
     #[test]
     fn the_host_shows_its_resources_and_disks() {
         let stats = json!({"items": [
-            {"system": "6oy4", "stats": {"b": [938_761, 83_557]}},
+            {"system": "6oy4", "stats": {
+                "b": [938_761, 83_557],
+                "dio": [614, 12_151],
+                "efs": {"Data": {"d": 1000.0, "du": 712.26, "rb": 1024, "wb": 2048}}
+            }},
             {"system": "6oy4", "stats": {"b": [1, 1]}}
         ]});
-        let mut sys = systems();
-        sys["items"][1]["info"]["efs_total_gb"] = json!(1000.0);
-        let reading = host(&with_stats(sys, &stats), "NAS").unwrap();
+        let reading = host(&with_stats(systems(), &stats), "NAS").unwrap();
         assert_eq!(
             vec![
                 ("CPU", "6.4%"),
                 ("RAM", "76.6%"),
-                ("Disk I/O", "? mo/s"),
+                ("Disk I/O", "1.6 / 13.9 KiB/s"),
                 ("Network", "↓ 81.6 ↑ 916.8 KiB/s"),
                 ("Data disk", "712/1000 Go"),
                 ("Uptime", "14h 43m")
             ],
             figures(&reading)
         );
+    }
+
+    #[test]
+    fn the_host_without_stats_shows_the_share_of_its_disk() {
         let mut warm = systems();
         warm["items"][1]["info"]["dt"] = json!(47.6);
-        warm["items"][1]["info"]["efs_total_gb"] = json!(2000.0);
         let reading = host(&warm, "6oy4").unwrap();
-        assert_eq!(("Temperature", "48 °C"), figures(&reading)[3]);
+        assert_eq!(
+            vec![
+                ("CPU", "6.4%"),
+                ("RAM", "76.6%"),
+                ("Temperature", "48 °C"),
+                ("Data disk", "71.2%"),
+                ("Uptime", "14h 43m")
+            ],
+            figures(&reading)
+        );
+    }
+
+    #[test]
+    fn disk_io_reads_the_root_disk_alone() {
+        let stats = json!({"items": [
+            {"system": "6oy4", "stats": {"dio": [3_145_728, 1_048_576]}}
+        ]});
+        let reading = host(&with_stats(systems(), &stats), "NAS").unwrap();
+        assert_eq!(("Disk I/O", "3.0 / 1.0 MiB/s"), figures(&reading)[2]);
     }
 
     fn arc_heavy() -> Value {

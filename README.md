@@ -3107,8 +3107,9 @@ Requires [Private tracker ratio](#private-tracker-ratio), [Beszel](#beszel)
 and [Uptime Kuma](#uptime-kuma).
 
 The Dashboard, `services/dashboard`, is the start page of the Admin, on the
-local network only, with no sign-in. A strip on top gives the time and the Host.
-Under it, one table lists every service, grouped in sections that tell how many
+local network only, with no sign-in. A strip on top gives the time and the Host:
+its CPU, memory, disk reads and writes per second, temperature, network, the
+space used on its data disk and its uptime, in boxes of one width. Under it, one table lists every service, grouped in sections that tell how many
 need a look. A row gives the state, the link, the live figures of the service,
 its CPU and memory, from green to red as they grow, its uptime, from green to
 red as it drops, and, for a service with the `dashboard.switchable` label, a
@@ -3132,6 +3133,9 @@ otherwise. A warning that only says
 every download client or every indexer is off counts as no trouble, since a
 switch turned them off. The Pull requests, the Farm, one section per tracker and
 the Health follow the table, all folded by default but those of the trackers.
+On a phone, the strip shows two boxes a row, and each service puts its figures,
+CPU, memory and traffic on lines under its name. The uptimes stay off the phone,
+in the strip and in the rows.
 The Dashboard serves its own font, IBM Plex Sans, under the SIL Open Font License. It installs as a web app: the install button of
 the address bar in Chrome or Edge, "Add to Home screen" on Android, Share then
 "Add to Home Screen" on an iPhone.
