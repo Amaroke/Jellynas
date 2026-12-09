@@ -150,8 +150,16 @@
 
       #status {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
         gap: 10px;
+      }
+      @media (max-width: 600px) {
+        #status {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #status .now {
+          grid-column: 1 / -1;
+        }
       }
       #status .now {
         display: grid;
@@ -173,11 +181,8 @@
         border: 1px solid var(--line);
         padding: 10px 12px;
       }
-      #status .figure.network {
-        min-width: 225px;
-      }
       #status .figure b {
-        font-size: 18px;
+        font-size: 16px;
       }
       #status .figure em {
         font-style: normal;
@@ -432,21 +437,42 @@
       }
       @media (max-width: 900px) {
         .service .line {
-          grid-template-columns: 8px 24px minmax(0, 1fr) auto;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px 12px;
         }
-        .service .meter,
-        .service .up {
-          display: none;
+        .service .dot {
+          flex: none;
         }
-        .service .facts {
-          grid-column: 3 / -1;
+        .service .who {
+          flex: 1 1 calc(100% - 200px);
+        }
+        .service .acts {
           order: 1;
         }
-        .service .facts > span:not(.stale):not(.failed):not(.off) {
+        .service .facts {
+          order: 2;
+          flex-basis: 100%;
+        }
+        .service .facts:empty {
           display: none;
         }
-        .service .facts:not(:has(.stale, .failed, .off)) {
+        .service .meter {
+          order: 3;
+          flex: 1 1 calc((100% - 24px) / 3);
+        }
+        .service .up {
+          order: 4;
+          flex-basis: 100%;
+          display: flex;
+          gap: 14px;
+        }
+        .service .up:empty {
           display: none;
+        }
+        .service .error {
+          order: 5;
+          flex-basis: 100%;
         }
         .service .more-area {
           padding-left: 16px;
@@ -2050,7 +2076,6 @@
           ...(host.reading
             ? host.reading.figures.map((figure) => {
                 const isNetwork = figure.label === "Network";
-                const networkClass = isNetwork ? " network" : "";
                 const isDiskUsage = figure.label.endsWith(" usage");
                 const isMainDisk =
                   figure.label.endsWith(" disk") &&
@@ -2058,7 +2083,7 @@
                 const isUptime = figure.label === "Uptime";
                 return element(
                   "div",
-                  { class: "figure" + networkClass },
+                  { class: "figure", title: figure.value },
                   element("b", {}, figure.value),
                   element(
                     "span",
