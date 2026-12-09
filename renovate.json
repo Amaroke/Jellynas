@@ -61,6 +61,11 @@
   ],
   "packageRules": [
     {
+      "description": "Major updates wait for a manual merge",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
       "description": "songbird decodes with symphonia 0.5",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["symphonia"],
