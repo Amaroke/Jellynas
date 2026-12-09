@@ -3,9 +3,11 @@
   "private": true,
   "scripts": {
     "format": "prettier . --write",
-    "format:check": "prettier . --check"
+    "format:check": "prettier . --check",
+    "architecture": "node tools/architecture/draw.js"
   },
   "devDependencies": {
+    "elkjs": "0.12.2",
     "prettier": "3.10.2"
   }
 }
