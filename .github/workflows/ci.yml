@@ -150,7 +150,7 @@ jobs:
         with:
           persist-credentials: false
       - run: >-
-          npx --yes --package renovate@45.25.0 --
+          npx --yes --package renovate@45.25.2 --
           renovate-config-validator --strict renovate.json
 
   lint:
