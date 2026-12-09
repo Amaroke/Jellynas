@@ -2639,6 +2639,15 @@ or when it is freeleech too.
 Prowlarr syncs Nyaa to Radarr and Sonarr like any indexer. It returns almost
 only anime, so it costs nothing to search it for the other works.
 
+An anime often comes out on a private tracker a few hours before Nyaa. So
+Radarr and Sonarr wait 24 hours after the first release of an anime they find,
+then grab the best one seen in that time: Nyaa wins whenever it posts within
+the day. policy keeps this at every pass. It tags `anime` every Sonarr series
+of type Anime and every Radarr movie with the `Anime 1080p` profile, removes the
+tag from the rest, and keeps one delay profile on that tag: torrent preferred,
+a torrent delay of 24 hours, no bypass for the highest quality. The default
+delay profile keeps no delay, so everything else is grabbed at once.
+
 ### Approve the private grabs
 
 Radarr and Sonarr search the private trackers on their own, by RSS and
