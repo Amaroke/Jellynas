@@ -1,7 +1,7 @@
 ---
 services:
   radarr:
-    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls329
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls330
     container_name: radarr
     restart: unless-stopped
     depends_on:
