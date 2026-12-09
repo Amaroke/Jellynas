@@ -72,7 +72,7 @@ radarr:
         score_set: french-anime-multi
         reset_unmatched_scores:
           enabled: true
-        min_format_score: -5000
+        min_format_score: 6000
         min_upgrade_format_score: 1
         upgrade:
           allowed: true
@@ -266,7 +266,7 @@ sonarr:
         score_set: french-anime-multi
         reset_unmatched_scores:
           enabled: true
-        min_format_score: -5000
+        min_format_score: 6000
         min_upgrade_format_score: 1
         upgrade:
           allowed: true
