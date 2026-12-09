@@ -201,12 +201,19 @@ fn boundary_of(seed: &[u8]) -> u128 {
 }
 
 pub fn png_of(svg: &str) -> Result<Vec<u8>, String> {
-    let mut options = resvg::usvg::Options::default();
-    let fonts = options.fontdb_mut();
-    fonts.load_font_data(REGULAR.to_vec());
-    fonts.load_font_data(SEMIBOLD.to_vec());
-    fonts.set_sans_serif_family("IBM Plex Sans");
-    let tree = resvg::usvg::Tree::from_str(svg, &options).map_err(|error| error.to_string())?;
+    let font = resvg::usvg::FontdbResolver::new(|| {
+        let mut fonts = resvg::usvg::fontdb::Database::new();
+        fonts.load_font_data(REGULAR.to_vec());
+        fonts.load_font_data(SEMIBOLD.to_vec());
+        fonts.set_sans_serif_family("IBM Plex Sans");
+        fonts
+    });
+    let resolvers = resvg::usvg::Resolvers {
+        font: &font,
+        ..resvg::usvg::Resolvers::default()
+    };
+    let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default(), &resolvers)
+        .map_err(|error| error.to_string())?;
     let size = tree.size();
     let mut pixmap = resvg::tiny_skia::Pixmap::new(
         (size.width() * SCALE).ceil() as u32,
