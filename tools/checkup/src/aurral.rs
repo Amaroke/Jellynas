@@ -117,7 +117,7 @@ fn show(report: &Report) {
         Some(status) => {
             let stats = &status["stats"];
             println!(
-                "Tracks: {} done, {} downloading, {} pending, {} failed, {} in all",
+                "Playlist tracks, as Aurral counts them: {} done, {} downloading, {} pending, {} failed, {} in all",
                 table::known(&stats["done"]),
                 table::known(&stats["downloading"]),
                 table::known(&stats["pending"]),
@@ -128,7 +128,7 @@ fn show(report: &Report) {
                 println!("The download worker is paused.");
             }
         }
-        None => println!("Tracks: {}", table::UNKNOWN),
+        None => println!("Playlist tracks: {}", table::UNKNOWN),
     }
     let rows = report.fact("broken").map(|broken| {
         list(broken)
@@ -159,13 +159,13 @@ fn show(report: &Report) {
             .collect()
     });
     table::print_known(
-        &titled("Failed tracks", failed),
+        &titled("Failed downloads", failed),
         &["Artist", "Track", "Error"],
         rows,
     );
     let lossy = report.fact("lossy");
     table::print_known(
-        &titled("Lossy tracks", lossy),
+        &titled("Lossy downloads", lossy),
         &["Format", "Tracks"],
         lossy.map(formats),
     );
