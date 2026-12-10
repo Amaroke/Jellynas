@@ -1,0 +1,2876 @@
+{
+  "id": "marvel",
+  "name": "Marvel",
+  "accent": "#e23636",
+  "branches": [
+    {
+      "id": "mcu",
+      "name": "MCU"
+    },
+    {
+      "id": "television",
+      "name": "Marvel Television"
+    },
+    {
+      "id": "x-men",
+      "name": "X-Men"
+    },
+    {
+      "id": "sony",
+      "name": "Spider-Man"
+    },
+    {
+      "id": "classics",
+      "name": "Avant le MCU"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "blade",
+      "type": "movie",
+      "tmdb": 36647,
+      "title": "Blade",
+      "released": "1998-08-21",
+      "branch": "classics",
+      "group": "Blade",
+      "introduces": [
+        {
+          "name": "Blade",
+          "actor": "Wesley Snipes"
+        },
+        {
+          "name": "Abraham Whistler",
+          "actor": "Kris Kristofferson"
+        },
+        {
+          "name": "Deacon Frost",
+          "actor": "Stephen Dorff"
+        }
+      ]
+    },
+    {
+      "id": "x-men",
+      "type": "movie",
+      "tmdb": 36657,
+      "title": "X-Men",
+      "released": "2000-07-14",
+      "branch": "x-men",
+      "group": "X-Men",
+      "introduces": [
+        {
+          "name": "Logan / Wolverine",
+          "actor": "Hugh Jackman"
+        },
+        {
+          "name": "Charles Xavier",
+          "actor": "Patrick Stewart"
+        },
+        {
+          "name": "Erik Lehnsherr / Magneto",
+          "actor": "Ian McKellen"
+        },
+        {
+          "name": "Marie / Rogue",
+          "actor": "Anna Paquin"
+        },
+        {
+          "name": "Scott Summers / Cyclope",
+          "actor": "James Marsden"
+        }
+      ]
+    },
+    {
+      "id": "blade-ii",
+      "type": "movie",
+      "tmdb": 36586,
+      "title": "Blade II",
+      "released": "2002-03-22",
+      "branch": "classics",
+      "group": "Blade",
+      "introduces": [
+        {
+          "name": "Nyssa",
+          "actor": "Leonor Varela"
+        },
+        {
+          "name": "Jared Nomak",
+          "actor": "Luke Goss"
+        }
+      ]
+    },
+    {
+      "id": "spider-man",
+      "type": "movie",
+      "tmdb": 557,
+      "title": "Spider-Man",
+      "released": "2002-05-03",
+      "branch": "sony",
+      "group": "Sam Raimi",
+      "introduces": [
+        {
+          "name": "Peter Parker / Spider-Man",
+          "actor": "Tobey Maguire"
+        },
+        {
+          "name": "Norman Osborn / Le Bouffon vert",
+          "actor": "Willem Dafoe"
+        },
+        {
+          "name": "Mary Jane Watson",
+          "actor": "Kirsten Dunst"
+        },
+        {
+          "name": "Harry Osborn",
+          "actor": "James Franco"
+        }
+      ]
+    },
+    {
+      "id": "daredevil",
+      "type": "movie",
+      "tmdb": 9480,
+      "title": "Daredevil",
+      "released": "2003-02-14",
+      "branch": "classics",
+      "group": "Daredevil",
+      "introduces": [
+        {
+          "name": "Matt Murdock / Daredevil",
+          "actor": "Ben Affleck"
+        },
+        {
+          "name": "Elektra Natchios",
+          "actor": "Jennifer Garner"
+        },
+        {
+          "name": "Wilson Fisk / Le Caïd",
+          "actor": "Michael Clarke Duncan"
+        },
+        {
+          "name": "Bullseye",
+          "actor": "Colin Farrell"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "type": "movie",
+      "tmdb": 36658,
+      "title": "X2",
+      "released": "2003-05-02",
+      "branch": "x-men",
+      "group": "X-Men",
+      "introduces": [
+        {
+          "name": "Kurt Wagner / Diablo",
+          "actor": "Alan Cumming"
+        },
+        {
+          "name": "William Stryker",
+          "actor": "Brian Cox"
+        },
+        {
+          "name": "Bobby Drake / Iceberg",
+          "actor": "Shawn Ashmore"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2",
+      "type": "movie",
+      "tmdb": 558,
+      "title": "Spider-Man 2",
+      "released": "2004-06-30",
+      "branch": "sony",
+      "group": "Sam Raimi",
+      "introduces": [
+        {
+          "name": "Otto Octavius / Docteur Octopus",
+          "actor": "Alfred Molina"
+        }
+      ]
+    },
+    {
+      "id": "blade-trinity",
+      "type": "movie",
+      "tmdb": 36648,
+      "title": "Blade: Trinity",
+      "released": "2004-12-08",
+      "branch": "classics",
+      "group": "Blade",
+      "introduces": [
+        {
+          "name": "Hannibal King",
+          "actor": "Ryan Reynolds"
+        },
+        {
+          "name": "Abigail Whistler",
+          "actor": "Jessica Biel"
+        },
+        {
+          "name": "Dracula",
+          "actor": "Dominic Purcell"
+        }
+      ]
+    },
+    {
+      "id": "elektra",
+      "type": "movie",
+      "tmdb": 9947,
+      "title": "Elektra",
+      "released": "2005-01-14",
+      "branch": "classics",
+      "group": "Daredevil",
+      "introduces": [
+        {
+          "name": "Abby Miller",
+          "actor": "Kirsten Prout"
+        }
+      ]
+    },
+    {
+      "id": "fantastic-four",
+      "type": "movie",
+      "tmdb": 9738,
+      "title": "Fantastic Four",
+      "released": "2005-07-08",
+      "branch": "classics",
+      "group": "Les 4 Fantastiques",
+      "introduces": [
+        {
+          "name": "Reed Richards",
+          "actor": "Ioan Gruffudd"
+        },
+        {
+          "name": "Sue Storm",
+          "actor": "Jessica Alba"
+        },
+        {
+          "name": "Johnny Storm",
+          "actor": "Chris Evans"
+        },
+        {
+          "name": "Ben Grimm / La Chose",
+          "actor": "Michael Chiklis"
+        },
+        {
+          "name": "Victor von Fatalis",
+          "actor": "Julian McMahon"
+        }
+      ]
+    },
+    {
+      "id": "x-men-the-last-stand",
+      "type": "movie",
+      "tmdb": 36668,
+      "title": "X-Men: The Last Stand",
+      "released": "2006-05-26",
+      "branch": "x-men",
+      "group": "X-Men",
+      "introduces": [
+        {
+          "name": "Hank McCoy / Le Fauve",
+          "actor": "Kelsey Grammer"
+        },
+        {
+          "name": "Kitty Pryde",
+          "actor": "Ellen Page"
+        },
+        {
+          "name": "Warren Worthington / Angel",
+          "actor": "Ben Foster"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-3",
+      "type": "movie",
+      "tmdb": 559,
+      "title": "Spider-Man 3",
+      "released": "2007-05-04",
+      "branch": "sony",
+      "group": "Sam Raimi",
+      "introduces": [
+        {
+          "name": "Eddie Brock / Venom",
+          "actor": "Topher Grace"
+        },
+        {
+          "name": "Flint Marko / L'Homme-sable",
+          "actor": "Thomas Haden Church"
+        },
+        {
+          "name": "Gwen Stacy",
+          "actor": "Bryce Dallas Howard"
+        }
+      ]
+    },
+    {
+      "id": "fantastic-four-rise-of-the-silver-surfer",
+      "type": "movie",
+      "tmdb": 1979,
+      "title": "Fantastic Four: Rise of the Silver Surfer",
+      "released": "2007-06-15",
+      "branch": "classics",
+      "group": "Les 4 Fantastiques",
+      "introduces": [
+        {
+          "name": "Norrin Radd / Le Surfer d'argent",
+          "actor": "Doug Jones"
+        }
+      ]
+    },
+    {
+      "id": "iron-man",
+      "type": "movie",
+      "tmdb": 1726,
+      "title": "Iron Man",
+      "released": "2008-05-02",
+      "branch": "mcu",
+      "group": "Phase 1",
+      "introduces": [
+        {
+          "name": "Tony Stark / Iron Man",
+          "actor": "Robert Downey Jr."
+        },
+        {
+          "name": "Pepper Potts",
+          "actor": "Gwyneth Paltrow"
+        },
+        {
+          "name": "James Rhodes",
+          "actor": "Terrence Howard"
+        },
+        {
+          "name": "Phil Coulson",
+          "actor": "Clark Gregg"
+        },
+        {
+          "name": "Obadiah Stane",
+          "actor": "Jeff Bridges"
+        }
+      ]
+    },
+    {
+      "id": "the-incredible-hulk",
+      "type": "movie",
+      "tmdb": 1724,
+      "title": "The Incredible Hulk",
+      "released": "2008-06-13",
+      "branch": "mcu",
+      "group": "Phase 1",
+      "introduces": [
+        {
+          "name": "Bruce Banner / Hulk",
+          "actor": "Edward Norton"
+        },
+        {
+          "name": "Thaddeus Ross",
+          "actor": "William Hurt"
+        },
+        {
+          "name": "Betty Ross",
+          "actor": "Liv Tyler"
+        },
+        {
+          "name": "Emil Blonsky / L'Abomination",
+          "actor": "Tim Roth"
+        }
+      ]
+    },
+    {
+      "id": "x-men-origins-wolverine",
+      "type": "movie",
+      "tmdb": 2080,
+      "title": "X-Men Origins: Wolverine",
+      "released": "2009-05-01",
+      "branch": "x-men",
+      "group": "Wolverine",
+      "introduces": [
+        {
+          "name": "Victor Creed / Dents-de-sabre",
+          "actor": "Liev Schreiber"
+        },
+        {
+          "name": "Wade Wilson",
+          "actor": "Ryan Reynolds"
+        },
+        {
+          "name": "Remy LeBeau / Gambit",
+          "actor": "Taylor Kitsch"
+        }
+      ]
+    },
+    {
+      "id": "iron-man-2",
+      "type": "movie",
+      "tmdb": 10138,
+      "title": "Iron Man 2",
+      "released": "2010-05-07",
+      "branch": "mcu",
+      "group": "Phase 1",
+      "introduces": [
+        {
+          "name": "Natasha Romanoff / Black Widow",
+          "actor": "Scarlett Johansson"
+        },
+        {
+          "name": "Nick Fury",
+          "actor": "Samuel L. Jackson"
+        },
+        {
+          "name": "Ivan Vanko / Whiplash",
+          "actor": "Mickey Rourke"
+        },
+        {
+          "name": "Justin Hammer",
+          "actor": "Sam Rockwell"
+        }
+      ]
+    },
+    {
+      "id": "thor",
+      "type": "movie",
+      "tmdb": 10195,
+      "title": "Thor",
+      "released": "2011-05-06",
+      "branch": "mcu",
+      "group": "Phase 1",
+      "introduces": [
+        {
+          "name": "Thor",
+          "actor": "Chris Hemsworth"
+        },
+        {
+          "name": "Loki",
+          "actor": "Tom Hiddleston"
+        },
+        {
+          "name": "Jane Foster",
+          "actor": "Natalie Portman"
+        },
+        {
+          "name": "Odin",
+          "actor": "Anthony Hopkins"
+        },
+        {
+          "name": "Clint Barton / Hawkeye",
+          "actor": "Jeremy Renner"
+        }
+      ]
+    },
+    {
+      "id": "x-men-first-class",
+      "type": "movie",
+      "tmdb": 49538,
+      "title": "X-Men: First Class",
+      "released": "2011-06-03",
+      "branch": "x-men",
+      "group": "X-Men",
+      "introduces": [
+        {
+          "name": "Charles Xavier",
+          "actor": "James McAvoy"
+        },
+        {
+          "name": "Erik Lehnsherr / Magneto",
+          "actor": "Michael Fassbender"
+        },
+        {
+          "name": "Raven / Mystique",
+          "actor": "Jennifer Lawrence"
+        },
+        {
+          "name": "Hank McCoy / Le Fauve",
+          "actor": "Nicholas Hoult"
+        },
+        {
+          "name": "Sebastian Shaw",
+          "actor": "Kevin Bacon"
+        }
+      ]
+    },
+    {
+      "id": "captain-america-the-first-avenger",
+      "type": "movie",
+      "tmdb": 1771,
+      "title": "Captain America: The First Avenger",
+      "released": "2011-07-22",
+      "branch": "mcu",
+      "group": "Phase 1",
+      "introduces": [
+        {
+          "name": "Steve Rogers / Captain America",
+          "actor": "Chris Evans"
+        },
+        {
+          "name": "Peggy Carter",
+          "actor": "Hayley Atwell"
+        },
+        {
+          "name": "Bucky Barnes",
+          "actor": "Sebastian Stan"
+        },
+        {
+          "name": "Johann Schmidt / Crâne rouge",
+          "actor": "Hugo Weaving"
+        },
+        {
+          "name": "Howard Stark",
+          "actor": "Dominic Cooper"
+        }
+      ]
+    },
+    {
+      "id": "the-avengers",
+      "type": "movie",
+      "tmdb": 24428,
+      "title": "The Avengers",
+      "released": "2012-05-04",
+      "branch": "mcu",
+      "group": "Phase 1",
+      "introduces": [
+        {
+          "name": "Maria Hill",
+          "actor": "Cobie Smulders"
+        },
+        {
+          "name": "Thanos",
+          "actor": "Damion Poitier"
+        }
+      ]
+    },
+    {
+      "id": "the-amazing-spider-man",
+      "type": "movie",
+      "tmdb": 1930,
+      "title": "The Amazing Spider-Man",
+      "released": "2012-07-03",
+      "branch": "sony",
+      "group": "Marc Webb",
+      "introduces": [
+        {
+          "name": "Peter Parker / Spider-Man",
+          "actor": "Andrew Garfield"
+        },
+        {
+          "name": "Gwen Stacy",
+          "actor": "Emma Stone"
+        },
+        {
+          "name": "Curt Connors / Le Lézard",
+          "actor": "Rhys Ifans"
+        }
+      ]
+    },
+    {
+      "id": "iron-man-3",
+      "type": "movie",
+      "tmdb": 68721,
+      "title": "Iron Man 3",
+      "released": "2013-05-03",
+      "branch": "mcu",
+      "group": "Phase 2",
+      "introduces": [
+        {
+          "name": "Aldrich Killian",
+          "actor": "Guy Pearce"
+        },
+        {
+          "name": "Trevor Slattery",
+          "actor": "Ben Kingsley"
+        },
+        {
+          "name": "Harley Keener",
+          "actor": "Ty Simpkins"
+        }
+      ]
+    },
+    {
+      "id": "the-wolverine",
+      "type": "movie",
+      "tmdb": 76170,
+      "title": "The Wolverine",
+      "released": "2013-07-26",
+      "branch": "x-men",
+      "group": "Wolverine",
+      "introduces": [
+        {
+          "name": "Mariko Yashida",
+          "actor": "Tao Okamoto"
+        },
+        {
+          "name": "Yukio",
+          "actor": "Rila Fukushima"
+        }
+      ]
+    },
+    {
+      "id": "agents-of-s-h-i-e-l-d-1",
+      "type": "tv",
+      "tmdb": 1403,
+      "title": "Agents of S.H.I.E.L.D.",
+      "released": "2013-09-24",
+      "branch": "television",
+      "group": "ABC",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Daisy Johnson / Quake",
+          "actor": "Chloe Bennet"
+        },
+        {
+          "name": "Melinda May",
+          "actor": "Ming-Na Wen"
+        },
+        {
+          "name": "Leo Fitz",
+          "actor": "Iain De Caestecker"
+        },
+        {
+          "name": "Jemma Simmons",
+          "actor": "Elizabeth Henstridge"
+        },
+        {
+          "name": "Grant Ward",
+          "actor": "Brett Dalton"
+        }
+      ]
+    },
+    {
+      "id": "thor-the-dark-world",
+      "type": "movie",
+      "tmdb": 76338,
+      "title": "Thor: The Dark World",
+      "released": "2013-11-08",
+      "branch": "mcu",
+      "group": "Phase 2",
+      "introduces": [
+        {
+          "name": "Malekith",
+          "actor": "Christopher Eccleston"
+        },
+        {
+          "name": "Le Collectionneur",
+          "actor": "Benicio del Toro"
+        }
+      ]
+    },
+    {
+      "id": "agent-carter-1",
+      "type": "tv",
+      "tmdb": 61550,
+      "title": "Agent Carter",
+      "released": "2015-01-06",
+      "branch": "television",
+      "group": "ABC",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Edwin Jarvis",
+          "actor": "James D'Arcy"
+        },
+        {
+          "name": "Daniel Sousa",
+          "actor": "Enver Gjokaj"
+        },
+        {
+          "name": "Jack Thompson",
+          "actor": "Chad Michael Murray"
+        }
+      ]
+    },
+    {
+      "id": "captain-america-the-winter-soldier",
+      "type": "movie",
+      "tmdb": 100402,
+      "title": "Captain America: The Winter Soldier",
+      "released": "2014-04-04",
+      "branch": "mcu",
+      "group": "Phase 2",
+      "introduces": [
+        {
+          "name": "Sam Wilson / Faucon",
+          "actor": "Anthony Mackie"
+        },
+        {
+          "name": "Alexander Pierce",
+          "actor": "Robert Redford"
+        },
+        {
+          "name": "Sharon Carter",
+          "actor": "Emily VanCamp"
+        },
+        {
+          "name": "Brock Rumlow",
+          "actor": "Frank Grillo"
+        }
+      ]
+    },
+    {
+      "id": "the-amazing-spider-man-2",
+      "type": "movie",
+      "tmdb": 102382,
+      "title": "The Amazing Spider-Man 2",
+      "released": "2014-05-02",
+      "branch": "sony",
+      "group": "Marc Webb",
+      "introduces": [
+        {
+          "name": "Max Dillon / Electro",
+          "actor": "Jamie Foxx"
+        },
+        {
+          "name": "Harry Osborn",
+          "actor": "Dane DeHaan"
+        }
+      ]
+    },
+    {
+      "id": "x-men-days-of-future-past",
+      "type": "movie",
+      "tmdb": 127585,
+      "title": "X-Men: Days of Future Past",
+      "released": "2014-05-23",
+      "branch": "x-men",
+      "group": "X-Men",
+      "introduces": [
+        {
+          "name": "Peter Maximoff / Vif-Argent",
+          "actor": "Evan Peters"
+        },
+        {
+          "name": "Bolivar Trask",
+          "actor": "Peter Dinklage"
+        },
+        {
+          "name": "Bishop",
+          "actor": "Omar Sy"
+        }
+      ]
+    },
+    {
+      "id": "guardians-of-the-galaxy",
+      "type": "movie",
+      "tmdb": 118340,
+      "title": "Guardians of the Galaxy",
+      "released": "2014-08-01",
+      "branch": "mcu",
+      "group": "Phase 2",
+      "introduces": [
+        {
+          "name": "Peter Quill / Star-Lord",
+          "actor": "Chris Pratt"
+        },
+        {
+          "name": "Gamora",
+          "actor": "Zoe Saldaña"
+        },
+        {
+          "name": "Drax",
+          "actor": "Dave Bautista"
+        },
+        {
+          "name": "Rocket",
+          "actor": "Bradley Cooper"
+        },
+        {
+          "name": "Groot",
+          "actor": "Vin Diesel"
+        }
+      ]
+    },
+    {
+      "id": "agents-of-s-h-i-e-l-d-2",
+      "type": "tv",
+      "tmdb": 1403,
+      "title": "Agents of S.H.I.E.L.D.",
+      "released": "2014-09-23",
+      "branch": "television",
+      "group": "ABC",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Bobbi Morse / Mockingbird",
+          "actor": "Adrianne Palicki"
+        },
+        {
+          "name": "Lance Hunter",
+          "actor": "Nick Blood"
+        },
+        {
+          "name": "Alphonso Mackenzie",
+          "actor": "Henry Simmons"
+        }
+      ]
+    },
+    {
+      "id": "daredevil-1",
+      "type": "tv",
+      "tmdb": 61889,
+      "title": "Daredevil",
+      "released": "2015-04-10",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Matt Murdock / Daredevil",
+          "actor": "Charlie Cox"
+        },
+        {
+          "name": "Wilson Fisk / Le Caïd",
+          "actor": "Vincent D'Onofrio"
+        },
+        {
+          "name": "Karen Page",
+          "actor": "Deborah Ann Woll"
+        },
+        {
+          "name": "Foggy Nelson",
+          "actor": "Elden Henson"
+        },
+        {
+          "name": "Claire Temple",
+          "actor": "Rosario Dawson"
+        }
+      ]
+    },
+    {
+      "id": "avengers-age-of-ultron",
+      "type": "movie",
+      "tmdb": 99861,
+      "title": "Avengers: Age of Ultron",
+      "released": "2015-05-01",
+      "branch": "mcu",
+      "group": "Phase 2",
+      "introduces": [
+        {
+          "name": "Wanda Maximoff / Scarlet Witch",
+          "actor": "Elizabeth Olsen"
+        },
+        {
+          "name": "Ultron",
+          "actor": "James Spader"
+        },
+        {
+          "name": "Vision",
+          "actor": "Paul Bettany"
+        },
+        {
+          "name": "Pietro Maximoff / Vif-Argent",
+          "actor": "Aaron Taylor-Johnson"
+        }
+      ]
+    },
+    {
+      "id": "ant-man",
+      "type": "movie",
+      "tmdb": 102899,
+      "title": "Ant-Man",
+      "released": "2015-07-17",
+      "branch": "mcu",
+      "group": "Phase 2",
+      "introduces": [
+        {
+          "name": "Scott Lang / Ant-Man",
+          "actor": "Paul Rudd"
+        },
+        {
+          "name": "Hank Pym",
+          "actor": "Michael Douglas"
+        },
+        {
+          "name": "Hope van Dyne",
+          "actor": "Evangeline Lilly"
+        },
+        {
+          "name": "Luis",
+          "actor": "Michael Peña"
+        }
+      ]
+    },
+    {
+      "id": "fant4stic",
+      "type": "movie",
+      "tmdb": 166424,
+      "title": "Fantastic Four",
+      "released": "2015-08-07",
+      "branch": "classics",
+      "group": "Les 4 Fantastiques",
+      "introduces": [
+        {
+          "name": "Reed Richards",
+          "actor": "Miles Teller"
+        },
+        {
+          "name": "Sue Storm",
+          "actor": "Kate Mara"
+        },
+        {
+          "name": "Johnny Storm",
+          "actor": "Michael B. Jordan"
+        },
+        {
+          "name": "Ben Grimm",
+          "actor": "Jamie Bell"
+        }
+      ]
+    },
+    {
+      "id": "agents-of-s-h-i-e-l-d-3",
+      "type": "tv",
+      "tmdb": 1403,
+      "title": "Agents of S.H.I.E.L.D.",
+      "released": "2015-09-29",
+      "branch": "television",
+      "group": "ABC",
+      "season": 3,
+      "introduces": [
+        {
+          "name": "Elena Rodriguez / Yo-Yo",
+          "actor": "Natalia Cordova-Buckley"
+        },
+        {
+          "name": "Lincoln Campbell",
+          "actor": "Luke Mitchell"
+        }
+      ]
+    },
+    {
+      "id": "jessica-jones-1",
+      "type": "tv",
+      "tmdb": 38472,
+      "title": "Jessica Jones",
+      "released": "2015-11-20",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Jessica Jones",
+          "actor": "Krysten Ritter"
+        },
+        {
+          "name": "Kilgrave",
+          "actor": "David Tennant"
+        },
+        {
+          "name": "Trish Walker",
+          "actor": "Rachael Taylor"
+        },
+        {
+          "name": "Luke Cage",
+          "actor": "Mike Colter"
+        }
+      ]
+    },
+    {
+      "id": "agent-carter-2",
+      "type": "tv",
+      "tmdb": 61550,
+      "title": "Agent Carter",
+      "released": "2016-01-19",
+      "branch": "television",
+      "group": "ABC",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Whitney Frost",
+          "actor": "Wynn Everett"
+        }
+      ]
+    },
+    {
+      "id": "deadpool",
+      "type": "movie",
+      "tmdb": 293660,
+      "title": "Deadpool",
+      "released": "2016-02-12",
+      "branch": "x-men",
+      "group": "Deadpool",
+      "introduces": [
+        {
+          "name": "Wade Wilson / Deadpool",
+          "actor": "Ryan Reynolds"
+        },
+        {
+          "name": "Vanessa",
+          "actor": "Morena Baccarin"
+        },
+        {
+          "name": "Colossus",
+          "actor": "Stefan Kapičić"
+        },
+        {
+          "name": "Negasonic Teenage Warhead",
+          "actor": "Brianna Hildebrand"
+        }
+      ]
+    },
+    {
+      "id": "daredevil-2",
+      "type": "tv",
+      "tmdb": 61889,
+      "title": "Daredevil",
+      "released": "2016-03-18",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Frank Castle / Le Punisher",
+          "actor": "Jon Bernthal"
+        },
+        {
+          "name": "Elektra Natchios",
+          "actor": "Élodie Yung"
+        }
+      ]
+    },
+    {
+      "id": "captain-america-civil-war",
+      "type": "movie",
+      "tmdb": 271110,
+      "title": "Captain America: Civil War",
+      "released": "2016-05-06",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "T'Challa / Black Panther",
+          "actor": "Chadwick Boseman"
+        },
+        {
+          "name": "Peter Parker / Spider-Man",
+          "actor": "Tom Holland"
+        },
+        {
+          "name": "Helmut Zemo",
+          "actor": "Daniel Brühl"
+        },
+        {
+          "name": "May Parker",
+          "actor": "Marisa Tomei"
+        }
+      ]
+    },
+    {
+      "id": "x-men-apocalypse",
+      "type": "movie",
+      "tmdb": 246655,
+      "title": "X-Men: Apocalypse",
+      "released": "2016-05-27",
+      "branch": "x-men",
+      "group": "X-Men",
+      "introduces": [
+        {
+          "name": "En Sabah Nur / Apocalypse",
+          "actor": "Oscar Isaac"
+        },
+        {
+          "name": "Jean Grey",
+          "actor": "Sophie Turner"
+        },
+        {
+          "name": "Scott Summers / Cyclope",
+          "actor": "Tye Sheridan"
+        },
+        {
+          "name": "Ororo Munroe / Tornade",
+          "actor": "Alexandra Shipp"
+        }
+      ]
+    },
+    {
+      "id": "agents-of-s-h-i-e-l-d-4",
+      "type": "tv",
+      "tmdb": 1403,
+      "title": "Agents of S.H.I.E.L.D.",
+      "released": "2016-09-20",
+      "branch": "television",
+      "group": "ABC",
+      "season": 4,
+      "introduces": [
+        {
+          "name": "Robbie Reyes / Ghost Rider",
+          "actor": "Gabriel Luna"
+        },
+        {
+          "name": "Aida",
+          "actor": "Mallory Jansen"
+        }
+      ]
+    },
+    {
+      "id": "luke-cage-1",
+      "type": "tv",
+      "tmdb": 62126,
+      "title": "Luke Cage",
+      "released": "2016-09-30",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Cornell Stokes / Cottonmouth",
+          "actor": "Mahershala Ali"
+        },
+        {
+          "name": "Mariah Dillard",
+          "actor": "Alfre Woodard"
+        },
+        {
+          "name": "Misty Knight",
+          "actor": "Simone Missick"
+        }
+      ]
+    },
+    {
+      "id": "doctor-strange",
+      "type": "movie",
+      "tmdb": 284052,
+      "title": "Doctor Strange",
+      "released": "2016-11-04",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Stephen Strange / Doctor Strange",
+          "actor": "Benedict Cumberbatch"
+        },
+        {
+          "name": "L'Ancien",
+          "actor": "Tilda Swinton"
+        },
+        {
+          "name": "Wong",
+          "actor": "Benedict Wong"
+        },
+        {
+          "name": "Karl Mordo",
+          "actor": "Chiwetel Ejiofor"
+        },
+        {
+          "name": "Christine Palmer",
+          "actor": "Rachel McAdams"
+        }
+      ]
+    },
+    {
+      "id": "legion-1",
+      "type": "tv",
+      "tmdb": 67195,
+      "title": "Legion",
+      "released": "2017-02-08",
+      "branch": "x-men",
+      "group": "FX",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "David Haller",
+          "actor": "Dan Stevens"
+        },
+        {
+          "name": "Syd Barrett",
+          "actor": "Rachel Keller"
+        },
+        {
+          "name": "Amahl Farouk",
+          "actor": "Navid Negahban"
+        }
+      ]
+    },
+    {
+      "id": "logan",
+      "type": "movie",
+      "tmdb": 263115,
+      "title": "Logan",
+      "released": "2017-03-03",
+      "branch": "x-men",
+      "group": "Wolverine",
+      "introduces": [
+        {
+          "name": "Laura / X-23",
+          "actor": "Dafne Keen"
+        },
+        {
+          "name": "Donald Pierce",
+          "actor": "Boyd Holbrook"
+        }
+      ]
+    },
+    {
+      "id": "iron-fist-1",
+      "type": "tv",
+      "tmdb": 62127,
+      "title": "Iron Fist",
+      "released": "2017-03-17",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Danny Rand / Iron Fist",
+          "actor": "Finn Jones"
+        },
+        {
+          "name": "Colleen Wing",
+          "actor": "Jessica Henwick"
+        },
+        {
+          "name": "Ward Meachum",
+          "actor": "Tom Pelphrey"
+        }
+      ]
+    },
+    {
+      "id": "guardians-of-the-galaxy-vol-2",
+      "type": "movie",
+      "tmdb": 283995,
+      "title": "Guardians of the Galaxy Vol. 2",
+      "released": "2017-05-05",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Ego",
+          "actor": "Kurt Russell"
+        },
+        {
+          "name": "Mantis",
+          "actor": "Pom Klementieff"
+        },
+        {
+          "name": "Ayesha",
+          "actor": "Elizabeth Debicki"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-homecoming",
+      "type": "movie",
+      "tmdb": 315635,
+      "title": "Spider-Man: Homecoming",
+      "released": "2017-07-07",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Adrian Toomes / Le Vautour",
+          "actor": "Michael Keaton"
+        },
+        {
+          "name": "Ned Leeds",
+          "actor": "Jacob Batalon"
+        },
+        {
+          "name": "Michelle Jones / MJ",
+          "actor": "Zendaya"
+        },
+        {
+          "name": "Mac Gargan",
+          "actor": "Michael Mando"
+        }
+      ]
+    },
+    {
+      "id": "the-defenders-1",
+      "type": "tv",
+      "tmdb": 62285,
+      "title": "The Defenders",
+      "released": "2017-08-18",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Alexandra Reid",
+          "actor": "Sigourney Weaver"
+        }
+      ]
+    },
+    {
+      "id": "inhumans-1",
+      "type": "tv",
+      "tmdb": 68716,
+      "title": "Inhumans",
+      "released": "2017-09-29",
+      "branch": "television",
+      "group": "ABC",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Black Bolt",
+          "actor": "Anson Mount"
+        },
+        {
+          "name": "Medusa",
+          "actor": "Serinda Swan"
+        },
+        {
+          "name": "Maximus",
+          "actor": "Iwan Rheon"
+        }
+      ]
+    },
+    {
+      "id": "the-gifted-1",
+      "type": "tv",
+      "tmdb": 69629,
+      "title": "The Gifted",
+      "released": "2017-10-02",
+      "branch": "x-men",
+      "group": "FOX",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Lorna Dane / Polaris",
+          "actor": "Emma Dumont"
+        },
+        {
+          "name": "John Proudstar / Thunderbird",
+          "actor": "Blair Redford"
+        },
+        {
+          "name": "Andy Strucker",
+          "actor": "Percy Hynes White"
+        }
+      ]
+    },
+    {
+      "id": "thor-ragnarok",
+      "type": "movie",
+      "tmdb": 284053,
+      "title": "Thor: Ragnarok",
+      "released": "2017-11-03",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Hela",
+          "actor": "Cate Blanchett"
+        },
+        {
+          "name": "Valkyrie",
+          "actor": "Tessa Thompson"
+        },
+        {
+          "name": "Le Grand Maître",
+          "actor": "Jeff Goldblum"
+        },
+        {
+          "name": "Korg",
+          "actor": "Taika Waititi"
+        }
+      ]
+    },
+    {
+      "id": "the-punisher-1",
+      "type": "tv",
+      "tmdb": 67178,
+      "title": "The Punisher",
+      "released": "2017-11-17",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Billy Russo",
+          "actor": "Ben Barnes"
+        },
+        {
+          "name": "David Lieberman / Micro",
+          "actor": "Ebon Moss-Bachrach"
+        },
+        {
+          "name": "Dinah Madani",
+          "actor": "Amber Rose Revah"
+        }
+      ]
+    },
+    {
+      "id": "runaways-1",
+      "type": "tv",
+      "tmdb": 67466,
+      "title": "Runaways",
+      "released": "2017-11-21",
+      "branch": "television",
+      "group": "Hulu",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Alex Wilder",
+          "actor": "Rhenzy Feliz"
+        },
+        {
+          "name": "Nico Minoru",
+          "actor": "Lyrica Okano"
+        },
+        {
+          "name": "Gert Yorkes",
+          "actor": "Ariela Barer"
+        },
+        {
+          "name": "Karolina Dean",
+          "actor": "Virginia Gardner"
+        }
+      ]
+    },
+    {
+      "id": "agents-of-s-h-i-e-l-d-5",
+      "type": "tv",
+      "tmdb": 1403,
+      "title": "Agents of S.H.I.E.L.D.",
+      "released": "2017-12-01",
+      "branch": "television",
+      "group": "ABC",
+      "season": 5,
+      "introduces": [
+        {
+          "name": "Deke Shaw",
+          "actor": "Jeff Ward"
+        }
+      ]
+    },
+    {
+      "id": "black-panther",
+      "type": "movie",
+      "tmdb": 284054,
+      "title": "Black Panther",
+      "released": "2018-02-16",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Shuri",
+          "actor": "Letitia Wright"
+        },
+        {
+          "name": "Erik Killmonger",
+          "actor": "Michael B. Jordan"
+        },
+        {
+          "name": "Okoye",
+          "actor": "Danai Gurira"
+        },
+        {
+          "name": "Nakia",
+          "actor": "Lupita Nyong'o"
+        },
+        {
+          "name": "M'Baku",
+          "actor": "Winston Duke"
+        }
+      ]
+    },
+    {
+      "id": "jessica-jones-2",
+      "type": "tv",
+      "tmdb": 38472,
+      "title": "Jessica Jones",
+      "released": "2018-03-08",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Alisa Jones",
+          "actor": "Janet McTeer"
+        }
+      ]
+    },
+    {
+      "id": "legion-2",
+      "type": "tv",
+      "tmdb": 67195,
+      "title": "Legion",
+      "released": "2018-04-03",
+      "branch": "x-men",
+      "group": "FX",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "avengers-infinity-war",
+      "type": "movie",
+      "tmdb": 299536,
+      "title": "Avengers: Infinity War",
+      "released": "2018-04-27",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Thanos",
+          "actor": "Josh Brolin"
+        },
+        {
+          "name": "Ebony Maw",
+          "actor": "Tom Vaughan-Lawlor"
+        }
+      ]
+    },
+    {
+      "id": "deadpool-2",
+      "type": "movie",
+      "tmdb": 383498,
+      "title": "Deadpool 2",
+      "released": "2018-05-18",
+      "branch": "x-men",
+      "group": "Deadpool",
+      "introduces": [
+        {
+          "name": "Nathan Summers / Cable",
+          "actor": "Josh Brolin"
+        },
+        {
+          "name": "Domino",
+          "actor": "Zazie Beetz"
+        },
+        {
+          "name": "Russell Collins",
+          "actor": "Julian Dennison"
+        }
+      ]
+    },
+    {
+      "id": "cloak-and-dagger-1",
+      "type": "tv",
+      "tmdb": 66190,
+      "title": "Cloak & Dagger",
+      "released": "2018-06-07",
+      "branch": "television",
+      "group": "Freeform",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Tyrone Johnson / Cloak",
+          "actor": "Aubrey Joseph"
+        },
+        {
+          "name": "Tandy Bowen / Dagger",
+          "actor": "Olivia Holt"
+        }
+      ]
+    },
+    {
+      "id": "luke-cage-2",
+      "type": "tv",
+      "tmdb": 62126,
+      "title": "Luke Cage",
+      "released": "2018-06-22",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "John McIver / Bushmaster",
+          "actor": "Mustafa Shakir"
+        }
+      ]
+    },
+    {
+      "id": "ant-man-and-the-wasp",
+      "type": "movie",
+      "tmdb": 363088,
+      "title": "Ant-Man and the Wasp",
+      "released": "2018-07-06",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Janet van Dyne",
+          "actor": "Michelle Pfeiffer"
+        },
+        {
+          "name": "Ava Starr / Ghost",
+          "actor": "Hannah John-Kamen"
+        },
+        {
+          "name": "Bill Foster",
+          "actor": "Laurence Fishburne"
+        }
+      ]
+    },
+    {
+      "id": "iron-fist-2",
+      "type": "tv",
+      "tmdb": 62127,
+      "title": "Iron Fist",
+      "released": "2018-09-07",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Mary Walker",
+          "actor": "Alice Eve"
+        }
+      ]
+    },
+    {
+      "id": "the-gifted-2",
+      "type": "tv",
+      "tmdb": 69629,
+      "title": "The Gifted",
+      "released": "2018-09-25",
+      "branch": "x-men",
+      "group": "FOX",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "venom",
+      "type": "movie",
+      "tmdb": 335983,
+      "title": "Venom",
+      "released": "2018-10-05",
+      "branch": "sony",
+      "group": "Sony's Spider-Man Universe",
+      "introduces": [
+        {
+          "name": "Eddie Brock / Venom",
+          "actor": "Tom Hardy"
+        },
+        {
+          "name": "Anne Weying",
+          "actor": "Michelle Williams"
+        },
+        {
+          "name": "Carlton Drake",
+          "actor": "Riz Ahmed"
+        }
+      ]
+    },
+    {
+      "id": "daredevil-3",
+      "type": "tv",
+      "tmdb": 61889,
+      "title": "Daredevil",
+      "released": "2018-10-19",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 3,
+      "introduces": [
+        {
+          "name": "Benjamin Poindexter",
+          "actor": "Wilson Bethel"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-into-the-spider-verse",
+      "type": "movie",
+      "tmdb": 324857,
+      "title": "Spider-Man: Into the Spider-Verse",
+      "released": "2018-12-14",
+      "branch": "sony",
+      "group": "Spider-Verse",
+      "introduces": [
+        {
+          "name": "Miles Morales / Spider-Man",
+          "actor": "Shameik Moore"
+        },
+        {
+          "name": "Gwen Stacy / Spider-Gwen",
+          "actor": "Hailee Steinfeld"
+        },
+        {
+          "name": "Peter B. Parker",
+          "actor": "Jake Johnson"
+        }
+      ]
+    },
+    {
+      "id": "runaways-2",
+      "type": "tv",
+      "tmdb": 67466,
+      "title": "Runaways",
+      "released": "2018-12-21",
+      "branch": "television",
+      "group": "Hulu",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "the-punisher-2",
+      "type": "tv",
+      "tmdb": 67178,
+      "title": "The Punisher",
+      "released": "2019-01-18",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "John Pilgrim",
+          "actor": "Josh Stewart"
+        }
+      ]
+    },
+    {
+      "id": "captain-marvel",
+      "type": "movie",
+      "tmdb": 299537,
+      "title": "Captain Marvel",
+      "released": "2019-03-08",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Carol Danvers / Captain Marvel",
+          "actor": "Brie Larson"
+        },
+        {
+          "name": "Talos",
+          "actor": "Ben Mendelsohn"
+        },
+        {
+          "name": "Maria Rambeau",
+          "actor": "Lashana Lynch"
+        },
+        {
+          "name": "Goose",
+          "actor": "Reggie"
+        }
+      ]
+    },
+    {
+      "id": "cloak-and-dagger-2",
+      "type": "tv",
+      "tmdb": 66190,
+      "title": "Cloak & Dagger",
+      "released": "2019-04-04",
+      "branch": "television",
+      "group": "Freeform",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "avengers-endgame",
+      "type": "movie",
+      "tmdb": 299534,
+      "title": "Avengers: Endgame",
+      "released": "2019-04-26",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Morgan Stark",
+          "actor": "Lexi Rabe"
+        }
+      ]
+    },
+    {
+      "id": "agents-of-s-h-i-e-l-d-6",
+      "type": "tv",
+      "tmdb": 1403,
+      "title": "Agents of S.H.I.E.L.D.",
+      "released": "2019-05-10",
+      "branch": "television",
+      "group": "ABC",
+      "season": 6,
+      "introduces": [
+        {
+          "name": "Sarge",
+          "actor": "Clark Gregg"
+        }
+      ]
+    },
+    {
+      "id": "dark-phoenix",
+      "type": "movie",
+      "tmdb": 320288,
+      "title": "Dark Phoenix",
+      "released": "2019-06-07",
+      "branch": "x-men",
+      "group": "X-Men",
+      "introduces": [
+        {
+          "name": "Vuk",
+          "actor": "Jessica Chastain"
+        }
+      ]
+    },
+    {
+      "id": "jessica-jones-3",
+      "type": "tv",
+      "tmdb": 38472,
+      "title": "Jessica Jones",
+      "released": "2019-06-14",
+      "branch": "television",
+      "group": "Netflix",
+      "season": 3,
+      "introduces": [
+        {
+          "name": "Gregory Sallinger",
+          "actor": "Jeremy Bobb"
+        }
+      ]
+    },
+    {
+      "id": "legion-3",
+      "type": "tv",
+      "tmdb": 67195,
+      "title": "Legion",
+      "released": "2019-06-24",
+      "branch": "x-men",
+      "group": "FX",
+      "season": 3,
+      "introduces": [
+        {
+          "name": "Switch",
+          "actor": "Lauren Tsai"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-far-from-home",
+      "type": "movie",
+      "tmdb": 429617,
+      "title": "Spider-Man: Far From Home",
+      "released": "2019-07-02",
+      "branch": "mcu",
+      "group": "Phase 3",
+      "introduces": [
+        {
+          "name": "Quentin Beck / Mystério",
+          "actor": "Jake Gyllenhaal"
+        }
+      ]
+    },
+    {
+      "id": "runaways-3",
+      "type": "tv",
+      "tmdb": 67466,
+      "title": "Runaways",
+      "released": "2019-12-13",
+      "branch": "television",
+      "group": "Hulu",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "agents-of-s-h-i-e-l-d-7",
+      "type": "tv",
+      "tmdb": 1403,
+      "title": "Agents of S.H.I.E.L.D.",
+      "released": "2020-05-27",
+      "branch": "television",
+      "group": "ABC",
+      "season": 7,
+      "introduces": []
+    },
+    {
+      "id": "the-new-mutants",
+      "type": "movie",
+      "tmdb": 340102,
+      "title": "The New Mutants",
+      "released": "2020-08-28",
+      "branch": "x-men",
+      "group": "X-Men",
+      "introduces": [
+        {
+          "name": "Illyana Rasputin / Magik",
+          "actor": "Anya Taylor-Joy"
+        },
+        {
+          "name": "Rahne Sinclair / Wolfsbane",
+          "actor": "Maisie Williams"
+        },
+        {
+          "name": "Danielle Moonstar",
+          "actor": "Blu Hunt"
+        }
+      ]
+    },
+    {
+      "id": "helstrom-1",
+      "type": "tv",
+      "tmdb": 88987,
+      "title": "Helstrom",
+      "released": "2020-10-16",
+      "branch": "television",
+      "group": "Hulu",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Daimon Helstrom",
+          "actor": "Tom Austen"
+        },
+        {
+          "name": "Ana Helstrom",
+          "actor": "Sydney Lemmon"
+        }
+      ]
+    },
+    {
+      "id": "wandavision-1",
+      "type": "tv",
+      "tmdb": 85271,
+      "title": "WandaVision",
+      "released": "2021-01-15",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Agatha Harkness",
+          "actor": "Kathryn Hahn"
+        },
+        {
+          "name": "Monica Rambeau",
+          "actor": "Teyonah Parris"
+        },
+        {
+          "name": "Jimmy Woo",
+          "actor": "Randall Park"
+        }
+      ]
+    },
+    {
+      "id": "the-falcon-and-the-winter-soldier-1",
+      "type": "tv",
+      "tmdb": 88396,
+      "title": "The Falcon and the Winter Soldier",
+      "released": "2021-03-19",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "John Walker",
+          "actor": "Wyatt Russell"
+        },
+        {
+          "name": "Valentina Allegra de Fontaine",
+          "actor": "Julia Louis-Dreyfus"
+        },
+        {
+          "name": "Isaiah Bradley",
+          "actor": "Carl Lumbly"
+        }
+      ]
+    },
+    {
+      "id": "loki-1",
+      "type": "tv",
+      "tmdb": 84958,
+      "title": "Loki",
+      "released": "2021-06-09",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Mobius",
+          "actor": "Owen Wilson"
+        },
+        {
+          "name": "Sylvie",
+          "actor": "Sophia Di Martino"
+        },
+        {
+          "name": "Celui qui demeure",
+          "actor": "Jonathan Majors"
+        },
+        {
+          "name": "Ravonna Renslayer",
+          "actor": "Gugu Mbatha-Raw"
+        }
+      ]
+    },
+    {
+      "id": "black-widow",
+      "type": "movie",
+      "tmdb": 497698,
+      "title": "Black Widow",
+      "released": "2021-07-09",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": [
+        {
+          "name": "Yelena Belova",
+          "actor": "Florence Pugh"
+        },
+        {
+          "name": "Alexei Shostakov / Red Guardian",
+          "actor": "David Harbour"
+        },
+        {
+          "name": "Melina Vostokoff",
+          "actor": "Rachel Weisz"
+        }
+      ]
+    },
+    {
+      "id": "what-if-1",
+      "type": "tv",
+      "tmdb": 91363,
+      "title": "What If...?",
+      "released": "2021-08-11",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Le Gardien",
+          "actor": "Jeffrey Wright"
+        }
+      ]
+    },
+    {
+      "id": "shang-chi-and-the-legend-of-the-ten-rings",
+      "type": "movie",
+      "tmdb": 566525,
+      "title": "Shang-Chi and the Legend of the Ten Rings",
+      "released": "2021-09-03",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": [
+        {
+          "name": "Shang-Chi",
+          "actor": "Simu Liu"
+        },
+        {
+          "name": "Katy",
+          "actor": "Awkwafina"
+        },
+        {
+          "name": "Xu Wenwu",
+          "actor": "Tony Leung"
+        }
+      ]
+    },
+    {
+      "id": "venom-let-there-be-carnage",
+      "type": "movie",
+      "tmdb": 580489,
+      "title": "Venom: Let There Be Carnage",
+      "released": "2021-10-01",
+      "branch": "sony",
+      "group": "Sony's Spider-Man Universe",
+      "introduces": [
+        {
+          "name": "Cletus Kasady / Carnage",
+          "actor": "Woody Harrelson"
+        },
+        {
+          "name": "Frances Barrison / Shriek",
+          "actor": "Naomie Harris"
+        }
+      ]
+    },
+    {
+      "id": "eternals",
+      "type": "movie",
+      "tmdb": 524434,
+      "title": "Eternals",
+      "released": "2021-11-05",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": [
+        {
+          "name": "Sersi",
+          "actor": "Gemma Chan"
+        },
+        {
+          "name": "Ikaris",
+          "actor": "Richard Madden"
+        },
+        {
+          "name": "Thena",
+          "actor": "Angelina Jolie"
+        },
+        {
+          "name": "Ajak",
+          "actor": "Salma Hayek"
+        }
+      ]
+    },
+    {
+      "id": "hawkeye-1",
+      "type": "tv",
+      "tmdb": 88329,
+      "title": "Hawkeye",
+      "released": "2021-11-24",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Kate Bishop",
+          "actor": "Hailee Steinfeld"
+        },
+        {
+          "name": "Maya Lopez / Echo",
+          "actor": "Alaqua Cox"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-no-way-home",
+      "type": "movie",
+      "tmdb": 634649,
+      "title": "Spider-Man: No Way Home",
+      "released": "2021-12-17",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": []
+    },
+    {
+      "id": "moon-knight-1",
+      "type": "tv",
+      "tmdb": 92749,
+      "title": "Moon Knight",
+      "released": "2022-03-30",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Marc Spector / Moon Knight",
+          "actor": "Oscar Isaac"
+        },
+        {
+          "name": "Layla El-Faouly",
+          "actor": "May Calamawy"
+        },
+        {
+          "name": "Arthur Harrow",
+          "actor": "Ethan Hawke"
+        }
+      ]
+    },
+    {
+      "id": "morbius",
+      "type": "movie",
+      "tmdb": 526896,
+      "title": "Morbius",
+      "released": "2022-04-01",
+      "branch": "sony",
+      "group": "Sony's Spider-Man Universe",
+      "introduces": [
+        {
+          "name": "Michael Morbius",
+          "actor": "Jared Leto"
+        },
+        {
+          "name": "Milo",
+          "actor": "Matt Smith"
+        }
+      ]
+    },
+    {
+      "id": "doctor-strange-in-the-multiverse-of-madness",
+      "type": "movie",
+      "tmdb": 453395,
+      "title": "Doctor Strange in the Multiverse of Madness",
+      "released": "2022-05-06",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": [
+        {
+          "name": "America Chavez",
+          "actor": "Xochitl Gomez"
+        }
+      ]
+    },
+    {
+      "id": "ms-marvel-1",
+      "type": "tv",
+      "tmdb": 92782,
+      "title": "Ms. Marvel",
+      "released": "2022-06-08",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Kamala Khan / Ms. Marvel",
+          "actor": "Iman Vellani"
+        }
+      ]
+    },
+    {
+      "id": "thor-love-and-thunder",
+      "type": "movie",
+      "tmdb": 616037,
+      "title": "Thor: Love and Thunder",
+      "released": "2022-07-08",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": [
+        {
+          "name": "Gorr",
+          "actor": "Christian Bale"
+        },
+        {
+          "name": "Zeus",
+          "actor": "Russell Crowe"
+        }
+      ]
+    },
+    {
+      "id": "i-am-groot-1",
+      "type": "tv",
+      "tmdb": 232125,
+      "title": "I Am Groot",
+      "released": "2022-08-10",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": []
+    },
+    {
+      "id": "she-hulk-attorney-at-law-1",
+      "type": "tv",
+      "tmdb": 92783,
+      "title": "She-Hulk: Attorney at Law",
+      "released": "2022-08-18",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Jennifer Walters / She-Hulk",
+          "actor": "Tatiana Maslany"
+        }
+      ]
+    },
+    {
+      "id": "werewolf-by-night",
+      "type": "movie",
+      "tmdb": 894205,
+      "title": "Werewolf by Night",
+      "released": "2022-10-07",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": [
+        {
+          "name": "Jack Russell",
+          "actor": "Gael García Bernal"
+        },
+        {
+          "name": "Elsa Bloodstone",
+          "actor": "Laura Donnelly"
+        }
+      ]
+    },
+    {
+      "id": "black-panther-wakanda-forever",
+      "type": "movie",
+      "tmdb": 505642,
+      "title": "Black Panther: Wakanda Forever",
+      "released": "2022-11-11",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": [
+        {
+          "name": "Namor",
+          "actor": "Tenoch Huerta"
+        },
+        {
+          "name": "Riri Williams / Ironheart",
+          "actor": "Dominique Thorne"
+        }
+      ]
+    },
+    {
+      "id": "the-guardians-of-the-galaxy-holiday-special",
+      "type": "movie",
+      "tmdb": 774752,
+      "title": "The Guardians of the Galaxy Holiday Special",
+      "released": "2022-11-25",
+      "branch": "mcu",
+      "group": "Phase 4",
+      "introduces": [
+        {
+          "name": "Cosmo",
+          "actor": "Maria Bakalova"
+        }
+      ]
+    },
+    {
+      "id": "ant-man-and-the-wasp-quantumania",
+      "type": "movie",
+      "tmdb": 640146,
+      "title": "Ant-Man and the Wasp: Quantumania",
+      "released": "2023-02-17",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "introduces": [
+        {
+          "name": "Kang le Conquérant",
+          "actor": "Jonathan Majors"
+        },
+        {
+          "name": "Cassie Lang",
+          "actor": "Kathryn Newton"
+        },
+        {
+          "name": "M.O.D.O.K.",
+          "actor": "Corey Stoll"
+        }
+      ]
+    },
+    {
+      "id": "guardians-of-the-galaxy-vol-3",
+      "type": "movie",
+      "tmdb": 447365,
+      "title": "Guardians of the Galaxy Vol. 3",
+      "released": "2023-05-05",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "introduces": [
+        {
+          "name": "Le Maître de l'évolution",
+          "actor": "Chukwudi Iwuji"
+        },
+        {
+          "name": "Adam Warlock",
+          "actor": "Will Poulter"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-across-the-spider-verse",
+      "type": "movie",
+      "tmdb": 569094,
+      "title": "Spider-Man: Across the Spider-Verse",
+      "released": "2023-06-02",
+      "branch": "sony",
+      "group": "Spider-Verse",
+      "introduces": [
+        {
+          "name": "Miguel O'Hara / Spider-Man 2099",
+          "actor": "Oscar Isaac"
+        },
+        {
+          "name": "La Tache",
+          "actor": "Jason Schwartzman"
+        }
+      ]
+    },
+    {
+      "id": "secret-invasion-1",
+      "type": "tv",
+      "tmdb": 114472,
+      "title": "Secret Invasion",
+      "released": "2023-06-21",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Gravik",
+          "actor": "Kingsley Ben-Adir"
+        },
+        {
+          "name": "G'iah",
+          "actor": "Emilia Clarke"
+        }
+      ]
+    },
+    {
+      "id": "i-am-groot-2",
+      "type": "tv",
+      "tmdb": 232125,
+      "title": "I Am Groot",
+      "released": "2023-09-06",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "loki-2",
+      "type": "tv",
+      "tmdb": 84958,
+      "title": "Loki",
+      "released": "2023-10-05",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Ouroboros",
+          "actor": "Ke Huy Quan"
+        }
+      ]
+    },
+    {
+      "id": "the-marvels",
+      "type": "movie",
+      "tmdb": 609681,
+      "title": "The Marvels",
+      "released": "2023-11-10",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "introduces": [
+        {
+          "name": "Dar-Benn",
+          "actor": "Zawe Ashton"
+        }
+      ]
+    },
+    {
+      "id": "what-if-2",
+      "type": "tv",
+      "tmdb": 91363,
+      "title": "What If...?",
+      "released": "2023-12-22",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Kahhori",
+          "actor": "Devery Jacobs"
+        }
+      ]
+    },
+    {
+      "id": "echo-1",
+      "type": "tv",
+      "tmdb": 122226,
+      "title": "Echo",
+      "released": "2024-01-09",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 1,
+      "introduces": []
+    },
+    {
+      "id": "madame-web",
+      "type": "movie",
+      "tmdb": 634492,
+      "title": "Madame Web",
+      "released": "2024-02-14",
+      "branch": "sony",
+      "group": "Sony's Spider-Man Universe",
+      "introduces": [
+        {
+          "name": "Cassandra Webb / Madame Web",
+          "actor": "Dakota Johnson"
+        },
+        {
+          "name": "Ezekiel Sims",
+          "actor": "Tahar Rahim"
+        }
+      ]
+    },
+    {
+      "id": "x-men-97-1",
+      "type": "tv",
+      "tmdb": 138502,
+      "title": "X-Men '97",
+      "released": "2024-03-20",
+      "branch": "x-men",
+      "group": "Animation",
+      "season": 1,
+      "introduces": []
+    },
+    {
+      "id": "deadpool-and-wolverine",
+      "type": "movie",
+      "tmdb": 533535,
+      "title": "Deadpool & Wolverine",
+      "released": "2024-07-26",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "introduces": [
+        {
+          "name": "Cassandra Nova",
+          "actor": "Emma Corrin"
+        },
+        {
+          "name": "Mr. Paradox",
+          "actor": "Matthew Macfadyen"
+        }
+      ]
+    },
+    {
+      "id": "agatha-all-along-1",
+      "type": "tv",
+      "tmdb": 138501,
+      "title": "Agatha All Along",
+      "released": "2024-09-18",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Billy Maximoff",
+          "actor": "Joe Locke"
+        },
+        {
+          "name": "Rio Vidal",
+          "actor": "Aubrey Plaza"
+        }
+      ]
+    },
+    {
+      "id": "venom-the-last-dance",
+      "type": "movie",
+      "tmdb": 912649,
+      "title": "Venom: The Last Dance",
+      "released": "2024-10-25",
+      "branch": "sony",
+      "group": "Sony's Spider-Man Universe",
+      "introduces": [
+        {
+          "name": "Knull",
+          "actor": "Andy Serkis"
+        }
+      ]
+    },
+    {
+      "id": "kraven-the-hunter",
+      "type": "movie",
+      "tmdb": 539972,
+      "title": "Kraven the Hunter",
+      "released": "2024-12-13",
+      "branch": "sony",
+      "group": "Sony's Spider-Man Universe",
+      "introduces": [
+        {
+          "name": "Sergei Kravinoff / Kraven",
+          "actor": "Aaron Taylor-Johnson"
+        },
+        {
+          "name": "Aleksei Sytsevich / Rhino",
+          "actor": "Alessandro Nivola"
+        }
+      ]
+    },
+    {
+      "id": "what-if-3",
+      "type": "tv",
+      "tmdb": 91363,
+      "title": "What If...?",
+      "released": "2024-12-22",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "your-friendly-neighborhood-spider-man-1",
+      "type": "tv",
+      "tmdb": 138503,
+      "title": "Your Friendly Neighborhood Spider-Man",
+      "released": "2025-01-29",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 1,
+      "introduces": []
+    },
+    {
+      "id": "captain-america-brave-new-world",
+      "type": "movie",
+      "tmdb": 822119,
+      "title": "Captain America: Brave New World",
+      "released": "2025-02-14",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "introduces": [
+        {
+          "name": "Samuel Sterns / Le Leader",
+          "actor": "Tim Blake Nelson"
+        },
+        {
+          "name": "Joaquín Torres",
+          "actor": "Danny Ramirez"
+        }
+      ]
+    },
+    {
+      "id": "daredevil-born-again-1",
+      "type": "tv",
+      "tmdb": 202555,
+      "title": "Daredevil: Born Again",
+      "released": "2025-03-04",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Heather Glenn",
+          "actor": "Margarita Levieva"
+        }
+      ]
+    },
+    {
+      "id": "thunderbolts",
+      "type": "movie",
+      "tmdb": 986056,
+      "title": "Thunderbolts*",
+      "released": "2025-05-02",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "introduces": [
+        {
+          "name": "Bob / Sentry",
+          "actor": "Lewis Pullman"
+        }
+      ]
+    },
+    {
+      "id": "ironheart-1",
+      "type": "tv",
+      "tmdb": 114471,
+      "title": "Ironheart",
+      "released": "2025-06-24",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Parker Robbins / The Hood",
+          "actor": "Anthony Ramos"
+        }
+      ]
+    },
+    {
+      "id": "the-fantastic-four-first-steps",
+      "type": "movie",
+      "tmdb": 617126,
+      "title": "The Fantastic Four: First Steps",
+      "released": "2025-07-25",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "introduces": [
+        {
+          "name": "Reed Richards",
+          "actor": "Pedro Pascal"
+        },
+        {
+          "name": "Sue Storm",
+          "actor": "Vanessa Kirby"
+        },
+        {
+          "name": "Johnny Storm",
+          "actor": "Joseph Quinn"
+        },
+        {
+          "name": "Ben Grimm",
+          "actor": "Ebon Moss-Bachrach"
+        },
+        {
+          "name": "Galactus",
+          "actor": "Ralph Ineson"
+        }
+      ]
+    },
+    {
+      "id": "eyes-of-wakanda-1",
+      "type": "tv",
+      "tmdb": 241388,
+      "title": "Eyes of Wakanda",
+      "released": "2025-08-01",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 1,
+      "introduces": []
+    },
+    {
+      "id": "marvel-zombies-1",
+      "type": "tv",
+      "tmdb": 138505,
+      "title": "Marvel Zombies",
+      "released": "2025-09-24",
+      "branch": "mcu",
+      "group": "Phase 5",
+      "season": 1,
+      "introduces": []
+    },
+    {
+      "id": "wonder-man-1",
+      "type": "tv",
+      "tmdb": 198178,
+      "title": "Wonder Man",
+      "released": "2026-01-27",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Simon Williams / Wonder Man",
+          "actor": "Yahya Abdul-Mateen II"
+        }
+      ]
+    },
+    {
+      "id": "daredevil-born-again-2",
+      "type": "tv",
+      "tmdb": 202555,
+      "title": "Daredevil: Born Again",
+      "released": "2026-03-24",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "spider-man-brand-new-day",
+      "type": "movie",
+      "tmdb": 969681,
+      "title": "Spider-Man: Brand New Day",
+      "released": "2026-07-31",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "introduces": []
+    },
+    {
+      "id": "avengers-doomsday",
+      "type": "movie",
+      "tmdb": 1003596,
+      "title": "Avengers: Doomsday",
+      "released": "2026-12-18",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "introduces": [
+        {
+          "name": "Victor von Fatalis / Docteur Fatalis",
+          "actor": "Robert Downey Jr."
+        }
+      ]
+    }
+  ],
+  "story": [
+    "eyes-of-wakanda-1",
+    "captain-america-the-first-avenger",
+    "agent-carter-1",
+    "agent-carter-2",
+    "x-men-first-class",
+    "x-men-days-of-future-past",
+    "x-men-origins-wolverine",
+    "x-men-apocalypse",
+    "dark-phoenix",
+    "captain-marvel",
+    "blade",
+    "x-men",
+    "blade-ii",
+    "spider-man",
+    "daredevil",
+    "x2",
+    "madame-web",
+    "spider-man-2",
+    "blade-trinity",
+    "elektra",
+    "fantastic-four",
+    "x-men-the-last-stand",
+    "spider-man-3",
+    "fantastic-four-rise-of-the-silver-surfer",
+    "the-wolverine",
+    "iron-man",
+    "iron-man-2",
+    "the-incredible-hulk",
+    "thor",
+    "the-avengers",
+    "the-amazing-spider-man",
+    "thor-the-dark-world",
+    "iron-man-3",
+    "agents-of-s-h-i-e-l-d-1",
+    "captain-america-the-winter-soldier",
+    "the-amazing-spider-man-2",
+    "guardians-of-the-galaxy",
+    "guardians-of-the-galaxy-vol-2",
+    "agents-of-s-h-i-e-l-d-2",
+    "daredevil-1",
+    "fant4stic",
+    "avengers-age-of-ultron",
+    "ant-man",
+    "jessica-jones-1",
+    "deadpool",
+    "daredevil-2",
+    "luke-cage-1",
+    "agents-of-s-h-i-e-l-d-3",
+    "captain-america-civil-war",
+    "black-widow",
+    "iron-fist-1",
+    "the-defenders-1",
+    "black-panther",
+    "spider-man-homecoming",
+    "doctor-strange",
+    "legion-1",
+    "the-gifted-1",
+    "thor-ragnarok",
+    "inhumans-1",
+    "runaways-1",
+    "the-punisher-1",
+    "jessica-jones-2",
+    "luke-cage-2",
+    "iron-fist-2",
+    "daredevil-3",
+    "agents-of-s-h-i-e-l-d-4",
+    "agents-of-s-h-i-e-l-d-5",
+    "cloak-and-dagger-1",
+    "runaways-2",
+    "the-gifted-2",
+    "legion-2",
+    "deadpool-2",
+    "venom",
+    "kraven-the-hunter",
+    "ant-man-and-the-wasp",
+    "avengers-infinity-war",
+    "the-punisher-2",
+    "jessica-jones-3",
+    "cloak-and-dagger-2",
+    "runaways-3",
+    "legion-3",
+    "helstrom-1",
+    "the-new-mutants",
+    "avengers-endgame",
+    "agents-of-s-h-i-e-l-d-6",
+    "agents-of-s-h-i-e-l-d-7",
+    "loki-1",
+    "what-if-1",
+    "wandavision-1",
+    "shang-chi-and-the-legend-of-the-ten-rings",
+    "the-falcon-and-the-winter-soldier-1",
+    "spider-man-far-from-home",
+    "venom-let-there-be-carnage",
+    "eternals",
+    "morbius",
+    "spider-man-no-way-home",
+    "hawkeye-1",
+    "moon-knight-1",
+    "doctor-strange-in-the-multiverse-of-madness",
+    "ms-marvel-1",
+    "thor-love-and-thunder",
+    "werewolf-by-night",
+    "she-hulk-attorney-at-law-1",
+    "black-panther-wakanda-forever",
+    "echo-1",
+    "the-guardians-of-the-galaxy-holiday-special",
+    "i-am-groot-1",
+    "i-am-groot-2",
+    "ant-man-and-the-wasp-quantumania",
+    "loki-2",
+    "guardians-of-the-galaxy-vol-3",
+    "what-if-2",
+    "secret-invasion-1",
+    "the-marvels",
+    "venom-the-last-dance",
+    "agatha-all-along-1",
+    "what-if-3",
+    "logan",
+    "deadpool-and-wolverine",
+    "daredevil-born-again-1",
+    "captain-america-brave-new-world",
+    "thunderbolts",
+    "ironheart-1",
+    "wonder-man-1",
+    "daredevil-born-again-2",
+    "spider-man-brand-new-day",
+    "your-friendly-neighborhood-spider-man-1",
+    "marvel-zombies-1",
+    "x-men-97-1",
+    "spider-man-into-the-spider-verse",
+    "spider-man-across-the-spider-verse",
+    "the-fantastic-four-first-steps",
+    "avengers-doomsday"
+  ]
+}

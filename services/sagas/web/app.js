@@ -1,0 +1,629 @@
+(() => {
+  const app = document.getElementById("app");
+  const palette = [
+    "#4f8cff",
+    "#f5b83d",
+    "#3fbf7f",
+    "#b06cff",
+    "#ff7ab6",
+    "#43c6d9",
+  ];
+  const orderKey = "sagas-order";
+  let redraw = null;
+
+  const credentials = () => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("jellyfin_credentials") || "{}",
+      );
+      const server = (saved.Servers || []).find(
+        (one) => one.AccessToken && one.UserId,
+      );
+      return server ? { token: server.AccessToken, user: server.UserId } : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const element = (tag, className, text) => {
+    const made = document.createElement(tag);
+    if (className) made.className = className;
+    if (text != null) made.textContent = text;
+    return made;
+  };
+
+  const api = async (path, who) => {
+    const response = await fetch(`/sagas/api/${path}`, {
+      headers: { "X-Emby-Token": who.token },
+    });
+    if (response.status === 401) throw new Error("signin");
+    if (!response.ok) throw new Error(`${response.status}`);
+    return response.json();
+  };
+
+  const userData = async (ids, who) => {
+    const found = new Map();
+    const unique = [...new Set(ids)];
+    for (let start = 0; start < unique.length; start += 60) {
+      const query = new URLSearchParams({
+        userId: who.user,
+        ids: unique.slice(start, start + 60).join(","),
+        fields: "UserData",
+        enableImages: "false",
+      });
+      const response = await fetch(`/Items?${query}`, {
+        headers: { Authorization: `MediaBrowser Token="${who.token}"` },
+      });
+      if (!response.ok) continue;
+      for (const item of (await response.json()).Items || [])
+        found.set(item.Id, item.UserData || {});
+    }
+    return found;
+  };
+
+  const progress = (item, episodes, data) => {
+    if (!item || !data.has(item))
+      return { owned: false, seen: false, watched: 0 };
+    const user = data.get(item);
+    if (episodes == null)
+      return {
+        owned: true,
+        seen: !!user.Played,
+        watched: user.Played ? 1 : 0,
+        total: 1,
+      };
+    const unplayed = user.UnplayedItemCount ?? (user.Played ? 0 : episodes);
+    const watched = Math.max(0, episodes - unplayed);
+    return {
+      owned: true,
+      seen: !!user.Played || unplayed === 0,
+      watched,
+      total: episodes,
+    };
+  };
+
+  const days = (date) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((new Date(`${date}T00:00:00`) - today) / 86400000);
+  };
+
+  const longDate = (date) =>
+    new Date(`${date}T00:00:00`).toLocaleDateString("fr-FR", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+
+  const meter = (done, total, tint) => {
+    const bar = element("div", "meter");
+    const fill = element("span");
+    fill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+    bar.append(fill);
+    if (tint) bar.style.setProperty("--tint", tint);
+    return bar;
+  };
+
+  const signIn = () => {
+    app.replaceChildren();
+    const box = element(
+      "p",
+      "warning",
+      "Connecte-toi à Jellyfin pour voir les Sagas. ",
+    );
+    const link = element("a", "", "Se connecter");
+    link.href = "/web/";
+    box.append(link);
+    app.append(box);
+  };
+
+  const fail = (error) => {
+    if (error.message === "signin") return signIn();
+    app.replaceChildren(
+      element(
+        "p",
+        "warning",
+        "Les Sagas ne répondent pas. Réessaie dans un instant.",
+      ),
+    );
+  };
+
+  const svg = (tag, attributes) => {
+    const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attributes))
+      made.setAttribute(name, value);
+    return made;
+  };
+
+  const shelf = async (who) => {
+    document.title = "Sagas";
+    const sagas = await api("sagas", who);
+    const data = await userData(
+      sagas.flatMap((saga) => saga.items),
+      who,
+    );
+    app.replaceChildren();
+    const intro = element("header", "intro");
+    intro.append(
+      element("h1", "", "Sagas"),
+      element(
+        "p",
+        "",
+        "Chaque saga dans l'ordre, et le chemin qu'il te reste.",
+      ),
+    );
+    app.append(intro);
+    const list = element("div", "shelf");
+    for (const saga of sagas) {
+      let done = 0;
+      for (const item of saga.items)
+        if (progress(item, saga.episodes[item] ?? null, data).seen) done += 1;
+      const card = element("a", "saga");
+      card.href = `#/${saga.id}`;
+      card.style.setProperty("--accent", saga.accent);
+      const posters = saga.posters || [];
+      if (posters[0]) {
+        const back = element("img", "backdrop");
+        back.src = posters[0];
+        back.alt = "";
+        card.append(back);
+      }
+      const fan = element("div", "fan");
+      posters.forEach((source, index) => {
+        const poster = element("img");
+        poster.src = source;
+        poster.alt = "";
+        poster.loading = "lazy";
+        poster.style.setProperty("--i", index);
+        fan.append(poster);
+      });
+      const text = element("div", "text");
+      const percent = saga.steps ? Math.round((done / saga.steps) * 100) : 0;
+      const figure = element("div", "figure", String(percent));
+      figure.append(element("small", "", "%"));
+      text.append(
+        element("h2", "", saga.name),
+        figure,
+        element(
+          "div",
+          "facts",
+          `${done} vus sur ${saga.steps} · ${saga.items.length} dans la bibliothèque`,
+        ),
+      );
+      if (saga.next) {
+        const left = days(saga.next.date);
+        text.append(
+          element(
+            "div",
+            "tag",
+            left <= 0
+              ? `${saga.next.title} · aujourd'hui`
+              : `${saga.next.title} · J-${left}`,
+          ),
+        );
+      }
+      card.append(fan, text);
+      list.append(card);
+    }
+    app.append(list);
+  };
+
+  const character = (person, met) => {
+    const face = element("div", met ? "face met" : "face");
+    face.dataset.who = `${person.name} · ${person.actor}`;
+    if (person.photo) {
+      const photo = element("img");
+      photo.src = person.photo;
+      photo.alt = person.name;
+      photo.loading = "lazy";
+      photo.dataset.who = face.dataset.who;
+      face.append(photo);
+    } else {
+      const initials = element(
+        "span",
+        "",
+        person.name
+          .split(/[\s/]+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((word) => word[0])
+          .join(""),
+      );
+      initials.dataset.who = face.dataset.who;
+      face.append(initials);
+    }
+    return face;
+  };
+
+  const status = (step, state, isNext) => {
+    if (!step.out) return ["later", `Sortie le ${longDate(step.date)}`];
+    if (!state.owned) return ["missing", "Pas dans la bibliothèque"];
+    if (state.seen) return ["seen", "Vu"];
+    if (state.total > 1 && state.watched > 0)
+      return [
+        isNext ? "partial next" : "partial",
+        `${state.watched} / ${state.total} épisodes`,
+      ];
+    if (isNext) return ["ready next", "À voir ensuite"];
+    return [
+      "ready",
+      state.total > 1 ? `${state.total} épisodes` : "Dans la bibliothèque",
+    ];
+  };
+
+  const stop = (step, state, isNext, branch, color) => {
+    const [kind, label] = status(step, state, isNext);
+    const box = element("div", `stop ${kind}`);
+    box.dataset.key = step.key;
+    box.style.setProperty("--lane", color);
+    const frame = element(state.owned ? "a" : "div", "frame");
+    if (state.owned) frame.href = `/web/#/details?id=${step.item}`;
+    frame.setAttribute("aria-label", step.title);
+    const poster = element("img");
+    poster.alt = "";
+    poster.loading = "lazy";
+    if (step.poster) poster.src = step.poster;
+    poster.addEventListener("error", () => {
+      if (step.fallback && poster.src !== step.fallback)
+        poster.src = step.fallback;
+    });
+    frame.append(poster);
+    if (state.seen) frame.append(element("span", "seal", "✓"));
+    if (!state.owned || !step.out) frame.append(element("span", "lock"));
+    if (state.total > 1 && state.watched > 0 && !state.seen) {
+      const bar = element("span", "track");
+      const fill = element("span");
+      fill.style.width = `${Math.round((state.watched / state.total) * 100)}%`;
+      bar.append(fill);
+      frame.append(bar);
+    }
+    if (isNext)
+      frame.append(
+        element(
+          "span",
+          "ribbon",
+          state.watched > 0 ? "Reprendre" : "À voir ensuite",
+        ),
+      );
+    const text = element("div", "label");
+    text.append(element("div", "name", step.title));
+    const meta = element("div", "meta");
+    meta.append(
+      element("i"),
+      document.createTextNode(
+        `${step.date.slice(0, 4)} · ${branch} · ${label}`,
+      ),
+    );
+    text.append(meta);
+    if (step.characters.length) {
+      const cast = element("div", "cast");
+      for (const person of step.characters)
+        cast.append(character(person, state.seen));
+      text.append(cast);
+    }
+    box.append(frame, text);
+    return box;
+  };
+
+  const spline = (points) => {
+    const parts = [];
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const before = points[Math.max(0, index - 1)];
+      const from = points[index];
+      const to = points[index + 1];
+      const after = points[Math.min(points.length - 1, index + 2)];
+      const c1 = [
+        from[0] + (to[0] - before[0]) / 6,
+        from[1] + (to[1] - before[1]) / 6,
+      ];
+      const c2 = [
+        to[0] - (after[0] - from[0]) / 6,
+        to[1] - (after[1] - from[1]) / 6,
+      ];
+      parts.push(`C ${c1} ${c2} ${to}`);
+    }
+    return parts;
+  };
+
+  const lay = (road, stops, lit) => {
+    const width = road.clientWidth;
+    const narrow = width < 640;
+    const step = narrow ? 172 : 214;
+    const top = narrow ? 110 : 130;
+    const wide = narrow ? 76 : 112;
+    const sway = narrow ? width * 0.2 : Math.min(width * 0.26, 270);
+    const middle = width / 2;
+    const points = stops.map((_, index) => [
+      Math.round(middle + sway * Math.sin(index * 0.78)),
+      top + index * step,
+    ]);
+    const height = top + (stops.length - 1) * step + top;
+    road.style.height = `${height}px`;
+    const route = [[points[0][0], 0], ...points, [points.at(-1)[0], height]];
+    const parts = spline(route);
+    const whole = `M ${route[0]} ${parts.join(" ")}`;
+    const walked =
+      lit >= 0 ? `M ${route[0]} ${parts.slice(0, lit + 1).join(" ")}` : "";
+    const drawing = road.querySelector("svg");
+    drawing.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    drawing.replaceChildren(
+      svg("path", { d: whole, class: "edge" }),
+      svg("path", { d: whole, class: "asphalt" }),
+      svg("path", { d: whole, class: "dash" }),
+    );
+    if (walked)
+      drawing.append(
+        svg("path", { d: walked, class: "glow" }),
+        svg("path", { d: walked, class: "walked", pathLength: "1" }),
+      );
+    stops.forEach((box, index) => {
+      const [x, y] = points[index];
+      const right = x > middle + 4;
+      box.classList.toggle("flip", right);
+      box.style.left = `${x}px`;
+      box.style.top = `${y}px`;
+      box.style.setProperty("--tilt", `${index % 2 ? -1 : 1}`);
+      const room = right ? x - wide / 2 - 22 : width - x - wide / 2 - 22;
+      box.style.setProperty(
+        "--room",
+        `${Math.max(120, Math.min(300, room))}px`,
+      );
+    });
+  };
+
+  let ticking = null;
+
+  const ticker = (saga) => {
+    const panel = element("section", "finale");
+    const step = saga.steps[saga.next.key];
+    const text = element("div");
+    text.append(
+      element("div", "kicker", "Prochain arrêt"),
+      element("h2", "", saga.next.title),
+      element(
+        "p",
+        "",
+        `${step && step.kind === "season" ? "Diffusion" : "Sortie"} le ${longDate(saga.next.date)}`,
+      ),
+    );
+    const clock = element("div", "clock");
+    const units = [
+      ["Jours", 86400],
+      ["Heures", 3600],
+      ["Minutes", 60],
+      ["Secondes", 1],
+    ].map(([name, size]) => {
+      const tile = element("div", "tile");
+      const digits = element("strong", "", "00");
+      tile.append(digits, element("span", "", name));
+      clock.append(tile);
+      return [digits, size];
+    });
+    const target = new Date(`${saga.next.date}T00:00:00`);
+    const tick = () => {
+      let left = Math.max(0, Math.floor((target - new Date()) / 1000));
+      for (const [digits, size] of units) {
+        const value = String(Math.floor(left / size)).padStart(2, "0");
+        if (digits.textContent !== value) digits.textContent = value;
+        left %= size;
+      }
+    };
+    tick();
+    clearInterval(ticking);
+    ticking = setInterval(tick, 1000);
+    panel.append(text, clock);
+    return panel;
+  };
+
+  const map = async (id, who) => {
+    const saga = await api(`sagas/${encodeURIComponent(id)}`, who);
+    const steps = Object.values(saga.steps);
+    const data = await userData(
+      steps.map((step) => step.item).filter(Boolean),
+      who,
+    );
+    const states = new Map(
+      steps.map((step) => [step.key, progress(step.item, step.episodes, data)]),
+    );
+    const colors = new Map(
+      saga.branches.map((branch, index) => [
+        branch.id,
+        index === 0 ? saga.accent : palette[(index - 1) % palette.length],
+      ]),
+    );
+    const names = new Map(
+      saga.branches.map((branch) => [branch.id, branch.name]),
+    );
+    let order =
+      localStorage.getItem(orderKey) === "story" ? "story" : "release";
+    document.title = `${saga.name} · Sagas`;
+    document.documentElement.style.setProperty("--accent", saga.accent);
+
+    const draw = () => {
+      const keys = saga.orders[order];
+      const next = keys.find(
+        (key) =>
+          saga.steps[key].out && states.get(key).owned && !states.get(key).seen,
+      );
+      const done = keys.filter((key) => states.get(key).seen).length;
+      const owned = keys.filter((key) => states.get(key).owned).length;
+      const people = keys.flatMap((key) => saga.steps[key].characters);
+      const met = keys
+        .filter((key) => states.get(key).seen)
+        .reduce((sum, key) => sum + saga.steps[key].characters.length, 0);
+      const focus =
+        saga.steps[
+          next || keys.find((key) => !states.get(key).seen) || keys[0]
+        ];
+      const focusState = states.get(focus.key);
+      app.replaceChildren();
+
+      const hero = element("section", "hero");
+      if (focus.poster) {
+        const back = element("img", "backdrop");
+        back.src = focus.poster;
+        back.alt = "";
+        hero.append(back);
+      }
+      const lead = element("div", "lead");
+      const crumb = element("div", "crumb", "Sagas ");
+      crumb.append(
+        element("b", "", "/"),
+        document.createTextNode(` ${saga.name}`),
+      );
+      lead.append(crumb);
+      lead.append(
+        element(
+          "span",
+          next ? "flag" : "flag done",
+          next
+            ? focusState.watched > 0
+              ? "Reprendre"
+              : "À voir ensuite"
+            : done === keys.length
+              ? "Tout est vu"
+              : "À jour",
+        ),
+      );
+      lead.append(element("h1", "", focus.title));
+      lead.append(
+        element(
+          "div",
+          "line",
+          `${focus.date.slice(0, 4)} · ${names.get(focus.branch)} · ${focus.group}`,
+        ),
+      );
+      if (next && focusState.total > 1) {
+        const episodes = element("div", "episodes");
+        episodes.append(
+          meter(focusState.watched, focusState.total),
+          element(
+            "span",
+            "",
+            `${focusState.watched} sur ${focusState.total} épisodes`,
+          ),
+        );
+        lead.append(episodes);
+      }
+      if (next) {
+        const play = element("a", "button primary", "▶ Regarder");
+        play.href = `/web/#/details?id=${focus.item}`;
+        lead.append(play);
+      }
+      const poster = element("img", "cover");
+      poster.src = focus.poster || "";
+      poster.alt = "";
+      const stats = element("div", "stats");
+      const big = element(
+        "div",
+        "big",
+        String(Math.round((done / keys.length) * 100)),
+      );
+      big.append(element("small", "", "%"));
+      const segments = element("div", "segments");
+      for (const key of keys) {
+        const state = states.get(key);
+        const piece = element("span");
+        if (state.seen) piece.className = "seen";
+        else if (key === next) piece.className = "next";
+        else if (state.watched > 0) piece.className = "partial";
+        else if (state.owned) piece.className = "owned";
+        segments.append(piece);
+      }
+      const facts = element("div", "facts");
+      facts.append(
+        element("b", "", String(done)),
+        document.createTextNode(` vus sur ${keys.length} · `),
+        element("b", "", String(owned)),
+        document.createTextNode(" dans la bibliothèque"),
+      );
+      const metLine = element("div", "met");
+      metLine.append(
+        element("b", "", String(met)),
+        document.createTextNode(` personnages rencontrés sur ${people.length}`),
+      );
+      stats.append(big, facts, segments, metLine);
+      hero.append(lead, poster, stats);
+      app.append(hero);
+
+      const tabs = element("nav", "tabs");
+      tabs.setAttribute("role", "tablist");
+      for (const [value, name] of [
+        ["release", "Ordre de sortie"],
+        ["story", "Ordre de l'histoire"],
+      ]) {
+        const button = element("button", "", name);
+        button.type = "button";
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-selected", String(order === value));
+        button.append(element("small", "", String(saga.orders[value].length)));
+        button.addEventListener("click", () => {
+          order = value;
+          localStorage.setItem(orderKey, value);
+          draw();
+        });
+        tabs.append(button);
+      }
+      const legend = element("div", "legend");
+      for (const branch of saga.branches) {
+        const tag = element("span", "", branch.name);
+        tag.style.setProperty("--lane", colors.get(branch.id));
+        legend.append(tag);
+      }
+      tabs.append(legend);
+      app.append(tabs);
+
+      const road = element("div", "road");
+      road.append(svg("svg", { "aria-hidden": "true" }));
+      const stops = keys.map((key) => {
+        const step = saga.steps[key];
+        const box = stop(
+          step,
+          states.get(key),
+          key === next,
+          names.get(step.branch),
+          colors.get(step.branch),
+        );
+        road.append(box);
+        return box;
+      });
+      app.append(road);
+      let lit = -1;
+      keys.forEach((key, index) => {
+        if (states.get(key).seen) lit = index;
+      });
+      if (next) lit = Math.max(lit, keys.indexOf(next) - 1);
+      if (saga.next) app.append(ticker(saga));
+      redraw = () => lay(road, stops, lit);
+      redraw();
+    };
+    draw();
+  };
+
+  const tip = element("div", "who");
+  tip.hidden = true;
+  document.body.append(tip);
+  document.addEventListener("pointerover", (event) => {
+    const who = event.target.dataset && event.target.dataset.who;
+    tip.hidden = !who;
+    if (who) tip.textContent = who;
+  });
+  document.addEventListener("pointermove", (event) => {
+    tip.style.left = `${event.clientX + 12}px`;
+    tip.style.top = `${event.clientY + 12}px`;
+  });
+  window.addEventListener("resize", () => redraw && redraw());
+  window.addEventListener("load", () => redraw && redraw());
+
+  const show = () => {
+    redraw = null;
+    clearInterval(ticking);
+    document.documentElement.style.removeProperty("--accent");
+    const who = credentials();
+    if (!who) return signIn();
+    const id = location.hash.replace(/^#\/?/, "");
+    (id ? map(id, who) : shelf(who)).catch(fail);
+  };
+  window.addEventListener("hashchange", show);
+  show();
+})();

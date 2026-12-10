@@ -44,6 +44,12 @@ the Media tree, split into videos and books, where the Admin can send a Request
 instead of the shared Library. Friends have none.
 _Avoid_: personal library, prive
 
+**Saga**:
+A franchise of movies and shows drawn as a road with its release order and its
+story order, where each movie and each season of a show is one step. It takes the
+place of the collections of Jellyfin.
+_Avoid_: collection, franchise, boxset
+
 **Media tree**:
 The folders of the data root that hold the Library.
 _Avoid_: media folder, library folder

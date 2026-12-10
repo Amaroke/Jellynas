@@ -5,3 +5,5 @@
 !services/*/src
 !tests/repo/Cargo.toml
 !tools/*/Cargo.toml
+!services/sagas/sagas
+!services/sagas/web

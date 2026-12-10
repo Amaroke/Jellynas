@@ -1,5 +1,5 @@
 group "default" {
-  targets = ["aurral-guard", "caddy", "check", "dashboard", "discord-posts", "music-bot", "policy", "pr-radar", "ratio", "ups"]
+  targets = ["aurral-guard", "caddy", "check", "dashboard", "discord-posts", "music-bot", "policy", "pr-radar", "ratio", "sagas", "ups"]
 }
 
 target "_image" {
@@ -60,6 +60,12 @@ target "ratio" {
   inherits = ["_image"]
   target   = "ratio"
   tags     = ["ghcr.io/amaroke/jellynas-ratio:main"]
+}
+
+target "sagas" {
+  inherits = ["_image"]
+  target   = "sagas"
+  tags     = ["ghcr.io/amaroke/jellynas-sagas:main"]
 }
 
 target "ups" {

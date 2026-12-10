@@ -275,6 +275,50 @@ const HISTORY: &str = r##"(() => {
   menu();
 })();
 "##;
+const SAGAS: &str = r##"(() => {
+  const address = "/sagas/";
+  const go = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    location.href = address;
+  };
+  const menu = () => {
+    const home = document.querySelector(".lnkHomePreferences");
+    if (!home || home.parentElement.querySelector(".lnkSagas")) return;
+    const link = home.cloneNode(true);
+    link.classList.replace("lnkHomePreferences", "lnkSagas");
+    link.setAttribute("href", address);
+    link.querySelector(".listItemIcon").className = "material-icons listItemIcon listItemIcon-transparent auto_stories";
+    link.querySelector(".listItemBodyText").textContent = "Sagas";
+    link.addEventListener("click", go, true);
+    home.before(link);
+  };
+  const tab = () => {
+    const home = location.hash.startsWith("#/home");
+    const slider = document.querySelector(".headerTabs .emby-tabs-slider");
+    const placed = document.querySelector(".sagasTab");
+    if (placed && (!home || placed.parentElement !== slider)) placed.remove();
+    if (!home || !slider || slider.querySelector(".sagasTab")) return;
+    const model = slider.querySelector(".emby-tab-button");
+    if (!model) return;
+    const button = model.cloneNode(true);
+    button.classList.add("sagasTab");
+    button.classList.remove("emby-tab-button-active");
+    button.removeAttribute("data-index");
+    const label = button.querySelector(".emby-button-foreground") || button;
+    label.textContent = "Sagas";
+    button.addEventListener("click", go, true);
+    slider.append(button);
+  };
+  const watch = () => {
+    menu();
+    tab();
+  };
+  new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("hashchange", watch);
+  watch();
+})();
+"##;
 const SESSIONS_PLUGIN: &str = "/Plugins/ec9e2a7413114a14b302158e3d95fd1d/Configuration";
 const SKIPPER_PLUGIN: &str = "/Plugins/c83d86bba1e04c35a113e2101cf4ee6b/Configuration";
 const SKIPPER_TASK: &str = "IntroSkipperDetectSegmentsTask";
@@ -293,6 +337,9 @@ impl Shelves {
             let Some(id) = folder["ItemId"].as_str() else {
                 continue;
             };
+            if folder["CollectionType"].as_str() == Some("boxsets") {
+                continue;
+            }
             let locations: Vec<&str> = folder["Locations"]
                 .as_array()
                 .into_iter()
@@ -497,15 +544,25 @@ fn fetch(api: &impl Api, folders: &Value) -> Result<usize, String> {
         let collection = folder["CollectionType"].as_str().unwrap_or("mixed");
         let options = &folder["LibraryOptions"];
         let wanted = type_options(&options["TypeOptions"], collection);
-        if options["TypeOptions"] == wanted {
+        let fetched = options["TypeOptions"] == wanted;
+        let collected = options["AutomaticallyAddToCollection"] == json!(true);
+        if fetched && !collected {
             continue;
         }
-        let whole = merged(options, &rules(json!({"TypeOptions": wanted})));
+        let whole = merged(
+            options,
+            &rules(json!({"TypeOptions": wanted, "AutomaticallyAddToCollection": false})),
+        );
         api.send(
             "POST",
             "/Library/VirtualFolders/LibraryOptions",
             &json!({"Id": id, "LibraryOptions": whole}),
         )?;
+        changed += 1;
+        if fetched {
+            println!("Jellyfin libraries: stopped {name} from making collections");
+            continue;
+        }
         api.send(
             "POST",
             &format!(
@@ -514,9 +571,25 @@ fn fetch(api: &impl Api, folders: &Value) -> Result<usize, String> {
             &Value::Null,
         )?;
         println!("Jellyfin libraries: set the metadata of {name} and refreshed it");
-        changed += 1;
     }
     Ok(changed)
+}
+
+const BOXSETS: &str = "/Items?IncludeItemTypes=BoxSet&Recursive=true";
+
+fn unbox(api: &impl Api) -> Result<usize, String> {
+    let found = api.get(BOXSETS)?;
+    let mut deleted = 0;
+    for item in found["Items"].as_array().into_iter().flatten() {
+        let Some(id) = item["Id"].as_str() else {
+            continue;
+        };
+        api.send("DELETE", &format!("/Items/{id}"), &Value::Null)?;
+        let name = item["Name"].as_str().unwrap_or("?");
+        println!("Jellyfin collections: deleted {name}, the Sagas take its place");
+        deleted += 1;
+    }
+    Ok(deleted)
 }
 
 pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
@@ -592,6 +665,13 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
                 }, {
                     "Name": "History",
                     "Script": HISTORY,
+                    "Src": "",
+                    "Module": false,
+                    "Enabled": true,
+                    "RequiresAuthentication": true,
+                }, {
+                    "Name": "Sagas",
+                    "Script": SAGAS,
                     "Src": "",
                     "Module": false,
                     "Enabled": true,
@@ -759,6 +839,7 @@ pub fn policy() -> Map<String, Value> {
 pub fn configuration() -> Map<String, Value> {
     rules(json!({
         "EnableNextEpisodeAutoPlay": true,
+        "DisplayCollectionsView": false,
     }))
 }
 
@@ -803,6 +884,7 @@ fn pass(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     changed += shelve(api, accounts)?;
     let folders = api.get("/Library/VirtualFolders")?;
     changed += fetch(api, &folders)?;
+    changed += unbox(api)?;
     let mut shelves = Shelves::read(&folders);
     shelves.keep_admins(accounts);
     let plugin = api.get(LDAP_PLUGIN)?;
@@ -925,6 +1007,7 @@ mod tests {
             ]),
         );
         pages.insert("/Library/VirtualFolders".into(), libraries());
+        pages.insert(BOXSETS.into(), json!({"Items": []}));
         pages.insert(
             LDAP_PLUGIN.into(),
             json!({"EnableAllFolders": false, "EnabledFolders": [MOVIES], "LdapServer": "lldap"}),
@@ -1343,6 +1426,76 @@ mod tests {
     #[test]
     fn the_collections_library_is_left_alone() {
         assert_eq!(json!([]), type_options(&Value::Null, "boxsets"));
+    }
+
+    #[test]
+    fn every_collection_is_deleted() {
+        let mut pages = in_line();
+        pages.insert(
+            BOXSETS.into(),
+            json!({"Items": [{"Id": "c1", "Name": "Iron Man - Saga"}, {"Id": "c2", "Name": "Shrek - Saga"}]}),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(2), pass(&fake, &admins()));
+        assert_eq!(vec!["DELETE /Items/c1", "DELETE /Items/c2"], fake.paths());
+    }
+
+    #[test]
+    fn a_library_that_makes_collections_stops_without_a_refresh() {
+        let mut pages = in_line();
+        pages.get_mut("/Library/VirtualFolders").unwrap()[0]["LibraryOptions"]["AutomaticallyAddToCollection"] =
+            json!(true);
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(
+            vec!["POST /Library/VirtualFolders/LibraryOptions"],
+            fake.paths()
+        );
+        let saved = fake.body(0);
+        assert_eq!(json!(MOVIES), saved["Id"]);
+        assert_eq!(
+            json!(false),
+            saved["LibraryOptions"]["AutomaticallyAddToCollection"]
+        );
+        assert_eq!(
+            type_options(&Value::Null, "mixed"),
+            saved["LibraryOptions"]["TypeOptions"]
+        );
+    }
+
+    #[test]
+    fn the_collections_library_is_shared_with_nobody() {
+        let mut folders = libraries();
+        folders.as_array_mut().unwrap().push(json!({"ItemId": "cc", "Name": "Collections", "Locations": ["/config/data/collections"], "CollectionType": "boxsets"}));
+        assert_eq!(vec![MOVIES.to_string()], Shelves::read(&folders).public);
+    }
+
+    #[test]
+    fn nobody_sees_the_collections_view() {
+        assert_eq!(
+            Some(&json!(false)),
+            configuration().get("DisplayCollectionsView")
+        );
+    }
+
+    #[test]
+    fn the_sagas_script_opens_the_sagas_from_the_menu_and_the_home_tabs() {
+        let scripts = &server()
+            .into_iter()
+            .find(|(page, _, _)| *page == "scripts")
+            .unwrap()
+            .2["CustomJavaScripts"];
+        let sagas = scripts
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|script| script["Name"] == json!("Sagas"))
+            .unwrap();
+        let text = sagas["Script"].as_str().unwrap();
+        assert!(text.contains("\"/sagas/\""));
+        assert!(text.contains(".lnkHomePreferences"));
+        assert!(text.contains(".headerTabs .emby-tabs-slider"));
+        assert_eq!(json!(true), sagas["RequiresAuthentication"]);
     }
 
     #[test]

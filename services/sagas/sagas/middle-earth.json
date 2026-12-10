@@ -1,0 +1,241 @@
+{
+  "id": "middle-earth",
+  "name": "La Terre du Milieu",
+  "accent": "#3f8f5a",
+  "branches": [
+    {
+      "id": "jackson",
+      "name": "Peter Jackson"
+    },
+    {
+      "id": "second-age",
+      "name": "Le Second Âge"
+    },
+    {
+      "id": "rohan",
+      "name": "Rohan"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "the-lord-of-the-rings-the-fellowship-of-the-ring",
+      "type": "movie",
+      "tmdb": 120,
+      "title": "The Lord of the Rings: The Fellowship of the Ring",
+      "released": "2001-12-19",
+      "branch": "jackson",
+      "group": "Le Seigneur des anneaux",
+      "introduces": [
+        {
+          "name": "Frodon Sacquet",
+          "actor": "Elijah Wood"
+        },
+        {
+          "name": "Gandalf",
+          "actor": "Ian McKellen"
+        },
+        {
+          "name": "Aragorn",
+          "actor": "Viggo Mortensen"
+        },
+        {
+          "name": "Samsagace Gamegie",
+          "actor": "Sean Astin"
+        },
+        {
+          "name": "Legolas",
+          "actor": "Orlando Bloom"
+        }
+      ]
+    },
+    {
+      "id": "the-lord-of-the-rings-the-two-towers",
+      "type": "movie",
+      "tmdb": 121,
+      "title": "The Lord of the Rings: The Two Towers",
+      "released": "2002-12-18",
+      "branch": "jackson",
+      "group": "Le Seigneur des anneaux",
+      "introduces": [
+        {
+          "name": "Gollum",
+          "actor": "Andy Serkis"
+        },
+        {
+          "name": "Théoden",
+          "actor": "Bernard Hill"
+        },
+        {
+          "name": "Éowyn",
+          "actor": "Miranda Otto"
+        },
+        {
+          "name": "Faramir",
+          "actor": "David Wenham"
+        }
+      ]
+    },
+    {
+      "id": "the-lord-of-the-rings-the-return-of-the-king",
+      "type": "movie",
+      "tmdb": 122,
+      "title": "The Lord of the Rings: The Return of the King",
+      "released": "2003-12-17",
+      "branch": "jackson",
+      "group": "Le Seigneur des anneaux",
+      "introduces": [
+        {
+          "name": "Denethor",
+          "actor": "John Noble"
+        }
+      ]
+    },
+    {
+      "id": "the-hobbit-an-unexpected-journey",
+      "type": "movie",
+      "tmdb": 49051,
+      "title": "The Hobbit: An Unexpected Journey",
+      "released": "2012-12-14",
+      "branch": "jackson",
+      "group": "Le Hobbit",
+      "introduces": [
+        {
+          "name": "Bilbon Sacquet",
+          "actor": "Martin Freeman"
+        },
+        {
+          "name": "Thorin Écu-de-Chêne",
+          "actor": "Richard Armitage"
+        },
+        {
+          "name": "Radagast",
+          "actor": "Sylvester McCoy"
+        }
+      ]
+    },
+    {
+      "id": "the-hobbit-the-desolation-of-smaug",
+      "type": "movie",
+      "tmdb": 57158,
+      "title": "The Hobbit: The Desolation of Smaug",
+      "released": "2013-12-13",
+      "branch": "jackson",
+      "group": "Le Hobbit",
+      "introduces": [
+        {
+          "name": "Smaug",
+          "actor": "Benedict Cumberbatch"
+        },
+        {
+          "name": "Tauriel",
+          "actor": "Evangeline Lilly"
+        },
+        {
+          "name": "Bard",
+          "actor": "Luke Evans"
+        }
+      ]
+    },
+    {
+      "id": "the-hobbit-the-battle-of-the-five-armies",
+      "type": "movie",
+      "tmdb": 122917,
+      "title": "The Hobbit: The Battle of the Five Armies",
+      "released": "2014-12-17",
+      "branch": "jackson",
+      "group": "Le Hobbit",
+      "introduces": [
+        {
+          "name": "Dáin Pied d'Acier",
+          "actor": "Billy Connolly"
+        }
+      ]
+    },
+    {
+      "id": "rings-of-power-1",
+      "type": "tv",
+      "tmdb": 84773,
+      "title": "The Lord of the Rings: The Rings of Power",
+      "released": "2022-09-01",
+      "branch": "second-age",
+      "group": "Les Anneaux de pouvoir",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Galadriel",
+          "actor": "Morfydd Clark"
+        },
+        {
+          "name": "Elrond",
+          "actor": "Robert Aramayo"
+        },
+        {
+          "name": "Halbrand / Sauron",
+          "actor": "Charlie Vickers"
+        },
+        {
+          "name": "Míriel",
+          "actor": "Cynthia Addai-Robinson"
+        },
+        {
+          "name": "Celebrimbor",
+          "actor": "Charles Edwards"
+        }
+      ]
+    },
+    {
+      "id": "rings-of-power-2",
+      "type": "tv",
+      "tmdb": 84773,
+      "title": "The Lord of the Rings: The Rings of Power",
+      "released": "2024-08-29",
+      "branch": "second-age",
+      "group": "Les Anneaux de pouvoir",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Annatar",
+          "actor": "Charlie Vickers"
+        },
+        {
+          "name": "Le Vieux Barrow",
+          "actor": "Rory Kinnear"
+        }
+      ]
+    },
+    {
+      "id": "the-lord-of-the-rings-the-war-of-the-rohirrim",
+      "type": "movie",
+      "tmdb": 839033,
+      "title": "The Lord of the Rings: The War of the Rohirrim",
+      "released": "2024-12-13",
+      "branch": "rohan",
+      "group": "Rohan",
+      "introduces": [
+        {
+          "name": "Héra",
+          "actor": "Gaia Wise"
+        },
+        {
+          "name": "Helm Poing-de-Marteau",
+          "actor": "Brian Cox"
+        },
+        {
+          "name": "Wulf",
+          "actor": "Luke Pasqualino"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "rings-of-power-1",
+    "rings-of-power-2",
+    "the-lord-of-the-rings-the-war-of-the-rohirrim",
+    "the-hobbit-an-unexpected-journey",
+    "the-hobbit-the-desolation-of-smaug",
+    "the-hobbit-the-battle-of-the-five-armies",
+    "the-lord-of-the-rings-the-fellowship-of-the-ring",
+    "the-lord-of-the-rings-the-two-towers",
+    "the-lord-of-the-rings-the-return-of-the-king"
+  ]
+}
