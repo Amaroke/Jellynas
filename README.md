@@ -2346,6 +2346,13 @@ link, since Discord previews a video only from a bare link in a message without
 an embed. That message is known as the name of its file followed by `#video`,
 and dropping the line deletes it.
 
+A line `🖼️ <file>`, such as `🖼️ trash.png`, shows that image at the bottom of
+the embed. The image sits next to the message in its channel folder, and
+Discord loads it from the public repo on GitHub, so it shows once its pull
+request is merged. Up to four such lines make a gallery, the first image the
+largest: Discord groups the embeds that share a link, so the title of such a
+message links to its first image.
+
 ### Order and sync
 
 The number in front of a file name sets its place in its channel, and the name
