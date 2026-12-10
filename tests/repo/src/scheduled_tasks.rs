@@ -69,9 +69,19 @@ fn the_table_gives_the_time_of_the_pass_of_policy() {
 #[test]
 fn the_table_gives_the_time_of_the_discord_messages() {
     let text = read(&root().join("services/discord-posts/src/main.rs"));
-    let time = clock(&text, r"Time::constant\((\d+), (\d+),");
+    let time = clock(&text, r"PUBLISH_AT: Time = Time::constant\((\d+), (\d+),");
     assert_eq!(
         vec![time],
         times_of("[Discord messages](#discord-messages)")
+    );
+}
+
+#[test]
+fn the_table_gives_the_time_of_the_list_of_issues() {
+    let text = read(&root().join("services/discord-posts/src/main.rs"));
+    let time = clock(&text, r"SUMMARY_AT: Time = Time::constant\((\d+), (\d+),");
+    assert_eq!(
+        vec!["Every hour".to_string(), time],
+        times_of("[Issues on Discord](#issues-on-discord)")
     );
 }

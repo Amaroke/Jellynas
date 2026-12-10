@@ -267,6 +267,7 @@ fn notification_config_is_json() {
             config["discordWebhookUrl"],
             "{id}"
         );
+        assert_eq!(true, config["discordSuppressNotifications"], "{id}");
     }
 }
 

@@ -7,6 +7,7 @@ const PLUGIN_ID: &str = "71552a5a5c5c4350a2aeebe451a30173";
 const PLUGIN: &str = "/Plugins/71552a5a5c5c4350a2aeebe451a30173/Configuration";
 const TEMPLATE: &str = r#"{
   "allowed_mentions": {"parse": []},
+  "flags": 4096,
   "embeds": [
     {
       {{#if_equals ItemType 'Episode'}}
@@ -312,6 +313,7 @@ mod tests {
         assert_eq!(json!(""), discord["Username"]);
         assert_eq!(json!(""), discord["AvatarUrl"]);
         assert_eq!(TEMPLATE, decode(discord["Template"].as_str().unwrap()));
+        assert!(TEMPLATE.contains(r#""flags": 4096,"#));
     }
 
     #[test]

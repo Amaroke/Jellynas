@@ -61,7 +61,8 @@ services:
         {"type": "discord",
         "discordWebhookUrl":
         "https://discord.com/api/webhooks/${DISCORD_ALERTS_WEBHOOK_ID}/${DISCORD_ALERTS_WEBHOOK_TOKEN}",
-        "discordUsername": "Uptime Kuma", "applyExisting": false}
+        "discordUsername": "Uptime Kuma", "discordSuppressNotifications": true,
+        "applyExisting": false}
       kuma.autokuma.docker.name: AutoKuma
       dashboard.name: AutoKuma
       dashboard.section: Observation
