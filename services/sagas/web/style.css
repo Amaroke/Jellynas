@@ -181,6 +181,14 @@ main {
       calc((var(--i) - var(--c, 2)) * (var(--i) - var(--c, 2)) * 7px - 6px)
     );
 }
+.tag.none {
+  visibility: hidden;
+}
+.saga h2 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .saga .text {
   position: relative;
   z-index: 11;
@@ -193,6 +201,7 @@ main {
 }
 .figures {
   display: flex;
+  align-items: flex-end;
   flex-wrap: wrap;
   gap: 4px 28px;
   margin-top: 8px;
@@ -221,9 +230,13 @@ main {
 }
 .figure + .figure {
   color: var(--fg);
+  font-size: 28px;
 }
 .figures.big .figure {
   font-size: 56px;
+}
+.figures.big .figure + .figure {
+  font-size: 38px;
 }
 .facts {
   margin-top: 6px;
@@ -235,6 +248,11 @@ main {
 }
 .tag {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
   margin-top: 12px;
   padding: 3px 10px;
   background: var(--accent);

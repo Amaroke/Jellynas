@@ -203,18 +203,18 @@
           `${done} vus sur ${saga.steps} · ${saga.items.length} dans la bibliothèque`,
         ),
       );
-      if (saga.next) {
-        const left = days(saga.next.date);
-        text.append(
-          element(
-            "div",
-            "tag",
-            left <= 0
+      const left = saga.next ? days(saga.next.date) : 0;
+      text.append(
+        element(
+          "div",
+          saga.next ? "tag" : "tag none",
+          !saga.next
+            ? "·"
+            : left <= 0
               ? `${saga.next.title} · aujourd'hui`
               : `${saga.next.title} · J-${left}`,
-          ),
-        );
-      }
+        ),
+      );
       card.append(fan, text);
       list.append(card);
     }

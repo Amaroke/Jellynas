@@ -837,6 +837,10 @@ Shrek, Kingsman, Poirot, Hunger Games and Blade Runner. `cargo test`
 checks that every step is in the story order once. The Marvel story order puts
 the titles from outside the MCU at the year their story takes place in.
 
+Dates, titles, posters and cast follow Seerr by themselves. A new movie or a new
+season needs its step in the file: the `update-sagas` skill finds them and adds
+them.
+
 ### Trash proposals
 
 A Friend can ask to delete a movie or a show of the Library. Nothing leaves
