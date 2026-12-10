@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 pub const MAX_LENGTH: usize = 4096;
 pub const TITLE_LENGTH: usize = 256;
-pub const GALLERY: usize = 4;
+pub const IMAGES_AT_MOST: usize = 4;
 
 static HEADER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\A---\r?\n((?s:.*?))\r?\n---\r?\n").expect("valid regex"));
@@ -112,9 +112,9 @@ pub fn render(source: &str, env: &HashMap<String, String>) -> Result<Message, St
         .into_owned();
     let (images, kept): (Vec<&str>, Vec<&str>) =
         kept.into_iter().partition(|line| line.starts_with("🖼️ "));
-    if images.len() > GALLERY {
+    if images.len() > IMAGES_AT_MOST {
         return Err(format!(
-            "{} 🖼️ lines, Discord shows {GALLERY} images at most",
+            "{} 🖼️ lines, a message takes {IMAGES_AT_MOST} images at most",
             images.len()
         ));
     }
@@ -223,8 +223,8 @@ mod tests {
     }
 
     #[test]
-    fn refuses_more_images_than_a_gallery_shows() {
-        let error = render(&"🖼️ a.png\n".repeat(GALLERY + 1), &env())
+    fn refuses_more_than_four_images() {
+        let error = render(&"🖼️ a.png\n".repeat(IMAGES_AT_MOST + 1), &env())
             .err()
             .unwrap();
         assert!(error.contains("4 images"), "{error}");
