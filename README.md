@@ -3724,7 +3724,7 @@ unless the Clone is on `main` without local changes, a check that
 `CHECK_ANY_BRANCH=1` skips. `CHECK_ENV_FILE` points `check.sh` at another
 `.env`.
 `sudo sh scripts/check.sh api <app> <METHOD> <path>` sends one request to the
-API of Radarr, Sonarr, Prowlarr or LazyLibrarian with its key, or of
+API of Radarr, Sonarr, Prowlarr, LazyLibrarian, Aurral or Seerr with its key, or of
 `discord-posts` or `ratio`, which need none, and prints the reply with every key masked.
 doco-cd never deploys the tool: its compose file stays out of `compose.yaml`.
 
@@ -3761,13 +3761,20 @@ cargo run -q -p checkup -- sonarr
 cargo run -q -p checkup -- cross-seed
 cargo run -q -p checkup -- lazylibrarian
 cargo run -q -p checkup -- aurral
+cargo run -q -p checkup -- seerr
 cargo run -q -p checkup -- nas
 cargo run -q -p checkup -- farm
 cargo run -q -p checkup -- all
 ```
 
 For Radarr and Sonarr it offers a search of the ten oldest missing items, of one
-series, or a bulk search, one bulk at a time. For cross-seed it offers its
+series, or a bulk search, one bulk at a time, and lists what is unmonitored:
+movies, series, and seasons of monitored series. For Seerr it takes each season
+of a partially available series and tells from Sonarr why it is short: complete
+in Sonarr while Seerr is behind, episodes missing, requested but unmonitored,
+still airing, not aired yet, or not requested. It offers a Jellyfin rescan in
+Seerr, a search of the seasons missing episodes, and to monitor and search the
+requested seasons. For cross-seed it offers its
 search, the deletion of its dead ends, and a restart when qBittorrent keeps
 refusing it. For LazyLibrarian it searches wanted books. For Aurral it repairs
 broken files, cleans slskd leftovers, searches missing and failed tracks, and

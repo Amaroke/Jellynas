@@ -28,7 +28,7 @@ const USAGE: &str = "Usage: check radarr|sonarr|lazylibrarian|aurral
        check repair-aurral|clean-slskd
        check verify roots
        check verify < devices
-       check api radarr|sonarr|prowlarr|lazylibrarian|aurral|discord-posts|ratio METHOD PATH [JSON|-]";
+       check api radarr|sonarr|prowlarr|lazylibrarian|aurral|seerr|discord-posts|ratio METHOD PATH [JSON|-]";
 const LIBRARY: &str = "/data/media/aurral";
 const AURRAL_SCAN_CACHE: &str = "/cache/aurral-scan.json";
 const MEDIA: &str = "/data/media";
@@ -49,6 +49,7 @@ fn http(app: &str) -> Result<Http, String> {
         "prowlarr" => ("http://prowlarr:9696", "PROWLARR_API_KEY"),
         "lazylibrarian" => ("http://lazylibrarian:5299", "LAZYLIBRARIAN_API_KEY"),
         "aurral" => ("", "AURRAL_API_KEY"),
+        "seerr" => ("", "SEERR_API_KEY"),
         "discord-posts" => {
             return Ok(Http {
                 base: "http://discord-posts:8000".into(),
@@ -63,10 +64,11 @@ fn http(app: &str) -> Result<Http, String> {
         }
         _ => return Err(format!("Unknown app {app}")),
     };
-    let base = if app == "aurral" {
+    let base = if base.is_empty() {
         let domain = env::var("DOMAIN").map_err(|_| "DOMAIN is not set in .env")?;
         let port = env::var("CADDY_HTTPS_PORT").unwrap_or_else(|_| "443".into());
-        format!("https://aurral.{domain}:{port}/api")
+        let path = if app == "aurral" { "/api" } else { "" };
+        format!("https://{app}.{domain}:{port}{path}")
     } else {
         base.to_string()
     };
