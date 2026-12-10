@@ -794,9 +794,8 @@ Android TV and Swiftfin have no such tab.
 
 - Two orders: the release order, by default, and the story order. The choice
   stays on the device.
-- One lane per branch of the Saga, for example MCU, Marvel Television, X-Men,
-  Spider-Man and the films before the MCU, and the road crosses the lanes in
-  the order chosen.
+- Each step names its branch, for example MCU, Marvel Television, X-Men,
+  Sony or the other Marvel films, with the colour of that branch.
 - A movie is a step, and so is each season of a show.
 - Each Friend sees what they watched, read from their own Jellyfin session, how
   many steps they watched, and the next step to watch. A season counts as
@@ -820,7 +819,9 @@ Each Saga is one file of `services/sagas/sagas/`: its branches, then its steps,
 each with its TMDB id, its type, its release date, its season for a show, its
 branch, its group and the characters it brings in, then the keys of its steps in
 the story order. The release order follows the dates. To add a Saga, add its
-file and name it in `FILES` of `services/sagas/src/saga.rs`. `cargo test`
+file and name it in `FILES` of `services/sagas/src/saga.rs`. The Sagas
+cover Marvel, Harry Potter and Middle-earth, and the franchises the Library
+holds a part of, from Star Wars to the anime with their films. `cargo test`
 checks that every step is in the story order once. The Marvel story order puts
 the titles from outside the MCU at the year their story takes place in.
 

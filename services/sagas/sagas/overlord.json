@@ -1,0 +1,112 @@
+{
+  "id": "overlord",
+  "name": "Overlord",
+  "accent": "#4b2c6f",
+  "branches": [
+    {
+      "id": "ainz",
+      "name": "Ainz Ooal Gown"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "overlord-1",
+      "type": "tv",
+      "tmdb": 64196,
+      "title": "Overlord",
+      "released": "2015-07-07",
+      "branch": "ainz",
+      "group": "Série",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Momonga",
+          "actor": "Satoshi Hino"
+        },
+        {
+          "name": "Albedo",
+          "actor": "Yumi Hara"
+        },
+        {
+          "name": "Shalltear Bloodfallen",
+          "actor": "Sumire Uesaka"
+        },
+        {
+          "name": "Narberal Gamma",
+          "actor": "Manami Numakura"
+        },
+        {
+          "name": "Virtuous King of the Forest",
+          "actor": "Akeno Watanabe"
+        }
+      ]
+    },
+    {
+      "id": "overlord-2",
+      "type": "tv",
+      "tmdb": 64196,
+      "title": "Overlord",
+      "released": "2018-01-09",
+      "branch": "ainz",
+      "group": "Série",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "overlord-3",
+      "type": "tv",
+      "tmdb": 64196,
+      "title": "Overlord",
+      "released": "2018-07-10",
+      "branch": "ainz",
+      "group": "Série",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "overlord-4",
+      "type": "tv",
+      "tmdb": 64196,
+      "title": "Overlord",
+      "released": "2022-07-05",
+      "branch": "ainz",
+      "group": "Série",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "overlord-the-sacred-kingdom",
+      "type": "movie",
+      "tmdb": 1014505,
+      "title": "OVERLORD: The Sacred Kingdom",
+      "released": "2024-09-20",
+      "branch": "ainz",
+      "group": "Film",
+      "introduces": [
+        {
+          "name": "Neia Baraja",
+          "actor": "Yoshino Aoyama"
+        },
+        {
+          "name": "Remedios Custodio",
+          "actor": "Hitomi Nabatame"
+        },
+        {
+          "name": "Calca Bessarez",
+          "actor": "Saori Hayami"
+        },
+        {
+          "name": "Kelart Custodio",
+          "actor": "Haruka Tomatsu"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "overlord-1",
+    "overlord-2",
+    "overlord-3",
+    "overlord-4",
+    "overlord-the-sacred-kingdom"
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "id": "poirot",
+  "name": "Hercule Poirot",
+  "accent": "#6d5a8c",
+  "branches": [
+    {
+      "id": "branagh",
+      "name": "Kenneth Branagh"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "murder-on-the-orient-express",
+      "type": "movie",
+      "tmdb": 392044,
+      "title": "Murder on the Orient Express",
+      "released": "2017-11-03",
+      "branch": "branagh",
+      "group": "Poirot",
+      "introduces": [
+        {
+          "name": "Hercule Poirot",
+          "actor": "Kenneth Branagh"
+        },
+        {
+          "name": "Bouc",
+          "actor": "Tom Bateman"
+        },
+        {
+          "name": "Caroline Hubbard",
+          "actor": "Michelle Pfeiffer"
+        },
+        {
+          "name": "Edward Ratchett",
+          "actor": "Johnny Depp"
+        }
+      ]
+    },
+    {
+      "id": "death-on-the-nile",
+      "type": "movie",
+      "tmdb": 505026,
+      "title": "Death on the Nile",
+      "released": "2022-02-09",
+      "branch": "branagh",
+      "group": "Poirot",
+      "introduces": [
+        {
+          "name": "Euphemia Bouc",
+          "actor": "Annette Bening"
+        },
+        {
+          "name": "Windlesham",
+          "actor": "Russell Brand"
+        },
+        {
+          "name": "Andrew Katchadourian",
+          "actor": "Ali Fazal"
+        },
+        {
+          "name": "Bowers",
+          "actor": "Dawn French"
+        }
+      ]
+    },
+    {
+      "id": "a-haunting-in-venice",
+      "type": "movie",
+      "tmdb": 945729,
+      "title": "A Haunting in Venice",
+      "released": "2023-09-13",
+      "branch": "branagh",
+      "group": "Poirot",
+      "introduces": [
+        {
+          "name": "Maxime Gerard",
+          "actor": "Kyle Allen"
+        },
+        {
+          "name": "Olga Seminoff",
+          "actor": "Camille Cottin"
+        },
+        {
+          "name": "Dr Leslie Ferrier",
+          "actor": "Jamie Dornan"
+        },
+        {
+          "name": "Ariadne Oliver",
+          "actor": "Tina Fey"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "murder-on-the-orient-express",
+    "death-on-the-nile",
+    "a-haunting-in-venice"
+  ]
+}

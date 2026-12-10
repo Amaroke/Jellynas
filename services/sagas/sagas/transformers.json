@@ -1,0 +1,243 @@
+{
+  "id": "transformers",
+  "name": "Transformers",
+  "accent": "#2f6fd6",
+  "branches": [
+    {
+      "id": "bay",
+      "name": "Michael Bay"
+    },
+    {
+      "id": "new",
+      "name": "Nouvelle ère"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "transformers",
+      "type": "movie",
+      "tmdb": 1858,
+      "title": "Transformers",
+      "released": "2007-06-27",
+      "branch": "bay",
+      "group": "Michael Bay",
+      "introduces": [
+        {
+          "name": "Sam Witwicky",
+          "actor": "Shia LaBeouf"
+        },
+        {
+          "name": "Mikaela Banes",
+          "actor": "Megan Fox"
+        },
+        {
+          "name": "Bumblebee",
+          "actor": "Mark Ryan"
+        },
+        {
+          "name": "Optimus Prime",
+          "actor": "Peter Cullen"
+        }
+      ]
+    },
+    {
+      "id": "transformers-revenge-of-the-fallen",
+      "type": "movie",
+      "tmdb": 8373,
+      "title": "Transformers: Revenge of the Fallen",
+      "released": "2009-06-19",
+      "branch": "bay",
+      "group": "Michael Bay",
+      "introduces": [
+        {
+          "name": "Megatron",
+          "actor": "Hugo Weaving"
+        },
+        {
+          "name": "Fallen",
+          "actor": "Tony Todd"
+        },
+        {
+          "name": "Major Lennox",
+          "actor": "Josh Duhamel"
+        },
+        {
+          "name": "USAF Chief Master Sergeant Epps",
+          "actor": "Tyrese Gibson"
+        }
+      ]
+    },
+    {
+      "id": "transformers-dark-of-the-moon",
+      "type": "movie",
+      "tmdb": 38356,
+      "title": "Transformers: Dark of the Moon",
+      "released": "2011-06-28",
+      "branch": "bay",
+      "group": "Michael Bay",
+      "introduces": [
+        {
+          "name": "Carly",
+          "actor": "Rosie Huntington-Whiteley"
+        },
+        {
+          "name": "Sentinel Prime",
+          "actor": "Leonard Nimoy"
+        },
+        {
+          "name": "Simmons",
+          "actor": "John Turturro"
+        },
+        {
+          "name": "Mearing",
+          "actor": "Frances McDormand"
+        }
+      ]
+    },
+    {
+      "id": "transformers-age-of-extinction",
+      "type": "movie",
+      "tmdb": 91314,
+      "title": "Transformers: Age of Extinction",
+      "released": "2014-06-25",
+      "branch": "bay",
+      "group": "Michael Bay",
+      "introduces": [
+        {
+          "name": "Cade Yeager",
+          "actor": "Mark Wahlberg"
+        },
+        {
+          "name": "Joshua Joyce",
+          "actor": "Stanley Tucci"
+        },
+        {
+          "name": "Harold Attinger",
+          "actor": "Kelsey Grammer"
+        },
+        {
+          "name": "Tessa Yeager",
+          "actor": "Nicola Peltz Beckham"
+        }
+      ]
+    },
+    {
+      "id": "transformers-the-last-knight",
+      "type": "movie",
+      "tmdb": 335988,
+      "title": "Transformers: The Last Knight",
+      "released": "2017-06-16",
+      "branch": "bay",
+      "group": "Michael Bay",
+      "introduces": [
+        {
+          "name": "Viviane Wembly",
+          "actor": "Laura Haddock"
+        },
+        {
+          "name": "Sir Edmund Burton",
+          "actor": "Anthony Hopkins"
+        },
+        {
+          "name": "Bumblebee",
+          "actor": "Erik Aadahl"
+        },
+        {
+          "name": "Quintessa",
+          "actor": "Gemma Chan"
+        }
+      ]
+    },
+    {
+      "id": "bumblebee",
+      "type": "movie",
+      "tmdb": 424783,
+      "title": "Bumblebee",
+      "released": "2018-11-22",
+      "branch": "new",
+      "group": "Bumblebee",
+      "introduces": [
+        {
+          "name": "B-127",
+          "actor": "Dylan O'Brien"
+        },
+        {
+          "name": "Charlie Watson",
+          "actor": "Hailee Steinfeld"
+        },
+        {
+          "name": "Jack Burns",
+          "actor": "John Cena"
+        },
+        {
+          "name": "Memo Gutierrez",
+          "actor": "Jorge Lendeborg Jr."
+        }
+      ]
+    },
+    {
+      "id": "transformers-rise-of-the-beasts",
+      "type": "movie",
+      "tmdb": 667538,
+      "title": "Transformers: Rise of the Beasts",
+      "released": "2023-06-06",
+      "branch": "new",
+      "group": "Maximals",
+      "introduces": [
+        {
+          "name": "Noah Diaz",
+          "actor": "Anthony Ramos"
+        },
+        {
+          "name": "Elena Wallace",
+          "actor": "Dominique Fishback"
+        },
+        {
+          "name": "Optimus Primal",
+          "actor": "Ron Perlman"
+        },
+        {
+          "name": "Scourge",
+          "actor": "Peter Dinklage"
+        }
+      ]
+    },
+    {
+      "id": "transformers-one",
+      "type": "movie",
+      "tmdb": 698687,
+      "title": "Transformers One",
+      "released": "2024-09-11",
+      "branch": "new",
+      "group": "Cybertron",
+      "introduces": [
+        {
+          "name": "Orion Pax",
+          "actor": "Chris Hemsworth"
+        },
+        {
+          "name": "D-16",
+          "actor": "Brian Tyree Henry"
+        },
+        {
+          "name": "Elita-1",
+          "actor": "Scarlett Johansson"
+        },
+        {
+          "name": "B-127",
+          "actor": "Keegan-Michael Key"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "transformers-one",
+    "bumblebee",
+    "transformers-rise-of-the-beasts",
+    "transformers",
+    "transformers-revenge-of-the-fallen",
+    "transformers-dark-of-the-moon",
+    "transformers-age-of-extinction",
+    "transformers-the-last-knight"
+  ]
+}

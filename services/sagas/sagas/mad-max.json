@@ -1,0 +1,155 @@
+{
+  "id": "mad-max",
+  "name": "Mad Max",
+  "accent": "#e07b24",
+  "branches": [
+    {
+      "id": "max",
+      "name": "Mad Max"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "mad-max",
+      "type": "movie",
+      "tmdb": 9659,
+      "title": "Mad Max",
+      "released": "1979-04-12",
+      "branch": "max",
+      "group": "Mel Gibson",
+      "introduces": [
+        {
+          "name": "Max Rockatansky",
+          "actor": "Mel Gibson"
+        },
+        {
+          "name": "Jessie Rockatansky",
+          "actor": "Joanne Samuel"
+        },
+        {
+          "name": "Toecutter",
+          "actor": "Hugh Keays-Byrne"
+        },
+        {
+          "name": "Jim Goose",
+          "actor": "Steve Bisley"
+        }
+      ]
+    },
+    {
+      "id": "mad-max-2",
+      "type": "movie",
+      "tmdb": 8810,
+      "title": "Mad Max 2",
+      "released": "1981-12-24",
+      "branch": "max",
+      "group": "Mel Gibson",
+      "introduces": [
+        {
+          "name": "The Gyro Captain",
+          "actor": "Bruce Spence"
+        },
+        {
+          "name": "Pappagallo",
+          "actor": "Michael Preston"
+        },
+        {
+          "name": "The Toadie",
+          "actor": "Max Phipps"
+        },
+        {
+          "name": "Wez",
+          "actor": "Vernon Wells"
+        }
+      ]
+    },
+    {
+      "id": "mad-max-beyond-thunderdome",
+      "type": "movie",
+      "tmdb": 9355,
+      "title": "Mad Max Beyond Thunderdome",
+      "released": "1985-06-29",
+      "branch": "max",
+      "group": "Mel Gibson",
+      "introduces": [
+        {
+          "name": "Aunty Entity",
+          "actor": "Tina Turner"
+        },
+        {
+          "name": "Savannah Nix",
+          "actor": "Helen Buday"
+        },
+        {
+          "name": "Master",
+          "actor": "Angelo Rossitto"
+        },
+        {
+          "name": "Jedediah Jr.",
+          "actor": "Adam Cockburn"
+        }
+      ]
+    },
+    {
+      "id": "mad-max-fury-road",
+      "type": "movie",
+      "tmdb": 76341,
+      "title": "Mad Max: Fury Road",
+      "released": "2015-05-13",
+      "branch": "max",
+      "group": "George Miller",
+      "introduces": [
+        {
+          "name": "Max Rockatansky",
+          "actor": "Tom Hardy"
+        },
+        {
+          "name": "Imperator Furiosa",
+          "actor": "Charlize Theron"
+        },
+        {
+          "name": "Nux",
+          "actor": "Nicholas Hoult"
+        },
+        {
+          "name": "Slit",
+          "actor": "Josh Helman"
+        }
+      ]
+    },
+    {
+      "id": "furiosa-a-mad-max-saga",
+      "type": "movie",
+      "tmdb": 786892,
+      "title": "Furiosa: A Mad Max Saga",
+      "released": "2024-05-22",
+      "branch": "max",
+      "group": "George Miller",
+      "introduces": [
+        {
+          "name": "Furiosa",
+          "actor": "Anya Taylor-Joy"
+        },
+        {
+          "name": "Dementus",
+          "actor": "Chris Hemsworth"
+        },
+        {
+          "name": "Praetorian Jack",
+          "actor": "Tom Burke"
+        },
+        {
+          "name": "Young Furiosa",
+          "actor": "Alyla Browne"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "mad-max",
+    "mad-max-2",
+    "mad-max-beyond-thunderdome",
+    "furiosa-a-mad-max-saga",
+    "mad-max-fury-road"
+  ]
+}

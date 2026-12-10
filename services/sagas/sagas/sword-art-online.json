@@ -1,0 +1,245 @@
+{
+  "id": "sword-art-online",
+  "name": "Sword Art Online",
+  "accent": "#3d7bd9",
+  "branches": [
+    {
+      "id": "kirito",
+      "name": "Kirito"
+    },
+    {
+      "id": "progressive",
+      "name": "Progressive"
+    },
+    {
+      "id": "ggo",
+      "name": "Gun Gale Online"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sword-art-online-1",
+      "type": "tv",
+      "tmdb": 45782,
+      "title": "Sword Art Online",
+      "released": "2012-07-08",
+      "branch": "kirito",
+      "group": "Sword Art Online",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Asuna",
+          "actor": "Haruka Tomatsu"
+        },
+        {
+          "name": "Kirito",
+          "actor": "Yoshitsugu Matsuoka"
+        },
+        {
+          "name": "Rika Shinozaki",
+          "actor": "Ayahi Takagaki"
+        },
+        {
+          "name": "Keiko Ayano",
+          "actor": "Rina Hidaka"
+        },
+        {
+          "name": "Suguha Kirigaya",
+          "actor": "Ayana Taketatsu"
+        }
+      ]
+    },
+    {
+      "id": "sword-art-online-2",
+      "type": "tv",
+      "tmdb": 45782,
+      "title": "Sword Art Online",
+      "released": "2014-07-05",
+      "branch": "kirito",
+      "group": "Sword Art Online",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "sword-art-online-the-movie-ordinal-scale",
+      "type": "movie",
+      "tmdb": 413594,
+      "title": "Sword Art Online the Movie: Ordinal Scale",
+      "released": "2017-02-18",
+      "branch": "kirito",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Yui",
+          "actor": "Kanae Itou"
+        },
+        {
+          "name": "Shino Asada",
+          "actor": "Miyuki Sawashiro"
+        },
+        {
+          "name": "Klein",
+          "actor": "Hiroaki Hirata"
+        }
+      ]
+    },
+    {
+      "id": "sword-art-online-alternative-gun-gale-online-1",
+      "type": "tv",
+      "tmdb": 78204,
+      "title": "Sword Art Online Alternative: Gun Gale Online",
+      "released": "2018-04-07",
+      "branch": "ggo",
+      "group": "Alternative",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Llenn",
+          "actor": "Tomori Kusunoki"
+        },
+        {
+          "name": "Pitohui",
+          "actor": "Yoko Hikasa"
+        },
+        {
+          "name": "M",
+          "actor": "Kazuyuki Okitsu"
+        },
+        {
+          "name": "Fukaziroh",
+          "actor": "Chinatsu Akasaki"
+        },
+        {
+          "name": "Eva",
+          "actor": "Ayaka Asai"
+        }
+      ]
+    },
+    {
+      "id": "sword-art-online-3",
+      "type": "tv",
+      "tmdb": 45782,
+      "title": "Sword Art Online",
+      "released": "2018-10-07",
+      "branch": "kirito",
+      "group": "Sword Art Online",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "sword-art-online-4",
+      "type": "tv",
+      "tmdb": 45782,
+      "title": "Sword Art Online",
+      "released": "2019-10-13",
+      "branch": "kirito",
+      "group": "Sword Art Online",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "sword-art-online-the-movie-progressive-aria-of-a-starless-night",
+      "type": "movie",
+      "tmdb": 761898,
+      "title": "Sword Art Online the Movie - Progressive - Aria of a Starless Night",
+      "released": "2021-10-30",
+      "branch": "progressive",
+      "group": "Progressive",
+      "introduces": [
+        {
+          "name": "Misumi Tozawa",
+          "actor": "Inori Minase"
+        },
+        {
+          "name": "Akihiko Kayaba",
+          "actor": "Koichi Yamadera"
+        },
+        {
+          "name": "Agil",
+          "actor": "Hiroki Yasumoto"
+        },
+        {
+          "name": "Diabel",
+          "actor": "Nobuyuki Hiyama"
+        }
+      ]
+    },
+    {
+      "id": "sword-art-online-the-movie-progressive-scherzo-of-deep-night",
+      "type": "movie",
+      "tmdb": 893712,
+      "title": "Sword Art Online the Movie – Progressive – Scherzo of Deep Night",
+      "released": "2022-10-22",
+      "branch": "progressive",
+      "group": "Progressive",
+      "introduces": [
+        {
+          "name": "Argo",
+          "actor": "Shiori Izawa"
+        },
+        {
+          "name": "Kibaou",
+          "actor": "Tomokazu Seki"
+        },
+        {
+          "name": "Liten",
+          "actor": "Kaede Hondo"
+        },
+        {
+          "name": "Shivata",
+          "actor": "Yuusuke Nagano"
+        }
+      ]
+    },
+    {
+      "id": "sword-art-online-alternative-gun-gale-online-2",
+      "type": "tv",
+      "tmdb": 78204,
+      "title": "Sword Art Online Alternative: Gun Gale Online",
+      "released": "2024-10-04",
+      "branch": "ggo",
+      "group": "Alternative",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "unanswered-butterfly",
+      "type": "movie",
+      "tmdb": 1654313,
+      "title": "Unanswered//butterfly",
+      "released": "2026-05-09",
+      "branch": "kirito",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Rex",
+          "actor": "Koki Uchiyama"
+        },
+        {
+          "name": "Emirun",
+          "actor": "Tomoyo Kurosawa"
+        },
+        {
+          "name": "Lucy",
+          "actor": "Yurina Amami"
+        },
+        {
+          "name": "Iori",
+          "actor": "Kana Ichinose"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "sword-art-online-1",
+    "sword-art-online-2",
+    "sword-art-online-the-movie-ordinal-scale",
+    "sword-art-online-alternative-gun-gale-online-1",
+    "sword-art-online-3",
+    "sword-art-online-4",
+    "sword-art-online-the-movie-progressive-aria-of-a-starless-night",
+    "sword-art-online-the-movie-progressive-scherzo-of-deep-night",
+    "sword-art-online-alternative-gun-gale-online-2",
+    "unanswered-butterfly"
+  ]
+}

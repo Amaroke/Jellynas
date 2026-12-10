@@ -1,0 +1,1009 @@
+{
+  "id": "star-wars",
+  "name": "Star Wars",
+  "accent": "#ffe81f",
+  "branches": [
+    {
+      "id": "skywalker",
+      "name": "La saga Skywalker"
+    },
+    {
+      "id": "films",
+      "name": "Films dérivés"
+    },
+    {
+      "id": "live",
+      "name": "Séries"
+    },
+    {
+      "id": "animation",
+      "name": "Séries animées"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "star-wars",
+      "type": "movie",
+      "tmdb": 11,
+      "title": "Star Wars",
+      "released": "1977-05-25",
+      "branch": "skywalker",
+      "group": "Trilogie originale",
+      "introduces": [
+        {
+          "name": "Luke Skywalker",
+          "actor": "Mark Hamill"
+        },
+        {
+          "name": "Han Solo",
+          "actor": "Harrison Ford"
+        },
+        {
+          "name": "Princess Leia Organa",
+          "actor": "Carrie Fisher"
+        },
+        {
+          "name": "Grand Moff Tarkin",
+          "actor": "Peter Cushing"
+        }
+      ]
+    },
+    {
+      "id": "the-empire-strikes-back",
+      "type": "movie",
+      "tmdb": 1891,
+      "title": "The Empire Strikes Back",
+      "released": "1980-05-20",
+      "branch": "skywalker",
+      "group": "Trilogie originale",
+      "introduces": [
+        {
+          "name": "Lando Calrissian",
+          "actor": "Billy Dee Williams"
+        },
+        {
+          "name": "C-3PO",
+          "actor": "Anthony Daniels"
+        },
+        {
+          "name": "Darth Vader",
+          "actor": "David Prowse"
+        },
+        {
+          "name": "Chewbacca",
+          "actor": "Peter Mayhew"
+        }
+      ]
+    },
+    {
+      "id": "return-of-the-jedi",
+      "type": "movie",
+      "tmdb": 1892,
+      "title": "Return of the Jedi",
+      "released": "1983-05-25",
+      "branch": "skywalker",
+      "group": "Trilogie originale",
+      "introduces": [
+        {
+          "name": "Anakin Skywalker",
+          "actor": "Sebastian Shaw"
+        },
+        {
+          "name": "The Emperor",
+          "actor": "Ian McDiarmid"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-episode-i-the-phantom-menace",
+      "type": "movie",
+      "tmdb": 1893,
+      "title": "Star Wars: Episode I - The Phantom Menace",
+      "released": "1999-05-19",
+      "branch": "skywalker",
+      "group": "Prélogie",
+      "introduces": [
+        {
+          "name": "Qui-Gon Jinn",
+          "actor": "Liam Neeson"
+        },
+        {
+          "name": "Obi-Wan Kenobi",
+          "actor": "Ewan McGregor"
+        },
+        {
+          "name": "Padmé Amidala",
+          "actor": "Natalie Portman"
+        },
+        {
+          "name": "Anakin Skywalker",
+          "actor": "Jake Lloyd"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-episode-ii-attack-of-the-clones",
+      "type": "movie",
+      "tmdb": 1894,
+      "title": "Star Wars: Episode II - Attack of the Clones",
+      "released": "2002-05-15",
+      "branch": "skywalker",
+      "group": "Prélogie",
+      "introduces": [
+        {
+          "name": "Anakin Skywalker",
+          "actor": "Hayden Christensen"
+        },
+        {
+          "name": "Count Dooku",
+          "actor": "Christopher Lee"
+        },
+        {
+          "name": "Mace Windu",
+          "actor": "Samuel L. Jackson"
+        },
+        {
+          "name": "Yoda",
+          "actor": "Frank Oz"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-episode-iii-revenge-of-the-sith",
+      "type": "movie",
+      "tmdb": 1895,
+      "title": "Star Wars: Episode III - Revenge of the Sith",
+      "released": "2005-05-17",
+      "branch": "skywalker",
+      "group": "Prélogie",
+      "introduces": [
+        {
+          "name": "Senator Bail Organa",
+          "actor": "Jimmy Smits"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-the-clone-wars",
+      "type": "movie",
+      "tmdb": 12180,
+      "title": "Star Wars: The Clone Wars",
+      "released": "2008-08-05",
+      "branch": "animation",
+      "group": "The Clone Wars",
+      "introduces": [
+        {
+          "name": "Anakin Skywalker",
+          "actor": "Matt Lanter"
+        },
+        {
+          "name": "Ahsoka Tano",
+          "actor": "Ashley Eckstein"
+        },
+        {
+          "name": "Obi-Wan Kenobi",
+          "actor": "James Arnold Taylor"
+        },
+        {
+          "name": "Rotta the Huttlet",
+          "actor": "David Acord"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-the-clone-wars-1",
+      "type": "tv",
+      "tmdb": 4194,
+      "title": "Star Wars: The Clone Wars",
+      "released": "2008-10-03",
+      "branch": "animation",
+      "group": "The Clone Wars",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Yoda",
+          "actor": "Tom Kane"
+        },
+        {
+          "name": "Clone Troopers",
+          "actor": "Dee Bradley Baker"
+        },
+        {
+          "name": "Wat Tambor",
+          "actor": "Matthew Wood"
+        },
+        {
+          "name": "Mace Windu",
+          "actor": "Terrence 'T.C.' Carson"
+        },
+        {
+          "name": "Darth Sidious",
+          "actor": "Ian Abercrombie"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-the-clone-wars-2",
+      "type": "tv",
+      "tmdb": 4194,
+      "title": "Star Wars: The Clone Wars",
+      "released": "2009-10-02",
+      "branch": "animation",
+      "group": "The Clone Wars",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-the-clone-wars-3",
+      "type": "tv",
+      "tmdb": 4194,
+      "title": "Star Wars: The Clone Wars",
+      "released": "2010-09-17",
+      "branch": "animation",
+      "group": "The Clone Wars",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-the-clone-wars-4",
+      "type": "tv",
+      "tmdb": 4194,
+      "title": "Star Wars: The Clone Wars",
+      "released": "2011-09-16",
+      "branch": "animation",
+      "group": "The Clone Wars",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-the-clone-wars-5",
+      "type": "tv",
+      "tmdb": 4194,
+      "title": "Star Wars: The Clone Wars",
+      "released": "2012-09-29",
+      "branch": "animation",
+      "group": "The Clone Wars",
+      "season": 5,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-the-clone-wars-6",
+      "type": "tv",
+      "tmdb": 4194,
+      "title": "Star Wars: The Clone Wars",
+      "released": "2014-03-07",
+      "branch": "animation",
+      "group": "The Clone Wars",
+      "season": 6,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-rebels-1",
+      "type": "tv",
+      "tmdb": 60554,
+      "title": "Star Wars Rebels",
+      "released": "2014-10-13",
+      "branch": "animation",
+      "group": "Rebels",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Kanan Jarrus",
+          "actor": "Freddie Prinze Jr."
+        },
+        {
+          "name": "Ezra Bridger",
+          "actor": "Taylor Gray"
+        },
+        {
+          "name": "Hera Syndulla",
+          "actor": "Vanessa Marshall"
+        },
+        {
+          "name": "Sabine Wren",
+          "actor": "Tiya Sircar"
+        },
+        {
+          "name": "C1-10P",
+          "actor": "Dave Filoni"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-rebels-2",
+      "type": "tv",
+      "tmdb": 60554,
+      "title": "Star Wars Rebels",
+      "released": "2015-10-14",
+      "branch": "animation",
+      "group": "Rebels",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-the-force-awakens",
+      "type": "movie",
+      "tmdb": 140607,
+      "title": "Star Wars: The Force Awakens",
+      "released": "2015-12-15",
+      "branch": "skywalker",
+      "group": "Postlogie",
+      "introduces": [
+        {
+          "name": "Rey",
+          "actor": "Daisy Ridley"
+        },
+        {
+          "name": "Finn",
+          "actor": "John Boyega"
+        },
+        {
+          "name": "Poe Dameron",
+          "actor": "Oscar Isaac"
+        },
+        {
+          "name": "Kylo Ren",
+          "actor": "Adam Driver"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-rebels-3",
+      "type": "tv",
+      "tmdb": 60554,
+      "title": "Star Wars Rebels",
+      "released": "2016-09-24",
+      "branch": "animation",
+      "group": "Rebels",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "rogue-one-a-star-wars-story",
+      "type": "movie",
+      "tmdb": 330459,
+      "title": "Rogue One: A Star Wars Story",
+      "released": "2016-12-14",
+      "branch": "films",
+      "group": "A Star Wars Story",
+      "introduces": [
+        {
+          "name": "Jyn Erso",
+          "actor": "Felicity Jones"
+        },
+        {
+          "name": "Cassian Andor",
+          "actor": "Diego Luna"
+        },
+        {
+          "name": "K-2SO",
+          "actor": "Alan Tudyk"
+        },
+        {
+          "name": "Chirrut Imwe",
+          "actor": "Donnie Yen"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-rebels-4",
+      "type": "tv",
+      "tmdb": 60554,
+      "title": "Star Wars Rebels",
+      "released": "2017-10-16",
+      "branch": "animation",
+      "group": "Rebels",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-the-last-jedi",
+      "type": "movie",
+      "tmdb": 181808,
+      "title": "Star Wars: The Last Jedi",
+      "released": "2017-12-13",
+      "branch": "skywalker",
+      "group": "Postlogie",
+      "introduces": [
+        {
+          "name": "Snoke",
+          "actor": "Andy Serkis"
+        },
+        {
+          "name": "Maz Kanata",
+          "actor": "Lupita Nyong'o"
+        }
+      ]
+    },
+    {
+      "id": "solo-a-star-wars-story",
+      "type": "movie",
+      "tmdb": 348350,
+      "title": "Solo: A Star Wars Story",
+      "released": "2018-05-15",
+      "branch": "films",
+      "group": "A Star Wars Story",
+      "introduces": [
+        {
+          "name": "Han Solo",
+          "actor": "Alden Ehrenreich"
+        },
+        {
+          "name": "Chewbacca",
+          "actor": "Joonas Suotamo"
+        },
+        {
+          "name": "Tobias Beckett",
+          "actor": "Woody Harrelson"
+        },
+        {
+          "name": "Qi'ra",
+          "actor": "Emilia Clarke"
+        }
+      ]
+    },
+    {
+      "id": "the-mandalorian-1",
+      "type": "tv",
+      "tmdb": 82856,
+      "title": "The Mandalorian",
+      "released": "2019-11-12",
+      "branch": "live",
+      "group": "Les Mandaloriens",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Din Djarin",
+          "actor": "Pedro Pascal"
+        },
+        {
+          "name": "Bo-Katan Kryze",
+          "actor": "Katee Sackhoff"
+        },
+        {
+          "name": "Kuiil (Performance Artist)",
+          "actor": "Misty Rosas"
+        },
+        {
+          "name": "RA-7 (Performance Artist)",
+          "actor": "Chris Bartlett"
+        },
+        {
+          "name": "Greef Karga",
+          "actor": "Carl Weathers"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-the-rise-of-skywalker",
+      "type": "movie",
+      "tmdb": 181812,
+      "title": "Star Wars: The Rise of Skywalker",
+      "released": "2019-12-18",
+      "branch": "skywalker",
+      "group": "Postlogie",
+      "introduces": [
+        {
+          "name": "Jannah",
+          "actor": "Naomi Ackie"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-the-clone-wars-7",
+      "type": "tv",
+      "tmdb": 4194,
+      "title": "Star Wars: The Clone Wars",
+      "released": "2020-02-21",
+      "branch": "animation",
+      "group": "The Clone Wars",
+      "season": 7,
+      "introduces": []
+    },
+    {
+      "id": "the-mandalorian-2",
+      "type": "tv",
+      "tmdb": 82856,
+      "title": "The Mandalorian",
+      "released": "2020-10-30",
+      "branch": "live",
+      "group": "Les Mandaloriens",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-the-bad-batch-1",
+      "type": "tv",
+      "tmdb": 105971,
+      "title": "Star Wars: The Bad Batch",
+      "released": "2021-05-04",
+      "branch": "animation",
+      "group": "The Bad Batch",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Omega",
+          "actor": "Michelle Ang"
+        },
+        {
+          "name": "Rampart",
+          "actor": "Noshir Dalal"
+        },
+        {
+          "name": "AZI-3",
+          "actor": "Ben Diskin"
+        },
+        {
+          "name": "Fighter #2",
+          "actor": "Gwendoline Yeo"
+        },
+        {
+          "name": "Cid",
+          "actor": "Rhea Perlman"
+        }
+      ]
+    },
+    {
+      "id": "the-book-of-boba-fett-1",
+      "type": "tv",
+      "tmdb": 115036,
+      "title": "The Book of Boba Fett",
+      "released": "2021-12-29",
+      "branch": "live",
+      "group": "Les Mandaloriens",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Boba Fett",
+          "actor": "Temuera Morrison"
+        },
+        {
+          "name": "Fennec Shand",
+          "actor": "Ming-Na Wen"
+        },
+        {
+          "name": "Gamorrean Guard",
+          "actor": "Frank Trigg"
+        },
+        {
+          "name": "Gamorrean Guard",
+          "actor": "Collin Hymes"
+        },
+        {
+          "name": "Mok Shaiz's Majordomo",
+          "actor": "David Pasquesi"
+        }
+      ]
+    },
+    {
+      "id": "obi-wan-kenobi-1",
+      "type": "tv",
+      "tmdb": 92830,
+      "title": "Obi-Wan Kenobi",
+      "released": "2022-05-26",
+      "branch": "live",
+      "group": "Kenobi",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Leia Organa",
+          "actor": "Vivien Lyra Blair"
+        },
+        {
+          "name": "Reva Sevander",
+          "actor": "Moses Ingram"
+        },
+        {
+          "name": "Grand Inquisitor",
+          "actor": "Rupert Friend"
+        },
+        {
+          "name": "Darth Vader Performance Artist",
+          "actor": "Dmitrious Bistrevsky"
+        },
+        {
+          "name": "Jedi Youngling",
+          "actor": "Oliver Ho"
+        }
+      ]
+    },
+    {
+      "id": "andor-1",
+      "type": "tv",
+      "tmdb": 83867,
+      "title": "Andor",
+      "released": "2022-09-21",
+      "branch": "live",
+      "group": "Andor",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Major Partagaz",
+          "actor": "Anton Lesser"
+        },
+        {
+          "name": "Wilmon",
+          "actor": "Muhannad Bhaier"
+        },
+        {
+          "name": "Luthen Rael",
+          "actor": "Stellan Skarsgård"
+        },
+        {
+          "name": "Dedra Meero",
+          "actor": "Denise Gough"
+        },
+        {
+          "name": "Syril Karn",
+          "actor": "Kyle Soller"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-tales-of-the-jedi-1",
+      "type": "tv",
+      "tmdb": 203085,
+      "title": "Star Wars: Tales of the Jedi",
+      "released": "2022-10-26",
+      "branch": "animation",
+      "group": "Contes",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Dooku",
+          "actor": "Corey Burton"
+        },
+        {
+          "name": "Gantika",
+          "actor": "Toks Olagundoye"
+        },
+        {
+          "name": "Nak-il",
+          "actor": "Sunil Malhotra"
+        },
+        {
+          "name": "Pav-ti",
+          "actor": "Janina Gavankar"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-the-bad-batch-2",
+      "type": "tv",
+      "tmdb": 105971,
+      "title": "Star Wars: The Bad Batch",
+      "released": "2023-01-04",
+      "branch": "animation",
+      "group": "The Bad Batch",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "the-mandalorian-3",
+      "type": "tv",
+      "tmdb": 82856,
+      "title": "The Mandalorian",
+      "released": "2023-03-01",
+      "branch": "live",
+      "group": "Les Mandaloriens",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "ahsoka-1",
+      "type": "tv",
+      "tmdb": 114461,
+      "title": "Ahsoka",
+      "released": "2023-08-22",
+      "branch": "live",
+      "group": "Les Mandaloriens",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Ahsoka Tano",
+          "actor": "Rosario Dawson"
+        },
+        {
+          "name": "Sabine Wren",
+          "actor": "Natasha Liu Bordizzo"
+        },
+        {
+          "name": "Shin Hati",
+          "actor": "Ivanna Sakhno"
+        },
+        {
+          "name": "Hera Syndulla",
+          "actor": "Mary Elizabeth Winstead"
+        },
+        {
+          "name": "Ezra Bridger",
+          "actor": "Eman Esfandi"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-the-bad-batch-3",
+      "type": "tv",
+      "tmdb": 105971,
+      "title": "Star Wars: The Bad Batch",
+      "released": "2024-02-21",
+      "branch": "animation",
+      "group": "The Bad Batch",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-tales-of-the-empire-1",
+      "type": "tv",
+      "tmdb": 251091,
+      "title": "Star Wars: Tales of the Empire",
+      "released": "2024-05-03",
+      "branch": "animation",
+      "group": "Contes",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Morgan Elsbeth",
+          "actor": "Diana Lee Inosanto"
+        },
+        {
+          "name": "Barriss Offee",
+          "actor": "Meredith Salenger"
+        },
+        {
+          "name": "Lyn Rakish (Fourth Sister)",
+          "actor": "Rya Kihlstedt"
+        },
+        {
+          "name": "Villager #2",
+          "actor": "Meg Marchand"
+        },
+        {
+          "name": "Villager #3",
+          "actor": "Shelby Young"
+        }
+      ]
+    },
+    {
+      "id": "the-acolyte-1",
+      "type": "tv",
+      "tmdb": 114479,
+      "title": "The Acolyte",
+      "released": "2024-06-04",
+      "branch": "live",
+      "group": "La Haute République",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Mae-ho Aniseya",
+          "actor": "Amandla Stenberg"
+        },
+        {
+          "name": "Master Sol",
+          "actor": "Lee Jung-jae"
+        },
+        {
+          "name": "Yord Fandar",
+          "actor": "Charlie Barnett"
+        },
+        {
+          "name": "Jecki Lon",
+          "actor": "Dafne Keen"
+        },
+        {
+          "name": "Qimir",
+          "actor": "Manny Jacinto"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-skeleton-crew-1",
+      "type": "tv",
+      "tmdb": 202879,
+      "title": "Star Wars: Skeleton Crew",
+      "released": "2024-12-02",
+      "branch": "live",
+      "group": "Skeleton Crew",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Jod Na Nawood",
+          "actor": "Jude Law"
+        },
+        {
+          "name": "Wim",
+          "actor": "Ravi Cabot-Conyers"
+        },
+        {
+          "name": "Fern",
+          "actor": "Ryan Kiera Armstrong"
+        },
+        {
+          "name": "KB",
+          "actor": "Kyriana Kratter"
+        },
+        {
+          "name": "Neel",
+          "actor": "Robert Timothy Smith"
+        }
+      ]
+    },
+    {
+      "id": "andor-2",
+      "type": "tv",
+      "tmdb": 83867,
+      "title": "Andor",
+      "released": "2025-04-22",
+      "branch": "live",
+      "group": "Andor",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-tales-of-the-underworld-1",
+      "type": "tv",
+      "tmdb": 288055,
+      "title": "Star Wars: Tales of the Underworld",
+      "released": "2025-05-04",
+      "branch": "animation",
+      "group": "Contes",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Asajj Ventress",
+          "actor": "Nika Futterman"
+        },
+        {
+          "name": "Lyco Strata",
+          "actor": "Lane Factor"
+        },
+        {
+          "name": "Raider #1",
+          "actor": "David W. Collins"
+        },
+        {
+          "name": "Smuggler",
+          "actor": "Steve Blum"
+        },
+        {
+          "name": "Gangster",
+          "actor": "Philip Anthony-Rodriguez"
+        }
+      ]
+    },
+    {
+      "id": "star-wars-maul-shadow-lord-1",
+      "type": "tv",
+      "tmdb": 289219,
+      "title": "Star Wars: Maul - Shadow Lord",
+      "released": "2026-04-06",
+      "branch": "animation",
+      "group": "Maul",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Maul",
+          "actor": "Sam Witwer"
+        },
+        {
+          "name": "Master Eeko-Dio Daki",
+          "actor": "Dennis Haysbert"
+        },
+        {
+          "name": "Devon Izara",
+          "actor": "Gideon Adlon"
+        },
+        {
+          "name": "Two-Boots",
+          "actor": "Richard Ayoade"
+        },
+        {
+          "name": "Brander Lawson",
+          "actor": "Wagner Moura"
+        }
+      ]
+    },
+    {
+      "id": "the-mandalorian-and-grogu",
+      "type": "movie",
+      "tmdb": 1228710,
+      "title": "The Mandalorian and Grogu",
+      "released": "2026-05-20",
+      "branch": "films",
+      "group": "Les Mandaloriens",
+      "introduces": [
+        {
+          "name": "Rotta",
+          "actor": "Jeremy Allen White"
+        },
+        {
+          "name": "Colonel Ward",
+          "actor": "Sigourney Weaver"
+        },
+        {
+          "name": "The Mandalorian Suit Performer",
+          "actor": "Brendan Wayne"
+        },
+        {
+          "name": "The Mandalorian Stunt Performer",
+          "actor": "Lateef Crowder"
+        }
+      ]
+    },
+    {
+      "id": "ahsoka-2",
+      "type": "tv",
+      "tmdb": 114461,
+      "title": "Ahsoka",
+      "released": "2027-01-19",
+      "branch": "live",
+      "group": "Les Mandaloriens",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "star-wars-starfighter",
+      "type": "movie",
+      "tmdb": 1417668,
+      "title": "Star Wars: Starfighter",
+      "released": "2027-05-26",
+      "branch": "films",
+      "group": "A Star Wars Story",
+      "introduces": [
+        {
+          "name": "Kade Auberon",
+          "actor": "Ryan Gosling"
+        },
+        {
+          "name": "Rone Acroline",
+          "actor": "Flynn Gray"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "the-acolyte-1",
+    "star-wars-tales-of-the-jedi-1",
+    "star-wars-episode-i-the-phantom-menace",
+    "star-wars-episode-ii-attack-of-the-clones",
+    "star-wars-the-clone-wars",
+    "star-wars-the-clone-wars-1",
+    "star-wars-the-clone-wars-2",
+    "star-wars-the-clone-wars-3",
+    "star-wars-the-clone-wars-4",
+    "star-wars-the-clone-wars-5",
+    "star-wars-the-clone-wars-6",
+    "star-wars-the-clone-wars-7",
+    "star-wars-episode-iii-revenge-of-the-sith",
+    "star-wars-the-bad-batch-1",
+    "star-wars-the-bad-batch-2",
+    "star-wars-the-bad-batch-3",
+    "star-wars-tales-of-the-empire-1",
+    "star-wars-tales-of-the-underworld-1",
+    "star-wars-maul-shadow-lord-1",
+    "solo-a-star-wars-story",
+    "obi-wan-kenobi-1",
+    "andor-1",
+    "star-wars-rebels-1",
+    "star-wars-rebels-2",
+    "star-wars-rebels-3",
+    "star-wars-rebels-4",
+    "andor-2",
+    "rogue-one-a-star-wars-story",
+    "star-wars",
+    "the-empire-strikes-back",
+    "return-of-the-jedi",
+    "the-mandalorian-1",
+    "the-mandalorian-2",
+    "the-book-of-boba-fett-1",
+    "the-mandalorian-3",
+    "star-wars-skeleton-crew-1",
+    "ahsoka-1",
+    "ahsoka-2",
+    "the-mandalorian-and-grogu",
+    "star-wars-the-force-awakens",
+    "star-wars-the-last-jedi",
+    "star-wars-the-rise-of-skywalker",
+    "star-wars-starfighter"
+  ]
+}

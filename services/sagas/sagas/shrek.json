@@ -1,0 +1,199 @@
+{
+  "id": "shrek",
+  "name": "Shrek",
+  "accent": "#8bc34a",
+  "branches": [
+    {
+      "id": "shrek",
+      "name": "Shrek"
+    },
+    {
+      "id": "puss",
+      "name": "Le Chat Potté"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "shrek",
+      "type": "movie",
+      "tmdb": 808,
+      "title": "Shrek",
+      "released": "2001-05-18",
+      "branch": "shrek",
+      "group": "Shrek",
+      "introduces": [
+        {
+          "name": "Shrek",
+          "actor": "Mike Myers"
+        },
+        {
+          "name": "Donkey",
+          "actor": "Eddie Murphy"
+        },
+        {
+          "name": "Princess Fiona",
+          "actor": "Cameron Diaz"
+        },
+        {
+          "name": "Lord Farquaad",
+          "actor": "John Lithgow"
+        }
+      ]
+    },
+    {
+      "id": "shrek-2",
+      "type": "movie",
+      "tmdb": 809,
+      "title": "Shrek 2",
+      "released": "2004-05-19",
+      "branch": "shrek",
+      "group": "Shrek",
+      "introduces": [
+        {
+          "name": "Queen Lillian",
+          "actor": "Julie Andrews"
+        },
+        {
+          "name": "Puss in Boots",
+          "actor": "Antonio Banderas"
+        },
+        {
+          "name": "King Harold",
+          "actor": "John Cleese"
+        },
+        {
+          "name": "Prince Charming",
+          "actor": "Rupert Everett"
+        }
+      ]
+    },
+    {
+      "id": "shrek-the-third",
+      "type": "movie",
+      "tmdb": 810,
+      "title": "Shrek the Third",
+      "released": "2007-05-17",
+      "branch": "shrek",
+      "group": "Shrek",
+      "introduces": [
+        {
+          "name": "Prince Artie",
+          "actor": "Justin Timberlake"
+        },
+        {
+          "name": "Doris",
+          "actor": "Larry King"
+        }
+      ]
+    },
+    {
+      "id": "shrek-forever-after",
+      "type": "movie",
+      "tmdb": 10192,
+      "title": "Shrek Forever After",
+      "released": "2010-05-16",
+      "branch": "shrek",
+      "group": "Shrek",
+      "introduces": [
+        {
+          "name": "Rumpelstiltskin",
+          "actor": "Walt Dohrn"
+        },
+        {
+          "name": "Brogan",
+          "actor": "Jon Hamm"
+        }
+      ]
+    },
+    {
+      "id": "puss-in-boots",
+      "type": "movie",
+      "tmdb": 417859,
+      "title": "Puss in Boots",
+      "released": "2011-10-27",
+      "branch": "puss",
+      "group": "Le Chat Potté",
+      "introduces": [
+        {
+          "name": "Kitty Softpaws",
+          "actor": "Salma Hayek Pinault"
+        },
+        {
+          "name": "Humpty Alexander Dumpty",
+          "actor": "Zach Galifianakis"
+        },
+        {
+          "name": "Jack",
+          "actor": "Billy Bob Thornton"
+        },
+        {
+          "name": "Jill",
+          "actor": "Amy Sedaris"
+        }
+      ]
+    },
+    {
+      "id": "puss-in-boots-the-last-wish",
+      "type": "movie",
+      "tmdb": 315162,
+      "title": "Puss in Boots: The Last Wish",
+      "released": "2022-12-07",
+      "branch": "puss",
+      "group": "Le Chat Potté",
+      "introduces": [
+        {
+          "name": "Perrito",
+          "actor": "Harvey Guillén"
+        },
+        {
+          "name": "Wolf",
+          "actor": "Wagner Moura"
+        },
+        {
+          "name": "Goldilocks",
+          "actor": "Florence Pugh"
+        },
+        {
+          "name": "Mama Bear",
+          "actor": "Olivia Colman"
+        }
+      ]
+    },
+    {
+      "id": "shrek-5",
+      "type": "movie",
+      "tmdb": 421892,
+      "title": "Shrek 5",
+      "released": "2027-06-30",
+      "branch": "shrek",
+      "group": "Shrek",
+      "introduces": [
+        {
+          "name": "Fergus",
+          "actor": "Marcello Hernández"
+        },
+        {
+          "name": "Farkle",
+          "actor": "Skyler Gisondo"
+        },
+        {
+          "name": "Felicia",
+          "actor": "Zendaya"
+        },
+        {
+          "name": "Gingy",
+          "actor": "Conrad Vernon"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "puss-in-boots",
+    "shrek",
+    "shrek-2",
+    "shrek-the-third",
+    "shrek-forever-after",
+    "puss-in-boots-the-last-wish",
+    "shrek-5"
+  ]
+}
