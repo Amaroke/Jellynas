@@ -363,43 +363,6 @@ const SAGAS: &str = r##"(() => {
     event.stopPropagation();
     location.href = address;
   };
-  const icon = () => {
-    const glyph = document.createElement("span");
-    glyph.className = "material-icons";
-    glyph.setAttribute("aria-hidden", "true");
-    glyph.textContent = "auto_stories";
-    return glyph;
-  };
-  const legacyMenu = () => {
-    const home = document.querySelector('.navMenuOption[href="#/home"]');
-    if (!home || home.parentElement.querySelector(".lnkSagas")) return;
-    const link = home.cloneNode(true);
-    link.classList.add("lnkSagas");
-    link.classList.remove("navMenuOption-selected");
-    link.setAttribute("href", address);
-    link.querySelector(".navMenuOptionIcon").className = "material-icons navMenuOptionIcon auto_stories";
-    link.querySelector(".navMenuOptionText").textContent = "Sagas";
-    link.addEventListener("click", go, true);
-    home.after(link);
-  };
-  const modernMenu = () => {
-    for (const favorites of document.querySelectorAll('a[href="#/home?tab=1"]')) {
-      const item = favorites.closest("li");
-      if (!item || favorites.closest('[role="tablist"]')) continue;
-      if (item.parentElement.querySelector(".sagasItem")) continue;
-      const copy = item.cloneNode(true);
-      copy.classList.add("sagasItem");
-      const link = copy.querySelector("a");
-      link.setAttribute("href", address);
-      link.classList.remove("Mui-selected");
-      link.addEventListener("click", go, true);
-      const art = copy.querySelector(".MuiListItemIcon-root");
-      if (art) art.replaceChildren(icon());
-      const text = copy.querySelector(".MuiListItemText-primary, .MuiTypography-root");
-      if (text) text.textContent = "Sagas";
-      item.after(copy);
-    }
-  };
   const label = (button) => {
     const ripple = button.querySelector(".MuiTouchRipple-root");
     const inner = button.querySelector(".emby-button-foreground");
@@ -432,11 +395,7 @@ const SAGAS: &str = r##"(() => {
       model.after(button);
     }
   };
-  const watch = () => {
-    legacyMenu();
-    modernMenu();
-    tab();
-  };
+  const watch = () => tab();
   new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("hashchange", watch);
   watch();
@@ -1602,7 +1561,7 @@ mod tests {
     }
 
     #[test]
-    fn the_sagas_script_opens_the_sagas_from_the_menu_and_the_home_tabs() {
+    fn the_sagas_script_adds_the_sagas_to_the_home_tabs() {
         let scripts = &server()
             .into_iter()
             .find(|(page, _, _)| *page == "scripts")
@@ -1616,9 +1575,7 @@ mod tests {
             .unwrap();
         let text = sagas["Script"].as_str().unwrap();
         assert!(text.contains("\"/sagas/\""));
-        assert!(text.contains(r##".navMenuOption[href="#/home"]"##));
         assert!(text.contains(".headerTabs .emby-tabs-slider"));
-        assert!(text.contains(r##"a[href="#/home?tab=1"]"##));
         assert!(text.contains(r#"[role="tablist"]"#));
         assert_eq!(json!(true), sagas["RequiresAuthentication"]);
     }

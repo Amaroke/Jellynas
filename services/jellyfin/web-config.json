@@ -36,6 +36,11 @@
   ],
   "menuLinks": [
     {
+      "name": "Sagas",
+      "icon": "auto_stories",
+      "url": "/sagas/"
+    },
+    {
       "name": "Livres",
       "icon": "menu_book",
       "url": "/go/kavita"
