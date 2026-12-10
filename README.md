@@ -729,12 +729,13 @@ them under "Plus" when the header runs out of room. Each link points at
 public or local, so the file holds no domain. The Custom CSS of the theme puts
 them after the libraries, since Jellyfin draws them first.
 
-The JavaScript Injector plugin holds two scripts of
+The JavaScript Injector plugin holds three scripts of
 `services/policy/src/jellyfin.rs`. `BACK_TO_SHOW`: on the page of a season or an
 episode, it puts a button with an arrow left of "Lire" that leads back to the
 show. On a phone held upright, where "Lire" fills its own row, the arrow opens
 the row of round buttons below it instead. `HIDE` draws the buttons of
-[Hidden items](#hidden-items). policy removes any script added to it by hand.
+[Hidden items](#hidden-items). `HISTORY` draws the
+[Watch history](#watch-history). policy removes any script added to it by hand.
 
 ### Hidden items
 
@@ -764,6 +765,21 @@ it alone. A metadata refresh keeps the tag, and policy puts it back otherwise.
 The script also strips these tags from the page of an item, so no Account sees
 what another one hid. policy logs only how many changes it made, never who hid
 what.
+
+### Watch history
+
+A Friend, or the Admin, sees the movies and episodes they watched, newest
+first, with the day of each: user icon > Paramètres > Historique, in the
+browser or the Jellyfin app on Android. A line opens the page of the item. The
+list holds the last 200 items marked as played, so an item stopped halfway
+shows in "Reprendre" instead, and one marked as played by hand shows too, on
+the day it was marked. Jellyfin for Android TV and Swiftfin have no such entry.
+
+How it works: the `HISTORY` script asks Jellyfin for the played items of the
+Account signed in, sorted by the date Jellyfin keeps for each Account, so each
+one sees only their own. It needs no plugin besides the JavaScript Injector
+that policy already keeps, and nothing is stored apart from what Jellyfin
+records.
 
 ### Jellyfin behind Caddy
 
