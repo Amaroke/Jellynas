@@ -83,9 +83,9 @@ impl Sources {
         Ok(saga::library_from(&items, &seasons))
     }
 
-    fn details(&self, sagas: &[Saga], kept: &Details) -> Details {
+    fn details(&self, sagas: &[Saga], kept: &Details) -> (Details, usize) {
         let Some(seerr) = &self.seerr else {
-            return kept.clone();
+            return (kept.clone(), 0);
         };
         let wanted: BTreeSet<(Kind, u64)> = sagas.iter().flat_map(Saga::wanted).collect();
         let mut details = Details::new();
@@ -113,7 +113,7 @@ impl Sources {
             "Seerr: read {} titles of the Sagas, {failed} failed",
             details.len()
         );
-        details
+        (details, failed)
     }
 
     fn signed_in(&self, token: &str) -> bool {
@@ -151,9 +151,11 @@ fn refresh(sources: &Sources, sagas: &[Saga], state: &RwLock<State>) {
         }
         if details_at.is_none_or(|at| at.elapsed() >= DETAILS_EVERY) {
             let kept = state.read().unwrap().details.clone();
-            let details = sources.details(sagas, &kept);
+            let (details, failed) = sources.details(sagas, &kept);
             state.write().unwrap().details = details;
-            details_at = Some(Instant::now());
+            if failed == 0 {
+                details_at = Some(Instant::now());
+            }
         }
         thread::sleep(LIBRARY_EVERY);
     }

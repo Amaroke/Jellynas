@@ -813,8 +813,9 @@ Jellyfin, so it reuses the Jellyfin session of the Friend, and answers only a
 signed-in Account. Every 10 minutes it matches the TMDB ids of the Sagas with
 the movies and seasons of the Library, through `JELLYFIN_API_KEY`. Once a day it
 reads the French titles, posters, dates and cast of every title from Seerr,
-through `SEERR_API_KEY`. Without that key, a missing title shows only its
-name. The page asks Jellyfin itself what the Friend watched.
+through `SEERR_API_KEY`, and tries again 10 minutes later while a title
+fails, as when Seerr restarts in a deploy. Without that key, a missing title
+shows only its name. The page asks Jellyfin itself what the Friend watched.
 
 Each Saga is one file of `services/sagas/sagas/`: its branches, then its steps,
 each with its TMDB id, its type, its release date, its season for a show, its
