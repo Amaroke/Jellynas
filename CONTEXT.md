@@ -78,10 +78,10 @@ from marking it played.
 _Avoid_: drop, ignore, remove, mark played
 
 **Trash proposal**:
-A Friend asking to delete, from the disk, Radarr or Sonarr and Seerr, a movie
-or a show of the Library, by adding it to their playlist "Corbeille". The Admin
-approves it by adding it to their own "Corbeille", or declines it. An approved
-one is deleted on the next Sunday.
+A Friend asking to delete, from the Library, Radarr or Sonarr and Seerr, a
+movie or a show, by adding it to the playlist "Corbeille" that every Account
+shares. The Admin approves or declines it on the Dashboard. An approved one
+leaves within a minute, and its torrents go to the Farm.
 _Avoid_: deletion request, removal
 
 ### Upkeep

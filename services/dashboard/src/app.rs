@@ -693,6 +693,46 @@ impl App {
         }
     }
 
+    pub fn answer_trash(&self, target: &str, action: &str) -> Outcome {
+        if action != "approve" && action != "decline" {
+            return Outcome::Invalid;
+        }
+        let services = self.snapshot.borrow().clone();
+        let Some(service) = services
+            .iter()
+            .find(|service| service.card.widget.as_deref() == Some("seerr"))
+        else {
+            return Outcome::Unknown;
+        };
+        let name = service.card.service.clone();
+        let listed = self
+            .board
+            .borrow()
+            .widgets
+            .get(&name)
+            .and_then(|panel| panel.reading.as_ref())
+            .is_some_and(|reading| reading.trash.iter().any(|kept| kept.target == target));
+        if !listed {
+            return Outcome::Unknown;
+        }
+        let sent = self.client.answer_trash(target, action);
+        let reading = self.client.widget("seerr");
+        self.board.send_modify(|board| {
+            self.answers.fetch_add(1, Ordering::SeqCst);
+            let mut changed = (**board).clone();
+            let panel = widgets::settle(changed.widgets.get(&name), reading, now());
+            changed.widgets.insert(name.clone(), panel);
+            *board = Arc::new(changed);
+        });
+        match sent {
+            Ok(()) => Outcome::Done,
+            Err(error) => {
+                eprintln!("Cannot {action} the deletion of {target}: {error}");
+                Outcome::Failed
+            }
+        }
+    }
+
     fn farm_tier(panel: Option<&Panel<Value>>) -> farm_post::Tiers {
         panel
             .and_then(|panel| panel.reading.as_ref())

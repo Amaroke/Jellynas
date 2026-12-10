@@ -1,20 +1,22 @@
 # Faire le tri dans Jellyfin
 
-## Proposer à la corbeille
+## Demander une suppression
 
-Sur la page d'un film ou d'une série que tu as demandé dans Seerr, l'icône
-poubelle propose à l'Admin de le supprimer du serveur. Un titre approuvé est
-supprimé dans la nuit du samedi au dimanche, ce qui libère de la place pour les
-prochaines demandes.
--# Seul un titre que tu as demandé peut être proposé. Tes propositions sont dans
-icône utilisateur > Paramètres > Corbeille, où tu peux les retirer.
+Sur la page d'un film ou d'une série, appuie sur la poubelle, à droite des
+autres boutons. Pas de confirmation : le titre part dans la playlist Corbeille,
+commune à tout le monde, et l'icône devient une poubelle avec une flèche. L'Admin
+accepte ou refuse, et un titre accepté quitte le serveur dans la minute, ce qui
+libère de la place pour les prochaines demandes.
+-# Tu t'es trompé ? Appuie à nouveau sur la poubelle, ou retire le titre de la
+playlist Corbeille. Sur la TV, ajoute le titre à la playlist Corbeille depuis
+son menu.
 
 ## Masquer
 
 L'œil barré, sur la page d'un titre ou sur son affiche, le fait disparaître de
-ton Jellyfin jusqu'à ce que tu l'annules. Rien n'est supprimé et les autres le
-voient toujours. Pour le faire revenir : icône utilisateur > Paramètres >
-Masqués.
+ton Jellyfin tout de suite, sans confirmation. Rien n'est supprimé et les
+autres le voient toujours. Pour le faire revenir : icône utilisateur >
+Paramètres > Masqués, puis Réafficher.
 
 ## Historique
 
