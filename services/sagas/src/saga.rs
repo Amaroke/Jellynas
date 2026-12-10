@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-const FILES: [(&str, &str); 15] = [
+const FILES: [(&str, &str); 16] = [
     ("marvel", include_str!("../sagas/marvel.json")),
     ("harry-potter", include_str!("../sagas/harry-potter.json")),
     ("middle-earth", include_str!("../sagas/middle-earth.json")),
@@ -21,6 +21,7 @@ const FILES: [(&str, &str); 15] = [
     ("kingsman", include_str!("../sagas/kingsman.json")),
     ("poirot", include_str!("../sagas/poirot.json")),
     ("hunger-games", include_str!("../sagas/hunger-games.json")),
+    ("blade-runner", include_str!("../sagas/blade-runner.json")),
 ];
 const TMDB_IMAGES: &str = "https://image.tmdb.org/t/p";
 
@@ -35,6 +36,8 @@ pub enum Kind {
 pub struct Branch {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub parallel: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -134,6 +137,9 @@ pub fn check(saga: &Saga) -> Result<(), String> {
         .iter()
         .map(|branch| branch.id.as_str())
         .collect();
+    if saga.branches.first().is_none_or(|branch| branch.parallel) {
+        return Err("the first branch must be the main line".into());
+    }
     let mut keys = BTreeSet::new();
     for node in &saga.nodes {
         if !keys.insert(node.key.as_str()) {
@@ -292,7 +298,7 @@ pub fn resolve(saga: &Saga, library: &Library, details: &Details, today: &str) -
         "id": saga.id,
         "name": saga.name,
         "accent": saga.accent,
-        "branches": saga.branches.iter().map(|branch| json!({"id": branch.id, "name": branch.name})).collect::<Vec<_>>(),
+        "branches": saga.branches.iter().map(|branch| json!({"id": branch.id, "name": branch.name, "parallel": branch.parallel})).collect::<Vec<_>>(),
         "orders": {"release": release, "story": saga.story},
         "next": next,
         "steps": by_key,
@@ -477,10 +483,18 @@ mod tests {
             id: "test".into(),
             name: "Test".into(),
             accent: "#000000".into(),
-            branches: vec![Branch {
-                id: "main".into(),
-                name: "Main".into(),
-            }],
+            branches: vec![
+                Branch {
+                    id: "main".into(),
+                    name: "Main".into(),
+                    parallel: false,
+                },
+                Branch {
+                    id: "remake".into(),
+                    name: "Remake".into(),
+                    parallel: true,
+                },
+            ],
             nodes: vec![
                 first,
                 node("show-1", Kind::Tv, 2, Some(1), "2012-01-01"),
@@ -550,6 +564,16 @@ mod tests {
         let mut lost = saga();
         lost.nodes[0].branch = "nowhere".into();
         assert!(check(&lost).is_err());
+    }
+
+    #[test]
+    fn a_parallel_branch_is_told_apart_and_never_leads() {
+        let resolved = resolve(&saga(), &library(), &Details::new(), "2026-12-10");
+        assert_eq!(json!(false), resolved["branches"][0]["parallel"]);
+        assert_eq!(json!(true), resolved["branches"][1]["parallel"]);
+        let mut led = saga();
+        led.branches.swap(0, 1);
+        assert!(check(&led).unwrap_err().contains("main line"));
     }
 
     #[test]
