@@ -75,6 +75,7 @@ radarr:
             qualities: [Bluray-720p, WEBRip-720p, WEBDL-720p]
           - name: 2160p
             qualities: [Bluray-2160p, WEBRip-2160p, WEBDL-2160p]
+            enabled: false
           - name: Remux-1080p
             enabled: false
           - name: Remux-2160p
@@ -84,12 +85,12 @@ radarr:
         score_set: french-anime-multi
         reset_unmatched_scores:
           enabled: true
-        min_format_score: 6000
+        min_format_score: 10000
         min_upgrade_format_score: 1
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 6000
+          until_score: 15000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p, HDTV-1080p]
@@ -97,6 +98,7 @@ radarr:
             qualities: [Bluray-720p, WEBRip-720p, WEBDL-720p, HDTV-720p]
           - name: 2160p
             qualities: [Bluray-2160p, WEBRip-2160p, WEBDL-2160p, HDTV-2160p]
+            enabled: false
           - name: Remux-1080p
             enabled: false
           - name: Remux-2160p
@@ -117,13 +119,19 @@ radarr:
       - trash_ids:
           - 9170d55c319f4fe40da8711ba9d8050d
         score: 2000
-        assign_scores_to: &radarr_profiles
+        assign_scores_to:
           - name: MULTi 1080p
+      - trash_ids:
+          - 9170d55c319f4fe40da8711ba9d8050d
+        score: 5000
+        assign_scores_to:
           - name: Anime 1080p
       - trash_ids:
           - cae4ca30163749b891686f95532519bd
-        score: -3000
-        assign_scores_to: *radarr_profiles
+        score: -10000
+        assign_scores_to: &radarr_profiles
+          - name: MULTi 1080p
+          - name: Anime 1080p
       - trash_ids:
           - 404c08fd0bd67f39b4d8e5709319094e
           - 52772f1cad6b5d26c2551f79bc538a50
@@ -180,8 +188,12 @@ radarr:
           - name: MULTi 1080p
       - trash_ids:
           - 9172b2f683f6223e3a1846427b417a3d
+        score: 10000
+        assign_scores_to:
+          - name: Anime 1080p
+      - trash_ids:
           - 84c4decf96e90e52b51b027964242225
-        score: 4000
+        score: 1000
         assign_scores_to:
           - name: Anime 1080p
       - trash_ids:
@@ -281,6 +293,7 @@ sonarr:
             qualities: [Bluray-720p, WEBRip-720p, WEBDL-720p]
           - name: 2160p
             qualities: [Bluray-2160p, WEBRip-2160p, WEBDL-2160p]
+            enabled: false
           - name: Bluray-1080p Remux
             enabled: false
           - name: Bluray-2160p Remux
@@ -290,12 +303,12 @@ sonarr:
         score_set: french-anime-multi
         reset_unmatched_scores:
           enabled: true
-        min_format_score: 6000
+        min_format_score: 10000
         min_upgrade_format_score: 1
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 6000
+          until_score: 15000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p, HDTV-1080p]
@@ -303,6 +316,7 @@ sonarr:
             qualities: [Bluray-720p, WEBRip-720p, WEBDL-720p, HDTV-720p]
           - name: 2160p
             qualities: [Bluray-2160p, WEBRip-2160p, WEBDL-2160p, HDTV-2160p]
+            enabled: false
           - name: Bluray-1080p Remux
             enabled: false
           - name: Bluray-2160p Remux
@@ -323,13 +337,19 @@ sonarr:
       - trash_ids:
           - c9eafd50846d299b862ca9bb6ea91950
         score: 2000
-        assign_scores_to: &sonarr_profiles
+        assign_scores_to:
           - name: MULTi 1080p
+      - trash_ids:
+          - c9eafd50846d299b862ca9bb6ea91950
+        score: 5000
+        assign_scores_to:
           - name: Anime 1080p
       - trash_ids:
           - 15a05bc7c1a36e2b57fd628f8977e2fc
-        score: -3000
-        assign_scores_to: *sonarr_profiles
+        score: -10000
+        assign_scores_to: &sonarr_profiles
+          - name: MULTi 1080p
+          - name: Anime 1080p
       - trash_ids:
           - 2c29a39a4fdfd6d258799bc4c09731b9
           - b6816a0e1d4b64bf3550ad3b74b009b6
@@ -386,8 +406,12 @@ sonarr:
           - name: MULTi 1080p
       - trash_ids:
           - 07a32f77690263bb9fda1842db7e273f
+        score: 10000
+        assign_scores_to:
+          - name: Anime 1080p
+      - trash_ids:
           - 84c4decf96e90e52b51b027964242225
-        score: 4000
+        score: 1000
         assign_scores_to:
           - name: Anime 1080p
       - trash_ids:

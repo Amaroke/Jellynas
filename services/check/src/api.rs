@@ -33,6 +33,7 @@ pub fn fetch(report: &mut Report, api: &impl Api, path: &str) -> Option<Value> {
 pub enum Key {
     Header(String),
     Query(String),
+    Bearer(String),
     None,
 }
 
@@ -56,12 +57,14 @@ pub fn clean(error: impl ToString) -> String {
 impl Api for Http {
     fn call(&self, method: &str, path: &str, body: Option<&str>) -> Result<(u16, String), String> {
         let uri = match &self.key {
-            Key::Header(_) | Key::None => format!("{}{path}", self.base),
+            Key::Header(_) | Key::Bearer(_) | Key::None => format!("{}{path}", self.base),
             Key::Query(key) => format!("{}/api?apikey={key}&{path}", self.base),
         };
         let mut builder = ureq::http::Request::builder().method(method).uri(uri);
-        if let Key::Header(key) = &self.key {
-            builder = builder.header("X-Api-Key", key);
+        match &self.key {
+            Key::Header(key) => builder = builder.header("X-Api-Key", key),
+            Key::Bearer(key) => builder = builder.header("Authorization", format!("Bearer {key}")),
+            Key::Query(_) | Key::None => {}
         }
         let sent = match body {
             Some(body) => builder

@@ -6,6 +6,7 @@ mod farm_post;
 mod health;
 mod icons;
 mod night;
+mod recyclarr;
 mod shutdown;
 mod speeds;
 mod stats;
@@ -84,6 +85,16 @@ async fn main() {
         thread::spawn(move || credit.post_credit(poster));
     } else {
         println!("No Discord webhook for the Credit, the Credit message stays off Discord");
+    }
+    if let Some(poster) = recyclarr::Poster::new(
+        &env::var("DISCORD_ALERTS_WEBHOOK_ID").unwrap_or_default(),
+        &env::var("DISCORD_ALERTS_WEBHOOK_TOKEN").unwrap_or_default(),
+        state.join("recyclarr-discord.txt"),
+    ) {
+        let recyclarr = app.clone();
+        thread::spawn(move || recyclarr.post_recyclarr(poster));
+    } else {
+        println!("No Discord webhook for the alerts, the changes of Recyclarr stay off Discord");
     }
     let poller = app.clone();
     thread::spawn(move || poller.poll());

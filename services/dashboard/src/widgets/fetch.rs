@@ -666,6 +666,20 @@ impl Client {
         self.fetch("JELLYFIN", "/ScheduledTasks", &auth)
     }
 
+    fn recyclarr(&self, path: &str) -> Result<Value, String> {
+        let key = self.var("RECYCLARR_API_KEY")?;
+        let auth = vec![("Authorization", format!("Bearer {key}"))];
+        self.fetch("RECYCLARR", path, &auth)
+    }
+
+    pub fn recyclarr_jobs(&self) -> Result<Value, String> {
+        self.recyclarr("/api/v1/sync/jobs")
+    }
+
+    pub fn recyclarr_results(&self, id: &str) -> Result<Value, String> {
+        self.recyclarr(&format!("/api/v1/sync/jobs/{id}/results"))
+    }
+
     pub fn truenas_night(&self) -> Result<Value, String> {
         self.feed("UPS", "/night")
     }
