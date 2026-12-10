@@ -12,6 +12,7 @@ pub const FRIEND_LABEL: &str = "from:friend";
 const TITLE: &str = "📋 Issues ouvertes";
 const COLOR: u32 = 0x3FB950;
 const DESCRIPTION_LIMIT: usize = 4000;
+const SILENT: u32 = 1 << 12;
 
 static ASKED_BY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^Asked by ([^.\n]+)").expect("valid regex"));
@@ -169,41 +170,47 @@ impl Board<'_> {
         }
     }
 
-    fn list(
-        &self,
-        hook: &str,
-        issues: &[Issue],
-        saved: &mut Map<String, Value>,
-    ) -> Result<String, String> {
-        let body = list_body(issues, &self.friends());
-        if saved.get("list") == Some(&body) {
-            return Ok("The list of issues is unchanged".into());
+    fn hook(&self) -> Result<&str, String> {
+        self.hook.as_deref().ok_or(
+            "DISCORD_ISSUES_WEBHOOK_ID and DISCORD_ISSUES_WEBHOOK_TOKEN are not set in .env".into(),
+        )
+    }
+
+    pub fn summary(&self, day: &str) -> Result<Vec<String>, String> {
+        let hook = self.hook()?;
+        let mut saved = self.saved();
+        let mut log = Vec::new();
+        if saved.get("day").and_then(Value::as_str) != Some(day) {
+            let open = self.fetch()?;
+            let body = list_body(&open, &self.friends());
+            let id = self.post(hook, &body)?;
+            let mut stale = stale(&saved);
+            if let Some(old) = saved.get("message").and_then(Value::as_str) {
+                stale.push(old.to_string());
+            }
+            saved.insert("message".into(), json!(id));
+            saved.insert("day".into(), json!(day));
+            saved.insert("stale".into(), json!(stale));
+            saved.remove("list");
+            self.save(&saved)?;
+            log.push(format!("Posted the list of issues of {day}"));
         }
-        let message = saved
-            .get("message")
-            .and_then(Value::as_str)
-            .map(str::to_string);
-        let outcome = match message {
-            Some(id) => {
-                let (status, reply) =
-                    self.send("PATCH", &format!("{hook}/messages/{id}"), &body)?;
-                match status {
-                    200..300 => "Edited the list of issues",
-                    404 => {
-                        saved.insert("message".into(), json!(self.post(hook, &body)?));
-                        "Posted the list of issues again, its message was gone"
-                    }
-                    _ => return Err(format!("Discord answered {status} to the edit: {reply}")),
-                }
+        for id in stale(&saved) {
+            let (status, reply) =
+                self.http
+                    .send("DELETE", &format!("{hook}/messages/{id}"), None)?;
+            if !(200..300).contains(&status) && status != 404 {
+                return Err(format!("Discord answered {status} to the removal: {reply}"));
             }
-            None => {
-                saved.insert("message".into(), json!(self.post(hook, &body)?));
-                "Posted the list of issues"
-            }
-        };
-        saved.insert("list".into(), body);
-        self.save(saved)?;
-        Ok(outcome.into())
+            let left: Vec<String> = stale(&saved)
+                .into_iter()
+                .filter(|kept| kept != &id)
+                .collect();
+            saved.insert("stale".into(), json!(left));
+            self.save(&saved)?;
+            log.push(format!("Deleted the list of issues {id}"));
+        }
+        Ok(log)
     }
 
     fn notify(&self, hook: &str, issue: &Issue, text: &str) -> Result<(), String> {
@@ -218,12 +225,10 @@ impl Board<'_> {
     }
 
     pub fn run(&self) -> Result<Vec<String>, String> {
-        let hook = self.hook.as_deref().ok_or(
-            "DISCORD_ISSUES_WEBHOOK_ID and DISCORD_ISSUES_WEBHOOK_TOKEN are not set in .env",
-        )?;
+        let hook = self.hook()?;
         let open = self.fetch()?;
         let mut saved = self.saved();
-        let mut log = vec![self.list(hook, &open, &mut saved)?];
+        let mut log = Vec::new();
         let mut known: Map<String, Value> = saved
             .get("issues")
             .and_then(Value::as_object)
@@ -280,6 +285,17 @@ impl Board<'_> {
     }
 }
 
+fn stale(saved: &Map<String, Value>) -> Vec<String> {
+    saved
+        .get("stale")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect()
+}
+
 fn section(title: &str, issues: &[&Issue], friends: &HashMap<String, String>) -> Vec<String> {
     let mut lines = vec![format!("**{title}**")];
     if issues.is_empty() {
@@ -333,6 +349,7 @@ pub fn list_body(issues: &[Issue], friends: &HashMap<String, String>) -> Value {
         "content": "",
         "embeds": [{"title": TITLE, "description": fit(lines), "color": COLOR}],
         "allowed_mentions": {"parse": []},
+        "flags": SILENT,
     })
 }
 
@@ -350,7 +367,8 @@ mod tests {
         open: Mutex<Vec<Value>>,
         closed: Mutex<HashMap<u64, Value>>,
         calls: Mutex<Vec<(String, String, Option<Value>)>>,
-        gone: Mutex<bool>,
+        answer: Mutex<HashMap<&'static str, u16>>,
+        ids: Mutex<u32>,
     }
 
     impl Discord for Fake {
@@ -387,11 +405,12 @@ mod tests {
                     None => (200, json!({"state": "open"})),
                 });
             }
-            if method == "PATCH" && *self.gone.lock().unwrap() {
-                return Ok((404, json!({})));
+            if let Some(status) = self.answer.lock().unwrap().get(method) {
+                return Ok((*status, json!({})));
             }
-            let count = self.calls.lock().unwrap().len();
-            Ok((200, json!({"id": format!("m{count}")})))
+            let mut ids = self.ids.lock().unwrap();
+            *ids += 1;
+            Ok((200, json!({"id": format!("m{ids}")})))
         }
     }
 
@@ -424,11 +443,12 @@ mod tests {
                 .unwrap()
                 .iter()
                 .filter(|(method, url, _)| method != "GET" && url.starts_with(HOOK))
-                .map(|(method, _, body)| {
+                .map(|(method, url, body)| {
                     let body = body.clone().unwrap_or_default();
                     match body["content"].as_str() {
                         Some(text) if !text.is_empty() => format!("{method} {text}"),
-                        _ => format!("{method} list"),
+                        Some(_) => format!("{method} list"),
+                        None => format!("{method} {}", url.trim_start_matches(HOOK)),
                     }
                 })
                 .collect()
@@ -472,6 +492,20 @@ mod tests {
             self.fake.clear();
             self.board().run().unwrap();
             self.fake.posts()
+        }
+
+        fn summary(&self, day: &str) -> Vec<String> {
+            self.fake.clear();
+            self.board().summary(day).unwrap();
+            self.fake.posts()
+        }
+
+        fn answer(&self, method: &'static str, status: u16) {
+            self.fake.answer.lock().unwrap().insert(method, status);
+        }
+
+        fn heal(&self) {
+            self.fake.answer.lock().unwrap().clear();
         }
     }
 
@@ -528,6 +562,7 @@ mod tests {
             body["embeds"][0]["description"]
         );
         assert_eq!(json!({"parse": []}), body["allowed_mentions"]);
+        assert_eq!(json!(4096), body["flags"]);
     }
 
     #[test]
@@ -551,14 +586,13 @@ mod tests {
     }
 
     #[test]
-    fn the_first_run_posts_the_list_then_tells_each_friend() {
+    fn the_first_run_tells_each_friend_without_the_list() {
         let setup = Setup::new();
         setup.fake.open(1, ADMIN_LABEL, "Asked by the Admin.");
         setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
         setup.fake.open(3, FRIEND_LABEL, "Asked by Inconnu.");
         assert_eq!(
             vec![
-                "POST list".to_string(),
                 format!(
                     "POST <@{NIIXE}>, ta demande est notée 📝 : [#2 Issue 2](<https://github.com/i/2>)"
                 ),
@@ -590,16 +624,16 @@ mod tests {
     }
 
     #[test]
-    fn a_new_issue_edits_the_list_and_tells_only_its_friend() {
+    fn a_new_issue_tells_only_its_friend() {
         let setup = Setup::new();
         setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
         setup.run();
         setup.fake.open(4, ADMIN_LABEL, "Asked by the Admin.");
-        assert_eq!(vec!["PATCH list".to_string()], setup.run());
+        assert_eq!(Vec::<String>::new(), setup.run());
         setup.fake.open(5, FRIEND_LABEL, "Asked by Niixe.");
         let posts = setup.run();
-        assert_eq!(2, posts.len());
-        assert!(posts[1].contains("#5"));
+        assert_eq!(1, posts.len());
+        assert!(posts[0].contains("#5"));
     }
 
     #[test]
@@ -615,11 +649,10 @@ mod tests {
         setup.fake.close(4, "completed", &["wontfix"]);
         setup.fake.close(5, "completed", &[]);
         let posts = setup.run();
-        assert_eq!(4, posts.len());
-        assert_eq!("PATCH list", posts[0]);
-        assert!(posts[1].contains("ta demande est faite ✅ : [#2"));
-        assert!(posts[2].contains("ta demande ne sera pas faite 🚫 : [#3"));
-        assert!(posts[3].contains("ta demande ne sera pas faite 🚫 : [#4"));
+        assert_eq!(3, posts.len());
+        assert!(posts[0].contains("ta demande est faite ✅ : [#2"));
+        assert!(posts[1].contains("ta demande ne sera pas faite 🚫 : [#3"));
+        assert!(posts[2].contains("ta demande ne sera pas faite 🚫 : [#4"));
         assert_eq!(Vec::<String>::new(), setup.run());
     }
 
@@ -629,20 +662,91 @@ mod tests {
         setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
         setup.run();
         setup.fake.open.lock().unwrap().clear();
-        assert_eq!(vec!["PATCH list".to_string()], setup.run());
+        assert_eq!(Vec::<String>::new(), setup.run());
     }
 
     #[test]
-    fn a_deleted_list_is_posted_again() {
+    fn the_summary_of_the_day_replaces_the_one_of_the_day_before() {
         let setup = Setup::new();
         setup.fake.open(1, ADMIN_LABEL, "");
-        setup.run();
-        *setup.fake.gone.lock().unwrap() = true;
-        setup.fake.open(6, ADMIN_LABEL, "");
+        assert_eq!(vec!["POST list".to_string()], setup.summary("2026-12-10"));
+        let first = setup.board().saved()["message"].clone();
         assert_eq!(
-            vec!["PATCH list".to_string(), "POST list".to_string()],
-            setup.run()
+            vec![
+                "POST list".to_string(),
+                format!("DELETE /messages/{}", first.as_str().unwrap()),
+            ],
+            setup.summary("2026-12-11")
         );
+        assert_ne!(first, setup.board().saved()["message"]);
+    }
+
+    #[test]
+    fn the_summary_is_posted_once_a_day() {
+        let setup = Setup::new();
+        setup.summary("2026-12-10");
+        assert_eq!(Vec::<String>::new(), setup.summary("2026-12-10"));
+    }
+
+    #[test]
+    fn a_failed_summary_keeps_the_old_one_and_is_tried_again_the_same_day() {
+        let setup = Setup::new();
+        setup.summary("2026-12-10");
+        let first = setup.board().saved()["message"].clone();
+        setup.answer("POST", 500);
+        assert!(setup.board().summary("2026-12-11").is_err());
+        assert_eq!(first, setup.board().saved()["message"]);
+        setup.heal();
+        assert_eq!(2, setup.summary("2026-12-11").len());
+    }
+
+    #[test]
+    fn an_old_summary_that_resists_is_deleted_later() {
+        let setup = Setup::new();
+        setup.summary("2026-12-10");
+        let first = setup.board().saved()["message"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        setup.answer("DELETE", 500);
+        assert!(setup.board().summary("2026-12-11").is_err());
+        assert_eq!(json!([first]), setup.board().saved()["stale"]);
+        setup.heal();
+        assert_eq!(
+            vec![format!("DELETE /messages/{first}")],
+            setup.summary("2026-12-11")
+        );
+        assert_eq!(json!([]), setup.board().saved()["stale"]);
+    }
+
+    #[test]
+    fn the_summary_is_silent() {
+        let setup = Setup::new();
+        setup.summary("2026-12-10");
+        let calls = setup.fake.calls.lock().unwrap();
+        let (_, _, body) = calls
+            .iter()
+            .find(|(method, _, _)| method == "POST")
+            .unwrap();
+        assert_eq!(json!(4096), body.as_ref().unwrap()["flags"]);
+    }
+
+    #[test]
+    fn a_summary_already_deleted_is_posted_anew() {
+        let setup = Setup::new();
+        setup.summary("2026-12-10");
+        setup.answer("DELETE", 404);
+        assert_eq!(2, setup.summary("2026-12-11").len());
+        assert_eq!(json!([]), setup.board().saved()["stale"]);
+    }
+
+    #[test]
+    fn the_summary_keeps_the_issues_seen() {
+        let setup = Setup::new();
+        setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
+        setup.run();
+        setup.summary("2026-12-10");
+        assert_eq!(Vec::<String>::new(), setup.run());
     }
 
     #[test]
@@ -652,11 +756,15 @@ mod tests {
             "number": 9, "title": "PR", "html_url": "", "body": "",
             "labels": [{"name": ADMIN_LABEL}], "pull_request": {},
         }));
-        setup.run();
-        let saved = setup.board().saved();
+        setup.summary("2026-12-10");
+        let calls = setup.fake.calls.lock().unwrap();
+        let (_, _, body) = calls
+            .iter()
+            .find(|(method, _, _)| method == "POST")
+            .unwrap();
         assert_eq!(
             "**Admin**\n- Aucune\n\n**Friends**\n- Aucune",
-            saved["list"]["embeds"][0]["description"]
+            body.as_ref().unwrap()["embeds"][0]["description"]
         );
     }
 
