@@ -722,11 +722,12 @@ column of "À suivre" shrinks to its card, so the seasons take the rest of the
 row. That card takes its width from the window rather than from its column, so
 the column can fit it.
 
-The header of the web client shows three links after the libraries: "Livres"
-opens Kavita, "Musiques" opens Aurral and "Faire une requête" opens Seerr. They
+The header of the web client shows four links after the libraries: "Sagas"
+opens the [Sagas](#sagas), "Livres" opens Kavita, "Musiques" opens Aurral and
+"Faire une requête" opens Seerr. They
 are the `menuLinks` of `services/jellyfin/web-config.json`, mounted over the
 web config of the image, so Jellyfin draws them like the libraries and moves
-them under "Plus" when the header runs out of room. Each link points at
+them under "Plus" when the header runs out of room. Each link but Sagas points at
 `/go/<app>` on Jellyfin, which Caddy redirects to the app on the same side,
 public or local, so the file holds no domain. The Custom CSS of the theme puts
 them after the libraries, since Jellyfin draws them first.
@@ -738,8 +739,8 @@ show. On a phone held upright, where "Lire" fills its own row, the arrow opens
 the row of round buttons below it instead. `HIDE`, in the same file, draws the
 buttons of [Hidden items](#hidden-items). `TRASH`, in the same file, draws the
 bin of [Trash proposals](#trash-proposals). `HISTORY`, in the same file, draws the
-[Watch history](#watch-history). `SAGAS`, in the same file, opens the
-[Sagas](#sagas) from the side menu and the tabs of the home page. policy removes any
+[Watch history](#watch-history). `SAGAS`, in the same file, adds the
+[Sagas](#sagas) to the tabs of the home page. policy removes any
 script added to it by hand.
 
 ### Hidden items
@@ -790,7 +791,7 @@ records.
 
 A Saga is a franchise drawn as a road of posters, with its watch orders. Each
 Friend opens it from the Sagas tab of the home page, next to Accueil and
-Favoris, or from Sagas in the side menu, in the browser only: Jellyfin for
+Favoris, or from the Sagas link of the header and side menu, in the browser only: Jellyfin for
 Android TV and Swiftfin have no such tab.
 
 - Two orders: the release order, by default, and the story order. The choice
