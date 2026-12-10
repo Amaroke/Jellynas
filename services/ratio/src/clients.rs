@@ -388,6 +388,28 @@ impl Prowlarr {
     }
 }
 
+fn next_profile(
+    paused: bool,
+    before: i64,
+    held_id: i64,
+    restore: Option<i64>,
+    others: &[i64],
+) -> Option<i64> {
+    if paused == (before == held_id) {
+        return None;
+    }
+    if paused {
+        return Some(held_id);
+    }
+    let back = restore?;
+    Some(
+        Some(back)
+            .filter(|id| others.contains(id))
+            .or(others.first().copied())
+            .unwrap_or(back),
+    )
+}
+
 impl Indexers for Prowlarr {
     fn hold(
         &self,
@@ -416,25 +438,20 @@ impl Indexers for Prowlarr {
         let held_id = held["id"].as_i64().unwrap_or_default();
         let mut definition = self.api(&format!("/indexer/{indexer}"), "GET", None)?;
         let before = definition["appProfileId"].as_i64().unwrap_or_default();
-        if paused == (before == held_id) {
+        let others: Vec<i64> = profiles
+            .iter()
+            .filter_map(|p| p["id"].as_i64())
+            .filter(|id| *id != held_id)
+            .collect();
+        let Some(next) = next_profile(paused, before, held_id, restore, &others) else {
             return Ok(None);
+        };
+        if !paused && others.is_empty() {
+            return Err(Fail::Other(format!(
+                "Prowlarr has no sync profile other than {profile}"
+            )));
         }
-        if paused {
-            definition["appProfileId"] = json!(held_id);
-        } else {
-            let others: Vec<i64> = profiles
-                .iter()
-                .filter_map(|p| p["id"].as_i64())
-                .filter(|id| *id != held_id)
-                .collect();
-            let Some(first) = others.first() else {
-                return Err(Fail::Other(format!(
-                    "Prowlarr has no sync profile other than {profile}"
-                )));
-            };
-            let back = restore.filter(|id| others.contains(id)).unwrap_or(*first);
-            definition["appProfileId"] = json!(back);
-        }
+        definition["appProfileId"] = json!(next);
         self.api(&format!("/indexer/{indexer}"), "PUT", Some(definition))?;
         Ok(Some(before))
     }
@@ -618,6 +635,23 @@ pub fn account_of(profile: &Value) -> Result<Account, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tracker_is_held_on_the_paused_profile() {
+        assert_eq!(Some(2), next_profile(true, 1, 2, None, &[1]));
+        assert_eq!(None, next_profile(true, 2, 2, None, &[1]));
+    }
+
+    #[test]
+    fn a_tracker_held_by_ratio_goes_back_to_its_profile() {
+        assert_eq!(Some(3), next_profile(false, 2, 2, Some(3), &[1, 3]));
+        assert_eq!(Some(1), next_profile(false, 2, 2, Some(9), &[1, 3]));
+    }
+
+    #[test]
+    fn a_tracker_paused_by_the_admin_stays_paused() {
+        assert_eq!(None, next_profile(false, 2, 2, None, &[1, 3]));
+    }
 
     #[test]
     fn a_tracker_profile_becomes_an_account() {
