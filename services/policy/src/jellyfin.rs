@@ -194,6 +194,74 @@ const HIDE: &str = r##"(() => {
   watch();
 })();
 "##;
+const TRASH: &str = r##"(() => {
+  const bin = "Corbeille";
+  const headers = () => ({ Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` });
+  const call = async (method, path) => {
+    const response = await fetch(`${ApiClient.serverAddress()}${path}`, { method, headers: headers() });
+    if (!response.ok) throw new Error(response.status);
+    return method === "GET" ? response.json() : null;
+  };
+  const playlist = async () => {
+    const user = ApiClient.getCurrentUserId();
+    const found = (await ApiClient.getItems(user, { recursive: true, includeItemTypes: "Playlist" })).Items || [];
+    const own = found.find((item) => item.Name === bin);
+    if (!own) throw new Error("no bin");
+    return own.Id;
+  };
+  const entries = async (id) => {
+    const list = await playlist();
+    const page = await call("GET", `/Playlists/${list}/Items?userId=${ApiClient.getCurrentUserId()}`);
+    return { list, entries: (page.Items || []).filter((item) => item.Id === id || item.SeriesId === id).map((item) => item.PlaylistItemId) };
+  };
+  const itemId = () => new URLSearchParams(location.hash.split("?")[1] || "").get("id");
+  const mark = (trash, on) => {
+    trash.dataset.on = on ? "1" : "";
+    trash.title = on ? "Retirer de la corbeille" : "Mettre à la corbeille";
+    trash.querySelector(".material-icons").className = `material-icons detailButton-icon ${on ? "restore_from_trash" : "delete"}`;
+  };
+  const detail = (page) => {
+    const buttons = page.querySelector(".mainDetailButtons");
+    const model = buttons && buttons.querySelector(".btnMoreCommands");
+    if (!model) return;
+    let trash = buttons.querySelector(".btnTrash");
+    if (!trash) {
+      trash = model.cloneNode(true);
+      trash.classList.replace("btnMoreCommands", "btnTrash");
+      mark(trash, false);
+      trash.addEventListener("click", async () => {
+        const on = !trash.dataset.on;
+        trash.disabled = true;
+        try {
+          const found = await entries(trash.dataset.id);
+          if (on) await call("POST", `/Playlists/${found.list}/Items?ids=${trash.dataset.id}&userId=${ApiClient.getCurrentUserId()}`);
+          else if (found.entries.length) await call("DELETE", `/Playlists/${found.list}/Items?entryIds=${found.entries.join(",")}`);
+          mark(trash, on);
+        } catch {
+          alert("Impossible pour l'instant, réessaie plus tard.");
+        }
+        trash.disabled = false;
+      });
+      buttons.append(trash);
+    }
+    const id = itemId() || "";
+    if (trash.dataset.id === id) return;
+    trash.dataset.id = id;
+    trash.classList.add("hide");
+    if (!id) return;
+    ApiClient.getItem(ApiClient.getCurrentUserId(), id).then(async (item) => {
+      if (trash.dataset.id !== item.Id || !["Movie", "Series"].includes(item.Type)) return;
+      mark(trash, (await entries(item.Id)).entries.length > 0);
+      trash.classList.remove("hide");
+    }).catch(() => { if (trash.dataset.id === id) trash.dataset.id = ""; });
+  };
+  const watch = () => {
+    for (const page of document.querySelectorAll("#itemDetailPage:not(.hide)")) detail(page);
+  };
+  new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
+  watch();
+})();
+"##;
 const HISTORY: &str = r##"(() => {
   const text = (tag, content, className) => {
     const element = document.createElement(tag);
@@ -281,7 +349,14 @@ const SAGAS: &str = r##"(() => {
     event.stopPropagation();
     location.href = address;
   };
-  const menu = () => {
+  const icon = () => {
+    const glyph = document.createElement("span");
+    glyph.className = "material-icons";
+    glyph.setAttribute("aria-hidden", "true");
+    glyph.textContent = "auto_stories";
+    return glyph;
+  };
+  const legacyMenu = () => {
     const home = document.querySelector('.navMenuOption[href="#/home"]');
     if (!home || home.parentElement.querySelector(".lnkSagas")) return;
     const link = home.cloneNode(true);
@@ -293,25 +368,59 @@ const SAGAS: &str = r##"(() => {
     link.addEventListener("click", go, true);
     home.after(link);
   };
+  const modernMenu = () => {
+    for (const favorites of document.querySelectorAll('a[href="#/home?tab=1"]')) {
+      const item = favorites.closest("li");
+      if (!item || favorites.closest('[role="tablist"]')) continue;
+      if (item.parentElement.querySelector(".sagasItem")) continue;
+      const copy = item.cloneNode(true);
+      copy.classList.add("sagasItem");
+      const link = copy.querySelector("a");
+      link.setAttribute("href", address);
+      link.classList.remove("Mui-selected");
+      link.addEventListener("click", go, true);
+      const art = copy.querySelector(".MuiListItemIcon-root");
+      if (art) art.replaceChildren(icon());
+      const text = copy.querySelector(".MuiListItemText-primary, .MuiTypography-root");
+      if (text) text.textContent = "Sagas";
+      item.after(copy);
+    }
+  };
+  const label = (button) => {
+    const ripple = button.querySelector(".MuiTouchRipple-root");
+    const inner = button.querySelector(".emby-button-foreground");
+    if (inner) inner.textContent = "Sagas";
+    else button.replaceChildren(document.createTextNode("Sagas"), ...(ripple ? [ripple] : []));
+  };
   const tab = () => {
-    const home = location.hash.startsWith("#/home");
-    const slider = document.querySelector(".headerTabs .emby-tabs-slider");
-    const placed = document.querySelector(".sagasTab");
-    if (placed && (!home || placed.parentElement !== slider)) placed.remove();
-    if (!home || !slider || slider.querySelector(".sagasTab")) return;
-    const model = slider.querySelector(".emby-tab-button");
-    if (!model) return;
-    const button = model.cloneNode(true);
-    button.classList.add("sagasTab");
-    button.classList.remove("emby-tab-button-active");
-    button.removeAttribute("data-index");
-    const label = button.querySelector(".emby-button-foreground") || button;
-    label.textContent = "Sagas";
-    button.addEventListener("click", go, true);
-    slider.append(button);
+    const home = /^#\/home(\?|$)/.test(location.hash) || location.hash === "";
+    for (const placed of document.querySelectorAll(".sagasTab"))
+      if (!home || !placed.isConnected) placed.remove();
+    if (!home) return;
+    const rows = [
+      ...document.querySelectorAll(".headerTabs .emby-tabs-slider"),
+      ...document.querySelectorAll('[role="tablist"]'),
+    ];
+    for (const row of rows) {
+      if (row.querySelector(".sagasTab")) continue;
+      const tabs = row.querySelectorAll('.emby-tab-button, [role="tab"]');
+      const model = tabs[tabs.length - 1];
+      if (!model || tabs.length > 3) continue;
+      const button = model.cloneNode(true);
+      button.classList.add("sagasTab");
+      button.classList.remove("emby-tab-button-active", "Mui-selected");
+      button.removeAttribute("data-index");
+      button.setAttribute("aria-selected", "false");
+      button.setAttribute("tabindex", "-1");
+      if (button.hasAttribute("href")) button.setAttribute("href", address);
+      label(button);
+      button.addEventListener("click", go, true);
+      model.after(button);
+    }
   };
   const watch = () => {
-    menu();
+    legacyMenu();
+    modernMenu();
     tab();
   };
   new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
@@ -658,6 +767,13 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
                 }, {
                     "Name": "Hide",
                     "Script": HIDE,
+                    "Src": "",
+                    "Module": false,
+                    "Enabled": true,
+                    "RequiresAuthentication": true,
+                }, {
+                    "Name": "Trash",
+                    "Script": TRASH,
                     "Src": "",
                     "Module": false,
                     "Enabled": true,
@@ -1488,6 +1604,8 @@ mod tests {
         assert!(text.contains("\"/sagas/\""));
         assert!(text.contains(r##".navMenuOption[href="#/home"]"##));
         assert!(text.contains(".headerTabs .emby-tabs-slider"));
+        assert!(text.contains(r##"a[href="#/home?tab=1"]"##));
+        assert!(text.contains(r#"[role="tablist"]"#));
         assert_eq!(json!(true), sagas["RequiresAuthentication"]);
     }
 
