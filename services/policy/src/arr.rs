@@ -219,16 +219,52 @@ fn anime_profiles(arr: &Arr, api: &impl Api) -> Result<Vec<Value>, String> {
         .collect())
 }
 
+fn japanese_animation(item: &Value) -> bool {
+    item["originalLanguage"]["name"] == json!("Japanese")
+        && item["genres"]
+            .as_array()
+            .is_some_and(|genres| genres.contains(&json!("Animation")))
+}
+
+fn assign_anime_profile(
+    arr: &Arr,
+    api: &impl Api,
+    profiles: &[Value],
+    items: &[Value],
+) -> Result<usize, String> {
+    let (Anime::Profile(name), Some(profile)) = (&arr.anime, profiles.first()) else {
+        return Ok(0);
+    };
+    let ids: Vec<Value> = items
+        .iter()
+        .filter(|item| japanese_animation(item) && !profiles.contains(&item["qualityProfileId"]))
+        .map(|item| item["id"].clone())
+        .collect();
+    if ids.is_empty() {
+        return Ok(0);
+    }
+    let (list, param, _) = arr.rename;
+    let body = json!({format!("{param}s"): ids, "qualityProfileId": profile});
+    api.send("PUT", &format!("{list}/editor"), &body)?;
+    println!("{} anime: gave {name} to {} items", arr.name, ids.len());
+    Ok(1)
+}
+
 fn tag_anime(arr: &Arr, api: &impl Api, tag: &Value) -> Result<usize, String> {
     let profiles = anime_profiles(arr, api)?;
     let is_anime = |item: &Value| match arr.anime {
         Anime::SeriesType => item["seriesType"] == json!("anime"),
-        Anime::Profile(_) => profiles.contains(&item["qualityProfileId"]),
+        Anime::Profile(_) => {
+            profiles.contains(&item["qualityProfileId"])
+                || (!profiles.is_empty() && japanese_animation(item))
+        }
     };
     let (list, param, _) = arr.rename;
+    let items = api.get(list)?.as_array().cloned().unwrap_or_default();
+    let mut changed = assign_anime_profile(arr, api, &profiles, &items)?;
     let mut add = vec![];
     let mut remove = vec![];
-    for item in api.get(list)?.as_array().into_iter().flatten() {
+    for item in &items {
         let tagged = item["tags"]
             .as_array()
             .is_some_and(|tags| tags.contains(tag));
@@ -238,7 +274,6 @@ fn tag_anime(arr: &Arr, api: &impl Api, tag: &Value) -> Result<usize, String> {
             _ => {}
         }
     }
-    let mut changed = 0;
     for (ids, apply, verb) in [(add, "add", "tagged"), (remove, "remove", "untagged")] {
         if ids.is_empty() {
             continue;
@@ -516,6 +551,51 @@ mod tests {
                 fake.body(0)
             );
         }
+    }
+
+    #[test]
+    fn a_japanese_animated_movie_gets_the_anime_profile_and_tag() {
+        let mut pages = in_line(&radarr());
+        pages.insert(
+            "/movie".into(),
+            json!([{
+                "id": 7,
+                "title": "Suzume",
+                "qualityProfileId": 1,
+                "originalLanguage": {"id": 8, "name": "Japanese"},
+                "genres": ["Animation", "Adventure"],
+                "tags": [],
+            }]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(2), enforce(&radarr(), &fake, &[]));
+        assert_eq!(
+            json!({"movieIds": [7], "qualityProfileId": 2}),
+            fake.body(0)
+        );
+        assert_eq!(
+            json!({"movieIds": [7], "tags": [4], "applyTags": "add"}),
+            fake.body(1)
+        );
+    }
+
+    #[test]
+    fn a_japanese_live_action_movie_keeps_its_profile() {
+        let mut pages = in_line(&radarr());
+        pages.insert(
+            "/movie".into(),
+            json!([{
+                "id": 7,
+                "title": "Shoplifters",
+                "qualityProfileId": 1,
+                "originalLanguage": {"id": 8, "name": "Japanese"},
+                "genres": ["Drama"],
+                "tags": [],
+            }]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(0), enforce(&radarr(), &fake, &[]));
+        assert!(fake.paths().is_empty());
     }
 
     #[test]
