@@ -275,9 +275,6 @@ impl Publisher<'_> {
         }
         if let Some(first) = rendered.images.first() {
             rendered.embed.insert("image".into(), json!({"url": first}));
-            if rendered.images.len() > 1 {
-                rendered.embed.insert("url".into(), json!(first));
-            }
         }
         if post.channel != PATCH_CHANNEL {
             return Ok(rendered);
@@ -419,7 +416,7 @@ impl Publisher<'_> {
             images
                 .iter()
                 .skip(1)
-                .map(|image| json!({"url": images[0], "image": {"url": image}})),
+                .map(|image| json!({"color": color(&post.channel), "image": {"url": image}})),
         );
         Ok(json!({"content": "", "embeds": embeds, "allowed_mentions": {"parse": []}}))
     }
@@ -842,7 +839,7 @@ mod tests {
     }
 
     #[test]
-    fn several_images_make_one_gallery_sharing_the_url_of_the_first() {
+    fn each_further_image_gets_an_embed_without_link() {
         let setup = Setup::new();
         setup.write("tutos/01-video.md", "# Tuto\n\n🖼️ a.png\n🖼️ b.png\n");
         setup.write("tutos/a.png", "png");
@@ -850,10 +847,9 @@ mod tests {
         setup.run();
         let calls = setup.fake.calls.borrow();
         let embeds = &calls.last().unwrap().2.as_ref().unwrap()["embeds"];
-        let first = format!("{IMAGES}/tutos/a.png");
-        assert_eq!(first, embeds[0]["url"]);
-        assert_eq!(first, embeds[0]["image"]["url"]);
-        assert_eq!(first, embeds[1]["url"]);
+        assert!(embeds[0].get("url").is_none());
+        assert!(embeds[1].get("url").is_none());
+        assert_eq!(format!("{IMAGES}/tutos/a.png"), embeds[0]["image"]["url"]);
         assert_eq!(format!("{IMAGES}/tutos/b.png"), embeds[1]["image"]["url"]);
     }
 

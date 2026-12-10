@@ -2384,9 +2384,9 @@ and dropping the line deletes it.
 A line `🖼️ <file>`, such as `🖼️ trash.png`, shows that image at the bottom of
 the embed. The image sits next to the message in its channel folder, and
 Discord loads it from the public repo on GitHub, so it shows once its pull
-request is merged. Up to four such lines make a gallery, the first image the
-largest: Discord groups the embeds that share a link, so the title of such a
-message links to its first image.
+request is merged. Up to four such lines show their images one under the
+other, the first in the embed of the text and each other in an embed of its
+own.
 
 ### Order and sync
 
