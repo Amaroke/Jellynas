@@ -345,6 +345,75 @@ fn library_line(snapshot: &Snapshot, fields: [(&str, &str); 3]) {
     println!("Library: {}", parts.join(", "));
 }
 
+fn unmonitored_movies(movies: &Value) -> Vec<Vec<String>> {
+    list(movies)
+        .iter()
+        .filter(|movie| movie["monitored"] == json!(false))
+        .map(|movie| {
+            vec![
+                table::text(&movie["id"]),
+                table::text(&movie["title"]),
+                table::text(&movie["year"]),
+                if movie["hasFile"] == json!(true) {
+                    "yes".into()
+                } else {
+                    "no".into()
+                },
+                table::text(&movie["rootFolder"]),
+            ]
+        })
+        .collect()
+}
+
+fn unmonitored_series(all: &Value) -> Vec<Vec<String>> {
+    list(all)
+        .iter()
+        .filter(|series| series["monitored"] == json!(false))
+        .map(|series| {
+            vec![
+                table::text(&series["id"]),
+                table::text(&series["title"]),
+                format!(
+                    "{}/{}",
+                    table::text(&series["episodeFiles"]),
+                    table::text(&series["episodesTotal"])
+                ),
+                table::text(&series["rootFolder"]),
+            ]
+        })
+        .collect()
+}
+
+fn unmonitored_seasons(all: &Value) -> Option<Vec<Vec<String>>> {
+    let monitored: Vec<&Value> = list(all)
+        .iter()
+        .filter(|series| series["monitored"] == json!(true))
+        .collect();
+    if monitored
+        .iter()
+        .any(|series| !series["unmonitoredSeasons"].is_array())
+    {
+        return None;
+    }
+    Some(
+        monitored
+            .into_iter()
+            .filter(|series| !list(&series["unmonitoredSeasons"]).is_empty())
+            .map(|series| {
+                let seasons: Vec<String> = list(&series["unmonitoredSeasons"])
+                    .iter()
+                    .map(table::text)
+                    .collect();
+                vec![
+                    table::text(&series["id"]),
+                    table::text(&series["title"]),
+                    seasons.join(", "),
+                ]
+            })
+            .collect(),
+    )
+}
+
 fn show_movies(snapshot: &Snapshot, queued: Option<&BTreeMap<u64, &str>>) {
     library_line(
         snapshot,
@@ -378,6 +447,11 @@ fn show_movies(snapshot: &Snapshot, queued: Option<&BTreeMap<u64, &str>>) {
         "Missing movies",
         &["Id", "Title", "Year", "Status", "Queue"],
         rows,
+    );
+    table::print_known(
+        "Unmonitored movies",
+        &["Id", "Title", "Year", "File", "Folder"],
+        snapshot.report.fact("movies").map(unmonitored_movies),
     );
     table::print_known(
         "Movies by folder",
@@ -456,6 +530,16 @@ fn show_series(snapshot: &Snapshot) {
             "Folder",
         ],
         &rows,
+    );
+    table::print(
+        "Unmonitored series",
+        &["Id", "Title", "Files", "Folder"],
+        &unmonitored_series(all),
+    );
+    table::print_known(
+        "Unmonitored seasons of monitored series",
+        &["Id", "Title", "Seasons"],
+        unmonitored_seasons(all),
     );
     let complete = list(all)
         .iter()
@@ -741,6 +825,44 @@ mod tests {
         let snapshot = parse(Kind::Sonarr, text);
         assert!(snapshot.report.problems()[0].starts_with("[unknown] report: "));
         assert!(offers(Kind::Sonarr, &snapshot).is_empty());
+    }
+
+    #[test]
+    fn the_unmonitored_series_and_seasons_are_listed() {
+        let all = json!([
+            {"id": 1, "title": "Blue Box", "monitored": true, "unmonitoredSeasons": [2, 3]},
+            {"id": 2, "title": "Heat", "monitored": true, "unmonitoredSeasons": []},
+            {"id": 3, "title": "Old", "monitored": false, "episodeFiles": 0, "episodesTotal": 4, "unmonitoredSeasons": [1]}
+        ]);
+        assert_eq!(vec![vec!["3", "Old", "0/4", ""]], unmonitored_series(&all));
+        assert_eq!(
+            Some(vec![vec![
+                "1".to_string(),
+                "Blue Box".into(),
+                "2, 3".into()
+            ]]),
+            unmonitored_seasons(&all)
+        );
+    }
+
+    #[test]
+    fn seasons_unread_by_an_old_check_are_unknown() {
+        assert_eq!(
+            None,
+            unmonitored_seasons(&json!([{"id": 1, "monitored": true}]))
+        );
+    }
+
+    #[test]
+    fn the_unmonitored_movies_are_listed() {
+        let movies = json!([
+            {"id": 1, "title": "Heat", "year": 1995, "monitored": false, "hasFile": true, "rootFolder": "/m"},
+            {"id": 2, "title": "Dune", "monitored": true}
+        ]);
+        assert_eq!(
+            vec![vec!["1", "Heat", "1995", "yes", "/m"]],
+            unmonitored_movies(&movies)
+        );
     }
 
     #[test]
