@@ -729,12 +729,15 @@ them under "Plus" when the header runs out of room. Each link points at
 public or local, so the file holds no domain. The Custom CSS of the theme puts
 them after the libraries, since Jellyfin draws them first.
 
-The JavaScript Injector plugin holds two scripts of
-`services/policy/src/jellyfin.rs`. `BACK_TO_SHOW`: on the page of a season or an
-episode, it puts a button with an arrow left of "Lire" that leads back to the
+The JavaScript Injector plugin holds four scripts of policy.
+`BACK_TO_SHOW`, in `services/policy/src/jellyfin.rs`: on the page of a season or
+an episode, it puts a button with an arrow left of "Lire" that leads back to the
 show. On a phone held upright, where "Lire" fills its own row, the arrow opens
-the row of round buttons below it instead. `HIDE` draws the buttons of
-[Hidden items](#hidden-items). policy removes any script added to it by hand.
+the row of round buttons below it instead. `HIDE`, in the same file, draws the
+buttons of [Hidden items](#hidden-items). `HISTORY`, in the same file, draws the
+[Watch history](#watch-history). `SCRIPT`, in `services/policy/src/trash.rs`,
+draws the buttons of [Trash proposals](#trash-proposals). policy removes any
+script added to it by hand.
 
 ### Hidden items
 
@@ -764,6 +767,62 @@ it alone. A metadata refresh keeps the tag, and policy puts it back otherwise.
 The script also strips these tags from the page of an item, so no Account sees
 what another one hid. policy logs only how many changes it made, never who hid
 what.
+
+### Watch history
+
+A Friend, or the Admin, sees the movies and episodes they watched, newest
+first, with the day of each: user icon > Paramètres > Historique, in the
+browser or the Jellyfin app on Android. A line opens the page of the item. The
+list holds the last 200 items marked as played, so an item stopped halfway
+shows in "Reprendre" instead, and one marked as played by hand shows too, on
+the day it was marked. Jellyfin for Android TV and Swiftfin have no such entry.
+
+How it works: the `HISTORY` script asks Jellyfin for the played items of the
+Account signed in, sorted by the date Jellyfin keeps for each Account, so each
+one sees only their own. It needs no plugin besides the JavaScript Injector
+that policy already keeps, and nothing is stored apart from what Jellyfin
+records.
+
+### Trash proposals
+
+A Friend can propose to delete a movie or a show of the Library that they
+requested in Seerr. Nothing leaves the disk until the Admin approves it.
+
+How a Friend proposes, in the browser or the Jellyfin app on Android:
+
+1. On the page of the movie or the show, press the bin, right of the other
+   buttons, and confirm.
+2. To take it back before it is deleted: press the bin again, or go to user
+   icon > Paramètres > Corbeille, then "Retirer".
+
+A proposal of a title the Friend did not request in Seerr, or whose Request was
+declined, is dropped within five minutes: the bin turns back empty.
+
+How the Admin approves:
+
+1. A message on the Discord alerts channel names the Friend and the title,
+   once per proposal.
+2. In Jellyfin, user icon > Paramètres > Corbeille lists every proposal under
+   "À décider". "Approuver" marks it for deletion, "Refuser" drops it and
+   unmarks it for the Friend.
+
+Every Sunday at 3:00, policy deletes each approved title: the movie from Radarr
+or the show from Sonarr, with its files, then its Requests and its media in
+Seerr, so it can be requested again. Jellyfin forgets it at the scan of the
+night. When one fails, policy tries again every hour that Sunday. A title only
+the Admin approved, without a proposal still standing, is never deleted. Music, books and manga cannot be
+proposed.
+
+How it works: the script writes the proposals of an Account, and the decisions
+of the Admin, in a display preference of the Account, `jellynas-trash`, which an
+Account may write for itself only. Every five minutes, policy reads them for
+each Account, matches each proposed item with a Request of the same Account in
+Seerr by its TMDB id, or its TVDB id for a show, and keeps the tag
+`jellynas-trash` on exactly the proposals that stand, which the "À décider"
+list reads. The script strips that tag from the page of an item. It needs
+`JELLYFIN_API_KEY` and `SEERR_API_KEY`, plus `RADARR_API_KEY` and
+`SONARR_API_KEY` to delete, and `DISCORD_ALERTS_WEBHOOK_ID` and
+`DISCORD_ALERTS_WEBHOOK_TOKEN` to tell the Admin.
 
 ### Jellyfin behind Caddy
 

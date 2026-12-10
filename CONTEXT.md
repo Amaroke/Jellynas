@@ -71,6 +71,13 @@ see it, the Admin is not told, an Arrival does not bring it back, and it differs
 from marking it played.
 _Avoid_: drop, ignore, remove, mark played
 
+**Trash proposal**:
+A Friend or the Admin asking to delete, from the disk, Radarr or Sonarr and
+Seerr, a movie or a show of the Library that their own Request brought. It
+stands only while the Request exists, and the Admin approves or declines it.
+An approved one is deleted on the next Sunday.
+_Avoid_: deletion request, removal
+
 ### Upkeep
 
 **Leftover**:

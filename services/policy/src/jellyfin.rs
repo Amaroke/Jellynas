@@ -1,5 +1,6 @@
 use crate::accounts::{Account, PRIVATE_ROOT, owner};
 use crate::api::{Api, drift, encode, keys, merged, report, rules, settle};
+use crate::trash;
 use serde_json::{Map, Value, json};
 
 pub const TEST_ACCOUNT: &str = "test";
@@ -194,10 +195,90 @@ const HIDE: &str = r##"(() => {
   watch();
 })();
 "##;
+const HISTORY: &str = r##"(() => {
+  const text = (tag, content, className) => {
+    const element = document.createElement(tag);
+    element.textContent = content;
+    if (className) element.className = className;
+    return element;
+  };
+  const read = async () => {
+    const query = new URLSearchParams({
+      userId: ApiClient.getCurrentUserId(),
+      recursive: "true",
+      includeItemTypes: "Movie,Episode",
+      filters: "IsPlayed",
+      sortBy: "DatePlayed",
+      sortOrder: "Descending",
+      limit: "200",
+      enableUserData: "true",
+      enableImages: "false",
+      enableTotalRecordCount: "false",
+    });
+    const response = await fetch(`${ApiClient.serverAddress()}/Items?${query}`, { headers: { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` } });
+    if (!response.ok) throw new Error(response.status);
+    return (await response.json()).Items || [];
+  };
+  const name = (item) => {
+    if (item.Type !== "Episode") return item.Name;
+    const number = item.ParentIndexNumber != null && item.IndexNumber != null ? `S${item.ParentIndexNumber}E${item.IndexNumber} · ` : "";
+    return `${item.SeriesName} · ${number}${item.Name}`;
+  };
+  const day = (item) => {
+    const date = item.UserData && item.UserData.LastPlayedDate;
+    return date ? new Date(date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+  };
+  const open = async () => {
+    let items;
+    try {
+      items = await read();
+    } catch {
+      alert("Impossible de lire l'historique, réessaie plus tard.");
+      return;
+    }
+    const dialog = text("div", "", "historyDialog");
+    const box = text("div", "", "historyBox");
+    box.append(text("h2", "Historique"));
+    const list = text("div", "", "historyList");
+    if (!items.length) list.append(text("p", "Rien n'a encore été vu."));
+    for (const item of items) {
+      const row = text("a", "", "historyRow");
+      row.href = `#/details?id=${item.Id}&serverId=${ApiClient.serverId()}`;
+      row.addEventListener("click", () => dialog.remove());
+      row.append(text("span", name(item)), text("span", day(item), "historyDate"));
+      list.append(row);
+    }
+    const close = text("button", "Fermer", "emby-button raised button-submit");
+    close.type = "button";
+    close.addEventListener("click", () => dialog.remove());
+    box.append(list, text("p", "Les films et épisodes vus, du plus récent au plus ancien.", "historyNote"), close);
+    dialog.append(box);
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.remove(); });
+    document.body.append(dialog);
+  };
+  const menu = () => {
+    const home = document.querySelector(".lnkHomePreferences");
+    if (!home || home.parentElement.querySelector(".lnkHistory")) return;
+    const link = home.cloneNode(true);
+    link.classList.replace("lnkHomePreferences", "lnkHistory");
+    link.removeAttribute("href");
+    link.style.cursor = "pointer";
+    link.querySelector(".listItemIcon").className = "material-icons listItemIcon listItemIcon-transparent history";
+    link.querySelector(".listItemBodyText").textContent = "Historique";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      open();
+    });
+    home.after(link);
+  };
+  new MutationObserver(menu).observe(document.body, { childList: true, subtree: true });
+  menu();
+})();
+"##;
 const SESSIONS_PLUGIN: &str = "/Plugins/ec9e2a7413114a14b302158e3d95fd1d/Configuration";
 const SKIPPER_PLUGIN: &str = "/Plugins/c83d86bba1e04c35a113e2101cf4ee6b/Configuration";
 const SKIPPER_TASK: &str = "IntroSkipperDetectSegmentsTask";
-const THEME: &str = "@import url(\"https://cdn.jsdelivr.net/gh/lscambo13/ElegantFin@v26.09.05/Theme/ElegantFin-theme-v26.09.05.css\");\n:root { --extraCardButtonsVisibility: block; --itemOriginalTitleVisibility: none; }\n.MuiToolbar-root > .MuiStack-root > a[target=\"_blank\"] { order: 1; }\n.MuiToolbar-root > .MuiStack-root > button { order: 2; }\n#itemDetailPage .detailSection:has(> .nextUpSection:not(.hide)) { grid-template-columns: auto 1fr 1fr 1fr; }\n#itemDetailPage .nextUpItems > .card { --sidePadding: 3.3vw; }\n.detailLogo:not(.hide) ~ .detailPageWrapperContainer .nameContainer > h3.itemName:not(:has(a[data-type=\"Season\"])) { display: none; }\n.btnBackToShow { width: auto !important; border-radius: 2em !important; }\n.btnBackToShow .detailButton-content { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 0.4em; padding: 0 0.8em; white-space: nowrap; }\n.btnBackToShow .detailButton-icon { margin: 0 !important; }\n.layout-mobile .btnBackToShow .detailButton-content { padding: 0; }\n.layout-mobile .backToShowLabel { display: none; }\n@media (max-width: 50em) { .btnBackToShow .detailButton-content { padding: 0; } .backToShowLabel { display: none; } }\n@media (orientation: portrait) { .layout-mobile .mainDetailButtons > .btnPlay { order: -1; } }\n.hiddenItemsDialog { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.6); }\n.hiddenItemsBox { width: min(32em, 90vw); max-height: 80vh; overflow-y: auto; padding: 1.5em; border-radius: 1em; background: #1c1c1e; }\n.hiddenItemsBox h2 { margin-top: 0; }\n.hiddenItemsRow { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.5em 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }\n.hiddenItemsNote { opacity: 0.7; font-size: 90%; }\n";
+const THEME: &str = "@import url(\"https://cdn.jsdelivr.net/gh/lscambo13/ElegantFin@v26.09.05/Theme/ElegantFin-theme-v26.09.05.css\");\n:root { --extraCardButtonsVisibility: block; --itemOriginalTitleVisibility: none; }\n.MuiToolbar-root > .MuiStack-root > a[target=\"_blank\"] { order: 1; }\n.MuiToolbar-root > .MuiStack-root > button { order: 2; }\n#itemDetailPage .detailSection:has(> .nextUpSection:not(.hide)) { grid-template-columns: auto 1fr 1fr 1fr; }\n#itemDetailPage .nextUpItems > .card { --sidePadding: 3.3vw; }\n.detailLogo:not(.hide) ~ .detailPageWrapperContainer .nameContainer > h3.itemName:not(:has(a[data-type=\"Season\"])) { display: none; }\n.btnBackToShow { width: auto !important; border-radius: 2em !important; }\n.btnBackToShow .detailButton-content { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 0.4em; padding: 0 0.8em; white-space: nowrap; }\n.btnBackToShow .detailButton-icon { margin: 0 !important; }\n.layout-mobile .btnBackToShow .detailButton-content { padding: 0; }\n.layout-mobile .backToShowLabel { display: none; }\n@media (max-width: 50em) { .btnBackToShow .detailButton-content { padding: 0; } .backToShowLabel { display: none; } }\n@media (orientation: portrait) { .layout-mobile .mainDetailButtons > .btnPlay { order: -1; } }\n.hiddenItemsDialog, .historyDialog { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.6); }\n.hiddenItemsBox, .historyBox { width: min(32em, 90vw); max-height: 80vh; overflow-y: auto; padding: 1.5em; border-radius: 1em; background: #1c1c1e; }\n.hiddenItemsBox h2, .historyBox h2 { margin-top: 0; }\n.hiddenItemsRow, .historyRow { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.5em 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }\n.hiddenItemsNote, .historyNote, .historyDate { opacity: 0.7; font-size: 90%; }\n.historyRow { color: inherit; text-decoration: none; }\n.historyDate { white-space: nowrap; }\n";
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Shelves {
@@ -504,6 +585,20 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
                 }, {
                     "Name": "Hide",
                     "Script": HIDE,
+                    "Src": "",
+                    "Module": false,
+                    "Enabled": true,
+                    "RequiresAuthentication": true,
+                }, {
+                    "Name": "History",
+                    "Script": HISTORY,
+                    "Src": "",
+                    "Module": false,
+                    "Enabled": true,
+                    "RequiresAuthentication": true,
+                }, {
+                    "Name": "Trash",
+                    "Script": trash::SCRIPT,
                     "Src": "",
                     "Module": false,
                     "Enabled": true,
@@ -1176,6 +1271,33 @@ mod tests {
         assert_eq!(vec![format!("POST {INJECTOR_PLUGIN}")], fake.paths());
         assert_eq!(scripts, fake.body(0)["CustomJavaScripts"]);
         assert_eq!(json!(BACK_TO_SHOW), scripts[0]["Script"]);
+    }
+
+    #[test]
+    fn the_history_removed_by_hand_comes_back() {
+        let mut pages = in_line();
+        let scripts = pages.get_mut(INJECTOR_PLUGIN).unwrap()["CustomJavaScripts"].clone();
+        let kept: Vec<Value> = scripts
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|script| script["Name"] != json!("History"))
+            .cloned()
+            .collect();
+        pages.get_mut(INJECTOR_PLUGIN).unwrap()["CustomJavaScripts"] = json!(kept);
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(vec![format!("POST {INJECTOR_PLUGIN}")], fake.paths());
+        let history = fake.body(0)["CustomJavaScripts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|script| script["Name"] == json!("History"))
+            .cloned();
+        assert_eq!(
+            Some(json!(HISTORY)),
+            history.map(|script| script["Script"].clone())
+        );
     }
 
     #[test]
