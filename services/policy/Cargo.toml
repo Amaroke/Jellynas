@@ -7,7 +7,7 @@ publish.workspace = true
 [dependencies]
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 roxmltree = "0.21"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde_json.workspace = true
 ureq = { workspace = true, features = ["json"] }
 zip = { version = "9.9", default-features = false, features = [
