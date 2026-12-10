@@ -1548,7 +1548,7 @@ group or codec. The upgrade cutoff is 1080p at 15000, which only an H265 release
 with French subtitles reaches: an H264 release with every bonus stays below.
 Below that cutoff, Radarr and Sonarr replace the file when a better release
 turns up by RSS, so an anime taken in H264 or 720p moves to 1080p H265 once one
-exists. The language alone never makes an upgrade. Every 30 minutes,
+exists. The language alone never makes an upgrade. Every 5 minutes,
 [policy](#policy) also searches one anime episode below that cutoff in Sonarr
 and one anime movie in Radarr, the next one each time in turn, so the old anime
 get better one file at a time rather than in a burst the trackers refuse.
@@ -2097,7 +2097,7 @@ install -d -o "$PUID" -g "$PGID" "$APPDATA_ROOT/policy"
 Radarr and Sonarr only search an item when it is added or shows up in the RSS.
 So after its nightly pass, once a day, policy starts "Search All" of Wanted >
 Missing in both, for the monitored items only. The pass at its start and a
-pass that tries again the same day search nothing. Every 30 minutes, from its
+pass that tries again the same day search nothing. Every 5 minutes, from its
 start, it also searches one anime file below the upgrade cutoff in each. A
 release of a private tracker still lands stopped in qBittorrent, see
 [Approve the private grabs](#approve-the-private-grabs).
