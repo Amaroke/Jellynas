@@ -157,10 +157,22 @@
           "actor": "Anya Taylor-Joy"
         }
       ]
+    },
+    {
+      "id": "dune-prophecy-2",
+      "type": "tv",
+      "tmdb": 90228,
+      "title": "Dune: Prophecy",
+      "released": "2099-12-31",
+      "branch": "prophecy",
+      "group": "Bene Gesserit",
+      "season": 2,
+      "introduces": []
     }
   ],
   "story": [
     "dune-prophecy-1",
+    "dune-prophecy-2",
     "dune-2021",
     "dune-part-two",
     "dune-part-three",
