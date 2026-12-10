@@ -66,6 +66,12 @@ if [ -z "$info" ]; then echo unreadable; else
 logs | grep -F '[inject]' | tac |
   awk '/Injected [0-9]+\//{n++} n==1' |
   grep -E '\([0-9]+/[0-9]+\) .*/cross-seeds/.*\.torrent ' |
+  while IFS= read -r line; do
+    hash=$(printf '%s\n' "$line" | sed -nE 's/.*\[([0-9a-f]+)\.\.\.\]\.torrent .*/\1/p')
+    if [ -n "$hash" ] && ls "$A/cross-seeds" 2>/dev/null | grep -qF "[$hash"; then
+      printf '%s\n' "$line"
+    fi
+  done |
   sed -E 's/ using stalled source .*/ using stalled source/
     s/.*\/cross-seeds\/\[[^]]*\]\[([^]]*)\](.*)\[([0-9a-f]+)\.\.\.\]\.torrent (.*)/\1 | \2 | \3 | \4/' |
   sort
