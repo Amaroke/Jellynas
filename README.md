@@ -1548,10 +1548,10 @@ group or codec. The upgrade cutoff is 1080p at 15000, which only an H265 release
 with French subtitles reaches: an H264 release with every bonus stays below.
 Below that cutoff, Radarr and Sonarr replace the file when a better release
 turns up by RSS, so an anime taken in H264 or 720p moves to 1080p H265 once one
-exists. The language alone never makes an upgrade. Each night, the pass of
-[policy](#policy) also searches three anime below that cutoff in Sonarr and
-three in Radarr, the next three each night in turn, so the old anime get better
-a few at a time rather than all at once.
+exists. The language alone never makes an upgrade. Every 30 minutes,
+[policy](#policy) also searches one anime episode below that cutoff in Sonarr
+and one anime movie in Radarr, the next one each time in turn, so the old anime
+get better one file at a time rather than in a burst the trackers refuse.
 
 Both profiles also give small bonuses that only rank releases that already
 pass: 500 for FreeLeech, 40 for VFF and VFI, 20 for a Bluray source and 5 for
@@ -2097,8 +2097,9 @@ install -d -o "$PUID" -g "$PGID" "$APPDATA_ROOT/policy"
 Radarr and Sonarr only search an item when it is added or shows up in the RSS.
 So after its nightly pass, once a day, policy starts "Search All" of Wanted >
 Missing in both, for the monitored items only. The pass at its start and a
-pass that tries again the same day search nothing. A release of a private
-tracker still lands stopped in qBittorrent, see
+pass that tries again the same day search nothing. Every 30 minutes, from its
+start, it also searches one anime file below the upgrade cutoff in each. A
+release of a private tracker still lands stopped in qBittorrent, see
 [Approve the private grabs](#approve-the-private-grabs).
 
 It keeps an app once its API key is in `.env`: `JELLYFIN_API_KEY`,
@@ -3566,7 +3567,7 @@ night, or the settings of the service in its web UI.
 | 4:15                                       | Detect and Analyze Media Segments of [Intro Skipper](#intro-skipper)                                                      | Finds the intros and credits of the new files                                                                                                                                                           | policy                                       |
 | 4:25                                       | Media segments of Jellyfin                                                                                                | Reads the segments Intro Skipper found                                                                                                                                                                  | policy                                       |
 | 4:30                                       | Chapter images of Jellyfin                                                                                                | Extracts the images of the chapters                                                                                                                                                                     | policy                                       |
-| 4:45                                       | Pass of [policy](#policy)                                                                                                 | Puts back the settings, keeps the [Idle Accounts](#idle-accounts), then searches the missing items of Radarr and Sonarr and three anime to upgrade in each                                              | `services/policy`                            |
+| 4:45                                       | Pass of [policy](#policy)                                                                                                 | Puts back the settings, keeps the [Idle Accounts](#idle-accounts), then searches the missing items of Radarr and Sonarr                                                                                 | `services/policy`                            |
 | 4:55                                       | Radarr scan of Seerr                                                                                                      | Reads the movies of Radarr                                                                                                                                                                              | policy                                       |
 | 5:00                                       | Sonarr scan of Seerr                                                                                                      | Reads the shows of Sonarr                                                                                                                                                                               | policy                                       |
 | 5:05                                       | Jellyfin full scan of Seerr                                                                                               | Reads the whole Library of Jellyfin                                                                                                                                                                     | policy                                       |
