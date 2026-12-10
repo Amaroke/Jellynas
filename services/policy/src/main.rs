@@ -36,6 +36,7 @@ const RETRY: i64 = 30;
 const HIDING_EVERY: Duration = Duration::from_secs(60);
 const SHELVING_EVERY: Duration = Duration::from_secs(15 * 60);
 const TRASH_EVERY: Duration = Duration::from_secs(5 * 60);
+const UPGRADE_EVERY: Duration = Duration::from_secs(30 * 60);
 const EMPTYING_AT: Time = time(3, 0, 0, 0);
 const EMPTYING_RETRY: Duration = Duration::from_secs(60 * 60);
 const IDLE_STATE: &str = "/state/idle.json";
@@ -106,13 +107,16 @@ impl App {
         }
     }
 
-    fn search(&self, turn: usize) -> Result<(), String> {
+    fn search(&self) -> Result<(), String> {
         match self {
-            App::Arr(arr, api, _) => {
-                let missing = arr::search_missing(arr, api);
-                let upgrades = arr::search_upgrades(arr, api, turn);
-                missing.and(upgrades)
-            }
+            App::Arr(arr, api, _) => arr::search_missing(arr, api),
+            _ => Ok(()),
+        }
+    }
+
+    fn upgrade(&self, turn: usize) -> Result<(), String> {
+        match self {
+            App::Arr(arr, api, _) => arr::search_upgrade(arr, api, turn),
             _ => Ok(()),
         }
     }
@@ -366,10 +370,11 @@ fn housekept_at_start(now: &ZonedDateTime) -> Option<Date> {
     due(None, now, HOUSEKEEPING_AT).then(|| now.date())
 }
 
-fn night(today: Date) -> usize {
-    Date::constant(1970, 1, 1).until(today).map_or(0, |span| {
-        usize::try_from(span.get_days()).unwrap_or_default()
-    })
+fn upgrade_turn(now: SystemTime) -> usize {
+    now.duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| {
+            usize::try_from(since.as_secs() / UPGRADE_EVERY.as_secs()).unwrap_or_default()
+        })
 }
 
 fn news(
@@ -521,6 +526,7 @@ fn main() {
     let mut searched = Some(ZonedDateTime::now().date());
     let mut idled: Option<Date> = None;
     let mut shelved: Option<Instant> = None;
+    let mut upgraded: Option<Instant> = None;
     let mut housekept = housekept_at_start(&ZonedDateTime::now());
     let discord = Http {
         base: DISCORD_POSTS.into(),
@@ -555,13 +561,9 @@ fn main() {
             }
         }
         if searched != Some(today) {
-            let turn = night(today);
             for app in &apps {
-                if let Err(error) = app.search(turn) {
-                    eprintln!(
-                        "Cannot search the missing items and upgrades of {}: {error}",
-                        app.name()
-                    );
+                if let Err(error) = app.search() {
+                    eprintln!("Cannot search the missing items of {}: {error}", app.name());
                 }
             }
             searched = Some(today);
@@ -583,6 +585,15 @@ fn main() {
             if shelved.is_none_or(|last| last.elapsed() >= SHELVING_EVERY) {
                 shelver::shelve();
                 shelved = Some(Instant::now());
+            }
+            if upgraded.is_none_or(|last| last.elapsed() >= UPGRADE_EVERY) {
+                let turn = upgrade_turn(SystemTime::now());
+                for app in &apps {
+                    if let Err(error) = app.upgrade(turn) {
+                        eprintln!("Cannot search an upgrade of {}: {error}", app.name());
+                    }
+                }
+                upgraded = Some(Instant::now());
             }
             let now = ZonedDateTime::now();
             if let Some(trash) = &trash {
@@ -834,13 +845,12 @@ mod tests {
     }
 
     #[test]
-    fn each_night_has_the_next_number() {
-        let today = Date::constant(2026, 12, 9);
-        assert_eq!(night(today) + 1, night(today.tomorrow().unwrap()));
-        assert_eq!(
-            night(Date::constant(2026, 12, 31)) + 1,
-            night(Date::constant(2027, 1, 1))
-        );
+    fn each_half_hour_has_the_next_turn() {
+        let start = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+        let turn = upgrade_turn(start);
+        assert_eq!(turn, upgrade_turn(start + Duration::from_secs(29 * 60)));
+        assert_eq!(turn + 1, upgrade_turn(start + UPGRADE_EVERY));
+        assert_eq!(turn + 2, upgrade_turn(start + 2 * UPGRADE_EVERY));
     }
 
     #[test]
