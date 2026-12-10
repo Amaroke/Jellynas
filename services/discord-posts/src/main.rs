@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{env, process, thread};
 
@@ -22,6 +22,8 @@ const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)"
 const FOLDER: &str = "/app/discord-posts";
 const PORT: u16 = 8000;
 const ISSUES_EVERY: Duration = Duration::from_secs(3600);
+const SUMMARY_AT: Time = Time::constant(0, 0, 0, 0);
+const PUBLISH_AT: Time = Time::constant(0, 30, 0, 0);
 const ARRIVALS_EVERY: Duration = Duration::from_secs(600);
 const BODY_LIMIT: u64 = 32 * 1024 * 1024;
 const TRIES: u32 = 5;
@@ -113,6 +115,7 @@ struct App {
     env: HashMap<String, String>,
     discord: Box<dyn Discord + Send + Sync>,
     running: Mutex<()>,
+    issues: Mutex<()>,
     wake: Mutex<Sender<()>>,
 }
 
@@ -267,7 +270,14 @@ impl App {
     }
 
     fn issues(&self) {
-        match self.board().run() {
+        let _guard = self.issues.lock().unwrap_or_else(PoisonError::into_inner);
+        let board = self.board();
+        let day = ZonedDateTime::now().date().to_string();
+        match board.summary(&day) {
+            Ok(lines) => lines.iter().for_each(|line| println!("{line}")),
+            Err(error) => println!("Cannot publish the list of issues: {error}"),
+        }
+        match board.run() {
             Ok(lines) => lines.iter().for_each(|line| println!("{line}")),
             Err(error) => println!("Cannot publish the issues: {error}"),
         }
@@ -434,10 +444,17 @@ fn actions_page(done: &str) -> String {
     ACTIONS_PAGE.replace("{cards}", &cards)
 }
 
-fn next_run(now: &ZonedDateTime) -> ZonedDateTime {
+fn wait_until(time: Time) -> Duration {
+    let now = ZonedDateTime::now();
+    now.duration_until(&next_at(&now, time))
+        .try_into()
+        .unwrap_or(Duration::from_secs(60))
+}
+
+fn next_at(now: &ZonedDateTime, time: Time) -> ZonedDateTime {
     let today = now
         .with()
-        .time(Time::constant(0, 30, 0, 0))
+        .time(time)
         .build()
         .unwrap_or_else(|_| now.clone());
     if &today > now {
@@ -499,12 +516,7 @@ fn serve(app: Arc<App>) -> Result<(), String> {
 
 fn daily(app: &App, wake: &Receiver<()>) {
     loop {
-        let now = ZonedDateTime::now();
-        let wait = now
-            .duration_until(&next_run(&now))
-            .try_into()
-            .unwrap_or(Duration::from_secs(60));
-        if let Err(RecvTimeoutError::Disconnected) = wake.recv_timeout(wait) {
+        if let Err(RecvTimeoutError::Disconnected) = wake.recv_timeout(wait_until(PUBLISH_AT)) {
             return;
         }
         app.publish(None, false);
@@ -533,6 +545,7 @@ fn run() -> Result<(), String> {
         env,
         discord: Box::new(Webhook::new()),
         running: Mutex::new(()),
+        issues: Mutex::new(()),
         wake: Mutex::new(sender),
     });
     serve(Arc::clone(&app))?;
@@ -541,6 +554,13 @@ fn run() -> Result<(), String> {
         loop {
             hourly.issues();
             thread::sleep(ISSUES_EVERY);
+        }
+    });
+    let nightly = Arc::clone(&app);
+    thread::spawn(move || {
+        loop {
+            thread::sleep(wait_until(SUMMARY_AT));
+            nightly.issues();
         }
     });
     let poller = Arc::clone(&app);
@@ -605,6 +625,7 @@ mod tests {
             env,
             discord: Box::new(Fake::default()),
             running: Mutex::new(()),
+            issues: Mutex::new(()),
             wake: Mutex::new(sender),
         };
         (app, receiver)
@@ -615,11 +636,25 @@ mod tests {
     }
 
     #[test]
+    fn the_summary_of_the_issues_waits_for_the_next_midnight() {
+        for time in [
+            "2026-11-10T00:00[Europe/Paris]",
+            "2026-11-10T23:59[Europe/Paris]",
+        ] {
+            let now: ZonedDateTime = time.parse().unwrap();
+            assert_eq!(
+                "2026-11-11T00:00:00+01:00[Europe/Paris]",
+                next_at(&now, SUMMARY_AT).to_string()
+            );
+        }
+    }
+
+    #[test]
     fn runs_today_before_half_past_midnight() {
         let now: ZonedDateTime = "2026-11-10T00:29[Europe/Paris]".parse().unwrap();
         assert_eq!(
             "2026-11-10T00:30:00+01:00[Europe/Paris]",
-            next_run(&now).to_string()
+            next_at(&now, PUBLISH_AT).to_string()
         );
     }
 
@@ -632,7 +667,7 @@ mod tests {
             let now: ZonedDateTime = time.parse().unwrap();
             assert_eq!(
                 "2026-11-11T00:30:00+01:00[Europe/Paris]",
-                next_run(&now).to_string()
+                next_at(&now, PUBLISH_AT).to_string()
             );
         }
     }

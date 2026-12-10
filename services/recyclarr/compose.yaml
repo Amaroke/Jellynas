@@ -18,6 +18,8 @@ services:
       RECYCLARR_API_KEY: ${RECYCLARR_API_KEY}
     labels:
       kuma.recyclarr.docker.name: Recyclarr
+      kuma.recyclarr-sync.http.name: Recyclarr sync
+      kuma.recyclarr-sync.http.url: http://dashboard:8000/recyclarr
       dashboard.name: Recyclarr
       dashboard.section: Automation
       dashboard.description: Quality profiles, synced every night

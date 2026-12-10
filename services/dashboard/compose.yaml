@@ -58,6 +58,7 @@ services:
       DISCORD_CREDIT_WEBHOOK_TOKEN: ${DISCORD_CREDIT_WEBHOOK_TOKEN:-}
       PR_RADAR_URL: http://pr-radar:8000
       UPS_URL: http://ups:8000
+      RECYCLARR_URL: http://recyclarr:7982
     labels:
       kuma.dashboard.docker.name: Dashboard
       dashboard.name: Dashboard

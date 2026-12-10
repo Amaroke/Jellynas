@@ -600,12 +600,12 @@ signs out the devices idle for 30 days.
 ### Playbacks on Discord
 
 Each time a Friend starts a movie or an episode, the Webhook plugin posts a
-message in French in the Watching channel of the Discord server dedicated to the
-NAS: the Account, the title, with the show and SxxExx for an episode, the client
-and the device, the poster, and whether Jellyfin plays the file as it is,
-remuxes it or transcodes it. One message per Playback, at its start: pausing
-posts nothing, while starting the item again, even on another device, posts
-again. The Admin, music and books never post.
+silent message, which notifies nobody, in French in the Watching channel of
+the Discord server dedicated to the NAS: the Account, the title, with the show
+and SxxExx for an episode, the client and the device, the poster, and whether
+Jellyfin plays the file as it is, remuxes it or transcodes it. One message per
+Playback, at its start: pausing posts nothing, while starting the item again,
+even on another device, posts again. The Admin, music and books never post.
 
 policy keeps the whole configuration of the plugin at every pass: one Discord
 destination on the Watching webhook, the PlaybackStart notification only, movies
@@ -1513,35 +1513,49 @@ openssl rand -hex 32
 Its own CLI, run with `docker exec`, sends that key to the server.
 
 Each tool gets two profiles, built from the French profiles of the [TRaSH
-Guides](https://trash-guides.info/Radarr/radarr-setup-quality-profiles-french-en/):
+Guides](https://trash-guides.info/Radarr/radarr-setup-quality-profiles-french-en/).
+Recyclarr alone writes them, and each nightly sync brings the fixes of the
+TRaSH Guides to their custom formats. Change a rule in the config, never in
+Radarr or Sonarr, since each sync overwrites the profiles.
 
-- **MULTi 1080p**, for movies and shows: French and original audio required,
-  H265 preferred, 1080p first.
-- **Anime 1080p**, for anime: a `MULTi` with French subtitles first, then a
-  VOSTFR, then any other `MULTi`.
+The profiles favour small files first. Both refuse 2160p, AV1 and the remuxes,
+and the quality definitions cap every quality at 60 MB a minute, about 7 GB for
+a two-hour movie, with no minimum. H265 comes first, and H264 only when no H265
+release fits. Quality always ranks before score: 1080p, then 720p.
 
-The profiles favour MKV H265 releases and refuse a release without a French
-audio track. Quality always ranks before score, and H265 outweighs the release
-group, since it makes much smaller files without a lossy re-encode. Change a
-rule in the config, never in Radarr or Sonarr, since each sync overwrites the
-profiles.
+- **MULTi 1080p**, for movies and shows: French and original audio both
+  required, VFF or VFI preferred, a release whose only French is VFQ or VQ
+  refused. It allows no upgrade: Radarr and Sonarr only fetch what has no file,
+  and never replace a movie or show they already have with a better release.
+- **Anime 1080p**, for anime: the original audio with French subtitles
+  required, as a VOSTFR or as a `MULTi` that names its French subtitles. A
+  `MULTi` with French subtitles wins over a VOSTFR at grab time, and a
+  `MULTi` without French subtitles in its name is refused.
 
-The quality definitions cap every quality at 60 MB a minute, about 7 GB for a
-two-hour movie, with no minimum. That lets in H265 and most H264 WEB releases,
-and keeps out the heavy BluRay encodes and the remuxes.
+The scores of `Anime 1080p` keep those rules apart:
 
-`MULTi 1080p` allows no upgrade: Radarr and Sonarr only fetch what has no file,
-and never replace a movie or show they already have with a better release.
+| Custom format                     | Score  |
+| --------------------------------- | ------ |
+| VOSTFR, French subtitles          | 10000  |
+| `MULTi + VOSTFR`                  | +1000  |
+| x265                              | 5000   |
+| FR Anime Tier 01 to 03            | ~1600  |
+| FreeLeech                         | 500    |
+| AV1, no French audio or subtitles | -10000 |
 
-`Anime 1080p` allows upgrades until a file is 1080p with a score of 6000, that
-is French audio or subtitles (4000) in H265 (2000). It also refuses any release
-below 6000, so an upgrade always reaches that cutoff at once, and an anime
-without a French H265 release stays missing rather than coming in a worse one.
+A release needs 10000, so without French subtitles it is refused, whatever its
+group or codec. The upgrade cutoff is 1080p at 15000, which only an H265 release
+with French subtitles reaches: an H264 release with every bonus stays below.
 Below that cutoff, Radarr and Sonarr replace the file when a better release
-turns up by RSS. Each night, the
-pass of [policy](#policy) also searches three anime below that cutoff in Sonarr
-and three in Radarr, the next three each night in turn, so the old anime get
-better a few at a time rather than all at once.
+turns up by RSS, so an anime taken in H264 or 720p moves to 1080p H265 once one
+exists. The language alone never makes an upgrade. Each night, the pass of
+[policy](#policy) also searches three anime below that cutoff in Sonarr and
+three in Radarr, the next three each night in turn, so the old anime get better
+a few at a time rather than all at once.
+
+Both profiles also give small bonuses that only rank releases that already
+pass: 500 for FreeLeech, 40 for VFF and VFI, 20 for a Bluray source and 5 for
+the main streaming services.
 
 ### Sync
 
@@ -1553,10 +1567,29 @@ start. Sync right away after the first start, or after changing anything under
 docker exec recyclarr recyclarr sync
 ```
 
-Each tool ends with a `Completed` line and no error. Lines about `conflicting
-scores` are expected: they show the config overriding a TRaSH score. The logs of
-the container only show the schedule. Each nightly sync writes its own log under
-`$APPDATA_ROOT/recyclarr/logs/cli`.
+Each tool ends with `finished with status Succeeded`. Add `--preview` to see
+what a sync would change without changing it. The server logs each sync in the
+logs of the container, as JSON, and keeps every sync with its results in its
+API under `/api/v1/sync/jobs`.
+
+### Watch the sync
+
+Each nightly sync shows up in three places:
+
+- **Last night** on the [Dashboard](#dashboard) has a line "Sync of Recyclarr"
+  at 0:00, failed when the sync did not succeed.
+- **Uptime Kuma** has a monitor "Recyclarr sync" on `/recyclarr` of the
+  Dashboard, which answers 503 when the last nightly sync failed or Recyclarr
+  does not answer, so the alert reaches the Discord of the Admin.
+- The **Discord of the alerts** gets a message from the Dashboard each time a
+  nightly sync changes something in Radarr or Sonarr, one line per custom
+  format, profile or size changed. A sync that changes nothing posts nothing.
+  The Dashboard reads Recyclarr every 15 minutes, with `RECYCLARR_API_KEY`
+  and the `DISCORD_ALERTS_WEBHOOK_ID` and `DISCORD_ALERTS_WEBHOOK_TOKEN`
+  of `.env`.
+
+`check.sh nas` also has a row "recyclarr sync", a problem when the last
+nightly sync failed or none succeeded for 26 hours.
 
 ### Assign the profiles
 
@@ -1568,10 +1601,12 @@ Recyclarr creates the profiles but never assigns them.
    select every show, pick `MULTi 1080p` under "Quality Profile" at the bottom,
    and save. Then select every anime, those with the "Anime" series type, and
    pick `Anime 1080p`. In Radarr, Movies, do the same with `MULTi 1080p` for
-   every movie, then `Anime 1080p` for each Japanese animated movie.
+   every movie.
 
-Radarr cannot tell an anime movie apart, so give `Anime 1080p` by hand to each
-anime movie Request too.
+Radarr cannot tell an anime movie apart, so at each pass [policy](#policy)
+gives `Anime 1080p` to every movie whose original language is Japanese and
+whose genres hold Animation. A Request for such a movie gets it by the next
+pass, at 4:45.
 
 ### Check a release
 
@@ -1583,13 +1618,13 @@ Name, otherwise no profile applies and the score stays at 0:
 ```bash
 . <(grep -E '^(RADARR_API_KEY|DOMAIN|CADDY_HTTPS_PORT)=' .env)
 curl -s -G -H "X-Api-Key: $RADARR_API_KEY" \
-  --data-urlencode "title=Your.Name.2016.MULTi.1080p.WEB.x265-GROUP" \
+  --data-urlencode "title=Your.Name.2016.MULTi.VOSTFR.1080p.WEB.x265-GROUP" \
   "https://radarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/v3/parse"
 ```
 
 The answer holds `customFormats` and `customFormatScore`. A score below -5000
-means refused, or below 6000 for `Anime 1080p`. Sonarr answers the same on its own name with the name of an
-episode of a show it has.
+means refused for `MULTi 1080p`, below 10000 for `Anime 1080p`. Sonarr
+answers the same on its own name with the name of an episode of a show it has.
 
 ## slskd
 
@@ -2426,10 +2461,14 @@ publish with the `publish-discord` skill.
 The issues channel of the Discord server of the Friends shows the open issues
 of the repo that carry `from:admin` or `from:friend`, in one message with an
 Admin section and a Friends section, so a Friend sees what is planned and what
-they asked for. Every hour, `discord-posts` reads them from the public API of
-GitHub, without a token, and edits that message only when the list changes. It
-also posts a short message that tags the Friend when their issue appears, when
-it is closed as done, and when it is closed as not planned or `wontfix`.
+they asked for. Every day at midnight, `discord-posts` reads them from the
+public API of GitHub, without a token, posts the list as a silent message, which
+notifies nobody, then deletes the message of the day before. The list goes out
+once a day: at the first start of the service, then at midnight, and if that
+fails, at the next hourly run. A message of the day before that Discord refuses
+to delete is tried again every hour. Every hour, it also posts a short message
+that tags the Friend when their issue appears, when it is closed as done, and
+when it is closed as not planned or `wontfix`.
 
 The name of a Friend comes from the `Asked by <name>.` line of the issue, as
 `docs/agents/issue-tracker.md` sets out. The service tags them with the Discord
@@ -2657,7 +2696,8 @@ An anime often comes out on a private tracker a few hours before Nyaa. So
 Radarr and Sonarr wait 24 hours after the first release of an anime they find,
 then grab the best one seen in that time: Nyaa wins whenever it posts within
 the day. policy keeps this at every pass. It tags `anime` every Sonarr series
-of type Anime and every Radarr movie with the `Anime 1080p` profile, removes the
+of type Anime and every Radarr movie with the `Anime 1080p` profile, which it
+first gives to every Japanese animated movie, removes the
 tag from the rest, and keeps one delay profile on that tag: torrent preferred,
 a torrent delay of 24 hours, no bypass for the highest quality. The default
 delay profile keeps no delay, so everything else is grabbed at once.
@@ -3113,15 +3153,16 @@ with TrueNAS on its own machine.
 
 Requires [Observation](#observation).
 
-Uptime Kuma checks every minute that each service answers, and sends an alert
-when one stops and when it comes back. AutoKuma writes its checks: each service
-carries its own in the `kuma.*` labels of its `compose.yaml`, and AutoKuma
-creates and updates the monitors of Uptime Kuma to match the running containers.
-It never deletes one, so a container that stops stays down in Uptime Kuma and on
-its status page: delete the monitor of a service commented out in `compose.yaml`
-by hand. AutoKuma also creates the Discord notification and the Docker host
-`NAS`, which reads Docker through its own socket proxy, from the labels of its own
-service. Gatus can replace both with checks kept in a file.
+Uptime Kuma checks every minute that each service answers, and sends a silent
+alert, which notifies nobody, when one stops and when it comes back. AutoKuma
+writes its checks: each service carries its own in the `kuma.*` labels of its
+`compose.yaml`, and AutoKuma creates and updates the monitors of Uptime Kuma to
+match the running containers. It never deletes one, so a container that stops
+stays down in Uptime Kuma and on its status page: delete the monitor of a
+service commented out in `compose.yaml` by hand. AutoKuma also creates the
+Discord notification and the Docker host `NAS`, which reads Docker through its
+own socket proxy, from the labels of its own service. Gatus can replace both
+with checks kept in a file.
 
 ### Account
 
@@ -3469,13 +3510,14 @@ night, or the settings of the service in its web UI.
 | Every 10 minutes                           | Scan of the downloads of LazyLibrarian                                                                                    | Imports the finished books                                                                                                                                                                              | Settings of LazyLibrarian                    |
 | Every 10 minutes                           | `sysstat-collect.timer`                                                                                                   | Samples the load of the Host                                                                                                                                                                            | Host, systemd                                |
 | Every 15 minutes                           | RSS Sync of Sonarr                                                                                                        | Reads the new releases of the indexers                                                                                                                                                                  | Settings of Sonarr                           |
+| Every 15 minutes                           | Changes of [Recyclarr](#recyclarr)                                                                                        | The Dashboard posts on Discord what a nightly sync changed                                                                                                                                              | `services/dashboard`                         |
 | Every 15 minutes                           | [Shelver](#shelver)                                                                                                       | policy files the new books and manga                                                                                                                                                                    | `services/policy`                            |
 | Every 15 minutes                           | Review timeout, discovery, news and plugin schedules of Aurral                                                            | Upkeep of the pages of Aurral                                                                                                                                                                           | Aurral, its own                              |
 | Every 20 minutes                           | RSS search of LazyLibrarian                                                                                               | Reads the new releases of the indexers                                                                                                                                                                  | Settings of LazyLibrarian                    |
 | Every 30 minutes                           | RSS Sync of Radarr                                                                                                        | Reads the new releases of the indexers                                                                                                                                                                  | Settings of Radarr                           |
 | Every 30 minutes                           | Import list sync and flow repair of Aurral                                                                                | Follows the lists and flows of Aurral                                                                                                                                                                   | Aurral, its own                              |
 | Every hour, at :17                         | `cron.hourly`                                                                                                             | Runs the scripts of `/etc/cron.hourly`, none for now                                                                                                                                                    | Host, `/etc/crontab`                         |
-| Every hour                                 | [Issues on Discord](#issues-on-discord)                                                                                   | discord-posts lists the open issues                                                                                                                                                                     | `services/discord-posts`                     |
+| Every hour                                 | [Issues on Discord](#issues-on-discord)                                                                                   | discord-posts tells the Friends about their issues                                                                                                                                                      | `services/discord-posts`                     |
 | Every hour                                 | [Farm board](#farm-board)                                                                                                 | The Dashboard edits the board of the day on Discord                                                                                                                                                     | `services/dashboard`                         |
 | Every hour                                 | Missing tracks, quality upgrades, flows, sessions, history servers and qBittorrent cleanup of Aurral                      | Searches the missing tracks and upgrades, and tidies up                                                                                                                                                 | Aurral, its own                              |
 | Every 2 hours                              | Wishlist of LazyLibrarian                                                                                                 | Reads the wishlists                                                                                                                                                                                     | Settings of LazyLibrarian                    |
@@ -3495,7 +3537,9 @@ night, or the settings of the service in its web UI.
 | Every 5 to 30 days                         | Authors, series, OpenLibrary dump, backup and cache of LazyLibrarian                                                      | Refreshes the authors and series, and backs up its database                                                                                                                                             | Settings of LazyLibrarian                    |
 | Every week, from the last run              | Backup of Radarr, Sonarr and Prowlarr                                                                                     | Each writes a zip of its database into its appdata                                                                                                                                                      | Radarr, Sonarr and Prowlarr, their own       |
 | 0:00                                       | `logrotate.timer` and `dpkg-db-backup.timer`                                                                              | Rotates the logs of the Host and backs up its package database                                                                                                                                          | Host, systemd                                |
+| 0:00                                       | Sync of [Recyclarr](#recyclarr)                                                                                           | Writes the quality profiles, custom formats and sizes of Radarr and Sonarr                                                                                                                              | `services/recyclarr/compose.yaml`            |
 | 0:00                                       | Cleanup of Kavita                                                                                                         | Cleans the cache and the old backups                                                                                                                                                                    | Kavita, its own                              |
+| 0:00                                       | [Issues on Discord](#issues-on-discord)                                                                                   | discord-posts posts the open issues anew                                                                                                                                                                | `services/discord-posts`                     |
 | Monday at 0:00                             | Backup of Kavita                                                                                                          | Writes a zip of its database into its appdata, the last three kept                                                                                                                                      | policy sets it weekly, Kavita picks the time |
 | 0:07                                       | `sysstat-summary.timer`                                                                                                   | Sums up the load of the day                                                                                                                                                                             | Host, systemd                                |
 | 0:30                                       | [Discord messages](#discord-messages)                                                                                     | discord-posts publishes the messages again                                                                                                                                                              | `services/discord-posts`                     |

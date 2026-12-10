@@ -200,12 +200,69 @@ fn vpn(input: &Input) -> Row {
     }
 }
 
-pub fn health(input: &Input, power: Result<Value, String>, now: Timestamp) -> Value {
+fn recyclarr(syncs: Result<Value, String>, now: i64) -> Row {
+    const ITEM: &str = "recyclarr sync";
+    let jobs = match syncs {
+        Ok(jobs) => jobs,
+        Err(error) => {
+            return row(
+                Status::Unknown,
+                ITEM,
+                format!("cannot read Recyclarr: {error}"),
+            );
+        }
+    };
+    let at = |job: &Value| {
+        job["createdAt"]
+            .as_str()
+            .and_then(|text| text.parse::<Timestamp>().ok())
+            .map(|stamp| stamp.as_second())
+    };
+    let mut scheduled: Vec<(i64, &str)> = jobs["jobs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|job| job["trigger"] != "Manual")
+        .filter_map(|job| Some((at(job)?, job["status"].as_str().unwrap_or("unknown"))))
+        .filter(|(_, status)| !["Queued", "Pending", "Running"].contains(status))
+        .collect();
+    scheduled.sort();
+    let Some(&(last, status)) = scheduled.last() else {
+        return row(Status::Unknown, ITEM, "no scheduled sync yet");
+    };
+    if status != "Succeeded" {
+        let detail = format!(
+            "the last scheduled sync ended {status}, {}",
+            age(now - last)
+        );
+        return row(Status::Problem, ITEM, detail);
+    }
+    if now - last > LATE {
+        return row(
+            Status::Problem,
+            ITEM,
+            format!("no scheduled sync since {}", age(now - last)),
+        );
+    }
+    row(Status::Ok, ITEM, format!("succeeded {}", age(now - last)))
+}
+
+pub fn health(
+    input: &Input,
+    power: Result<Value, String>,
+    syncs: Result<Value, String>,
+    now: Timestamp,
+) -> Value {
     let now = now.as_second();
     let mut rows = vec![containers(input)];
     rows.extend(pools(input));
     rows.extend(snapshots(input, now));
-    rows.extend([backup(input, now), ups(power), vpn(input)]);
+    rows.extend([
+        backup(input, now),
+        ups(power),
+        vpn(input),
+        recyclarr(syncs, now),
+    ]);
     rows.sort_by_key(|row| row.status);
     rows.iter()
         .map(|row| json!({"item": row.item, "status": row.status.name(), "detail": row.detail}))
@@ -303,8 +360,29 @@ mod tests {
         )
     }
 
+    fn synced(ago: i64, status: &str) -> Result<Value, String> {
+        let at = Timestamp::from_second(NOW - ago).unwrap().to_string();
+        Ok(json!({"jobs": [
+            {"status": status, "trigger": "Scheduled", "createdAt": at},
+            {"status": "Failed", "trigger": "Manual", "createdAt": Timestamp::from_second(NOW).unwrap().to_string()},
+        ]}))
+    }
+
     fn rows(facts: &str, power: Result<Value, String>) -> Vec<(String, String, String)> {
-        health(&parse(facts), power, now())
+        let syncs = if facts.is_empty() {
+            Err("no answer".into())
+        } else {
+            synced(3600, "Succeeded")
+        };
+        rows_with(facts, power, syncs)
+    }
+
+    fn rows_with(
+        facts: &str,
+        power: Result<Value, String>,
+        syncs: Result<Value, String>,
+    ) -> Vec<(String, String, String)> {
+        health(&parse(facts), power, syncs, now())
             .as_array()
             .unwrap()
             .iter()
@@ -323,14 +401,14 @@ mod tests {
     #[test]
     fn a_sound_nas_has_every_row_ok() {
         let rows = rows(&sound(), mains());
-        assert_eq!(6, rows.len());
+        assert_eq!(7, rows.len());
         assert!(rows.iter().all(|row| row.1 == "ok"), "{rows:?}");
     }
 
     #[test]
     fn nothing_read_is_never_healthy() {
         let rows = rows("", Err("no answer".into()));
-        assert_eq!(6, rows.len());
+        assert_eq!(7, rows.len());
         assert!(rows.iter().all(|row| row.1 != "ok"), "{rows:?}");
     }
 
@@ -357,6 +435,21 @@ mod tests {
         assert_eq!("snapshot tank/data", first(&none).0);
         let old = facts.replace(&format!("archive|{fresh}"), &format!("archive|{late}"));
         assert_eq!(("backup".into(), "problem".into()), first(&old));
+    }
+
+    #[test]
+    fn a_failed_or_late_scheduled_sync_of_recyclarr_is_a_problem() {
+        for (syncs, detail) in [
+            (synced(3600, "Partial"), "ended Partial"),
+            (synced(LATE + 1, "Succeeded"), "no scheduled sync since"),
+        ] {
+            let (item, status, found) = rows_with(&sound(), mains(), syncs).remove(0);
+            assert_eq!(
+                ("recyclarr sync", "problem"),
+                (item.as_str(), status.as_str())
+            );
+            assert!(found.contains(detail), "{found}");
+        }
     }
 
     #[test]

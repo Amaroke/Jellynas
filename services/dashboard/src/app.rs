@@ -106,6 +106,7 @@ fn archives(folder: &Path) -> Vec<widgets::parse::Archive> {
 }
 const FARM_RETRY: Duration = Duration::from_secs(60);
 const CREDIT_RETRY: Duration = Duration::from_secs(600);
+const RECYCLARR_READ: Duration = Duration::from_secs(900);
 
 pub enum Outcome {
     Done,
@@ -329,6 +330,7 @@ impl App {
             let sonarr = scope.spawn(|| self.client.arr_tasks("SONARR"));
             let prowlarr = scope.spawn(|| self.client.arr_tasks("PROWLARR"));
             let truenas = scope.spawn(|| self.client.truenas_night());
+            let recyclarr = scope.spawn(|| self.client.recyclarr_jobs());
             let seerr = scope.spawn(|| logs("seerr"));
             let kavita = scope.spawn(|| logs("kavita"));
             let policy = scope.spawn(|| logs("policy"));
@@ -352,6 +354,7 @@ impl App {
                 seerr: joined(seerr),
                 kavita: joined(kavita),
                 policy: joined(policy),
+                recyclarr: joined(recyclarr),
             }
         });
         Some(crate::night::view(&sources, &zoned))
@@ -766,6 +769,26 @@ impl App {
                 }
             };
             thread::sleep(wait);
+        }
+    }
+
+    pub fn recyclarr_alarm(&self) -> Result<Option<String>, String> {
+        self.client
+            .recyclarr_jobs()
+            .map(|jobs| crate::recyclarr::alarm(&jobs))
+    }
+
+    pub fn post_recyclarr(&self, mut poster: crate::recyclarr::Poster) {
+        loop {
+            let posted = self
+                .client
+                .recyclarr_jobs()
+                .and_then(|jobs| poster.post(&jobs, |id| self.client.recyclarr_results(id)));
+            match posted {
+                Ok(lines) => lines.iter().for_each(|line| println!("{line}")),
+                Err(error) => println!("Cannot post the changes of Recyclarr: {error}"),
+            }
+            thread::sleep(RECYCLARR_READ);
         }
     }
 
