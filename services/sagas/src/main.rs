@@ -64,7 +64,7 @@ impl Sources {
             .filter(|(kind, _)| *kind == Kind::Tv)
             .map(|(_, tmdb)| tmdb.to_string())
             .collect();
-        let mut seasons = BTreeMap::new();
+        let mut episodes = BTreeMap::new();
         for show in items["Items"].as_array().into_iter().flatten() {
             let (Some("Series"), Some(id), Some(tmdb)) = (
                 show["Type"].as_str(),
@@ -74,13 +74,13 @@ impl Sources {
                 continue;
             };
             if wanted.contains(tmdb) {
-                let found = self.jellyfin.get(&format!(
-                    "/Shows/{id}/Seasons?Fields=ChildCount,RecursiveItemCount"
-                ))?;
-                seasons.insert(id.to_string(), found);
+                let found = self
+                    .jellyfin
+                    .get(&format!("/Shows/{id}/Episodes?IsMissing=false"))?;
+                episodes.insert(id.to_string(), found);
             }
         }
-        Ok(saga::library_from(&items, &seasons))
+        Ok(saga::library_from(&items, &episodes))
     }
 
     fn details(&self, sagas: &[Saga], kept: &Details) -> (Details, usize) {
