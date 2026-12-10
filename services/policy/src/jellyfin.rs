@@ -363,7 +363,14 @@ const SAGAS: &str = r##"(() => {
     event.stopPropagation();
     location.href = address;
   };
-  const menu = () => {
+  const icon = () => {
+    const glyph = document.createElement("span");
+    glyph.className = "material-icons";
+    glyph.setAttribute("aria-hidden", "true");
+    glyph.textContent = "auto_stories";
+    return glyph;
+  };
+  const legacyMenu = () => {
     const home = document.querySelector('.navMenuOption[href="#/home"]');
     if (!home || home.parentElement.querySelector(".lnkSagas")) return;
     const link = home.cloneNode(true);
@@ -375,25 +382,59 @@ const SAGAS: &str = r##"(() => {
     link.addEventListener("click", go, true);
     home.after(link);
   };
+  const modernMenu = () => {
+    for (const favorites of document.querySelectorAll('a[href="#/home?tab=1"]')) {
+      const item = favorites.closest("li");
+      if (!item || favorites.closest('[role="tablist"]')) continue;
+      if (item.parentElement.querySelector(".sagasItem")) continue;
+      const copy = item.cloneNode(true);
+      copy.classList.add("sagasItem");
+      const link = copy.querySelector("a");
+      link.setAttribute("href", address);
+      link.classList.remove("Mui-selected");
+      link.addEventListener("click", go, true);
+      const art = copy.querySelector(".MuiListItemIcon-root");
+      if (art) art.replaceChildren(icon());
+      const text = copy.querySelector(".MuiListItemText-primary, .MuiTypography-root");
+      if (text) text.textContent = "Sagas";
+      item.after(copy);
+    }
+  };
+  const label = (button) => {
+    const ripple = button.querySelector(".MuiTouchRipple-root");
+    const inner = button.querySelector(".emby-button-foreground");
+    if (inner) inner.textContent = "Sagas";
+    else button.replaceChildren(document.createTextNode("Sagas"), ...(ripple ? [ripple] : []));
+  };
   const tab = () => {
-    const home = location.hash.startsWith("#/home");
-    const slider = document.querySelector(".headerTabs .emby-tabs-slider");
-    const placed = document.querySelector(".sagasTab");
-    if (placed && (!home || placed.parentElement !== slider)) placed.remove();
-    if (!home || !slider || slider.querySelector(".sagasTab")) return;
-    const model = slider.querySelector(".emby-tab-button");
-    if (!model) return;
-    const button = model.cloneNode(true);
-    button.classList.add("sagasTab");
-    button.classList.remove("emby-tab-button-active");
-    button.removeAttribute("data-index");
-    const label = button.querySelector(".emby-button-foreground") || button;
-    label.textContent = "Sagas";
-    button.addEventListener("click", go, true);
-    slider.append(button);
+    const home = /^#\/home(\?|$)/.test(location.hash) || location.hash === "";
+    for (const placed of document.querySelectorAll(".sagasTab"))
+      if (!home || !placed.isConnected) placed.remove();
+    if (!home) return;
+    const rows = [
+      ...document.querySelectorAll(".headerTabs .emby-tabs-slider"),
+      ...document.querySelectorAll('[role="tablist"]'),
+    ];
+    for (const row of rows) {
+      if (row.querySelector(".sagasTab")) continue;
+      const tabs = row.querySelectorAll('.emby-tab-button, [role="tab"]');
+      const model = tabs[tabs.length - 1];
+      if (!model || tabs.length > 3) continue;
+      const button = model.cloneNode(true);
+      button.classList.add("sagasTab");
+      button.classList.remove("emby-tab-button-active", "Mui-selected");
+      button.removeAttribute("data-index");
+      button.setAttribute("aria-selected", "false");
+      button.setAttribute("tabindex", "-1");
+      if (button.hasAttribute("href")) button.setAttribute("href", address);
+      label(button);
+      button.addEventListener("click", go, true);
+      model.after(button);
+    }
   };
   const watch = () => {
-    menu();
+    legacyMenu();
+    modernMenu();
     tab();
   };
   new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
@@ -1577,6 +1618,8 @@ mod tests {
         assert!(text.contains("\"/sagas/\""));
         assert!(text.contains(r##".navMenuOption[href="#/home"]"##));
         assert!(text.contains(".headerTabs .emby-tabs-slider"));
+        assert!(text.contains(r##"a[href="#/home?tab=1"]"##));
+        assert!(text.contains(r#"[role="tablist"]"#));
         assert_eq!(json!(true), sagas["RequiresAuthentication"]);
     }
 
