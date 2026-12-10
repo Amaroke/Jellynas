@@ -527,8 +527,10 @@ into media folders" and every "Metadata savers" option unchecked: Jellyfin
 cannot write into the Library and keeps its metadata in its appdata folder
 instead.
 
-Jellyfin adds a Collections library of its own once a movie belongs to a
-collection. Leave it as it is.
+The [Sagas](#sagas) take the place of the collections of Jellyfin. policy turns
+off "Automatically add to collection" in every library, deletes every
+collection Jellyfin made, keeps the Collections library out of every Account
+and hides the Collections view.
 
 ### Private libraries
 
@@ -729,13 +731,14 @@ them under "Plus" when the header runs out of room. Each link points at
 public or local, so the file holds no domain. The Custom CSS of the theme puts
 them after the libraries, since Jellyfin draws them first.
 
-The JavaScript Injector plugin holds four scripts of policy.
+The JavaScript Injector plugin holds five scripts of policy.
 `BACK_TO_SHOW`, in `services/policy/src/jellyfin.rs`: on the page of a season or
 an episode, it puts a button with an arrow left of "Lire" that leads back to the
 show. On a phone held upright, where "Lire" fills its own row, the arrow opens
 the row of round buttons below it instead. `HIDE`, in the same file, draws the
 buttons of [Hidden items](#hidden-items). `HISTORY`, in the same file, draws the
-[Watch history](#watch-history). `SCRIPT`, in `services/policy/src/trash.rs`,
+[Watch history](#watch-history). `SAGAS`, in the same file, opens the
+[Sagas](#sagas) from the side menu and the tabs of the home page. `SCRIPT`, in `services/policy/src/trash.rs`,
 draws the buttons of [Trash proposals](#trash-proposals). policy removes any
 script added to it by hand.
 
@@ -782,6 +785,44 @@ Account signed in, sorted by the date Jellyfin keeps for each Account, so each
 one sees only their own. It needs no plugin besides the JavaScript Injector
 that policy already keeps, and nothing is stored apart from what Jellyfin
 records.
+
+### Sagas
+
+A Saga is a franchise drawn as a road of posters, with its watch orders. Each
+Friend opens it from the Sagas tab of the home page, next to Accueil and
+Favoris, or from Sagas in the side menu, in the browser only: Jellyfin for
+Android TV and Swiftfin have no such tab.
+
+- Two orders: the release order, by default, and the story order. The choice
+  stays on the device.
+- One lane per branch of the Saga, for example MCU, Marvel Television, X-Men,
+  Spider-Man and the films before the MCU, and the road crosses the lanes in
+  the order chosen.
+- A movie is a step, and so is each season of a show.
+- Each Friend sees what they watched, read from their own Jellyfin session, how
+  many steps they watched, and the next step to watch. A season counts as
+  watched once all its episodes are, and shows its episodes watched until then.
+- A title missing from the Library, or not out yet, stays greyed out. A
+  countdown names the next title of the Saga to come out.
+- Each step shows the main characters it brings in, with their actor, in
+  colour once the step is watched.
+- A click on a step opens its page in Jellyfin.
+
+How it works: the `sagas` service serves the page at `/sagas/` on the name of
+Jellyfin, so it reuses the Jellyfin session of the Friend, and answers only a
+signed-in Account. Every 10 minutes it matches the TMDB ids of the Sagas with
+the movies and seasons of the Library, through `JELLYFIN_API_KEY`. Once a day it
+reads the French titles, posters, dates and cast of every title from Seerr,
+through `SEERR_API_KEY`. Without that key, a missing title shows only its
+name. The page asks Jellyfin itself what the Friend watched.
+
+Each Saga is one file of `services/sagas/sagas/`: its branches, then its steps,
+each with its TMDB id, its type, its release date, its season for a show, its
+branch, its group and the characters it brings in, then the keys of its steps in
+the story order. The release order follows the dates. To add a Saga, add its
+file and name it in `FILES` of `services/sagas/src/saga.rs`. `cargo test`
+checks that every step is in the story order once. The Marvel story order puts
+the titles from outside the MCU at the year their story takes place in.
 
 ### Trash proposals
 

@@ -1,0 +1,35 @@
+---
+services:
+  sagas:
+    image: ghcr.io/amaroke/jellynas-sagas:main
+    container_name: sagas
+    restart: unless-stopped
+    networks:
+      - internal-zone
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
+    user: ${PUID}:${PGID}
+    read_only: true
+    mem_limit: 64m
+    environment:
+      TZ: ${TZ}
+      DOMAIN: ${DOMAIN}
+      CADDY_HTTPS_PORT: ${CADDY_HTTPS_PORT:-443}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY}
+      SEERR_API_KEY: ${SEERR_API_KEY:-}
+    labels:
+      kuma.sagas.docker.name: Sagas
+      dashboard.name: Sagas
+      dashboard.section: Watch
+      dashboard.description: Draws each Saga with its watch orders, in the Sagas tab of Jellyfin
+      dashboard.icon: rust.svg
+      dashboard.icon-dark: rust-light.svg
+    healthcheck:
+      test:
+        - "CMD"
+        - "/sagas"
+        - "health"
+      timeout: 10s
+      start_period: 30s
