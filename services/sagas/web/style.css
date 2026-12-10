@@ -1,0 +1,339 @@
+:root {
+  --page: #101014;
+  --panel: #1c1c22;
+  --line: rgba(255, 255, 255, 0.12);
+  --text: #f2f2f5;
+  --muted: rgba(242, 242, 245, 0.62);
+  --accent: #e23636;
+  --lanes: 1;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    15px/1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+a {
+  color: inherit;
+}
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
+  padding: 0.8em 1.5em;
+  background: rgba(16, 16, 20, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.bar a {
+  text-decoration: none;
+}
+.back {
+  color: var(--muted);
+}
+.brand {
+  font-weight: 700;
+  font-size: 1.15em;
+}
+main {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1.5em;
+}
+.note {
+  color: var(--muted);
+}
+.warning {
+  padding: 0.8em 1em;
+  border-radius: 0.6em;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.2em;
+}
+.saga {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 300px;
+  padding: 1.2em;
+  border-radius: 1em;
+  overflow: hidden;
+  text-decoration: none;
+  background: var(--panel) center / cover no-repeat;
+  border: 1px solid var(--line);
+}
+.saga::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.92) 25%,
+    rgba(0, 0, 0, 0.15)
+  );
+}
+.saga > * {
+  position: relative;
+}
+.saga h2 {
+  margin: 0 0 0.3em;
+  font-size: 1.5em;
+}
+.saga:hover {
+  outline: 2px solid var(--tint);
+}
+.meter {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  background: var(--tint, var(--accent));
+}
+.count {
+  margin-top: 0.4em;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1em 2em;
+  margin-bottom: 1.2em;
+}
+.head h1 {
+  margin: 0;
+  font-size: 2em;
+}
+.head .meter {
+  width: 200px;
+}
+.orders {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 2em;
+  overflow: hidden;
+}
+.orders button {
+  border: 0;
+  padding: 0.5em 1.1em;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.orders button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+.countdown {
+  margin-bottom: 1.2em;
+  padding: 1em 1.2em;
+  border-radius: 0.8em;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 35%, transparent),
+    transparent
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.countdown strong {
+  font-size: 1.3em;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em 1.2em;
+  margin-bottom: 1em;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.legend span::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--lane);
+  vertical-align: -0.05em;
+}
+
+.road {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--lanes), minmax(0, 1fr));
+  column-gap: 1em;
+  row-gap: 1.4em;
+  padding-bottom: 3em;
+}
+.lanes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: repeat(var(--lanes), minmax(0, 1fr));
+  column-gap: 1em;
+}
+.lanes > div {
+  border-left: 1px dashed var(--line);
+  margin-left: 37px;
+}
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.wires path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.step {
+  position: relative;
+  display: flex;
+  gap: 0.8em;
+  padding: 0.6em;
+  border-radius: 0.8em;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--lane);
+  text-decoration: none;
+  min-width: 0;
+}
+a.step:hover {
+  border-color: var(--lane);
+}
+.poster {
+  flex: none;
+  width: 74px;
+  height: 111px;
+  border-radius: 0.4em;
+  object-fit: cover;
+  background: #2a2a31;
+}
+.body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+}
+.title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.meta {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.chip {
+  align-self: flex-start;
+  padding: 0.05em 0.6em;
+  border-radius: 1em;
+  font-size: 0.75em;
+  background: color-mix(in srgb, var(--lane) 30%, transparent);
+}
+.state {
+  font-size: 0.85em;
+}
+.cast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  margin-top: auto;
+}
+.cast img,
+.cast span {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #2a2a31;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7em;
+  color: var(--muted);
+}
+.step.unseen .cast img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.step.seen {
+  background: color-mix(in srgb, var(--lane) 12%, var(--panel));
+}
+.step.seen .state {
+  color: #6fd08c;
+}
+.step.next {
+  outline: 2px solid var(--accent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.step.next .state {
+  color: var(--text);
+  font-weight: 600;
+}
+.step.missing {
+  opacity: 0.55;
+}
+.step.missing .poster {
+  filter: grayscale(1);
+}
+.step.missing .cast img {
+  filter: grayscale(1);
+}
+
+.who {
+  position: fixed;
+  z-index: 10;
+  max-width: 240px;
+  padding: 0.5em 0.7em;
+  border-radius: 0.5em;
+  background: #000;
+  border: 1px solid var(--line);
+  font-size: 0.85em;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  main {
+    padding: 1em;
+  }
+  .road {
+    grid-template-columns: 1fr;
+  }
+  .road .step {
+    grid-column: 1 !important;
+  }
+  .lanes,
+  .wires {
+    display: none;
+  }
+}

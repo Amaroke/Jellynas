@@ -9,6 +9,7 @@ members = [
   "services/policy",
   "services/pr-radar",
   "services/ratio",
+  "services/sagas",
   "services/ups",
   "tests/repo",
   "tools/checkup",

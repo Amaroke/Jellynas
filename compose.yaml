@@ -5,6 +5,7 @@ include:
   - services/jellyfin/compose.yaml
   - services/kavita/compose.yaml
   - services/policy/compose.yaml
+  - services/sagas/compose.yaml
   - services/seerr/compose.yaml
   - services/lldap/compose.yaml
   - services/authelia/compose.yaml

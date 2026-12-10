@@ -1,0 +1,303 @@
+{
+  "id": "harry-potter",
+  "name": "Harry Potter",
+  "accent": "#c9a227",
+  "branches": [
+    {
+      "id": "harry-potter",
+      "name": "Harry Potter"
+    },
+    {
+      "id": "fantastic-beasts",
+      "name": "Les Animaux fantastiques"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "harry-potter-and-the-philosopher-s-stone",
+      "type": "movie",
+      "tmdb": 671,
+      "title": "Harry Potter and the Philosopher's Stone",
+      "released": "2001-11-16",
+      "branch": "harry-potter",
+      "group": "Poudlard",
+      "introduces": [
+        {
+          "name": "Harry Potter",
+          "actor": "Daniel Radcliffe"
+        },
+        {
+          "name": "Ron Weasley",
+          "actor": "Rupert Grint"
+        },
+        {
+          "name": "Hermione Granger",
+          "actor": "Emma Watson"
+        },
+        {
+          "name": "Albus Dumbledore",
+          "actor": "Richard Harris"
+        },
+        {
+          "name": "Severus Rogue",
+          "actor": "Alan Rickman"
+        }
+      ]
+    },
+    {
+      "id": "harry-potter-and-the-chamber-of-secrets",
+      "type": "movie",
+      "tmdb": 672,
+      "title": "Harry Potter and the Chamber of Secrets",
+      "released": "2002-11-15",
+      "branch": "harry-potter",
+      "group": "Poudlard",
+      "introduces": [
+        {
+          "name": "Gilderoy Lockhart",
+          "actor": "Kenneth Branagh"
+        },
+        {
+          "name": "Dobby",
+          "actor": "Toby Jones"
+        },
+        {
+          "name": "Lucius Malefoy",
+          "actor": "Jason Isaacs"
+        },
+        {
+          "name": "Ginny Weasley",
+          "actor": "Bonnie Wright"
+        }
+      ]
+    },
+    {
+      "id": "harry-potter-and-the-prisoner-of-azkaban",
+      "type": "movie",
+      "tmdb": 673,
+      "title": "Harry Potter and the Prisoner of Azkaban",
+      "released": "2004-06-04",
+      "branch": "harry-potter",
+      "group": "Poudlard",
+      "introduces": [
+        {
+          "name": "Sirius Black",
+          "actor": "Gary Oldman"
+        },
+        {
+          "name": "Remus Lupin",
+          "actor": "David Thewlis"
+        },
+        {
+          "name": "Peter Pettigrow",
+          "actor": "Timothy Spall"
+        },
+        {
+          "name": "Sibylle Trelawney",
+          "actor": "Emma Thompson"
+        }
+      ]
+    },
+    {
+      "id": "harry-potter-and-the-goblet-of-fire",
+      "type": "movie",
+      "tmdb": 674,
+      "title": "Harry Potter and the Goblet of Fire",
+      "released": "2005-11-18",
+      "branch": "harry-potter",
+      "group": "Poudlard",
+      "introduces": [
+        {
+          "name": "Lord Voldemort",
+          "actor": "Ralph Fiennes"
+        },
+        {
+          "name": "Cedric Diggory",
+          "actor": "Robert Pattinson"
+        },
+        {
+          "name": "Alastor Maugrey",
+          "actor": "Brendan Gleeson"
+        },
+        {
+          "name": "Fleur Delacour",
+          "actor": "Clémence Poésy"
+        }
+      ]
+    },
+    {
+      "id": "harry-potter-and-the-order-of-the-phoenix",
+      "type": "movie",
+      "tmdb": 675,
+      "title": "Harry Potter and the Order of the Phoenix",
+      "released": "2007-07-11",
+      "branch": "harry-potter",
+      "group": "Poudlard",
+      "introduces": [
+        {
+          "name": "Dolores Ombrage",
+          "actor": "Imelda Staunton"
+        },
+        {
+          "name": "Bellatrix Lestrange",
+          "actor": "Helena Bonham Carter"
+        },
+        {
+          "name": "Luna Lovegood",
+          "actor": "Evanna Lynch"
+        },
+        {
+          "name": "Nymphadora Tonks",
+          "actor": "Natalia Tena"
+        }
+      ]
+    },
+    {
+      "id": "harry-potter-and-the-half-blood-prince",
+      "type": "movie",
+      "tmdb": 767,
+      "title": "Harry Potter and the Half-Blood Prince",
+      "released": "2009-07-15",
+      "branch": "harry-potter",
+      "group": "Poudlard",
+      "introduces": [
+        {
+          "name": "Horace Slughorn",
+          "actor": "Jim Broadbent"
+        },
+        {
+          "name": "Lavande Brown",
+          "actor": "Jessie Cave"
+        }
+      ]
+    },
+    {
+      "id": "harry-potter-and-the-deathly-hallows-part-1",
+      "type": "movie",
+      "tmdb": 12444,
+      "title": "Harry Potter and the Deathly Hallows: Part 1",
+      "released": "2010-11-19",
+      "branch": "harry-potter",
+      "group": "Les Reliques de la Mort",
+      "introduces": [
+        {
+          "name": "Rufus Scrimgeour",
+          "actor": "Bill Nighy"
+        },
+        {
+          "name": "Bill Weasley",
+          "actor": "Domhnall Gleeson"
+        }
+      ]
+    },
+    {
+      "id": "harry-potter-and-the-deathly-hallows-part-2",
+      "type": "movie",
+      "tmdb": 12445,
+      "title": "Harry Potter and the Deathly Hallows: Part 2",
+      "released": "2011-07-15",
+      "branch": "harry-potter",
+      "group": "Les Reliques de la Mort",
+      "introduces": [
+        {
+          "name": "Abelforth Dumbledore",
+          "actor": "Ciarán Hinds"
+        },
+        {
+          "name": "Helena Serdaigle",
+          "actor": "Kelly Macdonald"
+        }
+      ]
+    },
+    {
+      "id": "fantastic-beasts-and-where-to-find-them",
+      "type": "movie",
+      "tmdb": 259316,
+      "title": "Fantastic Beasts and Where to Find Them",
+      "released": "2016-11-18",
+      "branch": "fantastic-beasts",
+      "group": "Les Animaux fantastiques",
+      "introduces": [
+        {
+          "name": "Norbert Dragonneau",
+          "actor": "Eddie Redmayne"
+        },
+        {
+          "name": "Tina Goldstein",
+          "actor": "Katherine Waterston"
+        },
+        {
+          "name": "Jacob Kowalski",
+          "actor": "Dan Fogler"
+        },
+        {
+          "name": "Queenie Goldstein",
+          "actor": "Alison Sudol"
+        },
+        {
+          "name": "Croyance Bellebosse",
+          "actor": "Ezra Miller"
+        }
+      ]
+    },
+    {
+      "id": "fantastic-beasts-the-crimes-of-grindelwald",
+      "type": "movie",
+      "tmdb": 338952,
+      "title": "Fantastic Beasts: The Crimes of Grindelwald",
+      "released": "2018-11-16",
+      "branch": "fantastic-beasts",
+      "group": "Les Animaux fantastiques",
+      "introduces": [
+        {
+          "name": "Gellert Grindelwald",
+          "actor": "Johnny Depp"
+        },
+        {
+          "name": "Albus Dumbledore",
+          "actor": "Jude Law"
+        },
+        {
+          "name": "Leta Lestrange",
+          "actor": "Zoë Kravitz"
+        },
+        {
+          "name": "Nagini",
+          "actor": "Claudia Kim"
+        }
+      ]
+    },
+    {
+      "id": "fantastic-beasts-the-secrets-of-dumbledore",
+      "type": "movie",
+      "tmdb": 338953,
+      "title": "Fantastic Beasts: The Secrets of Dumbledore",
+      "released": "2022-04-15",
+      "branch": "fantastic-beasts",
+      "group": "Les Animaux fantastiques",
+      "introduces": [
+        {
+          "name": "Gellert Grindelwald",
+          "actor": "Mads Mikkelsen"
+        },
+        {
+          "name": "Lally Hicks",
+          "actor": "Jessica Williams"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "fantastic-beasts-and-where-to-find-them",
+    "fantastic-beasts-the-crimes-of-grindelwald",
+    "fantastic-beasts-the-secrets-of-dumbledore",
+    "harry-potter-and-the-philosopher-s-stone",
+    "harry-potter-and-the-chamber-of-secrets",
+    "harry-potter-and-the-prisoner-of-azkaban",
+    "harry-potter-and-the-goblet-of-fire",
+    "harry-potter-and-the-order-of-the-phoenix",
+    "harry-potter-and-the-half-blood-prince",
+    "harry-potter-and-the-deathly-hallows-part-1",
+    "harry-potter-and-the-deathly-hallows-part-2"
+  ]
+}
