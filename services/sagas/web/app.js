@@ -447,10 +447,6 @@
       );
       const done = keys.filter((key) => states.get(key).seen).length;
       const owned = keys.filter((key) => states.get(key).owned).length;
-      const people = keys.flatMap((key) => saga.steps[key].characters);
-      const met = keys
-        .filter((key) => states.get(key).seen)
-        .reduce((sum, key) => sum + saga.steps[key].characters.length, 0);
       const focus =
         saga.steps[
           next || keys.find((key) => !states.get(key).seen) || keys[0]
@@ -537,12 +533,7 @@
         element("b", "", String(owned)),
         document.createTextNode(" dans la bibliothèque"),
       );
-      const metLine = element("div", "met");
-      metLine.append(
-        element("b", "", String(met)),
-        document.createTextNode(` personnages rencontrés sur ${people.length}`),
-      );
-      stats.append(big, facts, segments, metLine);
+      stats.append(big, facts, segments);
       hero.append(lead, poster, stats);
       app.append(hero);
 
