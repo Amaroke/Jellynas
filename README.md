@@ -731,12 +731,13 @@ them under "Plus" when the header runs out of room. Each link points at
 public or local, so the file holds no domain. The Custom CSS of the theme puts
 them after the libraries, since Jellyfin draws them first.
 
-The JavaScript Injector plugin holds four scripts of policy.
+The JavaScript Injector plugin holds five scripts of policy.
 `BACK_TO_SHOW`, in `services/policy/src/jellyfin.rs`: on the page of a season or
 an episode, it puts a button with an arrow left of "Lire" that leads back to the
 show. On a phone held upright, where "Lire" fills its own row, the arrow opens
 the row of round buttons below it instead. `HIDE`, in the same file, draws the
-buttons of [Hidden items](#hidden-items). `HISTORY`, in the same file, draws the
+buttons of [Hidden items](#hidden-items). `TRASH`, in the same file, draws the
+bin of [Trash proposals](#trash-proposals). `HISTORY`, in the same file, draws the
 [Watch history](#watch-history). `SAGAS`, in the same file, opens the
 [Sagas](#sagas) from the side menu and the tabs of the home page. policy removes any
 script added to it by hand.
@@ -752,7 +753,7 @@ cannot be hidden.
 How a Friend does it, in the browser or the Jellyfin app on Android:
 
 1. On the page of the movie or the show, press the eye crossed out, right of
-   the other buttons, and confirm. On a poster, the same eye shows next to the
+   the other buttons: it leaves at once, with no confirmation. On a poster, the same eye shows next to the
    check mark when the pointer is over it, and the poster leaves at once.
 2. To bring it back: user icon > Paramètres > Masqués, then "Réafficher".
 
@@ -828,42 +829,46 @@ the titles from outside the MCU at the year their story takes place in.
 
 ### Trash proposals
 
-A Friend can propose to delete a movie or a show of the Library. Nothing leaves
-the disk until the Admin approves it. It needs no script: the proposals are
-Jellyfin playlists, so it works in every client, Android TV and Swiftfin
-included.
+A Friend can ask to delete a movie or a show of the Library. Nothing leaves
+until the Admin approves it on the Dashboard.
 
-How a Friend proposes:
+How a Friend asks:
 
-1. Add the movie or the show to the playlist "Corbeille", which policy makes
-   for every Account. An episode or a season proposes its whole show.
-2. To take it back before it is deleted, remove it from "Corbeille".
+1. In the browser or the Jellyfin app on Android, press the bin on the page of
+   the movie or the show, right of the other buttons. With no confirmation, it
+   adds the title to the playlist "Corbeille", one playlist that every Account
+   shares, and turns into a bin with an arrow. In any client, Android TV and
+   Swiftfin included, adding the title to "Corbeille" by hand does the same,
+   without the name of the Friend. An episode or a season asks for its whole
+   show.
+2. To take it back, press the bin again, or remove it from "Corbeille".
 
-How the Admin decides:
+How the Admin decides: each title of "Corbeille" shows in the Requests panel of
+the Dashboard, under the pending Requests, with the Friends who asked. Approve
+deletes it within a minute: the movie leaves Radarr or the show Sonarr with
+its Library files, then its Requests and its media leave Seerr, so it can be
+requested again, and it leaves "Corbeille". Jellyfin drops it as soon as the
+files are gone. The torrents stay in qBittorrent: once the Library holds none
+of their files, ratio moves them into the Farm, as
+[ratio](#ratio) sets out, past the Farm budget if need be. Decline takes it out
+of "Corbeille". Music, books and manga cannot be asked for.
 
-1. A message on the Discord alerts channel names the Friends and the title,
-   once per proposal, and the title lands in the playlist "Propositions" of
-   the Admin.
-2. To approve, add it to the "Corbeille" of the Admin. To decline, remove it
-   from "Propositions": policy then removes it from the "Corbeille" of every
-   Friend.
+The Discord channel of the Requests, the one Seerr posts to, gets one message
+when a Friend asks and one when the Admin approves.
 
-Every Sunday at 3:00, policy deletes each title of the "Corbeille" of an
-Admin, proposed or not: the movie from Radarr or the show from Sonarr, with its
-files, then its Requests and its media in Seerr, so it can be requested again.
-It also leaves every "Corbeille" and "Propositions". Jellyfin forgets it at the
-scan of the night. When one fails, policy tries again every hour that Sunday.
-Music, books and manga cannot be proposed.
-
-How it works: every five minutes, policy reads the "Corbeille" of each Account
-and keeps "Propositions" in step. It remembers which proposals it told the
-Admin about in a display preference of the first Admin, `jellynas-trash`, so a
-proposal missing from "Propositions" after that is a decline. When
-"Propositions" is deleted, policy makes it again and tells every standing
-proposal once more. It needs `JELLYFIN_API_KEY` and `SEERR_API_KEY`, plus
-`RADARR_API_KEY` and `SONARR_API_KEY` to delete, and
-`DISCORD_ALERTS_WEBHOOK_ID` and `DISCORD_ALERTS_WEBHOOK_TOKEN` to tell the
-Admin.
+How it works: the `TRASH` script of the JavaScript Injector adds the title to
+"Corbeille" and signs it with the name of the Account in its display
+preference `jellynas-trash`. "Corbeille" belongs to the first Admin, and
+policy makes it with every other Account allowed to edit it: Jellyfin lets an
+API key share a playlist only when making it, so when an Account is new, policy
+makes "Corbeille" again with the same titles and deletes the old one. It also
+moves the titles of the playlists "Corbeille" each Account had before into the
+shared one, and deletes them and "Propositions". Every minute, policy reads
+"Corbeille", tells Discord once per title, and deletes each title the Dashboard
+marked as approved in the display preference `jellynas-trash` of the first
+Admin. It reads the webhook of the channel from the Discord notifications of
+Seerr. It needs `JELLYFIN_API_KEY` and `SEERR_API_KEY`, plus
+`RADARR_API_KEY` and `SONARR_API_KEY` to delete.
 
 ### Jellyfin behind Caddy
 

@@ -227,11 +227,17 @@ impl Client {
                     &self.fetch("AURRAL", "/api/library/downloads/active", &auth)?,
                 )
             }
-            "seerr" => parse::seerr(
-                &self.fetch("SEERR", "/api/v1/request/count", &arr("SEERR")?)?,
-                &self.fetch("SEERR", "/api/v1/issue/count", &arr("SEERR")?)?,
-                &self.pending().unwrap_or_else(|_| json!({"results": []})),
-            ),
+            "seerr" => {
+                let mut found = parse::seerr(
+                    &self.fetch("SEERR", "/api/v1/request/count", &arr("SEERR")?)?,
+                    &self.fetch("SEERR", "/api/v1/issue/count", &arr("SEERR")?)?,
+                    &self.pending().unwrap_or_else(|_| json!({"results": []})),
+                )?;
+                if let (Ok(shelves), Ok(images)) = (self.shelves(), self.url("JELLYFIN", "")) {
+                    found.trash = parse::trash(&shelves, &images);
+                }
+                Ok(found)
+            }
             "qbittorrent" => {
                 let key = self.var("QBITTORRENT_API_KEY")?;
                 let auth = vec![("Authorization", format!("Bearer {key}"))];
@@ -502,6 +508,100 @@ impl Client {
             .map_err(|error| error.to_string())
     }
 
+    fn jellyfin_auth(&self) -> Result<Headers, String> {
+        let token = self.var("JELLYFIN_API_KEY")?;
+        Ok(vec![(
+            "Authorization",
+            format!("MediaBrowser Token=\"{token}\""),
+        )])
+    }
+
+    fn trash_prefs(user: &str) -> String {
+        format!("/DisplayPreferences/jellynas-trash?userId={user}&client=jellynas")
+    }
+
+    pub fn shelves(&self) -> Result<Value, String> {
+        let auth = self.jellyfin_auth()?;
+        let users = self.fetch("JELLYFIN", "/Users", &auth)?;
+        let mut accounts = vec![];
+        let mut bin = Value::Null;
+        for user in users.as_array().ok_or("Jellyfin sent no list of users")? {
+            let id = user["Id"].as_str().ok_or("a user of Jellyfin has no Id")?;
+            let admin = user["Policy"]["IsAdministrator"] == json!(true);
+            if admin && bin.is_null() {
+                let lists = self.fetch(
+                    "JELLYFIN",
+                    &format!("/Items?userId={id}&recursive=true&includeItemTypes=Playlist"),
+                    &auth,
+                )?;
+                if let Some(list) = lists["Items"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|list| list["Name"].as_str() == Some(parse::BIN))
+                    .and_then(|list| list["Id"].as_str())
+                {
+                    let items = self.fetch(
+                        "JELLYFIN",
+                        &format!("/Playlists/{list}/Items?userId={id}"),
+                        &auth,
+                    )?;
+                    bin = json!({"id": list, "owner": id, "items": items["Items"]});
+                }
+            }
+            let prefs = self.fetch("JELLYFIN", &Self::trash_prefs(id), &auth)?;
+            accounts.push(json!({
+                "id": id,
+                "name": user["Name"],
+                "admin": admin,
+                "prefs": prefs["CustomPrefs"],
+            }));
+        }
+        Ok(json!({"bin": bin, "accounts": accounts}))
+    }
+
+    pub fn answer_trash(&self, target: &str, action: &str) -> Result<(), String> {
+        let auth = self.jellyfin_auth()?;
+        let shelves = self.shelves()?;
+        let bin = &shelves["bin"];
+        let owner = bin["owner"].as_str().ok_or("the Admin has no Corbeille")?;
+        if action == "approve" {
+            let path = Self::trash_prefs(owner);
+            let mut prefs = self.fetch("JELLYFIN", &path, &auth)?;
+            if !prefs["CustomPrefs"].is_object() {
+                prefs["CustomPrefs"] = json!({});
+            }
+            let name = parse::trash(&shelves, "")
+                .into_iter()
+                .find(|proposal| proposal.target == target)
+                .map_or_else(|| target.to_string(), |proposal| proposal.name);
+            prefs["CustomPrefs"][format!("approved-{target}")] = json!(name);
+            return deliver(self.agent.post(self.url("JELLYFIN", &path)?), &auth, &prefs);
+        }
+        let list = bin["id"].as_str().ok_or("the Admin has no Corbeille")?;
+        let entries: Vec<&str> = bin["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|item| parse::target(item) == Some(target))
+            .filter_map(|item| item["PlaylistItemId"].as_str())
+            .collect();
+        if entries.is_empty() {
+            return Ok(());
+        }
+        let mut request = self.agent.delete(self.url(
+            "JELLYFIN",
+            &format!("/Playlists/{list}/Items?entryIds={}", entries.join(",")),
+        )?);
+        for (name, value) in &auth {
+            request = request.header(*name, value);
+        }
+        request
+            .call()
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     pub fn uptime(&self) -> Result<BTreeMap<String, Uptime>, String> {
         let slug = self.var("UPTIME_KUMA_SLUG")?;
         let page = self.fetch("UPTIME_KUMA", &format!("/api/status-page/{slug}"), &vec![])?;
@@ -719,6 +819,7 @@ impl Client {
             health: vec![],
             metrics: vec![],
             uploads: vec![],
+            trash: vec![],
         })
     }
 }

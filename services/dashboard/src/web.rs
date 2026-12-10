@@ -37,6 +37,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/services/{service}/{action}", post(control))
         .route("/farm/controls", post(farm_control))
         .route("/seerr/requests/{id}/{action}", post(answer_request))
+        .route("/jellyfin/trash/{target}/{action}", post(answer_trash))
         .route(
             "/connections/{service}/{kind}/{id}/{action}",
             post(switch_link),
@@ -221,6 +222,15 @@ async fn answer_request(
     headers: HeaderMap,
 ) -> StatusCode {
     act(peer, &headers, move || app.answer_request(id, &action)).await
+}
+
+async fn answer_trash(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path((target, action)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> StatusCode {
+    act(peer, &headers, move || app.answer_trash(&target, &action)).await
 }
 
 async fn switch_link(

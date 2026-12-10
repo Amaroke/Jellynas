@@ -1060,19 +1060,25 @@
         render(current);
       }
 
-      async function answer(id, action) {
+      async function answer(id, action, base = "/seerr/requests") {
         answers.set(id, "pending");
         refresh();
-        const response = await fetch(`/seerr/requests/${id}/${action}`, {
+        const response = await fetch(`${base}/${id}/${action}`, {
           method: "POST",
           headers: { "X-Dashboard": "1" },
         }).catch(() => null);
         if (response && response.ok) answers.delete(id);
-        else answers.set(id, `Cannot ${action} this request`);
+        else
+          answers.set(
+            id,
+            base === "/seerr/requests"
+              ? `Cannot ${action} this request`
+              : `Cannot ${action} this deletion`,
+          );
         refresh();
       }
 
-      function buttons(id) {
+      function buttons(id, base = "/seerr/requests", approvable = true) {
         const state = answers.get(id);
         const approve = element(
           "button",
@@ -1085,9 +1091,11 @@
           "Decline",
         );
         approve.disabled = decline.disabled = state === "pending";
-        approve.addEventListener("click", () => answer(id, "approve"));
-        decline.addEventListener("click", () => answer(id, "decline"));
-        const node = element("div", { class: "answer" }, approve, decline);
+        approve.addEventListener("click", () => answer(id, "approve", base));
+        decline.addEventListener("click", () => answer(id, "decline", base));
+        const node = approvable
+          ? element("div", { class: "answer" }, approve, decline)
+          : element("div", { class: "answer" }, decline);
         if (state && state !== "pending")
           node.append(element("span", { class: "failed" }, state));
         return node;
@@ -1526,12 +1534,17 @@
         if (!found) return [];
         const nodes = [];
         const reading = found.reading;
-        if (reading && reading.rows.length) {
+        const rows = reading
+          ? kind === "seerr"
+            ? [...reading.rows, ...(reading.trash || [])]
+            : reading.rows
+          : [];
+        if (rows.length) {
           nodes.push(
             element(
               "ul",
               { class: "rows" },
-              ...reading.rows.map((row) => {
+              ...rows.map((row) => {
                 const item = element(
                   "li",
                   {},
@@ -1542,7 +1555,7 @@
                   item.classList.add("art");
                   item.prepend(picture(row.image));
                 }
-                if (row.progress !== null)
+                if (row.progress !== null && row.progress !== undefined)
                   item.append(
                     element("meter", {
                       min: "0",
@@ -1550,7 +1563,10 @@
                       value: String(row.progress),
                     }),
                   );
-                else if (row.image && !(kind === "seerr" && row.id))
+                else if (
+                  row.image &&
+                  !(kind === "seerr" && (row.id || row.target))
+                )
                   item.append(
                     element("meter", {
                       class: "blank",
@@ -1559,7 +1575,7 @@
                       value: "0",
                     }),
                   );
-                if (kind === "seerr" && row.id) {
+                if (kind === "seerr" && (row.id || row.target)) {
                   if (!row.image) {
                     item.classList.add("art");
                     item.prepend(
@@ -1569,7 +1585,11 @@
                       }),
                     );
                   }
-                  item.append(buttons(row.id));
+                  item.append(
+                    row.target
+                      ? buttons(row.target, "/jellyfin/trash", !row.approved)
+                      : buttons(row.id),
+                  );
                 }
                 return item;
               }),

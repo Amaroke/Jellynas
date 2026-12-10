@@ -121,6 +121,18 @@ pub struct Reading {
     pub metrics: Vec<(&'static str, f64)>,
     #[serde(skip)]
     pub uploads: Vec<(String, f64)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trash: Vec<Proposal>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Proposal {
+    pub target: String,
+    pub name: String,
+    pub title: String,
+    pub detail: String,
+    pub image: Option<String>,
+    pub approved: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -234,6 +246,7 @@ mod tests {
             health: vec![],
             metrics: vec![],
             uploads: vec![],
+            trash: vec![],
         }
     }
 

@@ -1,5 +1,5 @@
 use super::format::{bytes, bytes_down_up, count, day, duration, epoch, percent, rate};
-use super::{Figure, Health, Link, Poster, Reading, Row, Tracker, Uptime};
+use super::{Figure, Health, Link, Poster, Proposal, Reading, Row, Tracker, Uptime};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
@@ -63,6 +63,7 @@ fn reading<L: Into<String>>(figures: Vec<(L, String)>) -> Reading {
         health: vec![],
         metrics: vec![],
         uploads: vec![],
+        trash: vec![],
     }
 }
 
@@ -407,6 +408,84 @@ fn request(entry: &Value) -> Option<Row> {
             .map(|path| format!("https://image.tmdb.org/t/p/w154{path}")),
         id: Some(id),
     })
+}
+
+pub const BIN: &str = "Corbeille";
+
+pub fn target(item: &Value) -> Option<&str> {
+    match item["Type"].as_str()? {
+        "Movie" | "Series" => item["Id"].as_str(),
+        "Episode" | "Season" => item["SeriesId"].as_str(),
+        _ => None,
+    }
+}
+
+pub fn trash(shelves: &Value, images: &str) -> Vec<Proposal> {
+    let accounts: Vec<&Value> = shelves["accounts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .collect();
+    let owner = shelves["bin"]["owner"].as_str();
+    let approved = |target: &str| {
+        accounts.iter().any(|account| {
+            account["id"].as_str() == owner
+                && account["prefs"][format!("approved-{target}")]
+                    .as_str()
+                    .is_some_and(|name| !name.is_empty())
+        })
+    };
+    let mut seen: Vec<&str> = vec![];
+    shelves["bin"]["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            let id = target(item)?;
+            if seen.contains(&id) {
+                return None;
+            }
+            seen.push(id);
+            let by: Vec<&str> = accounts
+                .iter()
+                .filter(|account| {
+                    account["prefs"][format!("trash-{id}")]
+                        .as_str()
+                        .is_some_and(|name| !name.is_empty())
+                })
+                .filter_map(|account| account["name"].as_str())
+                .collect();
+            let movie = item["Type"].as_str() == Some("Movie");
+            let name = if movie || item["Type"].as_str() == Some("Series") {
+                item["Name"].as_str()
+            } else {
+                item["SeriesName"].as_str()
+            }
+            .unwrap_or("?")
+            .to_string();
+            let title = match item["ProductionYear"].as_u64().filter(|_| movie) {
+                Some(year) => format!("{name} ({year})"),
+                None => name.clone(),
+            };
+            let kind = if movie { "Movie" } else { "Series" };
+            let is_approved = approved(id);
+            let detail = if is_approved {
+                format!("{kind} \u{b7} approved, leaving")
+            } else if by.is_empty() {
+                format!("{kind} \u{b7} deletion asked")
+            } else {
+                format!("{kind} \u{b7} deletion asked by {}", by.join(", "))
+            };
+            Some(Proposal {
+                target: id.to_string(),
+                name,
+                title,
+                detail,
+                image: artwork(images, id, 160),
+                approved: is_approved,
+            })
+        })
+        .collect()
 }
 
 pub fn aurral(library: [&Value; 3], worker: &Value, active: &Value) -> Parsed {
@@ -1447,6 +1526,48 @@ mod tests {
         let svg = r#"<text x="1">Uptime (168h)</text><text x="1165" textLength="430">98.24%</text></g></svg>"#;
         assert_eq!(Some(98.24), badge(svg));
         assert_eq!(None, badge("<svg>N/A</svg>"));
+    }
+
+    #[test]
+    fn trash_lists_the_titles_with_who_asked_and_what_is_approved() {
+        let shelves = json!({
+            "bin": {"id": "b", "owner": "a", "items": [
+                {"Id": "m1", "Name": "Heat", "Type": "Movie", "ProductionYear": 1995, "PlaylistItemId": "x"},
+                {"Id": "e1", "Name": "Secrets", "Type": "Episode", "SeriesId": "s1", "SeriesName": "Dark", "PlaylistItemId": "y"},
+                {"Id": "e2", "Name": "Lies", "Type": "Episode", "SeriesId": "s1", "SeriesName": "Dark", "PlaylistItemId": "z"}
+            ]},
+            "accounts": [
+                {"id": "a", "name": "admin", "admin": true, "prefs": {"approved-m1": "Heat"}},
+                {"id": "e", "name": "Elea", "admin": false, "prefs": {"trash-m1": "Heat", "trash-s1": "Dark"}},
+                {"id": "t", "name": "Theo", "admin": false, "prefs": {"trash-s1": "Dark"}}
+            ]
+        });
+        assert_eq!(
+            vec![
+                Proposal {
+                    target: "m1".into(),
+                    name: "Heat".into(),
+                    title: "Heat (1995)".into(),
+                    detail: "Movie \u{b7} approved, leaving".into(),
+                    image: Some("https://jf/Items/m1/Images/Primary?maxHeight=160".into()),
+                    approved: true,
+                },
+                Proposal {
+                    target: "s1".into(),
+                    name: "Dark".into(),
+                    title: "Dark".into(),
+                    detail: "Series \u{b7} deletion asked by Elea, Theo".into(),
+                    image: Some("https://jf/Items/s1/Images/Primary?maxHeight=160".into()),
+                    approved: false,
+                },
+            ],
+            trash(&shelves, "https://jf")
+        );
+    }
+
+    #[test]
+    fn trash_without_a_corbeille_lists_nothing() {
+        assert!(trash(&json!({"bin": null, "accounts": []}), "https://jf").is_empty());
     }
 
     #[test]
