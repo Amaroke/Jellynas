@@ -600,12 +600,12 @@ signs out the devices idle for 30 days.
 ### Playbacks on Discord
 
 Each time a Friend starts a movie or an episode, the Webhook plugin posts a
-message in French in the Watching channel of the Discord server dedicated to the
-NAS: the Account, the title, with the show and SxxExx for an episode, the client
-and the device, the poster, and whether Jellyfin plays the file as it is,
-remuxes it or transcodes it. One message per Playback, at its start: pausing
-posts nothing, while starting the item again, even on another device, posts
-again. The Admin, music and books never post.
+silent message, which notifies nobody, in French in the Watching channel of
+the Discord server dedicated to the NAS: the Account, the title, with the show
+and SxxExx for an episode, the client and the device, the poster, and whether
+Jellyfin plays the file as it is, remuxes it or transcodes it. One message per
+Playback, at its start: pausing posts nothing, while starting the item again,
+even on another device, posts again. The Admin, music and books never post.
 
 policy keeps the whole configuration of the plugin at every pass: one Discord
 destination on the Watching webhook, the PlaybackStart notification only, movies
@@ -2461,10 +2461,14 @@ publish with the `publish-discord` skill.
 The issues channel of the Discord server of the Friends shows the open issues
 of the repo that carry `from:admin` or `from:friend`, in one message with an
 Admin section and a Friends section, so a Friend sees what is planned and what
-they asked for. Every hour, `discord-posts` reads them from the public API of
-GitHub, without a token, and edits that message only when the list changes. It
-also posts a short message that tags the Friend when their issue appears, when
-it is closed as done, and when it is closed as not planned or `wontfix`.
+they asked for. Every day at midnight, `discord-posts` reads them from the
+public API of GitHub, without a token, posts the list as a silent message, which
+notifies nobody, then deletes the message of the day before. The list goes out
+once a day: at the first start of the service, then at midnight, and if that
+fails, at the next hourly run. A message of the day before that Discord refuses
+to delete is tried again every hour. Every hour, it also posts a short message
+that tags the Friend when their issue appears, when it is closed as done, and
+when it is closed as not planned or `wontfix`.
 
 The name of a Friend comes from the `Asked by <name>.` line of the issue, as
 `docs/agents/issue-tracker.md` sets out. The service tags them with the Discord
@@ -3149,15 +3153,16 @@ with TrueNAS on its own machine.
 
 Requires [Observation](#observation).
 
-Uptime Kuma checks every minute that each service answers, and sends an alert
-when one stops and when it comes back. AutoKuma writes its checks: each service
-carries its own in the `kuma.*` labels of its `compose.yaml`, and AutoKuma
-creates and updates the monitors of Uptime Kuma to match the running containers.
-It never deletes one, so a container that stops stays down in Uptime Kuma and on
-its status page: delete the monitor of a service commented out in `compose.yaml`
-by hand. AutoKuma also creates the Discord notification and the Docker host
-`NAS`, which reads Docker through its own socket proxy, from the labels of its own
-service. Gatus can replace both with checks kept in a file.
+Uptime Kuma checks every minute that each service answers, and sends a silent
+alert, which notifies nobody, when one stops and when it comes back. AutoKuma
+writes its checks: each service carries its own in the `kuma.*` labels of its
+`compose.yaml`, and AutoKuma creates and updates the monitors of Uptime Kuma to
+match the running containers. It never deletes one, so a container that stops
+stays down in Uptime Kuma and on its status page: delete the monitor of a
+service commented out in `compose.yaml` by hand. AutoKuma also creates the
+Discord notification and the Docker host `NAS`, which reads Docker through its
+own socket proxy, from the labels of its own service. Gatus can replace both
+with checks kept in a file.
 
 ### Account
 
@@ -3512,7 +3517,7 @@ night, or the settings of the service in its web UI.
 | Every 30 minutes                           | RSS Sync of Radarr                                                                                                        | Reads the new releases of the indexers                                                                                                                                                                  | Settings of Radarr                           |
 | Every 30 minutes                           | Import list sync and flow repair of Aurral                                                                                | Follows the lists and flows of Aurral                                                                                                                                                                   | Aurral, its own                              |
 | Every hour, at :17                         | `cron.hourly`                                                                                                             | Runs the scripts of `/etc/cron.hourly`, none for now                                                                                                                                                    | Host, `/etc/crontab`                         |
-| Every hour                                 | [Issues on Discord](#issues-on-discord)                                                                                   | discord-posts lists the open issues                                                                                                                                                                     | `services/discord-posts`                     |
+| Every hour                                 | [Issues on Discord](#issues-on-discord)                                                                                   | discord-posts tells the Friends about their issues                                                                                                                                                      | `services/discord-posts`                     |
 | Every hour                                 | [Farm board](#farm-board)                                                                                                 | The Dashboard edits the board of the day on Discord                                                                                                                                                     | `services/dashboard`                         |
 | Every hour                                 | Missing tracks, quality upgrades, flows, sessions, history servers and qBittorrent cleanup of Aurral                      | Searches the missing tracks and upgrades, and tidies up                                                                                                                                                 | Aurral, its own                              |
 | Every 2 hours                              | Wishlist of LazyLibrarian                                                                                                 | Reads the wishlists                                                                                                                                                                                     | Settings of LazyLibrarian                    |
@@ -3534,6 +3539,7 @@ night, or the settings of the service in its web UI.
 | 0:00                                       | `logrotate.timer` and `dpkg-db-backup.timer`                                                                              | Rotates the logs of the Host and backs up its package database                                                                                                                                          | Host, systemd                                |
 | 0:00                                       | Sync of [Recyclarr](#recyclarr)                                                                                           | Writes the quality profiles, custom formats and sizes of Radarr and Sonarr                                                                                                                              | `services/recyclarr/compose.yaml`            |
 | 0:00                                       | Cleanup of Kavita                                                                                                         | Cleans the cache and the old backups                                                                                                                                                                    | Kavita, its own                              |
+| 0:00                                       | [Issues on Discord](#issues-on-discord)                                                                                   | discord-posts posts the open issues anew                                                                                                                                                                | `services/discord-posts`                     |
 | Monday at 0:00                             | Backup of Kavita                                                                                                          | Writes a zip of its database into its appdata, the last three kept                                                                                                                                      | policy sets it weekly, Kavita picks the time |
 | 0:07                                       | `sysstat-summary.timer`                                                                                                   | Sums up the load of the day                                                                                                                                                                             | Host, systemd                                |
 | 0:30                                       | [Discord messages](#discord-messages)                                                                                     | discord-posts publishes the messages again                                                                                                                                                              | `services/discord-posts`                     |
