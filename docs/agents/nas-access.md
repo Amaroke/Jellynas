@@ -135,7 +135,8 @@ ssh jellynas "sudo sh /mnt/tank/jellynas/scripts/check.sh \
 
 The apps are `radarr`, `sonarr`, `prowlarr`, `lazylibrarian`, `aurral`,
 `discord-posts` and `ratio`. Radarr and Sonarr answer under `/api/v3`, Prowlarr under
-`/api/v1`, Aurral under `/api`. For LazyLibrarian the path is the query after
+`/api/v1`. The tool already prefixes Aurral with `/api`, so its paths start
+after it, such as `/library/downloads/active`. For LazyLibrarian the path is the query after
 the key, starting with `cmd=`. `discord-posts` needs no key and answers under
 `/api`, as the `publish-discord` skill shows. `ratio` needs no key either: `GET
 /board` reads the Farm, and the `check-farm` skill shows how to flip a Switch.
