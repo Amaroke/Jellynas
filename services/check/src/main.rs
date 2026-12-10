@@ -33,6 +33,7 @@ const LIBRARY: &str = "/data/media/aurral";
 const AURRAL_SCAN_CACHE: &str = "/cache/aurral-scan.json";
 const MEDIA: &str = "/data/media";
 const UPS: &str = "http://ups:8000";
+const RECYCLARR: &str = "http://recyclarr:7982";
 const SOULSEEK: &str = "/data/torrents/soulseek";
 const QBITTORRENT: &str = "http://gluetun:8080";
 const DOCKER: &str = "http://check-socket-proxy:2375";
@@ -137,7 +138,15 @@ fn check(app: &str) -> Result<(), String> {
             base: UPS.into(),
             key: Key::None,
         };
-        report.fact("health", nas::health(&input, ups.get("/status"), now));
+        let recyclarr = Http {
+            base: RECYCLARR.into(),
+            key: Key::Bearer(env::var("RECYCLARR_API_KEY").unwrap_or_default()),
+        };
+        let syncs = recyclarr.get("/api/v1/sync/jobs");
+        report.fact(
+            "health",
+            nas::health(&input, ups.get("/status"), syncs, now),
+        );
         let recycled = recycled::leftovers(Path::new(MEDIA));
         report.fact("leftovers", nas::leftovers(&input, recycled, now));
         return print(report, &input, app);

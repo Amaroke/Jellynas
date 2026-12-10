@@ -24,6 +24,7 @@ pub struct Sources {
     pub kavita: Result<Logs, String>,
     pub policy: Result<Logs, String>,
     pub truenas: Result<Value, String>,
+    pub recyclarr: Result<Value, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -57,6 +58,7 @@ enum Probe {
     Seerr(&'static str),
     Kavita(&'static str),
     Policy(&'static str),
+    Recyclarr,
     Snapshots,
     Scrub(&'static str),
 }
@@ -77,7 +79,8 @@ const fn task(at: (i8, i8), days: Days, name: &'static str, probe: Probe) -> Tas
     }
 }
 
-const TASKS: [Task; 31] = [
+const TASKS: [Task; 32] = [
+    task((0, 0), Days::Every, "Sync of Recyclarr", Probe::Recyclarr),
     task(
         (0, 0),
         Days::Every,
@@ -404,6 +407,24 @@ fn policy(logs: &Logs, pattern: &str, window: &Window) -> Found {
     }
 }
 
+fn recyclarr(jobs: &Value, window: &Window) -> Found {
+    let Some(job) = crate::recyclarr::scheduled(jobs)
+        .into_iter()
+        .find(|job| crate::recyclarr::created(job).is_some_and(|at| window.holds(at)))
+    else {
+        return Found::Nothing;
+    };
+    if !crate::recyclarr::finished(job) {
+        return Found::Running;
+    }
+    let status = job["status"].as_str().unwrap_or("unknown");
+    Found::Ran {
+        start: crate::recyclarr::created(job).unwrap_or_default(),
+        seconds: None,
+        failed: (status != "Succeeded").then(|| format!("ended {status}")),
+    }
+}
+
 fn snapshots(truenas: &Value, window: &Window) -> Found {
     let tasks: Vec<&Value> = truenas["snapshots"]
         .as_array()
@@ -511,6 +532,7 @@ fn probe(
         }),
         Probe::Kavita(pattern) => either(&sources.kavita, |logs| logged(logs, pattern, window)),
         Probe::Policy(pattern) => either(&sources.policy, |logs| policy(logs, pattern, window)),
+        Probe::Recyclarr => either(&sources.recyclarr, |jobs| recyclarr(jobs, window)),
         Probe::Snapshots => either(&sources.truenas, |truenas| snapshots(truenas, window)),
         Probe::Scrub(pool) => either(&sources.truenas, |truenas| {
             scrub(truenas, pool, window, zone)
@@ -611,6 +633,7 @@ mod tests {
             kavita: logs(0, &[]),
             policy: logs(0, &[]),
             truenas: Ok(json!({"snapshots": [], "scrubs": []})),
+            recyclarr: Ok(json!({"jobs": []})),
         }
     }
 
@@ -636,7 +659,7 @@ mod tests {
     fn the_lines_follow_the_order_of_the_night_and_skip_the_other_days() {
         let thursday = view(&nothing(), &at(MORNING));
         assert_eq!(
-            ("0:00", "Cleanup of Kavita"),
+            ("0:00", "Sync of Recyclarr"),
             (
                 thursday.lines[0].time.as_str(),
                 thursday.lines[0].task.as_str()
@@ -751,6 +774,29 @@ mod tests {
         assert_eq!("missed", line(&found, "Sonarr scan of Seerr").state);
         assert_eq!("ok", line(&found, "Jellyfin scan of Seerr").state);
         assert_eq!("unknown", line(&found, "Scan of Kavita").state);
+    }
+
+    #[test]
+    fn the_scheduled_sync_of_recyclarr_shows_its_status() {
+        let mut sources = nothing();
+        sources.recyclarr = Ok(json!({"jobs": [
+            {"id": "a", "status": "Succeeded", "trigger": "Manual", "createdAt": "2026-12-09T23:05:00+00:00"},
+            {"id": "b", "status": "Partial", "trigger": "Scheduled", "createdAt": "2026-12-09T23:00:00+00:00"},
+        ]}));
+        let found = view(&sources, &at(MORNING));
+        let sync = line(&found, "Sync of Recyclarr");
+        assert_eq!("failed", sync.state);
+        assert_eq!(Some("ended Partial".to_string()), sync.detail);
+    }
+
+    #[test]
+    fn a_manual_sync_of_recyclarr_is_not_the_nightly_one() {
+        let mut sources = nothing();
+        sources.recyclarr = Ok(json!({"jobs": [
+            {"id": "a", "status": "Succeeded", "trigger": "Manual", "createdAt": "2026-12-09T23:05:00+00:00"},
+        ]}));
+        let found = view(&sources, &at(MORNING));
+        assert_ne!("ok", line(&found, "Sync of Recyclarr").state);
     }
 
     #[test]

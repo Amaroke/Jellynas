@@ -42,6 +42,7 @@ pub fn router(app: Arc<App>) -> Router {
             post(switch_link),
         )
         .route("/healthz", get(health))
+        .route("/recyclarr", get(recyclarr))
         .with_state(app)
 }
 
@@ -232,6 +233,19 @@ async fn switch_link(
         app.switch_link(&service, &kind, id, &action)
     })
     .await
+}
+
+async fn recyclarr(State(app): State<Arc<App>>) -> (StatusCode, String) {
+    let alarm = tokio::task::spawn_blocking(move || app.recyclarr_alarm()).await;
+    match alarm {
+        Ok(Ok(None)) => (StatusCode::OK, "the last scheduled sync succeeded".into()),
+        Ok(Ok(Some(why))) => (StatusCode::SERVICE_UNAVAILABLE, why),
+        Ok(Err(error)) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("cannot read Recyclarr: {error}"),
+        ),
+        Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+    }
 }
 
 async fn health(State(app): State<Arc<App>>) -> StatusCode {
