@@ -230,13 +230,13 @@ main {
 }
 .figure + .figure {
   color: var(--fg);
-  font-size: 28px;
+  font-size: 34px;
 }
 .figures.big .figure {
   font-size: 56px;
 }
 .figures.big .figure + .figure {
-  font-size: 38px;
+  font-size: 46px;
 }
 .facts {
   margin-top: 6px;
