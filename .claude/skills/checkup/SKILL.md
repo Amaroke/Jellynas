@@ -6,8 +6,14 @@ description: Check every app of the NAS at once with the checkup tool and tell t
 # Checkup
 
 `tools/checkup` reads each app on the NAS over SSH (Radarr, Sonarr,
-LazyLibrarian, Aurral, cross-seed, the NAS and the Farm), prints its state as
-tables, its Problems, and the Actions that fit that state. If SSH fails, the
+LazyLibrarian, Aurral, cross-seed, Seerr, the NAS and the Farm), prints its
+state as tables, its Problems, and the Actions that fit that state.
+
+Radarr and Sonarr list what is unmonitored: movies, series, and seasons of
+monitored series. Seerr lists each season of a partially available series with
+the verdict Sonarr gives it, and offers the resync: a Jellyfin rescan in Seerr
+for the seasons complete in Sonarr, a search of the seasons missing episodes,
+and to monitor and search the requested seasons Sonarr leaves unmonitored. If SSH fails, the
 access is set out in [nas-access.md](../../../docs/agents/nas-access.md).
 
 ## 1. Read
@@ -29,6 +35,7 @@ Give the Admin, app by app:
 - each Problem, with what it means and its fix, the `[high]` ones and the
   `unknown` facts first,
 - the rows of the tables that bear on a problem,
+- the Unmonitored tables of Radarr and Sonarr in full,
 - the Actions the tool offers, worded as it prints them, and which ones the
   problems call for.
 

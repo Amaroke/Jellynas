@@ -37,6 +37,17 @@ fn by_title(items: &mut [Value]) {
     items.sort_by_key(|item| item["title"].as_str().unwrap_or("").to_lowercase());
 }
 
+fn unmonitored_seasons(series: &Value) -> Vec<u64> {
+    series["seasons"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .filter(|season| season["monitored"] == json!(false))
+        .filter_map(|season| season["seasonNumber"].as_u64())
+        .filter(|number| *number > 0)
+        .collect()
+}
+
 fn library(report: &mut Report, api: &impl Api, kind: Kind) {
     let path = match kind {
         Kind::Radarr => "/api/v3/movie",
@@ -84,6 +95,7 @@ fn library(report: &mut Report, api: &impl Api, kind: Kind) {
                     "episodesTotal": statistics["totalEpisodeCount"],
                     "sizeGB": gigabytes(&statistics["sizeOnDisk"]),
                     "rootFolder": series["rootFolderPath"],
+                    "unmonitoredSeasons": unmonitored_seasons(series),
                 })
             })
             .collect(),
@@ -378,7 +390,11 @@ mod tests {
             (
                 "/api/v3/series",
                 json!([
-                    {"id": 2, "title": "VisionQuest", "monitored": true, "statistics": {"episodeFileCount": 10, "episodeCount": 12, "sizeOnDisk": 2.5e9}},
+                    {"id": 2, "title": "VisionQuest", "monitored": true, "statistics": {"episodeFileCount": 10, "episodeCount": 12, "sizeOnDisk": 2.5e9}, "seasons": [
+                        {"seasonNumber": 0, "monitored": false},
+                        {"seasonNumber": 1, "monitored": true},
+                        {"seasonNumber": 2, "monitored": false}
+                    ]},
                     {"id": 1, "title": "Arcane", "monitored": true, "statistics": {"episodeFileCount": 9}},
                 ]),
             ),
@@ -433,6 +449,8 @@ mod tests {
         assert_eq!(report.facts["series"][0]["title"], "Arcane");
         assert_eq!(report.facts["series"][1]["episodesWanted"], 12);
         assert_eq!(report.facts["series"][1]["sizeGB"], 2.5);
+        assert_eq!(report.facts["series"][1]["unmonitoredSeasons"], json!([2]));
+        assert_eq!(report.facts["series"][0]["unmonitoredSeasons"], json!([]));
     }
 
     #[test]
