@@ -820,8 +820,9 @@ each with its TMDB id, its type, its release date, its season for a show, its
 branch, its group and the characters it brings in, then the keys of its steps in
 the story order. The release order follows the dates. To add a Saga, add its
 file and name it in `FILES` of `services/sagas/src/saga.rs`. The Sagas
-cover Marvel, Harry Potter and Middle-earth, and the franchises the Library
-holds a part of, from Star Wars to the anime with their films. `cargo test`
+cover Marvel, Harry Potter, Middle-earth, Star Wars, Westeros, Breaking Bad,
+Hannibal Lecter, Mad Max, Planet of the Apes, Dune, Pirates of the Caribbean,
+Shrek, Kingsman, Poirot and Hunger Games. `cargo test`
 checks that every step is in the story order once. The Marvel story order puts
 the titles from outside the MCU at the year their story takes place in.
 
