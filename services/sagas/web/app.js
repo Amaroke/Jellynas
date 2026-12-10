@@ -135,6 +135,21 @@
     return made;
   };
 
+  const share = (done, total) => (total ? Math.round((done / total) * 100) : 0);
+
+  const figures = (done, owned, total) => {
+    const row = element("div", "figures");
+    for (const [value, name] of [
+      [share(done, owned), "Sur Jellyfin"],
+      [share(done, total), "Toute la saga"],
+    ]) {
+      const figure = element("div", "figure", String(value));
+      figure.append(element("small", "", "%"), element("span", "", name));
+      row.append(figure);
+    }
+    return row;
+  };
+
   const shelf = async (who) => {
     document.title = "Sagas";
     const sagas = await api("sagas", who);
@@ -169,6 +184,7 @@
         card.append(back);
       }
       const fan = element("div", "fan");
+      fan.style.setProperty("--c", (posters.length - 1) / 2);
       posters.forEach((source, index) => {
         const poster = element("img");
         poster.src = source;
@@ -178,12 +194,9 @@
         fan.append(poster);
       });
       const text = element("div", "text");
-      const percent = saga.steps ? Math.round((done / saga.steps) * 100) : 0;
-      const figure = element("div", "figure", String(percent));
-      figure.append(element("small", "", "%"));
       text.append(
         element("h2", "", saga.name),
-        figure,
+        figures(done, saga.items.length, saga.steps),
         element(
           "div",
           "facts",
@@ -434,6 +447,11 @@
     const names = new Map(
       saga.branches.map((branch) => [branch.id, branch.name]),
     );
+    const aside = new Set(
+      saga.branches
+        .filter((branch) => branch.parallel)
+        .map((branch) => branch.id),
+    );
     let order =
       localStorage.getItem(orderKey) === "story" ? "story" : "release";
     document.title = `${saga.name} · Sagas`;
@@ -441,15 +459,18 @@
 
     const draw = () => {
       const keys = saga.orders[order];
-      const next = keys.find(
-        (key) =>
-          saga.steps[key].out && states.get(key).owned && !states.get(key).seen,
-      );
+      const main = keys.filter((key) => !aside.has(saga.steps[key].branch));
+      const ready = (key) =>
+        saga.steps[key].out && states.get(key).owned && !states.get(key).seen;
+      const next = main.find(ready) || keys.find(ready);
       const done = keys.filter((key) => states.get(key).seen).length;
       const owned = keys.filter((key) => states.get(key).owned).length;
       const focus =
         saga.steps[
-          next || keys.find((key) => !states.get(key).seen) || keys[0]
+          next ||
+            main.find((key) => !states.get(key).seen) ||
+            keys.find((key) => !states.get(key).seen) ||
+            main[0]
         ];
       const focusState = states.get(focus.key);
       app.replaceChildren();
@@ -510,12 +531,8 @@
       poster.src = focus.poster || "";
       poster.alt = "";
       const stats = element("div", "stats");
-      const big = element(
-        "div",
-        "big",
-        String(Math.round((done / keys.length) * 100)),
-      );
-      big.append(element("small", "", "%"));
+      const big = figures(done, owned, keys.length);
+      big.classList.add("big");
       const segments = element("div", "segments");
       for (const key of keys) {
         const state = states.get(key);
@@ -557,35 +574,64 @@
       }
       const legend = element("div", "legend");
       for (const branch of saga.branches) {
-        const tag = element("span", "", branch.name);
+        const tag = element(
+          "span",
+          branch.parallel ? "parallel" : "",
+          branch.parallel ? `${branch.name} · parallèle` : branch.name,
+        );
         tag.style.setProperty("--lane", colors.get(branch.id));
         legend.append(tag);
       }
       tabs.append(legend);
       app.append(tabs);
 
-      const road = element("div", "road");
-      road.append(svg("svg", { "aria-hidden": "true" }));
-      const stops = keys.map((key) => {
-        const step = saga.steps[key];
-        const box = stop(
-          step,
-          states.get(key),
-          key === next,
-          names.get(step.branch),
-          colors.get(step.branch),
+      const roads = [];
+      const trace = (line) => {
+        const road = element("div", "road");
+        road.append(svg("svg", { "aria-hidden": "true" }));
+        const stops = line.map((key) => {
+          const step = saga.steps[key];
+          const box = stop(
+            step,
+            states.get(key),
+            key === next,
+            names.get(step.branch),
+            colors.get(step.branch),
+          );
+          road.append(box);
+          return box;
+        });
+        let lit = -1;
+        line.forEach((key, index) => {
+          if (states.get(key).seen) lit = index;
+        });
+        if (line.includes(next)) lit = Math.max(lit, line.indexOf(next) - 1);
+        roads.push([road, stops, lit]);
+        return road;
+      };
+      app.append(trace(main));
+      for (const branch of saga.branches.filter((one) => aside.has(one.id))) {
+        const line = keys.filter((key) => saga.steps[key].branch === branch.id);
+        if (!line.length) continue;
+        const fork = element("section", "fork");
+        fork.style.setProperty("--lane", colors.get(branch.id));
+        const head = element("header");
+        head.append(
+          element("div", "kicker", "Branche parallèle"),
+          element("h2", "", branch.name),
+          element(
+            "p",
+            "",
+            "Une autre version, hors de la suite. À voir quand tu veux.",
+          ),
         );
-        road.append(box);
-        return box;
-      });
-      app.append(road);
-      let lit = -1;
-      keys.forEach((key, index) => {
-        if (states.get(key).seen) lit = index;
-      });
-      if (next) lit = Math.max(lit, keys.indexOf(next) - 1);
+        fork.append(head, trace(line));
+        app.append(fork);
+      }
       if (saga.next) app.append(ticker(saga));
-      redraw = () => lay(road, stops, lit);
+      redraw = () => {
+        for (const [road, stops, lit] of roads) lay(road, stops, lit);
+      };
       redraw();
     };
     draw();

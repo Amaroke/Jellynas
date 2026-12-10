@@ -13,7 +13,8 @@
     },
     {
       "id": "hbo",
-      "name": "La série HBO"
+      "name": "La série HBO",
+      "parallel": true
     }
   ],
   "nodes": [
