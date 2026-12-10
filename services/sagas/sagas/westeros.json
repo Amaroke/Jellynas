@@ -211,9 +211,20 @@
       "group": "House of the Dragon",
       "season": 3,
       "introduces": []
+    },
+    {
+      "id": "game-of-thrones-aegons-conquest",
+      "type": "movie",
+      "tmdb": 1380804,
+      "title": "Game of Thrones: Aegon's Conquest",
+      "released": "2029-05-31",
+      "branch": "targaryen",
+      "group": "La Conquête",
+      "introduces": []
     }
   ],
   "story": [
+    "game-of-thrones-aegons-conquest",
     "house-of-the-dragon-1",
     "house-of-the-dragon-2",
     "house-of-the-dragon-3",
