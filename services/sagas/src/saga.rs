@@ -302,7 +302,15 @@ pub fn summary(saga: &Saga, library: &Library, details: &Details, today: &str) -
             )
         })
         .collect();
-    let first = whole["orders"]["release"][0].as_str().unwrap_or_default();
+    let posters: Vec<Value> = whole["orders"]["release"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|key| steps.get(key.as_str().unwrap_or_default()))
+        .filter(|step| step["kind"] == "movie" && step["out"] == true && !step["poster"].is_null())
+        .map(|step| step["poster"].clone())
+        .take(5)
+        .collect();
     json!({
         "id": saga.id,
         "name": saga.name,
@@ -310,7 +318,7 @@ pub fn summary(saga: &Saga, library: &Library, details: &Details, today: &str) -
         "steps": steps.len(),
         "items": items,
         "episodes": episodes,
-        "poster": steps.get(first).map(|step| step["poster"].clone()),
+        "posters": posters,
         "next": whole["next"],
     })
 }
@@ -639,5 +647,6 @@ mod tests {
         assert_eq!(json!(4), summary["steps"]);
         assert_eq!(json!({"s2-1": 10}), summary["episodes"]);
         assert_eq!(2, summary["items"].as_array().unwrap().len());
+        assert!(summary["posters"].as_array().unwrap().len() <= 5);
     }
 }

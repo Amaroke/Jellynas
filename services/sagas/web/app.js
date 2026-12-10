@@ -136,6 +136,16 @@
       who,
     );
     app.replaceChildren();
+    const intro = element("div", "intro");
+    intro.append(
+      element("h1", "", "Sagas"),
+      element(
+        "p",
+        "note",
+        "Chaque saga dans l'ordre, avec ce que tu as déjà vu et ce qui t'attend.",
+      ),
+    );
+    app.append(intro);
     const list = element("div", "shelf");
     for (const saga of sagas) {
       let done = 0;
@@ -144,26 +154,38 @@
       const card = element("a", "saga");
       card.href = `#/${saga.id}`;
       card.style.setProperty("--tint", saga.accent);
-      if (saga.poster) card.style.backgroundImage = `url("${saga.poster}")`;
-      card.append(
+      const fan = element("div", "fan");
+      (saga.posters || []).forEach((source, index) => {
+        const poster = element("img");
+        poster.src = source;
+        poster.alt = "";
+        poster.loading = "lazy";
+        poster.style.setProperty("--i", index);
+        fan.append(poster);
+      });
+      const text = element("div", "text");
+      const percent = saga.steps ? Math.round((done / saga.steps) * 100) : 0;
+      text.append(
         element("h2", "", saga.name),
+        element("div", "figure", `${percent} %`),
         meter(done, saga.steps, saga.accent),
-      );
-      card.append(
         element(
           "div",
           "count",
-          `${done} / ${saga.steps} vus · ${saga.items.length} dans la bibliothèque`,
+          `${done} vus sur ${saga.steps} · ${saga.items.length} dans la bibliothèque`,
         ),
       );
-      if (saga.next)
-        card.append(
+      if (saga.next) {
+        const left = days(saga.next.date);
+        text.append(
           element(
             "div",
-            "count",
-            `Prochaine sortie : ${saga.next.title}, ${longDate(saga.next.date)}`,
+            "soon",
+            `${saga.next.title} ${left <= 0 ? "sort aujourd'hui" : `dans ${left} jour${left > 1 ? "s" : ""}`}`,
           ),
         );
+      }
+      card.append(fan, text);
       list.append(card);
     }
     app.append(list);
@@ -192,14 +214,15 @@
     return initials;
   };
 
-  const card = (step, state, lane, color, isNext) => {
+  const card = (step, state, lane, color, row, isNext) => {
     const tag = state.owned ? "a" : "div";
     const box = element(tag, "step");
     if (state.owned) box.href = `/web/#/details?id=${step.item}`;
     box.classList.add(state.seen ? "seen" : "unseen");
     if (!state.owned || !step.out) box.classList.add("missing");
     if (isNext) box.classList.add("next");
-    box.style.gridColumn = `${lane + 1}`;
+    box.style.gridColumn = `${lane + 2}`;
+    box.style.gridRow = `${row}`;
     box.style.setProperty("--lane", color);
     box.dataset.key = step.key;
     const poster = element("img", "poster");
@@ -216,26 +239,31 @@
       element(
         "div",
         "meta",
-        step.out ? longDate(step.date) : `Sortie le ${longDate(step.date)}`,
+        `${step.out ? longDate(step.date) : `Sortie le ${longDate(step.date)}`} · ${step.group}`,
       ),
     );
-    body.append(element("span", "chip", step.group));
     let label = "";
-    if (!step.out) label = "Pas encore sorti";
-    else if (!state.owned) label = "Pas dans la bibliothèque";
-    else if (state.seen) label = "✓ Vu";
-    else if (isNext) label = "▶ À voir ensuite";
+    let kind = "";
+    if (!step.out) [label, kind] = ["Pas encore sorti", "later"];
+    else if (!state.owned)
+      [label, kind] = ["Pas dans la bibliothèque", "absent"];
+    else if (state.seen) [label, kind] = ["Vu", "done"];
+    else if (isNext) [label, kind] = ["À voir ensuite", "go"];
     else if (state.total > 1 && state.watched > 0)
-      label = `${state.watched} / ${state.total} épisodes`;
-    else if (state.total > 1) label = `${state.total} épisodes`;
+      [label, kind] = [`${state.watched} / ${state.total} épisodes`, "partial"];
+    else if (state.total > 1) [label, kind] = [`${state.total} épisodes`, ""];
     if (isNext && state.total > 1 && state.watched > 0)
-      label = `▶ À voir ensuite · ${state.watched} / ${state.total}`;
-    if (label) body.append(element("div", "state", label));
+      label = `À voir ensuite · ${state.watched} / ${state.total}`;
+    const foot = element("div", "foot");
+    if (label) foot.append(element("span", `state ${kind}`, label));
     if (step.characters.length) {
       const cast = element("div", "cast");
       for (const person of step.characters) cast.append(character(person));
-      body.append(cast);
+      foot.append(cast);
     }
+    body.append(foot);
+    if (state.total > 1 && state.watched > 0 && !state.seen)
+      body.append(meter(state.watched, state.total, color));
     box.append(poster, body);
     return box;
   };
@@ -248,13 +276,13 @@
     const boxes = keys.map((key) =>
       road.querySelector(`[data-key="${CSS.escape(key)}"]`),
     );
+    const dot = (box) => {
+      const rect = box.getBoundingClientRect();
+      return [rect.left - origin.left - 17, rect.top - origin.top + 34];
+    };
     for (let index = 1; index < boxes.length; index += 1) {
-      const from = boxes[index - 1].getBoundingClientRect();
-      const to = boxes[index].getBoundingClientRect();
-      const x1 = from.left - origin.left + 37;
-      const y1 = from.bottom - origin.top;
-      const x2 = to.left - origin.left + 37;
-      const y2 = to.top - origin.top;
+      const [x1, y1] = dot(boxes[index - 1]);
+      const [x2, y2] = dot(boxes[index]);
       const middle = (y1 + y2) / 2;
       const path = document.createElementNS(
         "http://www.w3.org/2000/svg",
@@ -262,12 +290,19 @@
       );
       path.setAttribute(
         "d",
-        `M ${x1} ${y1} C ${x1} ${middle}, ${x2} ${middle}, ${x2} ${y2}`,
+        x1 === x2
+          ? `M ${x1} ${y1} L ${x2} ${y2}`
+          : `M ${x1} ${y1} C ${x1} ${middle}, ${x2} ${middle}, ${x2} ${y2}`,
       );
       path.setAttribute(
         "stroke",
         getComputedStyle(boxes[index]).getPropertyValue("--lane"),
       );
+      if (
+        boxes[index - 1].classList.contains("seen") &&
+        boxes[index].classList.contains("seen")
+      )
+        path.classList.add("walked");
       svg.append(path);
     }
   };
@@ -303,15 +338,19 @@
           saga.steps[key].out && states.get(key).owned && !states.get(key).seen,
       );
       const done = keys.filter((key) => states.get(key).seen).length;
+      const owned = keys.filter((key) => states.get(key).owned).length;
       app.replaceChildren();
-      const head = element("div", "head");
-      head.append(element("h1", "", saga.name));
-      const count = element("div");
-      count.append(
-        meter(done, keys.length),
-        element("div", "count", `${done} / ${keys.length} vus`),
+      const hero = element("section", "hero");
+      const lead = element("div", "lead");
+      lead.append(element("h1", "", saga.name));
+      lead.append(
+        element(
+          "p",
+          "count",
+          `${done} vus sur ${keys.length} · ${owned} dans la bibliothèque`,
+        ),
       );
-      head.append(count);
+      lead.append(meter(done, keys.length));
       const orders = element("div", "orders");
       for (const [value, name] of [
         ["release", "Ordre de sortie"],
@@ -327,50 +366,83 @@
         });
         orders.append(button);
       }
-      head.append(orders);
-      app.append(head);
+      lead.append(orders);
+      hero.append(lead);
       if (saga.next) {
-        const left = days(saga.next.date);
+        const left = Math.max(0, days(saga.next.date));
         const banner = element("div", "countdown");
-        banner.append(
+        const step = saga.steps[saga.next.key];
+        if (step && step.poster) {
+          const poster = element("img");
+          poster.src = step.poster;
+          poster.alt = "";
+          banner.append(poster);
+        }
+        const text = element("div");
+        text.append(
+          element("div", "days", String(left)),
           element(
-            "strong",
-            "",
-            left <= 0
-              ? `${saga.next.title} sort aujourd'hui`
-              : `${saga.next.title} dans ${left} jour${left > 1 ? "s" : ""}`,
+            "div",
+            "unit",
+            left === 0
+              ? "C'est aujourd'hui"
+              : `jour${left > 1 ? "s" : ""} avant la sortie`,
           ),
+          element("div", "title", saga.next.title),
+          element("div", "meta", longDate(saga.next.date)),
         );
-        banner.append(
-          element("div", "meta", `Sortie le ${longDate(saga.next.date)}`),
-        );
-        app.append(banner);
+        banner.append(text);
+        hero.append(banner);
       }
-      const legend = element("div", "legend");
+      app.append(hero);
+      const heads = element("div", "heads");
+      heads.style.setProperty("--lanes", saga.branches.length);
+      heads.append(element("div"));
       for (const branch of saga.branches) {
-        const tag = element("span", "", branch.name);
+        const tag = element("div", "", branch.name);
         tag.style.setProperty("--lane", colors.get(branch.id));
-        legend.append(tag);
+        heads.append(tag);
       }
-      app.append(legend);
+      app.append(heads);
       const road = element("div", "road");
       road.style.setProperty("--lanes", saga.branches.length);
       const guides = element("div", "lanes");
-      for (let index = 0; index < saga.branches.length; index += 1)
-        guides.append(element("div"));
+      guides.append(element("div"));
+      for (const branch of saga.branches) {
+        const rail = element("div");
+        rail.style.setProperty("--lane", colors.get(branch.id));
+        guides.append(rail);
+      }
       road.append(guides);
       road.append(
         document.createElementNS("http://www.w3.org/2000/svg", "svg"),
       );
       road.lastChild.setAttribute("class", "wires");
+      let year = "";
+      let row = 0;
+      let last = Infinity;
       for (const key of keys) {
         const step = saga.steps[key];
+        const lane = lanes.get(step.branch) ?? 0;
+        const current = step.date.slice(0, 4);
+        const joins = lane > last && (order === "story" || current === year);
+        if (!joins) {
+          row += 1;
+          const mark = element("div", "mark");
+          mark.style.gridRow = `${row}`;
+          if (order === "release" && current !== year)
+            mark.append(element("strong", "", current));
+          road.append(mark);
+        }
+        year = current;
+        last = lane;
         road.append(
           card(
             step,
             states.get(key),
-            lanes.get(step.branch) ?? 0,
+            lane,
             colors.get(step.branch),
+            row,
             key === next,
           ),
         );
