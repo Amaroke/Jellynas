@@ -323,7 +323,7 @@ pub fn summary(saga: &Saga, library: &Library, details: &Details, today: &str) -
     })
 }
 
-pub fn library_from(items: &Value, seasons: &BTreeMap<String, Value>) -> Library {
+pub fn library_from(items: &Value, episodes: &BTreeMap<String, Value>) -> Library {
     let mut library = Library::default();
     for item in items["Items"].as_array().into_iter().flatten() {
         let (Some(id), Some(name)) = (item["Id"].as_str(), item["Name"].as_str()) else {
@@ -348,31 +348,25 @@ pub fn library_from(items: &Value, seasons: &BTreeMap<String, Value>) -> Library
                     name: name.into(),
                     seasons: BTreeMap::new(),
                 };
-                for season in seasons
+                for episode in episodes
                     .get(id)
                     .and_then(|found| found["Items"].as_array())
                     .into_iter()
                     .flatten()
                 {
-                    let (Some(season_id), Some(number)) =
-                        (season["Id"].as_str(), season["IndexNumber"].as_u64())
-                    else {
+                    let (Some(season_id), Some(number)) = (
+                        episode["SeasonId"].as_str(),
+                        episode["ParentIndexNumber"].as_u64(),
+                    ) else {
                         continue;
                     };
-                    let episodes = season["RecursiveItemCount"]
-                        .as_u64()
-                        .or(season["ChildCount"].as_u64())
-                        .unwrap_or(0);
-                    if episodes == 0 {
-                        continue;
-                    }
-                    show.seasons.insert(
-                        number as u32,
-                        OwnedSeason {
+                    show.seasons
+                        .entry(number as u32)
+                        .or_insert(OwnedSeason {
                             id: season_id.into(),
-                            episodes,
-                        },
-                    );
+                            episodes: 0,
+                        })
+                        .episodes += 1;
                 }
                 library.shows.entry(tmdb).or_insert(show);
             }
@@ -489,14 +483,14 @@ mod tests {
             {"Id": "s2", "Name": "La série", "Type": "Series", "ProviderIds": {"Tmdb": "2"}},
             {"Id": "x", "Name": "No id", "Type": "Movie", "ProviderIds": {}},
         ]});
-        let seasons = BTreeMap::from([(
+        let episodes = BTreeMap::from([(
             "s2".to_string(),
-            json!({"Items": [
-                {"Id": "s2-1", "IndexNumber": 1, "RecursiveItemCount": 10},
-                {"Id": "s2-2", "IndexNumber": 2, "RecursiveItemCount": 0},
-            ]}),
+            json!({"Items": (1..=10)
+                .map(|index| json!({"SeasonId": "s2-1", "ParentIndexNumber": 1, "IndexNumber": index}))
+                .chain([json!({"Name": "No season"})])
+                .collect::<Vec<_>>()}),
         )]);
-        library_from(&items, &seasons)
+        library_from(&items, &episodes)
     }
 
     #[test]
