@@ -21,7 +21,7 @@
     },
     {
       "id": "classics",
-      "name": "Avant le MCU"
+      "name": "Autres films Marvel"
     }
   ],
   "nodes": [
@@ -176,6 +176,56 @@
       ]
     },
     {
+      "id": "hulk",
+      "type": "movie",
+      "tmdb": 1927,
+      "title": "Hulk",
+      "released": "2003-06-20",
+      "branch": "classics",
+      "group": "Hulk",
+      "introduces": [
+        {
+          "name": "Bruce Banner",
+          "actor": "Eric Bana"
+        },
+        {
+          "name": "Betty Ross",
+          "actor": "Jennifer Connelly"
+        },
+        {
+          "name": "Thunderbolt Ross",
+          "actor": "Sam Elliott"
+        },
+        {
+          "name": "David Banner",
+          "actor": "Nick Nolte"
+        }
+      ]
+    },
+    {
+      "id": "the-punisher",
+      "type": "movie",
+      "tmdb": 7220,
+      "title": "The Punisher",
+      "released": "2004-04-16",
+      "branch": "classics",
+      "group": "Punisher",
+      "introduces": [
+        {
+          "name": "Frank Castle",
+          "actor": "Thomas Jane"
+        },
+        {
+          "name": "Howard Saint",
+          "actor": "John Travolta"
+        },
+        {
+          "name": "Joan",
+          "actor": "Rebecca Romijn"
+        }
+      ]
+    },
+    {
       "id": "spider-man-2",
       "type": "movie",
       "tmdb": 558,
@@ -283,6 +333,37 @@
       ]
     },
     {
+      "id": "ghost-rider",
+      "type": "movie",
+      "tmdb": 1250,
+      "title": "Ghost Rider",
+      "released": "2007-02-16",
+      "branch": "classics",
+      "group": "Ghost Rider",
+      "introduces": [
+        {
+          "name": "Johnny Blaze",
+          "actor": "Nicolas Cage"
+        },
+        {
+          "name": "Roxanne Simpson",
+          "actor": "Eva Mendes"
+        },
+        {
+          "name": "Mephistopheles",
+          "actor": "Peter Fonda"
+        },
+        {
+          "name": "Blackheart",
+          "actor": "Wes Bentley"
+        },
+        {
+          "name": "Caretaker",
+          "actor": "Sam Elliott"
+        }
+      ]
+    },
+    {
       "id": "spider-man-3",
       "type": "movie",
       "tmdb": 559,
@@ -375,6 +456,29 @@
         {
           "name": "Emil Blonsky / L'Abomination",
           "actor": "Tim Roth"
+        }
+      ]
+    },
+    {
+      "id": "punisher-war-zone",
+      "type": "movie",
+      "tmdb": 13056,
+      "title": "Punisher: War Zone",
+      "released": "2008-12-05",
+      "branch": "classics",
+      "group": "Punisher",
+      "introduces": [
+        {
+          "name": "Frank Castle",
+          "actor": "Ray Stevenson"
+        },
+        {
+          "name": "Jigsaw",
+          "actor": "Dominic West"
+        },
+        {
+          "name": "Microchip",
+          "actor": "Wayne Knight"
         }
       ]
     },
@@ -522,6 +626,29 @@
       ]
     },
     {
+      "id": "ghost-rider-spirit-of-vengeance",
+      "type": "movie",
+      "tmdb": 71676,
+      "title": "Ghost Rider: Spirit of Vengeance",
+      "released": "2012-02-17",
+      "branch": "classics",
+      "group": "Ghost Rider",
+      "introduces": [
+        {
+          "name": "Moreau",
+          "actor": "Idris Elba"
+        },
+        {
+          "name": "Roarke",
+          "actor": "Ciarán Hinds"
+        },
+        {
+          "name": "Danny Ketch",
+          "actor": "Fergus Riordan"
+        }
+      ]
+    },
+    {
       "id": "the-avengers",
       "type": "movie",
       "tmdb": 24428,
@@ -657,30 +784,6 @@
       ]
     },
     {
-      "id": "agent-carter-1",
-      "type": "tv",
-      "tmdb": 61550,
-      "title": "Agent Carter",
-      "released": "2015-01-06",
-      "branch": "television",
-      "group": "ABC",
-      "season": 1,
-      "introduces": [
-        {
-          "name": "Edwin Jarvis",
-          "actor": "James D'Arcy"
-        },
-        {
-          "name": "Daniel Sousa",
-          "actor": "Enver Gjokaj"
-        },
-        {
-          "name": "Jack Thompson",
-          "actor": "Chad Michael Murray"
-        }
-      ]
-    },
-    {
       "id": "captain-america-the-winter-soldier",
       "type": "movie",
       "tmdb": 100402,
@@ -801,6 +904,30 @@
         {
           "name": "Alphonso Mackenzie",
           "actor": "Henry Simmons"
+        }
+      ]
+    },
+    {
+      "id": "agent-carter-1",
+      "type": "tv",
+      "tmdb": 61550,
+      "title": "Agent Carter",
+      "released": "2015-01-06",
+      "branch": "television",
+      "group": "ABC",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Edwin Jarvis",
+          "actor": "James D'Arcy"
+        },
+        {
+          "name": "Daniel Sousa",
+          "actor": "Enver Gjokaj"
+        },
+        {
+          "name": "Jack Thompson",
+          "actor": "Chad Michael Murray"
         }
       ]
     },
@@ -2713,6 +2840,43 @@
       "introduces": []
     },
     {
+      "id": "the-punisher-one-last-kill",
+      "type": "movie",
+      "tmdb": 1439930,
+      "title": "The Punisher: One Last Kill",
+      "released": "2026-05-12",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "introduces": []
+    },
+    {
+      "id": "spider-noir-1",
+      "type": "tv",
+      "tmdb": 220102,
+      "title": "Spider-Noir",
+      "released": "2026-05-25",
+      "branch": "sony",
+      "group": "Spider-Noir",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Spider-Man Noir",
+          "actor": "Nicolas Cage"
+        }
+      ]
+    },
+    {
+      "id": "x-men-97-2",
+      "type": "tv",
+      "tmdb": 138502,
+      "title": "X-Men '97",
+      "released": "2026-07-01",
+      "branch": "x-men",
+      "group": "Animation",
+      "season": 2,
+      "introduces": []
+    },
+    {
       "id": "spider-man-brand-new-day",
       "type": "movie",
       "tmdb": 969681,
@@ -2721,6 +2885,26 @@
       "branch": "mcu",
       "group": "Phase 6",
       "introduces": []
+    },
+    {
+      "id": "visionquest-1",
+      "type": "tv",
+      "tmdb": 213375,
+      "title": "VisionQuest",
+      "released": "2026-10-13",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Vision",
+          "actor": "Paul Bettany"
+        },
+        {
+          "name": "Ultron",
+          "actor": "James Spader"
+        }
+      ]
     },
     {
       "id": "avengers-doomsday",
@@ -2736,10 +2920,31 @@
           "actor": "Robert Downey Jr."
         }
       ]
+    },
+    {
+      "id": "spider-man-beyond-the-spider-verse",
+      "type": "movie",
+      "tmdb": 911916,
+      "title": "Spider-Man: Beyond the Spider-Verse",
+      "released": "2027-06-25",
+      "branch": "sony",
+      "group": "Spider-Verse",
+      "introduces": []
+    },
+    {
+      "id": "avengers-secret-wars",
+      "type": "movie",
+      "tmdb": 1003598,
+      "title": "Avengers: Secret Wars",
+      "released": "2027-12-17",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "introduces": []
     }
   ],
   "story": [
     "eyes-of-wakanda-1",
+    "spider-noir-1",
     "captain-america-the-first-avenger",
     "agent-carter-1",
     "agent-carter-2",
@@ -2755,20 +2960,25 @@
     "spider-man",
     "daredevil",
     "x2",
+    "hulk",
     "madame-web",
     "spider-man-2",
+    "the-punisher",
     "blade-trinity",
     "elektra",
     "fantastic-four",
     "x-men-the-last-stand",
     "spider-man-3",
     "fantastic-four-rise-of-the-silver-surfer",
+    "ghost-rider",
+    "punisher-war-zone",
     "the-wolverine",
     "iron-man",
     "iron-man-2",
     "the-incredible-hulk",
     "thor",
     "the-avengers",
+    "ghost-rider-spirit-of-vengeance",
     "the-amazing-spider-man",
     "thor-the-dark-world",
     "iron-man-3",
@@ -2863,14 +3073,19 @@
     "thunderbolts",
     "ironheart-1",
     "wonder-man-1",
+    "visionquest-1",
     "daredevil-born-again-2",
+    "the-punisher-one-last-kill",
     "spider-man-brand-new-day",
     "your-friendly-neighborhood-spider-man-1",
     "marvel-zombies-1",
     "x-men-97-1",
+    "x-men-97-2",
     "spider-man-into-the-spider-verse",
     "spider-man-across-the-spider-verse",
+    "spider-man-beyond-the-spider-verse",
     "the-fantastic-four-first-steps",
-    "avengers-doomsday"
+    "avengers-doomsday",
+    "avengers-secret-wars"
   ]
 }

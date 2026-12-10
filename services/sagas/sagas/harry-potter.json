@@ -10,6 +10,10 @@
     {
       "id": "fantastic-beasts",
       "name": "Les Animaux fantastiques"
+    },
+    {
+      "id": "hbo",
+      "name": "La série HBO"
     }
   ],
   "nodes": [
@@ -285,6 +289,38 @@
           "actor": "Jessica Williams"
         }
       ]
+    },
+    {
+      "id": "harry-potter-1",
+      "type": "tv",
+      "tmdb": 224377,
+      "title": "Harry Potter",
+      "released": "2026-12-25",
+      "branch": "hbo",
+      "group": "HBO",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Harry Potter",
+          "actor": "Dominic McLaughlin"
+        },
+        {
+          "name": "Hermione Granger",
+          "actor": "Arabella Stanton"
+        },
+        {
+          "name": "Ron Weasley",
+          "actor": "Alastair Stout"
+        },
+        {
+          "name": "Albus Dumbledore",
+          "actor": "John Lithgow"
+        },
+        {
+          "name": "Severus Rogue",
+          "actor": "Paapa Essiedu"
+        }
+      ]
     }
   ],
   "story": [
@@ -298,6 +334,7 @@
     "harry-potter-and-the-order-of-the-phoenix",
     "harry-potter-and-the-half-blood-prince",
     "harry-potter-and-the-deathly-hallows-part-1",
-    "harry-potter-and-the-deathly-hallows-part-2"
+    "harry-potter-and-the-deathly-hallows-part-2",
+    "harry-potter-1"
   ]
 }

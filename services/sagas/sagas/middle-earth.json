@@ -225,15 +225,43 @@
           "actor": "Luke Pasqualino"
         }
       ]
+    },
+    {
+      "id": "the-lord-of-the-rings-the-rings-of-power-3",
+      "type": "tv",
+      "tmdb": 84773,
+      "title": "The Lord of the Rings: The Rings of Power",
+      "released": "2026-11-11",
+      "branch": "second-age",
+      "group": "Les Anneaux de pouvoir",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "the-lord-of-the-rings-the-hunt-for-gollum",
+      "type": "movie",
+      "tmdb": 1090869,
+      "title": "The Lord of the Rings: The Hunt for Gollum",
+      "released": "2027-12-17",
+      "branch": "jackson",
+      "group": "Le Seigneur des anneaux",
+      "introduces": [
+        {
+          "name": "Gollum",
+          "actor": "Andy Serkis"
+        }
+      ]
     }
   ],
   "story": [
     "rings-of-power-1",
     "rings-of-power-2",
+    "the-lord-of-the-rings-the-rings-of-power-3",
     "the-lord-of-the-rings-the-war-of-the-rohirrim",
     "the-hobbit-an-unexpected-journey",
     "the-hobbit-the-desolation-of-smaug",
     "the-hobbit-the-battle-of-the-five-armies",
+    "the-lord-of-the-rings-the-hunt-for-gollum",
     "the-lord-of-the-rings-the-fellowship-of-the-ring",
     "the-lord-of-the-rings-the-two-towers",
     "the-lord-of-the-rings-the-return-of-the-king"
