@@ -22,7 +22,6 @@ pub enum Anime {
 
 const ANIME_TAG: &str = "anime";
 const ANIME_DELAY_MINUTES: u64 = 24 * 60;
-const UPGRADES_PER_NIGHT: usize = 3;
 
 pub fn radarr() -> Arr {
     Arr {
@@ -368,14 +367,56 @@ fn below_cutoff(file: &Value, score: i64) -> bool {
             .is_some_and(|found| found < score)
 }
 
-fn upgrade_search(arr: &Arr, item: &Value) -> Value {
+struct Upgrade {
+    order: (i64, i64, i64),
+    name: String,
+    search: Value,
+}
+
+fn upgrades_of(
+    arr: &Arr,
+    api: &impl Api,
+    item: &Value,
+    score: i64,
+) -> Result<Vec<Upgrade>, String> {
+    let title = item["title"].as_str().unwrap_or_default();
+    let id = item["id"].as_i64().unwrap_or_default();
+    let below: Vec<Value> = files(arr, api, item)?
+        .into_iter()
+        .filter(|file| below_cutoff(file, score))
+        .collect();
+    if below.is_empty() {
+        return Ok(vec![]);
+    }
     match arr.anime {
-        Anime::SeriesType => json!({"name": "SeriesSearch", "seriesId": item["id"]}),
-        Anime::Profile(_) => json!({"name": "MoviesSearch", "movieIds": [item["id"]]}),
+        Anime::Profile(_) => Ok(vec![Upgrade {
+            order: (id, 0, 0),
+            name: title.into(),
+            search: json!({"name": "MoviesSearch", "movieIds": [id]}),
+        }]),
+        Anime::SeriesType => {
+            let files: Vec<&Value> = below.iter().map(|file| &file["id"]).collect();
+            Ok(api
+                .get(&format!("/episode?seriesId={id}"))?
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|episode| files.contains(&&episode["episodeFileId"]))
+                .map(|episode| {
+                    let season = episode["seasonNumber"].as_i64().unwrap_or_default();
+                    let number = episode["episodeNumber"].as_i64().unwrap_or_default();
+                    Upgrade {
+                        order: (id, season, number),
+                        name: format!("{title} S{season:02}E{number:02}"),
+                        search: json!({"name": "EpisodeSearch", "episodeIds": [episode["id"]]}),
+                    }
+                })
+                .collect())
+        }
     }
 }
 
-pub fn search_upgrades(arr: &Arr, api: &impl Api, turn: usize) -> Result<(), String> {
+pub fn search_upgrade(arr: &Arr, api: &impl Api, turn: usize) -> Result<(), String> {
     let Some(tag) = labelled(&api.get("/tag")?) else {
         return Ok(());
     };
@@ -397,35 +438,18 @@ pub fn search_upgrades(arr: &Arr, api: &impl Api, turn: usize) -> Result<(), Str
         let Some(score) = cutoff(&item["qualityProfileId"]).filter(|_| anime) else {
             continue;
         };
-        if files(arr, api, item)?
-            .iter()
-            .any(|file| below_cutoff(file, score))
-        {
-            below.push(item.clone());
-        }
+        below.extend(upgrades_of(arr, api, item, score)?);
     }
     if below.is_empty() {
         return Ok(());
     }
-    below.sort_by_key(|item| item["id"].as_i64());
-    let start = turn * UPGRADES_PER_NIGHT % below.len();
-    let picked: Vec<&Value> = below
-        .iter()
-        .cycle()
-        .skip(start)
-        .take(UPGRADES_PER_NIGHT.min(below.len()))
-        .collect();
-    for item in &picked {
-        api.send("POST", "/command", &upgrade_search(arr, item))?;
-    }
-    let titles: Vec<&str> = picked
-        .iter()
-        .map(|item| item["title"].as_str().unwrap_or_default())
-        .collect();
+    below.sort_by_key(|upgrade| upgrade.order);
+    let picked = &below[turn % below.len()];
+    api.send("POST", "/command", &picked.search)?;
     println!(
-        "{} upgrades: searched {} of {} anime below the cutoff",
+        "{} upgrade: searched {}, one of {} anime files below the cutoff",
         arr.name,
-        titles.join(", "),
+        picked.name,
         below.len()
     );
     Ok(())
@@ -710,7 +734,14 @@ mod tests {
         for id in ids {
             pages.insert(
                 format!("/episodefile?seriesId={id}"),
-                json!([{"qualityCutoffNotMet": true, "customFormatScore": -10000}]),
+                json!([{"id": id * 10, "qualityCutoffNotMet": true, "customFormatScore": -10000}]),
+            );
+            pages.insert(
+                format!("/episode?seriesId={id}"),
+                json!([
+                    {"id": id * 100 + 2, "seasonNumber": 1, "episodeNumber": 2, "episodeFileId": 0},
+                    {"id": id * 100 + 1, "seasonNumber": 1, "episodeNumber": 1, "episodeFileId": id * 10},
+                ]),
             );
         }
         pages
@@ -718,36 +749,66 @@ mod tests {
 
     fn searched(fake: &Fake) -> Vec<Value> {
         (0..fake.paths().len())
-            .map(|sent| fake.body(sent)["seriesId"].clone())
+            .map(|sent| fake.body(sent)["episodeIds"][0].clone())
             .collect()
     }
 
     #[test]
-    fn three_anime_below_the_cutoff_are_searched_each_night() {
-        let fake = Fake::new(series(&[5, 1, 3, 2, 4]));
-        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 0));
-        assert_eq!(vec!["POST /command"; 3], fake.paths());
-        assert_eq!(json!({"name": "SeriesSearch", "seriesId": 1}), fake.body(0));
-        assert_eq!(vec![json!(1), json!(2), json!(3)], searched(&fake));
+    fn one_anime_episode_below_the_cutoff_is_searched_each_turn() {
+        let fake = Fake::new(series(&[5, 1, 3]));
+        assert_eq!(Ok(()), search_upgrade(&sonarr(), &fake, 0));
+        assert_eq!(vec!["POST /command"], fake.paths());
+        assert_eq!(
+            json!({"name": "EpisodeSearch", "episodeIds": [101]}),
+            fake.body(0)
+        );
     }
 
     #[test]
-    fn the_next_night_searches_the_next_anime() {
-        let fake = Fake::new(series(&[1, 2, 3, 4, 5]));
-        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 1));
-        assert_eq!(vec![json!(4), json!(5), json!(1)], searched(&fake));
+    fn the_next_turn_searches_the_next_episode() {
+        for (turn, episode) in [(1, 301), (2, 501), (3, 101)] {
+            let fake = Fake::new(series(&[1, 3, 5]));
+            assert_eq!(Ok(()), search_upgrade(&sonarr(), &fake, turn));
+            assert_eq!(vec![json!(episode)], searched(&fake));
+        }
     }
 
     #[test]
-    fn an_anime_at_the_cutoff_is_not_searched() {
+    fn each_episode_of_a_show_takes_its_own_turn() {
+        let mut pages = series(&[1]);
+        pages.insert(
+            "/episodefile?seriesId=1".into(),
+            json!([
+                {"id": 10, "qualityCutoffNotMet": true, "customFormatScore": -10000},
+                {"id": 11, "qualityCutoffNotMet": true, "customFormatScore": -10000},
+            ]),
+        );
+        pages.insert(
+            "/episode?seriesId=1".into(),
+            json!([
+                {"id": 7, "seasonNumber": 2, "episodeNumber": 1, "episodeFileId": 11},
+                {"id": 9, "seasonNumber": 1, "episodeNumber": 3, "episodeFileId": 10},
+            ]),
+        );
+        for (turn, episode) in [(0, 9), (1, 7)] {
+            let fake = Fake::new(pages.clone());
+            assert_eq!(Ok(()), search_upgrade(&sonarr(), &fake, turn));
+            assert_eq!(vec![json!(episode)], searched(&fake));
+        }
+    }
+
+    #[test]
+    fn an_episode_at_the_cutoff_is_not_searched() {
         let mut pages = series(&[1, 2]);
         pages.insert(
             "/episodefile?seriesId=2".into(),
-            json!([{"qualityCutoffNotMet": false, "customFormatScore": 7560}]),
+            json!([{"id": 20, "qualityCutoffNotMet": false, "customFormatScore": 7560}]),
         );
-        let fake = Fake::new(pages);
-        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 0));
-        assert_eq!(vec![json!(1)], searched(&fake));
+        for turn in [0, 1] {
+            let fake = Fake::new(pages.clone());
+            assert_eq!(Ok(()), search_upgrade(&sonarr(), &fake, turn));
+            assert_eq!(vec![json!(101)], searched(&fake));
+        }
     }
 
     #[test]
@@ -755,11 +816,11 @@ mod tests {
         let mut pages = series(&[1]);
         pages.insert(
             "/episodefile?seriesId=1".into(),
-            json!([{"qualityCutoffNotMet": false, "customFormatScore": 4020}]),
+            json!([{"id": 10, "qualityCutoffNotMet": false, "customFormatScore": 4020}]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 0));
-        assert_eq!(vec![json!(1)], searched(&fake));
+        assert_eq!(Ok(()), search_upgrade(&sonarr(), &fake, 0));
+        assert_eq!(vec![json!(101)], searched(&fake));
     }
 
     #[test]
@@ -773,12 +834,12 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(()), search_upgrades(&sonarr(), &fake, 0));
+        assert_eq!(Ok(()), search_upgrade(&sonarr(), &fake, 0));
         assert!(fake.paths().is_empty());
     }
 
     #[test]
-    fn radarr_reads_the_file_of_each_movie() {
+    fn radarr_searches_one_movie_below_the_cutoff() {
         let mut pages = upgradable();
         pages.insert(
             "/movie".into(),
@@ -789,7 +850,7 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(()), search_upgrades(&radarr(), &fake, 0));
+        assert_eq!(Ok(()), search_upgrade(&radarr(), &fake, 0));
         assert_eq!(vec!["POST /command"], fake.paths());
         assert_eq!(
             json!({"name": "MoviesSearch", "movieIds": [7]}),
