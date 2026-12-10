@@ -9,7 +9,8 @@
     },
     {
       "id": "series",
-      "name": "Les séries"
+      "name": "Les séries",
+      "parallel": true
     }
   ],
   "nodes": [

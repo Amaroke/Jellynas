@@ -1,0 +1,193 @@
+{
+  "id": "blade-runner",
+  "name": "Blade Runner",
+  "accent": "#ff6a3d",
+  "branches": [
+    {
+      "id": "films",
+      "name": "Les films"
+    },
+    {
+      "id": "shorts",
+      "name": "Les courts-métrages"
+    },
+    {
+      "id": "series",
+      "name": "Les séries"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "blade-runner",
+      "type": "movie",
+      "tmdb": 78,
+      "title": "Blade Runner",
+      "released": "1982-06-25",
+      "branch": "films",
+      "group": "Deckard",
+      "introduces": [
+        {
+          "name": "Deckard",
+          "actor": "Harrison Ford"
+        },
+        {
+          "name": "Batty",
+          "actor": "Rutger Hauer"
+        },
+        {
+          "name": "Rachael",
+          "actor": "Sean Young"
+        },
+        {
+          "name": "Gaff",
+          "actor": "Edward James Olmos"
+        }
+      ]
+    },
+    {
+      "id": "2036-nexus-dawn",
+      "type": "movie",
+      "tmdb": 473072,
+      "title": "2036: Nexus Dawn",
+      "released": "2017-08-30",
+      "branch": "shorts",
+      "group": "Prologues de 2049",
+      "introduces": [
+        {
+          "name": "Niander Wallace",
+          "actor": "Jared Leto"
+        }
+      ]
+    },
+    {
+      "id": "2048-nowhere-to-run",
+      "type": "movie",
+      "tmdb": 475759,
+      "title": "2048: Nowhere to Run",
+      "released": "2017-09-14",
+      "branch": "shorts",
+      "group": "Prologues de 2049",
+      "introduces": [
+        {
+          "name": "Sapper Morton",
+          "actor": "Dave Bautista"
+        }
+      ]
+    },
+    {
+      "id": "blade-runner-black-out-2022",
+      "type": "movie",
+      "tmdb": 475946,
+      "title": "Blade Runner: Black Out 2022",
+      "released": "2017-09-26",
+      "branch": "shorts",
+      "group": "Prologues de 2049",
+      "introduces": [
+        {
+          "name": "Iggy Cygnus",
+          "actor": "Jovan Jackson"
+        },
+        {
+          "name": "Trixie",
+          "actor": "Luci Christian"
+        }
+      ]
+    },
+    {
+      "id": "blade-runner-2049",
+      "type": "movie",
+      "tmdb": 335984,
+      "title": "Blade Runner 2049",
+      "released": "2017-10-04",
+      "branch": "films",
+      "group": "K",
+      "introduces": [
+        {
+          "name": "K",
+          "actor": "Ryan Gosling"
+        },
+        {
+          "name": "Joi",
+          "actor": "Ana de Armas"
+        },
+        {
+          "name": "Lieutenant Joshi",
+          "actor": "Robin Wright"
+        },
+        {
+          "name": "Luv",
+          "actor": "Sylvia Hoeks"
+        }
+      ]
+    },
+    {
+      "id": "blade-runner-black-lotus-1",
+      "type": "tv",
+      "tmdb": 84553,
+      "title": "Blade Runner: Black Lotus",
+      "released": "2021-11-14",
+      "branch": "series",
+      "group": "Black Lotus",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Elle",
+          "actor": "Jessica Henwick"
+        },
+        {
+          "name": "Joseph",
+          "actor": "Will Yun Lee"
+        },
+        {
+          "name": "Niander Wallace Jr.",
+          "actor": "Wes Bentley"
+        },
+        {
+          "name": "Officer Alani Davis",
+          "actor": "Samira Wiley"
+        },
+        {
+          "name": "Marlowe",
+          "actor": "Josh Duhamel"
+        }
+      ]
+    },
+    {
+      "id": "blade-runner-2099-1",
+      "type": "tv",
+      "tmdb": 171802,
+      "title": "Blade Runner 2099",
+      "released": "2026-11-24",
+      "branch": "series",
+      "group": "2099",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Olwen Resch",
+          "actor": "Michelle Yeoh"
+        },
+        {
+          "name": "Cora",
+          "actor": "Hunter Schafer"
+        },
+        {
+          "name": "Bebeto Dawkins",
+          "actor": "Dimitri Abold"
+        },
+        {
+          "name": "Elias",
+          "actor": "Lewis Gribben"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "blade-runner",
+    "blade-runner-black-out-2022",
+    "blade-runner-black-lotus-1",
+    "2036-nexus-dawn",
+    "2048-nowhere-to-run",
+    "blade-runner-2049",
+    "blade-runner-2099-1"
+  ]
+}

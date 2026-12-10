@@ -13,15 +13,18 @@
     },
     {
       "id": "x-men",
-      "name": "X-Men"
+      "name": "X-Men",
+      "parallel": true
     },
     {
       "id": "sony",
-      "name": "Sony (Spider-Man, Venom)"
+      "name": "Sony (Spider-Man, Venom)",
+      "parallel": true
     },
     {
       "id": "classics",
-      "name": "Autres films Marvel"
+      "name": "Autres films Marvel",
+      "parallel": true
     }
   ],
   "nodes": [

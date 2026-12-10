@@ -163,16 +163,31 @@ main {
   object-fit: cover;
   border-radius: 5px;
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.7);
-  transform: translateX(calc((var(--i) - 2) * -52px))
-    rotate(calc((var(--i) - 2) * -7deg))
-    translateY(calc(var(--i) * 0px + (var(--i) - 2) * (var(--i) - 2) * 6px));
+  transform: translateX(calc((var(--i) - var(--c, 2)) * -52px))
+    rotate(calc((var(--i) - var(--c, 2)) * -7deg))
+    translateY(
+      calc(
+        var(--i) * 0px + (var(--i) - var(--c, 2)) * (var(--i) - var(--c, 2)) *
+          6px
+      )
+    );
   z-index: calc(10 - var(--i));
   transition: transform 0.3s;
 }
 .saga:hover .fan img {
-  transform: translateX(calc((var(--i) - 2) * -62px))
-    rotate(calc((var(--i) - 2) * -9deg))
-    translateY(calc((var(--i) - 2) * (var(--i) - 2) * 7px - 6px));
+  transform: translateX(calc((var(--i) - var(--c, 2)) * -62px))
+    rotate(calc((var(--i) - var(--c, 2)) * -9deg))
+    translateY(
+      calc((var(--i) - var(--c, 2)) * (var(--i) - var(--c, 2)) * 7px - 6px)
+    );
+}
+.tag.none {
+  visibility: hidden;
+}
+.saga h2 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .saga .text {
   position: relative;
@@ -184,8 +199,14 @@ main {
   font-size: 44px;
   line-height: 0.9;
 }
-.figure {
+.figures {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 28px;
   margin-top: 8px;
+}
+.figure {
   font-family: var(--display);
   font-weight: 800;
   font-size: 40px;
@@ -193,10 +214,29 @@ main {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
-.figure small,
-.big small {
+.figure small {
   font-size: 0.5em;
   color: var(--muted);
+}
+.figure span {
+  display: block;
+  margin-top: 4px;
+  font-family: "Noto Sans", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.figure + .figure {
+  color: var(--fg);
+  font-size: 34px;
+}
+.figures.big .figure {
+  font-size: 56px;
+}
+.figures.big .figure + .figure {
+  font-size: 46px;
 }
 .facts {
   margin-top: 6px;
@@ -208,6 +248,11 @@ main {
 }
 .tag {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
   margin-top: 12px;
   padding: 3px 10px;
   background: var(--accent);
@@ -475,6 +520,32 @@ main {
 
 .road {
   position: relative;
+}
+.fork {
+  margin-top: 56px;
+  padding-top: 32px;
+  border-top: 1px dashed var(--rule-2);
+}
+.fork header {
+  max-width: 640px;
+}
+.fork .kicker {
+  color: var(--lane);
+}
+.fork h2 {
+  margin: 6px 0 4px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.fork p {
+  margin: 0;
+  color: var(--muted);
+}
+.legend .parallel {
+  font-style: italic;
 }
 .road svg {
   position: absolute;

@@ -13,7 +13,8 @@
     },
     {
       "id": "lynch",
-      "name": "David Lynch"
+      "name": "David Lynch",
+      "parallel": true
     }
   ],
   "nodes": [

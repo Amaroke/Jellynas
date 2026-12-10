@@ -9,11 +9,13 @@
     },
     {
       "id": "original",
-      "name": "Saga originale"
+      "name": "Saga originale",
+      "parallel": true
     },
     {
       "id": "burton",
-      "name": "Tim Burton"
+      "name": "Tim Burton",
+      "parallel": true
     }
   ],
   "nodes": [
