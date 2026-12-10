@@ -22,7 +22,9 @@ use api::{Api, Http};
 use jiff::civil::{Date, Time, Weekday, time};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
+use serde_json::{Map, Value, json};
 use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process, thread};
@@ -40,6 +42,7 @@ const UPGRADE_EVERY: Duration = Duration::from_secs(5 * 60);
 const EMPTYING_AT: Time = time(3, 0, 0, 0);
 const EMPTYING_RETRY: Duration = Duration::from_secs(60 * 60);
 const IDLE_STATE: &str = "/state/idle.json";
+const UPGRADES_STATE: &str = "/state/upgrades.json";
 const AURRAL_DATABASE: &str = "/sources/aurral/aurral.db";
 const AUTHELIA_DATABASE: &str = "/sources/authelia/db.sqlite3";
 const DISCORD_POSTS: &str = "http://discord-posts:8000/api";
@@ -114,11 +117,16 @@ impl App {
         }
     }
 
-    fn upgrade(&self, turn: usize) -> Result<(), String> {
-        match self {
-            App::Arr(arr, api, _) => arr::search_upgrade(arr, api, turn),
-            _ => Ok(()),
+    fn upgrade(&self, ledger: &mut Map<String, Value>, now: &str) -> Result<(), String> {
+        let App::Arr(arr, api, _) = self else {
+            return Ok(());
+        };
+        let book = ledger.entry(arr.name).or_insert_with(|| json!({}));
+        if !book.is_object() {
+            *book = json!({});
         }
+        let book = book.as_object_mut().expect("an object");
+        arr::search_upgrade(arr, api, book, now, roll())
     }
 
     fn housekeep(&self) -> Result<(), String> {
@@ -370,11 +378,25 @@ fn housekept_at_start(now: &ZonedDateTime) -> Option<Date> {
     due(None, now, HOUSEKEEPING_AT).then(|| now.date())
 }
 
-fn upgrade_turn(now: SystemTime) -> usize {
-    now.duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |since| {
-            usize::try_from(since.as_secs() / UPGRADE_EVERY.as_secs()).unwrap_or_default()
-        })
+fn roll() -> usize {
+    let seed = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    usize::try_from(RandomState::new().hash_one(seed) >> 1).unwrap_or_default()
+}
+
+fn load_ledger(path: &Path) -> Map<String, Value> {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|value| value.as_object().cloned())
+        .unwrap_or_default()
+}
+
+fn save_ledger(path: &Path, ledger: &mut Map<String, Value>, now: &str) -> Result<(), String> {
+    ledger.insert("updated".into(), json!(now));
+    let text = serde_json::to_string_pretty(ledger).map_err(|error| error.to_string())?;
+    fs::write(path, text + "\n").map_err(|error| format!("{}: {error}", path.display()))
 }
 
 fn news(
@@ -587,11 +609,16 @@ fn main() {
                 shelved = Some(Instant::now());
             }
             if upgraded.is_none_or(|last| last.elapsed() >= UPGRADE_EVERY) {
-                let turn = upgrade_turn(SystemTime::now());
+                let path = Path::new(UPGRADES_STATE);
+                let mut ledger = load_ledger(path);
+                let now = Timestamp::now().to_string();
                 for app in &apps {
-                    if let Err(error) = app.upgrade(turn) {
+                    if let Err(error) = app.upgrade(&mut ledger, &now) {
                         eprintln!("Cannot search an upgrade of {}: {error}", app.name());
                     }
+                }
+                if let Err(error) = save_ledger(path, &mut ledger, &now) {
+                    eprintln!("Cannot save the upgrades: {error}");
                 }
                 upgraded = Some(Instant::now());
             }
@@ -845,12 +872,19 @@ mod tests {
     }
 
     #[test]
-    fn each_five_minutes_have_the_next_turn() {
-        let start = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
-        let turn = upgrade_turn(start);
-        assert_eq!(turn, upgrade_turn(start + Duration::from_secs(4 * 60)));
-        assert_eq!(turn + 1, upgrade_turn(start + UPGRADE_EVERY));
-        assert_eq!(turn + 2, upgrade_turn(start + 2 * UPGRADE_EVERY));
+    fn the_upgrades_are_kept_between_turns() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("upgrades.json");
+        assert!(load_ledger(&path).is_empty());
+        let mut ledger = Map::new();
+        ledger.insert(
+            "Sonarr".into(),
+            json!({"todo": {"episode 1": "Anime S01E01"}}),
+        );
+        save_ledger(&path, &mut ledger, "2026-12-10T16:00:00Z").unwrap();
+        let loaded = load_ledger(&path);
+        assert_eq!(json!("Anime S01E01"), loaded["Sonarr"]["todo"]["episode 1"]);
+        assert_eq!(json!("2026-12-10T16:00:00Z"), loaded["updated"]);
     }
 
     #[test]
