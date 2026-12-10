@@ -36,7 +36,7 @@ const RETRY: i64 = 30;
 const HIDING_EVERY: Duration = Duration::from_secs(60);
 const SHELVING_EVERY: Duration = Duration::from_secs(15 * 60);
 const TRASH_EVERY: Duration = Duration::from_secs(5 * 60);
-const UPGRADE_EVERY: Duration = Duration::from_secs(30 * 60);
+const UPGRADE_EVERY: Duration = Duration::from_secs(5 * 60);
 const EMPTYING_AT: Time = time(3, 0, 0, 0);
 const EMPTYING_RETRY: Duration = Duration::from_secs(60 * 60);
 const IDLE_STATE: &str = "/state/idle.json";
@@ -845,10 +845,10 @@ mod tests {
     }
 
     #[test]
-    fn each_half_hour_has_the_next_turn() {
+    fn each_five_minutes_have_the_next_turn() {
         let start = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
         let turn = upgrade_turn(start);
-        assert_eq!(turn, upgrade_turn(start + Duration::from_secs(29 * 60)));
+        assert_eq!(turn, upgrade_turn(start + Duration::from_secs(4 * 60)));
         assert_eq!(turn + 1, upgrade_turn(start + UPGRADE_EVERY));
         assert_eq!(turn + 2, upgrade_turn(start + 2 * UPGRADE_EVERY));
     }
