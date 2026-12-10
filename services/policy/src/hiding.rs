@@ -27,17 +27,19 @@ fn items(ids: &[&str]) -> String {
     )
 }
 
-fn whole_item(id: &str) -> String {
+pub fn whole_item(id: &str) -> String {
     format!("/Items?ids={id}&fields={ALL_FIELDS}")
 }
 
 fn item_id(key: &str) -> Option<&str> {
-    key.strip_prefix(PREFIX).filter(|id| {
-        id.len() == 32
-            && id
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    })
+    key.strip_prefix(PREFIX).filter(|id| is_item_id(id))
+}
+
+pub fn is_item_id(id: &str) -> bool {
+    id.len() == 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 fn hidden(prefs: &Value) -> Vec<&str> {
@@ -52,7 +54,7 @@ fn hidden(prefs: &Value) -> Vec<&str> {
     ids
 }
 
-fn found(page: &Value) -> Vec<Value> {
+pub fn found(page: &Value) -> Vec<Value> {
     page["Items"].as_array().cloned().unwrap_or_default()
 }
 
@@ -63,7 +65,7 @@ fn ids(items: &[Value]) -> Vec<&str> {
         .collect()
 }
 
-fn retag(api: &impl Api, id: &str, tag: &str, on: bool) -> Result<(), String> {
+pub fn retag(api: &(impl Api + ?Sized), id: &str, tag: &str, on: bool) -> Result<(), String> {
     let mut item = found(&api.get(&whole_item(id))?)
         .into_iter()
         .next()
