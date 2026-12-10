@@ -322,7 +322,11 @@ pub fn summary(saga: &Saga, library: &Library, details: &Details, today: &str) -
         .into_iter()
         .flatten()
         .filter_map(|key| steps.get(key.as_str().unwrap_or_default()))
-        .filter(|step| step["kind"] == "movie" && step["out"] == true && !step["poster"].is_null())
+        .filter(|step| {
+            (step["kind"] == "movie" || step["season"] == 1)
+                && step["out"] == true
+                && !step["poster"].is_null()
+        })
         .map(|step| step["poster"].clone())
         .take(5)
         .collect();
