@@ -925,6 +925,19 @@ pub fn configuration() -> Map<String, Value> {
     }))
 }
 
+pub fn hidden_views(views: &Value, current: &Value) -> Map<String, Value> {
+    let mut hidden: Vec<Value> = current["MyMediaExcludes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    for view in views["Items"].as_array().into_iter().flatten() {
+        if view["CollectionType"] == "playlists" && !hidden.contains(&view["Id"]) {
+            hidden.push(view["Id"].clone());
+        }
+    }
+    rules(json!({"MyMediaExcludes": hidden}))
+}
+
 pub fn wanted_policy(user: &Value, disabled: bool, shelves: &Shelves) -> Map<String, Value> {
     let mut wanted = policy();
     let name = user["Name"].as_str().unwrap_or_default();
@@ -997,12 +1010,17 @@ fn pass(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
                 &shelves,
             ),
         )?;
+        let mut wanted = configuration();
+        wanted.extend(hidden_views(
+            &api.get(&format!("/UserViews?userId={id}"))?,
+            &user["Configuration"],
+        ));
         let configuration = settle(
             api,
             "POST",
             &format!("/Users/Configuration?userId={id}"),
             &user["Configuration"],
-            &configuration(),
+            &wanted,
         )?;
         let name = user["Name"].as_str().unwrap_or("?");
         changed += report("Jellyfin", name, &[&policy, &configuration]);
@@ -1018,6 +1036,7 @@ mod tests {
 
     const MOVIES: &str = "aa";
     const ELEA: &str = "ee";
+    const PLAYLISTS: &str = "pl";
     const VINCENT: &str = "vv";
 
     fn library(id: &str, name: &str, path: &str) -> Value {
@@ -1040,6 +1059,7 @@ mod tests {
         policy.extend(rules(overrides));
         let mut configuration = configuration();
         configuration.insert("SubtitleMode".into(), json!("Smart"));
+        configuration.insert("MyMediaExcludes".into(), json!([PLAYLISTS]));
         json!({"Id": format!("id-{name}"), "Name": name, "LastActivityDate": "2026-11-20T21:14:03.1234567Z", "Policy": policy, "Configuration": configuration})
     }
 
@@ -1090,6 +1110,15 @@ mod tests {
         );
         pages.insert("/Library/VirtualFolders".into(), libraries());
         pages.insert(BOXSETS.into(), json!({"Items": []}));
+        for name in ["theo", "elea_t", "amaroke", "nima"] {
+            pages.insert(
+                format!("/UserViews?userId=id-{name}"),
+                json!({"Items": [
+                    {"Id": MOVIES, "CollectionType": "movies"},
+                    {"Id": PLAYLISTS, "CollectionType": "playlists"}
+                ]}),
+            );
+        }
         pages.insert(
             LDAP_PLUGIN.into(),
             json!({"EnableAllFolders": false, "EnabledFolders": [MOVIES], "LdapServer": "lldap"}),
@@ -1103,6 +1132,21 @@ mod tests {
             ]),
         );
         pages
+    }
+
+    #[test]
+    fn the_playlists_are_hidden_from_every_account() {
+        let mut pages = in_line();
+        let mut theo = user("theo", false, json!({}));
+        theo["Configuration"]["MyMediaExcludes"] = json!(["old"]);
+        pages.insert("/Users".into(), json!([theo]));
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(
+            vec!["POST /Users/Configuration?userId=id-theo"],
+            fake.paths()
+        );
+        assert_eq!(json!(["old", PLAYLISTS]), fake.body(0)["MyMediaExcludes"]);
     }
 
     #[test]

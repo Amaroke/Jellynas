@@ -532,6 +532,10 @@ off "Automatically add to collection" in every library, deletes every
 collection Jellyfin made, keeps the Collections library out of every Account
 and hides the Collections view.
 
+policy also hides the Playlists library from the home page and the menu of
+every Account. The playlists still work, so the bin "Corbeille" keeps working
+but nobody sees it.
+
 ### Private libraries
 
 The Admin gets a Private library, which only the Admin sees. Friends get none.
