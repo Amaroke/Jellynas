@@ -143,12 +143,23 @@
           "actor": "Alyla Browne"
         }
       ]
+    },
+    {
+      "id": "mad-max-the-wasteland",
+      "type": "movie",
+      "tmdb": 340023,
+      "title": "Mad Max: The Wasteland",
+      "released": "2099-12-31",
+      "branch": "max",
+      "group": "George Miller",
+      "introduces": []
     }
   ],
   "story": [
     "mad-max",
     "mad-max-2",
     "mad-max-beyond-thunderdome",
+    "mad-max-the-wasteland",
     "furiosa-a-mad-max-saga",
     "mad-max-fury-road"
   ]

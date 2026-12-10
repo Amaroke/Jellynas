@@ -2943,6 +2943,63 @@
       "branch": "mcu",
       "group": "Phase 6",
       "introduces": []
+    },
+    {
+      "id": "your-friendly-neighborhood-spider-man-2",
+      "type": "tv",
+      "tmdb": 138503,
+      "title": "Your Friendly Neighborhood Spider-Man",
+      "released": "2027-01-13",
+      "branch": "mcu",
+      "group": "Phase 6",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "x-men-2028",
+      "type": "movie",
+      "tmdb": 1293690,
+      "title": "Untitled X-Men Film",
+      "released": "2028-05-04",
+      "branch": "mcu",
+      "group": "Phase 7",
+      "introduces": [
+        {
+          "name": "Jean Grey",
+          "actor": "Sadie Sink"
+        },
+        {
+          "name": "Scott Summers",
+          "actor": "Kit Connor"
+        },
+        {
+          "name": "Charles Xavier",
+          "actor": "Christopher Abbott"
+        },
+        {
+          "name": "Emma Frost",
+          "actor": "Samara Weaving"
+        },
+        {
+          "name": "Rogue",
+          "actor": "Inde Navarrette"
+        }
+      ]
+    },
+    {
+      "id": "black-panther-3",
+      "type": "movie",
+      "tmdb": 1386618,
+      "title": "Black Panther 3",
+      "released": "2028-12-13",
+      "branch": "mcu",
+      "group": "Phase 7",
+      "introduces": [
+        {
+          "name": "T'Challa",
+          "actor": "David Jonsson"
+        }
+      ]
     }
   ],
   "story": [
@@ -3081,6 +3138,7 @@
     "the-punisher-one-last-kill",
     "spider-man-brand-new-day",
     "your-friendly-neighborhood-spider-man-1",
+    "your-friendly-neighborhood-spider-man-2",
     "marvel-zombies-1",
     "x-men-97-1",
     "x-men-97-2",
@@ -3089,6 +3147,8 @@
     "spider-man-beyond-the-spider-verse",
     "the-fantastic-four-first-steps",
     "avengers-doomsday",
-    "avengers-secret-wars"
+    "avengers-secret-wars",
+    "x-men-2028",
+    "black-panther-3"
   ]
 }
