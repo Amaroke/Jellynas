@@ -1,0 +1,68 @@
+{
+  "id": "shining",
+  "name": "Shining",
+  "accent": "#c0392b",
+  "branches": [
+    {
+      "id": "overlook",
+      "name": "L'Overlook"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "the-shining",
+      "type": "movie",
+      "tmdb": 694,
+      "title": "The Shining",
+      "released": "1980-05-23",
+      "branch": "overlook",
+      "group": "Stanley Kubrick",
+      "introduces": [
+        {
+          "name": "Jack Torrance",
+          "actor": "Jack Nicholson"
+        },
+        {
+          "name": "Wendy Torrance",
+          "actor": "Shelley Duvall"
+        },
+        {
+          "name": "Danny",
+          "actor": "Danny Lloyd"
+        },
+        {
+          "name": "Hallorann",
+          "actor": "Scatman Crothers"
+        }
+      ]
+    },
+    {
+      "id": "doctor-sleep",
+      "type": "movie",
+      "tmdb": 501170,
+      "title": "Doctor Sleep",
+      "released": "2019-10-30",
+      "branch": "overlook",
+      "group": "Mike Flanagan",
+      "introduces": [
+        {
+          "name": "Danny Torrance",
+          "actor": "Ewan McGregor"
+        },
+        {
+          "name": "Rose the Hat",
+          "actor": "Rebecca Ferguson"
+        },
+        {
+          "name": "Abra Stone",
+          "actor": "Kyliegh Curran"
+        },
+        {
+          "name": "Billy Freeman",
+          "actor": "Cliff Curtis"
+        }
+      ]
+    }
+  ],
+  "story": ["the-shining", "doctor-sleep"]
+}

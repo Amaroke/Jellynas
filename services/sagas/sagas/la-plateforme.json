@@ -1,0 +1,68 @@
+{
+  "id": "la-plateforme",
+  "name": "La Plateforme",
+  "accent": "#7a6a58",
+  "branches": [
+    {
+      "id": "fosse",
+      "name": "La Fosse"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "the-platform",
+      "type": "movie",
+      "tmdb": 619264,
+      "title": "The Platform",
+      "released": "2019-11-08",
+      "branch": "fosse",
+      "group": "Netflix",
+      "introduces": [
+        {
+          "name": "Goreng",
+          "actor": "Ivan Massagué"
+        },
+        {
+          "name": "Imoguiri",
+          "actor": "Antonia San Juan"
+        },
+        {
+          "name": "Trimagasi",
+          "actor": "Zorion Eguileor"
+        },
+        {
+          "name": "Baharat",
+          "actor": "Emilio Buale"
+        }
+      ]
+    },
+    {
+      "id": "the-platform-2",
+      "type": "movie",
+      "tmdb": 1125510,
+      "title": "The Platform 2",
+      "released": "2024-09-27",
+      "branch": "fosse",
+      "group": "Netflix",
+      "introduces": [
+        {
+          "name": "Perempuán",
+          "actor": "Milena Smit"
+        },
+        {
+          "name": "Zamiatin",
+          "actor": "Hovik Keuchkerian"
+        },
+        {
+          "name": "Sahabat",
+          "actor": "Natalia Tena"
+        },
+        {
+          "name": "Dagin Babi",
+          "actor": "Óscar Jaenada"
+        }
+      ]
+    }
+  ],
+  "story": ["the-platform-2", "the-platform"]
+}

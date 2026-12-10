@@ -1,0 +1,137 @@
+{
+  "id": "konosuba",
+  "name": "KonoSuba",
+  "accent": "#e91e63",
+  "branches": [
+    {
+      "id": "kazuma",
+      "name": "Kazuma"
+    },
+    {
+      "id": "megumin",
+      "name": "Megumin"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "konosuba-god-s-blessing-on-this-wonderful-world-1",
+      "type": "tv",
+      "tmdb": 65844,
+      "title": "KONOSUBA - God's blessing on this wonderful world!",
+      "released": "2016-01-14",
+      "branch": "kazuma",
+      "group": "Série",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Kazuma Satou",
+          "actor": "Jun Fukushima"
+        },
+        {
+          "name": "Aqua",
+          "actor": "Sora Amamiya"
+        },
+        {
+          "name": "Megumin",
+          "actor": "Rie Takahashi"
+        },
+        {
+          "name": "Lalatina Dustiness Ford",
+          "actor": "Ai Kayano"
+        },
+        {
+          "name": "Large Guard",
+          "actor": "Tetsu Inada"
+        }
+      ]
+    },
+    {
+      "id": "konosuba-god-s-blessing-on-this-wonderful-world-2",
+      "type": "tv",
+      "tmdb": 65844,
+      "title": "KONOSUBA - God's blessing on this wonderful world!",
+      "released": "2017-01-12",
+      "branch": "kazuma",
+      "group": "Série",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "konosuba-god-s-blessing-on-this-wonderful-world-legend-of-crimson",
+      "type": "movie",
+      "tmdb": 532067,
+      "title": "KONOSUBA – God's blessing on this wonderful world! Legend of Crimson",
+      "released": "2019-08-30",
+      "branch": "kazuma",
+      "group": "Film",
+      "introduces": [
+        {
+          "name": "Wiz",
+          "actor": "Yui Horie"
+        },
+        {
+          "name": "Yunyun",
+          "actor": "Aki Toyosaki"
+        },
+        {
+          "name": "Sylvia",
+          "actor": "Akeno Watanabe"
+        },
+        {
+          "name": "Hyoizaburo",
+          "actor": "Hiroki Takahashi"
+        }
+      ]
+    },
+    {
+      "id": "konosuba-an-explosion-on-this-wonderful-world-1",
+      "type": "tv",
+      "tmdb": 203040,
+      "title": "KONOSUBA – An Explosion on This Wonderful World!",
+      "released": "2023-04-06",
+      "branch": "megumin",
+      "group": "An Explosion",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Komekko",
+          "actor": "Maria Naganawa"
+        },
+        {
+          "name": "Arue",
+          "actor": "Kaori Nazuka"
+        },
+        {
+          "name": "Funifura",
+          "actor": "Miyu Tomita"
+        },
+        {
+          "name": "Dodonko",
+          "actor": "Sayumi Suzushiro"
+        },
+        {
+          "name": "Nerimaki",
+          "actor": "Shizuka Ishigami"
+        }
+      ]
+    },
+    {
+      "id": "konosuba-god-s-blessing-on-this-wonderful-world-3",
+      "type": "tv",
+      "tmdb": 65844,
+      "title": "KONOSUBA - God's blessing on this wonderful world!",
+      "released": "2024-04-10",
+      "branch": "kazuma",
+      "group": "Série",
+      "season": 3,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "konosuba-an-explosion-on-this-wonderful-world-1",
+    "konosuba-god-s-blessing-on-this-wonderful-world-1",
+    "konosuba-god-s-blessing-on-this-wonderful-world-2",
+    "konosuba-god-s-blessing-on-this-wonderful-world-legend-of-crimson",
+    "konosuba-god-s-blessing-on-this-wonderful-world-3"
+  ]
+}

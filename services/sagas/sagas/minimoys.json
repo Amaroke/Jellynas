@@ -1,0 +1,99 @@
+{
+  "id": "minimoys",
+  "name": "Arthur et les Minimoys",
+  "accent": "#e7b33c",
+  "branches": [
+    {
+      "id": "arthur",
+      "name": "Arthur"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "arthur-and-the-invisibles",
+      "type": "movie",
+      "tmdb": 9992,
+      "title": "Arthur and the Invisibles",
+      "released": "2006-12-13",
+      "branch": "arthur",
+      "group": "Arthur",
+      "introduces": [
+        {
+          "name": "Arthur Montgomery",
+          "actor": "Freddie Highmore"
+        },
+        {
+          "name": "Princess Selenia",
+          "actor": "Madonna"
+        },
+        {
+          "name": "Daisy Suchot",
+          "actor": "Mia Farrow"
+        },
+        {
+          "name": "Davido",
+          "actor": "Adam LeFevre"
+        }
+      ]
+    },
+    {
+      "id": "arthur-and-the-revenge-of-maltazard",
+      "type": "movie",
+      "tmdb": 26505,
+      "title": "Arthur and the Revenge of Maltazard",
+      "released": "2009-11-26",
+      "branch": "arthur",
+      "group": "Arthur",
+      "introduces": [
+        {
+          "name": "Jake",
+          "actor": "Logan Miller"
+        },
+        {
+          "name": "Armand",
+          "actor": "Robert Stanton"
+        },
+        {
+          "name": "Rose Montgomery",
+          "actor": "Penny Balfour"
+        },
+        {
+          "name": "Archibald",
+          "actor": "Ron Crawford"
+        }
+      ]
+    },
+    {
+      "id": "arthur-3-the-war-of-the-two-worlds",
+      "type": "movie",
+      "tmdb": 42949,
+      "title": "Arthur 3: The War of the Two Worlds",
+      "released": "2010-08-22",
+      "branch": "arthur",
+      "group": "Arthur",
+      "introduces": [
+        {
+          "name": "The Mechanic",
+          "actor": "David Gasman"
+        },
+        {
+          "name": "Douglas",
+          "actor": "Antony Hickling"
+        },
+        {
+          "name": "Simon",
+          "actor": "Dashiell Eaves"
+        },
+        {
+          "name": "Brad",
+          "actor": "Joseph Rezwin"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "arthur-and-the-invisibles",
+    "arthur-and-the-revenge-of-maltazard",
+    "arthur-3-the-war-of-the-two-worlds"
+  ]
+}

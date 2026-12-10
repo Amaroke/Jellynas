@@ -1,0 +1,73 @@
+{
+  "id": "accel-world",
+  "name": "Accel World",
+  "accent": "#3fa7d6",
+  "branches": [
+    {
+      "id": "haruyuki",
+      "name": "Haruyuki"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "accel-world-1",
+      "type": "tv",
+      "tmdb": 43167,
+      "title": "Accel World",
+      "released": "2012-04-07",
+      "branch": "haruyuki",
+      "group": "Série",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Arita Haruyuki",
+          "actor": "Yuki Kaji"
+        },
+        {
+          "name": "Kuroyuki-hime",
+          "actor": "Sachika Misawa"
+        },
+        {
+          "name": "Kakei Mihaya",
+          "actor": "Ayako Kawasumi"
+        },
+        {
+          "name": "Ash Roller",
+          "actor": "Kenichi Suzumura"
+        },
+        {
+          "name": "Kurashima Chiyuri",
+          "actor": "Aki Toyosaki"
+        }
+      ]
+    },
+    {
+      "id": "accel-world-infinite-burst",
+      "type": "movie",
+      "tmdb": 381873,
+      "title": "Accel World: Infinite Burst",
+      "released": "2016-07-23",
+      "branch": "haruyuki",
+      "group": "Film",
+      "introduces": [
+        {
+          "name": "Mayuzumi, Takumu",
+          "actor": "Shintaro Asanuma"
+        },
+        {
+          "name": "Tsukiori Risa",
+          "actor": "Chinatsu Akasaki"
+        },
+        {
+          "name": "Blue Knight",
+          "actor": "Takahiro Sakurai"
+        },
+        {
+          "name": "Green Grandee",
+          "actor": "Takaya Kuroda"
+        }
+      ]
+    }
+  ],
+  "story": ["accel-world-1", "accel-world-infinite-burst"]
+}

@@ -1,0 +1,249 @@
+{
+  "id": "hannibal",
+  "name": "Hannibal Lecter",
+  "accent": "#8b1a1a",
+  "branches": [
+    {
+      "id": "films",
+      "name": "Les films"
+    },
+    {
+      "id": "series",
+      "name": "Les séries"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "manhunter",
+      "type": "movie",
+      "tmdb": 11454,
+      "title": "Manhunter",
+      "released": "1986-08-15",
+      "branch": "films",
+      "group": "Will Graham",
+      "introduces": [
+        {
+          "name": "Will Graham",
+          "actor": "William L. Petersen"
+        },
+        {
+          "name": "Francis Dollarhyde",
+          "actor": "Tom Noonan"
+        },
+        {
+          "name": "Jack Crawford",
+          "actor": "Dennis Farina"
+        },
+        {
+          "name": "Dr. Hannibal Lecktor",
+          "actor": "Brian Cox"
+        }
+      ]
+    },
+    {
+      "id": "the-silence-of-the-lambs",
+      "type": "movie",
+      "tmdb": 274,
+      "title": "The Silence of the Lambs",
+      "released": "1991-02-14",
+      "branch": "films",
+      "group": "Clarice Starling",
+      "introduces": [
+        {
+          "name": "Clarice Starling",
+          "actor": "Jodie Foster"
+        },
+        {
+          "name": "Dr. Hannibal Lecter",
+          "actor": "Anthony Hopkins"
+        },
+        {
+          "name": "Jack Crawford",
+          "actor": "Scott Glenn"
+        },
+        {
+          "name": "Jame Gumb",
+          "actor": "Ted Levine"
+        }
+      ]
+    },
+    {
+      "id": "hannibal",
+      "type": "movie",
+      "tmdb": 9740,
+      "title": "Hannibal",
+      "released": "2001-02-08",
+      "branch": "films",
+      "group": "Clarice Starling",
+      "introduces": [
+        {
+          "name": "Clarice M. Starling",
+          "actor": "Julianne Moore"
+        },
+        {
+          "name": "Mason Verger",
+          "actor": "Gary Oldman"
+        },
+        {
+          "name": "Paul Krendler",
+          "actor": "Ray Liotta"
+        },
+        {
+          "name": "Insp. Renaldo Pazzi",
+          "actor": "Giancarlo Giannini"
+        }
+      ]
+    },
+    {
+      "id": "red-dragon",
+      "type": "movie",
+      "tmdb": 9533,
+      "title": "Red Dragon",
+      "released": "2002-10-02",
+      "branch": "films",
+      "group": "Will Graham",
+      "introduces": [
+        {
+          "name": "Will Graham",
+          "actor": "Edward Norton"
+        },
+        {
+          "name": "Francis Dolarhyde",
+          "actor": "Ralph Fiennes"
+        },
+        {
+          "name": "Reba McClane",
+          "actor": "Emily Watson"
+        },
+        {
+          "name": "Jack Crawford",
+          "actor": "Harvey Keitel"
+        }
+      ]
+    },
+    {
+      "id": "hannibal-rising",
+      "type": "movie",
+      "tmdb": 1248,
+      "title": "Hannibal Rising",
+      "released": "2007-02-06",
+      "branch": "films",
+      "group": "Les origines",
+      "introduces": [
+        {
+          "name": "Hannibal Lecter",
+          "actor": "Gaspard Ulliel"
+        },
+        {
+          "name": "Hannibal Lecter (young)",
+          "actor": "Aaran Thomas"
+        },
+        {
+          "name": "Lady Murasaki",
+          "actor": "Gong Li"
+        },
+        {
+          "name": "Inspector Popil",
+          "actor": "Dominic West"
+        }
+      ]
+    },
+    {
+      "id": "hannibal-1",
+      "type": "tv",
+      "tmdb": 40008,
+      "title": "Hannibal",
+      "released": "2013-04-04",
+      "branch": "series",
+      "group": "Hannibal",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Dr. Hannibal Lecter",
+          "actor": "Mads Mikkelsen"
+        },
+        {
+          "name": "Will Graham",
+          "actor": "Hugh Dancy"
+        },
+        {
+          "name": "Jack Crawford",
+          "actor": "Laurence Fishburne"
+        },
+        {
+          "name": "Dr. Alana Bloom",
+          "actor": "Caroline Dhavernas"
+        },
+        {
+          "name": "Brian Zeller",
+          "actor": "Aaron Abrams"
+        }
+      ]
+    },
+    {
+      "id": "hannibal-2",
+      "type": "tv",
+      "tmdb": 40008,
+      "title": "Hannibal",
+      "released": "2014-02-28",
+      "branch": "series",
+      "group": "Hannibal",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "hannibal-3",
+      "type": "tv",
+      "tmdb": 40008,
+      "title": "Hannibal",
+      "released": "2015-06-04",
+      "branch": "series",
+      "group": "Hannibal",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "clarice-1",
+      "type": "tv",
+      "tmdb": 103302,
+      "title": "Clarice",
+      "released": "2021-02-11",
+      "branch": "series",
+      "group": "Clarice",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Clarice Starling",
+          "actor": "Rebecca Breeds"
+        },
+        {
+          "name": "Murray Clarke",
+          "actor": "Nick Sandow"
+        },
+        {
+          "name": "Paul Krendler",
+          "actor": "Michael Cudlitz"
+        },
+        {
+          "name": "Tomas Esquivel",
+          "actor": "Lucca De Oliveira"
+        },
+        {
+          "name": "Ardelia Mapp",
+          "actor": "Devyn A. Tyler"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "hannibal-rising",
+    "red-dragon",
+    "manhunter",
+    "the-silence-of-the-lambs",
+    "clarice-1",
+    "hannibal",
+    "hannibal-1",
+    "hannibal-2",
+    "hannibal-3"
+  ]
+}

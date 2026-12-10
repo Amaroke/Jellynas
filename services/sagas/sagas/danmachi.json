@@ -1,0 +1,157 @@
+{
+  "id": "danmachi",
+  "name": "DanMachi",
+  "accent": "#5c9ded",
+  "branches": [
+    {
+      "id": "bell",
+      "name": "Bell Cranel"
+    },
+    {
+      "id": "ais",
+      "name": "Sword Oratoria"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-1",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2015-04-04",
+      "branch": "bell",
+      "group": "Série",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Bell Cranel",
+          "actor": "Yoshitsugu Matsuoka"
+        },
+        {
+          "name": "Hestia",
+          "actor": "Inori Minase"
+        },
+        {
+          "name": "Liliruca Arde",
+          "actor": "Maaya Uchida"
+        },
+        {
+          "name": "Welf Crozzo",
+          "actor": "Yoshimasa Hosoya"
+        },
+        {
+          "name": "Ais Wallenstein",
+          "actor": "Saori Onishi"
+        }
+      ]
+    },
+    {
+      "id": "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-on-the-side-sword-oratoria-1",
+      "type": "tv",
+      "tmdb": 70590,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon? On the Side: Sword Oratoria",
+      "released": "2017-04-15",
+      "branch": "ais",
+      "group": "Sword Oratoria",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Lefiya Viridis",
+          "actor": "Juri Kimura"
+        },
+        {
+          "name": "Tiona Hiryute",
+          "actor": "Rie Murakawa"
+        },
+        {
+          "name": "Tione Hiryute",
+          "actor": "Minami Takahashi"
+        },
+        {
+          "name": "Loki",
+          "actor": "Yurika Kubo"
+        },
+        {
+          "name": "Finn Deimne",
+          "actor": "Mutsumi Tamura"
+        }
+      ]
+    },
+    {
+      "id": "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-arrow-of-the-orion",
+      "type": "movie",
+      "tmdb": 553835,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?: Arrow of the Orion",
+      "released": "2019-02-15",
+      "branch": "bell",
+      "group": "Film",
+      "introduces": [
+        {
+          "name": "Artemis",
+          "actor": "Maaya Sakamoto"
+        },
+        {
+          "name": "Lion Ryu",
+          "actor": "Saori Hayami"
+        },
+        {
+          "name": "Asfi Al Andromeda",
+          "actor": "Ai Kayano"
+        }
+      ]
+    },
+    {
+      "id": "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-2",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2019-07-13",
+      "branch": "bell",
+      "group": "Série",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-3",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2020-10-03",
+      "branch": "bell",
+      "group": "Série",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-4",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2022-07-23",
+      "branch": "bell",
+      "group": "Série",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-5",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2024-10-05",
+      "branch": "bell",
+      "group": "Série",
+      "season": 5,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-1",
+    "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-on-the-side-sword-oratoria-1",
+    "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-arrow-of-the-orion",
+    "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-2",
+    "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-3",
+    "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-4",
+    "is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon-5"
+  ]
+}

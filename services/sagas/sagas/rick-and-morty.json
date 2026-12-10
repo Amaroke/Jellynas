@@ -1,0 +1,181 @@
+{
+  "id": "rick-and-morty",
+  "name": "Rick et Morty",
+  "accent": "#97ce4c",
+  "branches": [
+    {
+      "id": "series",
+      "name": "La série"
+    },
+    {
+      "id": "anime",
+      "name": "L'anime"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "rick-and-morty-1",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2013-12-02",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Jerry Smith",
+          "actor": "Chris Parnell"
+        },
+        {
+          "name": "Summer Smith",
+          "actor": "Spencer Grammer"
+        },
+        {
+          "name": "Beth Smith",
+          "actor": "Sarah Chalke"
+        },
+        {
+          "name": "Rick Sanchez",
+          "actor": "Justin Roiland"
+        },
+        {
+          "name": "Jessica",
+          "actor": "Kari Wahlgren"
+        }
+      ]
+    },
+    {
+      "id": "rick-and-morty-2",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2015-07-26",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "rick-and-morty-3",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2017-04-01",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "rick-and-morty-4",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2019-11-10",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "rick-and-morty-5",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2021-06-20",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 5,
+      "introduces": []
+    },
+    {
+      "id": "rick-and-morty-6",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2022-09-04",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 6,
+      "introduces": []
+    },
+    {
+      "id": "rick-and-morty-7",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2023-10-15",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 7,
+      "introduces": []
+    },
+    {
+      "id": "rick-and-morty-the-anime-1",
+      "type": "tv",
+      "tmdb": 202282,
+      "title": "Rick and Morty: The Anime",
+      "released": "2024-08-16",
+      "branch": "anime",
+      "group": "The Anime",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Rick",
+          "actor": "Yohei Tadano"
+        },
+        {
+          "name": "Morty",
+          "actor": "Keisuke Chiba"
+        },
+        {
+          "name": "Summer",
+          "actor": "Akiha Matsui"
+        },
+        {
+          "name": "Jerry",
+          "actor": "Manabu Muraji"
+        },
+        {
+          "name": "Beth",
+          "actor": "Takako Fuji"
+        }
+      ]
+    },
+    {
+      "id": "rick-and-morty-8",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2025-05-25",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 8,
+      "introduces": []
+    },
+    {
+      "id": "rick-and-morty-9",
+      "type": "tv",
+      "tmdb": 60625,
+      "title": "Rick and Morty",
+      "released": "2026-05-24",
+      "branch": "series",
+      "group": "Rick et Morty",
+      "season": 9,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "rick-and-morty-1",
+    "rick-and-morty-2",
+    "rick-and-morty-3",
+    "rick-and-morty-4",
+    "rick-and-morty-5",
+    "rick-and-morty-6",
+    "rick-and-morty-7",
+    "rick-and-morty-the-anime-1",
+    "rick-and-morty-8",
+    "rick-and-morty-9"
+  ]
+}

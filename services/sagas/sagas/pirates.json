@@ -1,0 +1,138 @@
+{
+  "id": "pirates",
+  "name": "Pirates des Caraïbes",
+  "accent": "#2b7a78",
+  "branches": [
+    {
+      "id": "sparrow",
+      "name": "Jack Sparrow"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pirates-of-the-caribbean-the-curse-of-the-black-pearl",
+      "type": "movie",
+      "tmdb": 22,
+      "title": "Pirates of the Caribbean: The Curse of the Black Pearl",
+      "released": "2003-07-09",
+      "branch": "sparrow",
+      "group": "Trilogie",
+      "introduces": [
+        {
+          "name": "Jack Sparrow",
+          "actor": "Johnny Depp"
+        },
+        {
+          "name": "Barbossa",
+          "actor": "Geoffrey Rush"
+        },
+        {
+          "name": "Will Turner",
+          "actor": "Orlando Bloom"
+        },
+        {
+          "name": "Elizabeth Swann",
+          "actor": "Keira Knightley"
+        }
+      ]
+    },
+    {
+      "id": "pirates-of-the-caribbean-dead-man-s-chest",
+      "type": "movie",
+      "tmdb": 58,
+      "title": "Pirates of the Caribbean: Dead Man's Chest",
+      "released": "2006-07-06",
+      "branch": "sparrow",
+      "group": "Trilogie",
+      "introduces": [
+        {
+          "name": "Norrington",
+          "actor": "Jack Davenport"
+        },
+        {
+          "name": "Davy Jones",
+          "actor": "Bill Nighy"
+        },
+        {
+          "name": "Governor Weatherby Swann",
+          "actor": "Jonathan Pryce"
+        },
+        {
+          "name": "Pintel",
+          "actor": "Lee Arenberg"
+        }
+      ]
+    },
+    {
+      "id": "pirates-of-the-caribbean-at-world-s-end",
+      "type": "movie",
+      "tmdb": 285,
+      "title": "Pirates of the Caribbean: At World's End",
+      "released": "2007-05-19",
+      "branch": "sparrow",
+      "group": "Trilogie",
+      "introduces": []
+    },
+    {
+      "id": "pirates-of-the-caribbean-on-stranger-tides",
+      "type": "movie",
+      "tmdb": 1865,
+      "title": "Pirates of the Caribbean: On Stranger Tides",
+      "released": "2011-05-15",
+      "branch": "sparrow",
+      "group": "Suites",
+      "introduces": [
+        {
+          "name": "Angelica",
+          "actor": "Penélope Cruz"
+        },
+        {
+          "name": "Edward Teach",
+          "actor": "Ian McShane"
+        },
+        {
+          "name": "Joshamee Gibbs",
+          "actor": "Kevin McNally"
+        },
+        {
+          "name": "Philip",
+          "actor": "Sam Claflin"
+        }
+      ]
+    },
+    {
+      "id": "pirates-of-the-caribbean-dead-men-tell-no-tales",
+      "type": "movie",
+      "tmdb": 166426,
+      "title": "Pirates of the Caribbean: Dead Men Tell No Tales",
+      "released": "2017-05-23",
+      "branch": "sparrow",
+      "group": "Suites",
+      "introduces": [
+        {
+          "name": "Armando Salazar",
+          "actor": "Javier Bardem"
+        },
+        {
+          "name": "Henry Turner",
+          "actor": "Brenton Thwaites"
+        },
+        {
+          "name": "Carina Smyth",
+          "actor": "Kaya Scodelario"
+        },
+        {
+          "name": "Shansa",
+          "actor": "Golshifteh Farahani"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "pirates-of-the-caribbean-the-curse-of-the-black-pearl",
+    "pirates-of-the-caribbean-dead-man-s-chest",
+    "pirates-of-the-caribbean-at-world-s-end",
+    "pirates-of-the-caribbean-on-stranger-tides",
+    "pirates-of-the-caribbean-dead-men-tell-no-tales"
+  ]
+}

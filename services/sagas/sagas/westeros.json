@@ -1,0 +1,230 @@
+{
+  "id": "westeros",
+  "name": "Le Trône de fer",
+  "accent": "#b8860b",
+  "branches": [
+    {
+      "id": "got",
+      "name": "Game of Thrones"
+    },
+    {
+      "id": "targaryen",
+      "name": "Les Targaryen"
+    },
+    {
+      "id": "knight",
+      "name": "Dunk et l'Œuf"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "game-of-thrones-1",
+      "type": "tv",
+      "tmdb": 1399,
+      "title": "Game of Thrones",
+      "released": "2011-04-17",
+      "branch": "got",
+      "group": "Game of Thrones",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Tyrion Lannister",
+          "actor": "Peter Dinklage"
+        },
+        {
+          "name": "Jon Snow",
+          "actor": "Kit Harington"
+        },
+        {
+          "name": "Sir Jaime Lannister",
+          "actor": "Nikolaj Coster-Waldau"
+        },
+        {
+          "name": "Cersei Lannister",
+          "actor": "Lena Headey"
+        },
+        {
+          "name": "Daenerys Targaryen",
+          "actor": "Emilia Clarke"
+        }
+      ]
+    },
+    {
+      "id": "game-of-thrones-2",
+      "type": "tv",
+      "tmdb": 1399,
+      "title": "Game of Thrones",
+      "released": "2012-04-01",
+      "branch": "got",
+      "group": "Game of Thrones",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "game-of-thrones-3",
+      "type": "tv",
+      "tmdb": 1399,
+      "title": "Game of Thrones",
+      "released": "2013-03-31",
+      "branch": "got",
+      "group": "Game of Thrones",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "game-of-thrones-4",
+      "type": "tv",
+      "tmdb": 1399,
+      "title": "Game of Thrones",
+      "released": "2014-04-06",
+      "branch": "got",
+      "group": "Game of Thrones",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "game-of-thrones-5",
+      "type": "tv",
+      "tmdb": 1399,
+      "title": "Game of Thrones",
+      "released": "2015-04-12",
+      "branch": "got",
+      "group": "Game of Thrones",
+      "season": 5,
+      "introduces": []
+    },
+    {
+      "id": "game-of-thrones-6",
+      "type": "tv",
+      "tmdb": 1399,
+      "title": "Game of Thrones",
+      "released": "2016-04-24",
+      "branch": "got",
+      "group": "Game of Thrones",
+      "season": 6,
+      "introduces": []
+    },
+    {
+      "id": "game-of-thrones-7",
+      "type": "tv",
+      "tmdb": 1399,
+      "title": "Game of Thrones",
+      "released": "2017-07-16",
+      "branch": "got",
+      "group": "Game of Thrones",
+      "season": 7,
+      "introduces": []
+    },
+    {
+      "id": "game-of-thrones-8",
+      "type": "tv",
+      "tmdb": 1399,
+      "title": "Game of Thrones",
+      "released": "2019-04-14",
+      "branch": "got",
+      "group": "Game of Thrones",
+      "season": 8,
+      "introduces": []
+    },
+    {
+      "id": "house-of-the-dragon-1",
+      "type": "tv",
+      "tmdb": 94997,
+      "title": "House of the Dragon",
+      "released": "2022-08-21",
+      "branch": "targaryen",
+      "group": "House of the Dragon",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Prince Daemon Targaryen",
+          "actor": "Matt Smith"
+        },
+        {
+          "name": "Lord Corlys Velaryon",
+          "actor": "Steve Toussaint"
+        },
+        {
+          "name": "Mysaria",
+          "actor": "Sonoya Mizuno"
+        },
+        {
+          "name": "Ser Criston Cole",
+          "actor": "Fabien Frankel"
+        },
+        {
+          "name": "Lord Larys Strong",
+          "actor": "Matthew Needham"
+        }
+      ]
+    },
+    {
+      "id": "house-of-the-dragon-2",
+      "type": "tv",
+      "tmdb": 94997,
+      "title": "House of the Dragon",
+      "released": "2024-06-16",
+      "branch": "targaryen",
+      "group": "House of the Dragon",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "a-knight-of-the-seven-kingdoms-1",
+      "type": "tv",
+      "tmdb": 224372,
+      "title": "A Knight of the Seven Kingdoms",
+      "released": "2026-01-18",
+      "branch": "knight",
+      "group": "A Knight of the Seven Kingdoms",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Ser Duncan the Tall",
+          "actor": "Peter Claffey"
+        },
+        {
+          "name": "Egg",
+          "actor": "Dexter Sol Ansell"
+        },
+        {
+          "name": "Ser Lyonel Baratheon",
+          "actor": "Daniel Ings"
+        },
+        {
+          "name": "Ser Humfrey Hardyng",
+          "actor": "Ross Anderson"
+        },
+        {
+          "name": "Prince Aerion Targaryen",
+          "actor": "Finn Bennett"
+        }
+      ]
+    },
+    {
+      "id": "house-of-the-dragon-3",
+      "type": "tv",
+      "tmdb": 94997,
+      "title": "House of the Dragon",
+      "released": "2026-06-21",
+      "branch": "targaryen",
+      "group": "House of the Dragon",
+      "season": 3,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "house-of-the-dragon-1",
+    "house-of-the-dragon-2",
+    "house-of-the-dragon-3",
+    "a-knight-of-the-seven-kingdoms-1",
+    "game-of-thrones-1",
+    "game-of-thrones-2",
+    "game-of-thrones-3",
+    "game-of-thrones-4",
+    "game-of-thrones-5",
+    "game-of-thrones-6",
+    "game-of-thrones-7",
+    "game-of-thrones-8"
+  ]
+}
