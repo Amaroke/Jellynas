@@ -1,14 +1,14 @@
 :root {
-  --ink: #101010;
-  --ink-2: #202020;
-  --ink-3: #1c1c1c;
-  --rule: rgba(255, 255, 255, 0.12);
-  --rule-2: rgba(255, 255, 255, 0.24);
+  --ink: #111827;
+  --ink-2: rgba(30, 40, 54, 0.8);
+  --ink-3: #1d2635;
+  --rule: hsl(214, 13%, 22%);
+  --rule-2: hsl(214, 13%, 32%);
   --fg: #ffffff;
-  --muted: rgba(255, 255, 255, 0.7);
-  --dim: rgba(255, 255, 255, 0.45);
-  --jellyfin: #00a4dc;
-  --accent: #00a4dc;
+  --muted: rgb(209, 213, 219);
+  --dim: rgb(156, 163, 175);
+  --jellyfin: hsl(243, 75%, 62%);
+  --accent: hsl(243, 75%, 62%);
   --display: "Big Shoulders Display", Oswald, "Arial Narrow", sans-serif;
   --halftone: linear-gradient(transparent, transparent);
   color-scheme: dark;
@@ -19,7 +19,8 @@
 }
 body {
   margin: 0;
-  background: var(--ink);
+  min-height: 100vh;
+  background: linear-gradient(0deg, #111827 35%, #1d2635) fixed;
   color: var(--fg);
   font:
     15px/1.5 "Noto Sans",
@@ -52,6 +53,7 @@ h2 {
   height: 3.5em;
   padding: 0 max(3vw, 16px);
   background: var(--ink-2);
+  backdrop-filter: blur(16px);
   box-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
 }
 .bar a {
@@ -173,7 +175,10 @@ main {
     translateY(calc((var(--i) - 2) * (var(--i) - 2) * 7px - 6px));
 }
 .saga .text {
+  position: relative;
+  z-index: 11;
   width: 100%;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
 }
 .saga h2 {
   font-size: 44px;
@@ -198,8 +203,7 @@ main {
   color: var(--muted);
   font-size: 14px;
 }
-.facts b,
-.met b {
+.facts b {
   color: var(--fg);
 }
 .tag {
@@ -262,14 +266,14 @@ main {
   background:
     linear-gradient(
       90deg,
-      rgba(10, 10, 11, 0.95),
-      rgba(10, 10, 11, 0.72) 38%,
-      rgba(10, 10, 11, 0.25) 75%
+      rgba(17, 24, 39, 0.95),
+      rgba(17, 24, 39, 0.72) 38%,
+      rgba(17, 24, 39, 0.25) 75%
     ),
     linear-gradient(
       0deg,
       var(--ink),
-      rgba(10, 10, 11, 0.6) 26%,
+      rgba(17, 24, 39, 0.6) 26%,
       transparent 55%
     );
 }
@@ -411,18 +415,6 @@ main {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.met {
-  margin-top: 14px;
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 18px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.met b {
-  font-size: 1.6em;
-}
 
 .tabs {
   display: flex;
@@ -501,7 +493,7 @@ main {
   stroke-width: 34;
 }
 .asphalt {
-  stroke: #1d1d20;
+  stroke: #1f2937;
   stroke-width: 26;
 }
 .dash {
@@ -544,7 +536,7 @@ main {
   width: var(--w);
   aspect-ratio: 2 / 3;
   border-radius: 5px;
-  background: #141416;
+  background: #1d2635;
   outline: 1.5px solid rgba(255, 255, 255, 0.4);
   box-shadow: 0 12px 20px rgba(0, 0, 0, 0.7);
   transform: rotate(calc(var(--tilt) * 2.5deg));
@@ -657,7 +649,7 @@ main {
   height: 38px;
   margin: -19px 0 0 -19px;
   border-radius: 50%;
-  background: rgba(10, 10, 11, 0.78)
+  background: rgba(17, 24, 39, 0.78)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")
     center / 18px no-repeat;
   border: 1.5px solid rgba(255, 255, 255, 0.35);
