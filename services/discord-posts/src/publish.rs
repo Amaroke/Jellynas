@@ -9,6 +9,7 @@ use std::path::PathBuf;
 pub const PATCH_CHANNEL: &str = "patch";
 pub const LIMIT: usize = 3;
 const VIOLET: u32 = 0xA78BFA;
+const IMAGES: &str = "https://raw.githubusercontent.com/Amaroke/Jellynas/main/discord-posts";
 const MONTHS: [&str; 12] = [
     "janvier",
     "février",
@@ -262,6 +263,22 @@ impl Publisher<'_> {
     pub fn render(&self, post: &Post) -> Result<Message, String> {
         let source = self.read(post)?;
         let mut rendered = message::render(&source, &self.env)?;
+        for image in &mut rendered.images {
+            let file = format!("{}/{image}", post.channel);
+            if image.contains(['/', '\\']) || !self.folder.join(&file).is_file() {
+                return Err(format!(
+                    "its image {image} is no file next to it in discord-posts/{}",
+                    post.channel
+                ));
+            }
+            *image = format!("{IMAGES}/{file}");
+        }
+        if let Some(first) = rendered.images.first() {
+            rendered.embed.insert("image".into(), json!({"url": first}));
+            if rendered.images.len() > 1 {
+                rendered.embed.insert("url".into(), json!(first));
+            }
+        }
         if post.channel != PATCH_CHANNEL {
             return Ok(rendered);
         }
@@ -380,7 +397,11 @@ impl Publisher<'_> {
     }
 
     fn body(&self, post: &Post, now: &ZonedDateTime) -> Result<Value, String> {
-        let Message { content, mut embed } = self.render(post)?;
+        let Message {
+            content,
+            mut embed,
+            images,
+        } = self.render(post)?;
         if post.video {
             return Ok(
                 json!({"content": content, "embeds": [], "allowed_mentions": {"parse": []}}),
@@ -393,7 +414,14 @@ impl Publisher<'_> {
                 json!({"text": format!("Dernière mise à jour : {} à {}", now.strftime("%d/%m/%Y"), now.strftime("%H:%M"))}),
             );
         }
-        Ok(json!({"content": "", "embeds": [embed], "allowed_mentions": {"parse": []}}))
+        let mut embeds = vec![Value::Object(embed)];
+        embeds.extend(
+            images
+                .iter()
+                .skip(1)
+                .map(|image| json!({"url": images[0], "image": {"url": image}})),
+        );
+        Ok(json!({"content": "", "embeds": embeds, "allowed_mentions": {"parse": []}}))
     }
 
     fn delete(&self, hook: &str, key: &str, id: &str) -> Result<(), String> {
@@ -796,6 +824,45 @@ mod tests {
         setup.write("tutos/1-video.md", "video");
         setup.run();
         assert_eq!(vec!["video", "aurral", "tempus"], setup.fake.shown());
+    }
+
+    #[test]
+    fn an_image_next_to_the_message_is_shown_from_the_repo() {
+        let setup = Setup::new();
+        setup.write("tutos/01-video.md", "# Tuto\n\n🖼️ shot.png\n");
+        setup.write("tutos/shot.png", "png");
+        setup.run();
+        let calls = setup.fake.calls.borrow();
+        let body = calls.last().unwrap().2.as_ref().unwrap();
+        assert_eq!(
+            format!("{IMAGES}/tutos/shot.png"),
+            body["embeds"][0]["image"]["url"]
+        );
+        assert_eq!(1, body["embeds"].as_array().unwrap().len());
+    }
+
+    #[test]
+    fn several_images_make_one_gallery_sharing_the_url_of_the_first() {
+        let setup = Setup::new();
+        setup.write("tutos/01-video.md", "# Tuto\n\n🖼️ a.png\n🖼️ b.png\n");
+        setup.write("tutos/a.png", "png");
+        setup.write("tutos/b.png", "png");
+        setup.run();
+        let calls = setup.fake.calls.borrow();
+        let embeds = &calls.last().unwrap().2.as_ref().unwrap()["embeds"];
+        let first = format!("{IMAGES}/tutos/a.png");
+        assert_eq!(first, embeds[0]["url"]);
+        assert_eq!(first, embeds[0]["image"]["url"]);
+        assert_eq!(first, embeds[1]["url"]);
+        assert_eq!(format!("{IMAGES}/tutos/b.png"), embeds[1]["image"]["url"]);
+    }
+
+    #[test]
+    fn refuses_an_image_missing_from_the_folder_of_its_message() {
+        let setup = Setup::new();
+        setup.write("tutos/01-video.md", "# Tuto\n\n🖼️ shot.png\n");
+        let entries = setup.run();
+        assert!(outcome(&entries, "tutos/01-video.md").contains("shot.png"));
     }
 
     #[test]

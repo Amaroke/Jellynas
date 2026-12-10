@@ -5,13 +5,15 @@ use std::sync::LazyLock;
 
 pub const MAX_LENGTH: usize = 4096;
 pub const TITLE_LENGTH: usize = 256;
+pub const GALLERY: usize = 4;
 
 static HEADER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\A---\r?\n((?s:.*?))\r?\n---\r?\n").expect("valid regex"));
 static COVERS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^covers: #(\d+)\r?$").expect("valid regex"));
-static BLOCK: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^\s*(?:[-*+]\s|\d+[.)]\s|-#|#|>|\||```)").expect("valid regex"));
+static BLOCK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*(?:[-*+]\s|\d+[.)]\s|-#|#|>|\||```|🖼️ )").expect("valid regex")
+});
 static BRACKETED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"<(https?://[^>]+)>").expect("valid regex"));
 static BLANKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n{3,}").expect("valid regex"));
@@ -19,6 +21,7 @@ static BLANKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n{3,}").expect("
 pub struct Message {
     pub content: String,
     pub embed: Map<String, Value>,
+    pub images: Vec<String>,
 }
 
 pub fn covers(source: &str) -> Option<u64> {
@@ -107,6 +110,18 @@ pub fn render(source: &str, env: &HashMap<String, String>) -> Result<Message, St
             "$1",
         )
         .into_owned();
+    let (images, kept): (Vec<&str>, Vec<&str>) =
+        kept.into_iter().partition(|line| line.starts_with("🖼️ "));
+    if images.len() > GALLERY {
+        return Err(format!(
+            "{} 🖼️ lines, Discord shows {GALLERY} images at most",
+            images.len()
+        ));
+    }
+    let images = images
+        .iter()
+        .map(|line| line.trim_start_matches("🖼️ ").trim().to_string())
+        .collect();
     let text = BLANKS
         .replace_all(&kept.join("\n"), "\n\n")
         .trim()
@@ -140,7 +155,11 @@ pub fn render(source: &str, env: &HashMap<String, String>) -> Result<Message, St
             length("description")
         ));
     }
-    Ok(Message { content, embed })
+    Ok(Message {
+        content,
+        embed,
+        images,
+    })
 }
 
 #[cfg(test)]
@@ -194,6 +213,21 @@ mod tests {
         .unwrap();
         assert_eq!("📺 **Vidéo** https://youtu.be/x", message.content);
         assert_eq!("Intro.\n\n## Next", description(&message));
+    }
+
+    #[test]
+    fn the_image_lines_leave_the_text_in_their_order() {
+        let message = render("# Tuto\n\nIntro.\n\n🖼️ b.png\n🖼️ a.png\n\nFin.\n", &env()).unwrap();
+        assert_eq!(vec!["b.png", "a.png"], message.images);
+        assert_eq!("Intro.\n\nFin.", description(&message));
+    }
+
+    #[test]
+    fn refuses_more_images_than_a_gallery_shows() {
+        let error = render(&"🖼️ a.png\n".repeat(GALLERY + 1), &env())
+            .err()
+            .unwrap();
+        assert!(error.contains("4 images"), "{error}");
     }
 
     #[test]
