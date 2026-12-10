@@ -221,7 +221,7 @@ const TASKS: [Task; 31] = [
         (5, 5),
         Days::Every,
         "Jellyfin scan of Seerr",
-        Probe::Seerr("Jellyfin Full Library Scan"),
+        Probe::Seerr("Jellyfin Full Scan"),
     ),
     task(
         (5, 10),
@@ -737,6 +737,7 @@ mod tests {
             &[
                 "2026-12-09T23:00:00.0Z [info][Jobs]: Starting scheduled job: Jellyfin Recently Added Scan",
                 "2026-12-10T03:55:00.014Z [info][Jobs]: Starting scheduled job: Radarr Scan",
+                "2026-12-10T04:05:00.017Z [info][Jobs]: Starting scheduled job: Jellyfin Full Scan",
             ],
         );
         sources.kavita = logs(second("2026-12-10T06:00:00+01:00[Europe/Paris]"), &[]);
@@ -748,6 +749,7 @@ mod tests {
             radarr.started
         );
         assert_eq!("missed", line(&found, "Sonarr scan of Seerr").state);
+        assert_eq!("ok", line(&found, "Jellyfin scan of Seerr").state);
         assert_eq!("unknown", line(&found, "Scan of Kavita").state);
     }
 
