@@ -283,15 +283,16 @@ const SAGAS: &str = r##"(() => {
     location.href = address;
   };
   const menu = () => {
-    const home = document.querySelector(".lnkHomePreferences");
+    const home = document.querySelector('.navMenuOption[href="#/home"]');
     if (!home || home.parentElement.querySelector(".lnkSagas")) return;
     const link = home.cloneNode(true);
-    link.classList.replace("lnkHomePreferences", "lnkSagas");
+    link.classList.add("lnkSagas");
+    link.classList.remove("navMenuOption-selected");
     link.setAttribute("href", address);
-    link.querySelector(".listItemIcon").className = "material-icons listItemIcon listItemIcon-transparent auto_stories";
-    link.querySelector(".listItemBodyText").textContent = "Sagas";
+    link.querySelector(".navMenuOptionIcon").className = "material-icons navMenuOptionIcon auto_stories";
+    link.querySelector(".navMenuOptionText").textContent = "Sagas";
     link.addEventListener("click", go, true);
-    home.before(link);
+    home.after(link);
   };
   const tab = () => {
     const home = location.hash.startsWith("#/home");
@@ -1493,7 +1494,7 @@ mod tests {
             .unwrap();
         let text = sagas["Script"].as_str().unwrap();
         assert!(text.contains("\"/sagas/\""));
-        assert!(text.contains(".lnkHomePreferences"));
+        assert!(text.contains(r##".navMenuOption[href="#/home"]"##));
         assert!(text.contains(".headerTabs .emby-tabs-slider"));
         assert_eq!(json!(true), sagas["RequiresAuthentication"]);
     }
