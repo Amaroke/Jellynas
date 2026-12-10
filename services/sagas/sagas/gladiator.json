@@ -1,0 +1,68 @@
+{
+  "id": "gladiator",
+  "name": "Gladiator",
+  "accent": "#b5651d",
+  "branches": [
+    {
+      "id": "rome",
+      "name": "Rome"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "gladiator",
+      "type": "movie",
+      "tmdb": 98,
+      "title": "Gladiator",
+      "released": "2000-05-04",
+      "branch": "rome",
+      "group": "Ridley Scott",
+      "introduces": [
+        {
+          "name": "Maximus",
+          "actor": "Russell Crowe"
+        },
+        {
+          "name": "Commodus",
+          "actor": "Joaquin Phoenix"
+        },
+        {
+          "name": "Lucilla",
+          "actor": "Connie Nielsen"
+        },
+        {
+          "name": "Proximo",
+          "actor": "Oliver Reed"
+        }
+      ]
+    },
+    {
+      "id": "gladiator-ii",
+      "type": "movie",
+      "tmdb": 558449,
+      "title": "Gladiator II",
+      "released": "2024-11-13",
+      "branch": "rome",
+      "group": "Ridley Scott",
+      "introduces": [
+        {
+          "name": "Lucius",
+          "actor": "Paul Mescal"
+        },
+        {
+          "name": "Macrinus",
+          "actor": "Denzel Washington"
+        },
+        {
+          "name": "General Acacius",
+          "actor": "Pedro Pascal"
+        },
+        {
+          "name": "Emperor Geta",
+          "actor": "Joseph Quinn"
+        }
+      ]
+    }
+  ],
+  "story": ["gladiator", "gladiator-ii"]
+}

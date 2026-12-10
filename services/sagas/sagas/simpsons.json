@@ -1,0 +1,520 @@
+{
+  "id": "simpsons",
+  "name": "Les Simpson",
+  "accent": "#fed90f",
+  "branches": [
+    {
+      "id": "series",
+      "name": "La série"
+    },
+    {
+      "id": "film",
+      "name": "Le film"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "the-simpsons-1",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1989-12-17",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Homer Simpson",
+          "actor": "Dan Castellaneta"
+        },
+        {
+          "name": "Marge Simpson",
+          "actor": "Julie Kavner"
+        },
+        {
+          "name": "Bart Simpson",
+          "actor": "Nancy Cartwright"
+        },
+        {
+          "name": "Lisa Simpson",
+          "actor": "Yeardley Smith"
+        },
+        {
+          "name": "Moe Szyslak",
+          "actor": "Hank Azaria"
+        }
+      ]
+    },
+    {
+      "id": "the-simpsons-2",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1990-10-11",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-3",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1991-09-19",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-4",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1992-09-24",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-5",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1993-09-30",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 5,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-6",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1994-09-04",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 6,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-7",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1995-09-17",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 7,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-8",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1996-10-27",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 8,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-9",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1997-09-21",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 9,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-10",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1998-08-23",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 10,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-11",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "1999-09-26",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 11,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-12",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2000-11-01",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 12,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-13",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2001-11-06",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 13,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-14",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2002-11-03",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 14,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-15",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2003-11-02",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 15,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-16",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2004-11-07",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 16,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-17",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2005-09-11",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 17,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-18",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2006-09-10",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 18,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-movie",
+      "type": "movie",
+      "tmdb": 35,
+      "title": "The Simpsons Movie",
+      "released": "2007-07-25",
+      "branch": "film",
+      "group": "Le film",
+      "introduces": [
+        {
+          "name": "Scratchy",
+          "actor": "Harry Shearer"
+        },
+        {
+          "name": "Milhouse Van Houten",
+          "actor": "Pamela Hayden"
+        },
+        {
+          "name": "Sweet Old Lady",
+          "actor": "Tress MacNeille"
+        }
+      ]
+    },
+    {
+      "id": "the-simpsons-19",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2007-09-23",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 19,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-20",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2008-09-28",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 20,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-21",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2009-09-27",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 21,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-22",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2010-09-26",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 22,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-23",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2011-09-25",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 23,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-24",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2012-09-30",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 24,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-25",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2013-09-29",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 25,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-26",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2014-09-28",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 26,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-27",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2015-09-27",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 27,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-28",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2016-09-25",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 28,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-29",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2017-10-01",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 29,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-30",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2018-09-30",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 30,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-31",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2019-09-29",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 31,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-32",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2020-09-27",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 32,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-33",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2021-09-26",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 33,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-34",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2022-09-25",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 34,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-35",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2023-10-01",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 35,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-36",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2024-09-29",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 36,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-37",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2025-09-28",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 37,
+      "introduces": []
+    },
+    {
+      "id": "the-simpsons-38",
+      "type": "tv",
+      "tmdb": 456,
+      "title": "The Simpsons",
+      "released": "2026-09-27",
+      "branch": "series",
+      "group": "Springfield",
+      "season": 38,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "the-simpsons-1",
+    "the-simpsons-2",
+    "the-simpsons-3",
+    "the-simpsons-4",
+    "the-simpsons-5",
+    "the-simpsons-6",
+    "the-simpsons-7",
+    "the-simpsons-8",
+    "the-simpsons-9",
+    "the-simpsons-10",
+    "the-simpsons-11",
+    "the-simpsons-12",
+    "the-simpsons-13",
+    "the-simpsons-14",
+    "the-simpsons-15",
+    "the-simpsons-16",
+    "the-simpsons-17",
+    "the-simpsons-18",
+    "the-simpsons-movie",
+    "the-simpsons-19",
+    "the-simpsons-20",
+    "the-simpsons-21",
+    "the-simpsons-22",
+    "the-simpsons-23",
+    "the-simpsons-24",
+    "the-simpsons-25",
+    "the-simpsons-26",
+    "the-simpsons-27",
+    "the-simpsons-28",
+    "the-simpsons-29",
+    "the-simpsons-30",
+    "the-simpsons-31",
+    "the-simpsons-32",
+    "the-simpsons-33",
+    "the-simpsons-34",
+    "the-simpsons-35",
+    "the-simpsons-36",
+    "the-simpsons-37",
+    "the-simpsons-38"
+  ]
+}

@@ -2,10 +2,81 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-const FILES: [(&str, &str); 3] = [
+const FILES: [(&str, &str); 53] = [
     ("marvel", include_str!("../sagas/marvel.json")),
     ("harry-potter", include_str!("../sagas/harry-potter.json")),
     ("middle-earth", include_str!("../sagas/middle-earth.json")),
+    ("star-wars", include_str!("../sagas/star-wars.json")),
+    ("westeros", include_str!("../sagas/westeros.json")),
+    ("breaking-bad", include_str!("../sagas/breaking-bad.json")),
+    ("hannibal", include_str!("../sagas/hannibal.json")),
+    ("mad-max", include_str!("../sagas/mad-max.json")),
+    (
+        "planet-of-the-apes",
+        include_str!("../sagas/planet-of-the-apes.json"),
+    ),
+    ("dune", include_str!("../sagas/dune.json")),
+    ("vought", include_str!("../sagas/vought.json")),
+    ("pirates", include_str!("../sagas/pirates.json")),
+    ("shrek", include_str!("../sagas/shrek.json")),
+    ("transformers", include_str!("../sagas/transformers.json")),
+    ("kingsman", include_str!("../sagas/kingsman.json")),
+    ("poirot", include_str!("../sagas/poirot.json")),
+    ("minimoys", include_str!("../sagas/minimoys.json")),
+    ("joker", include_str!("../sagas/joker.json")),
+    ("gladiator", include_str!("../sagas/gladiator.json")),
+    ("300", include_str!("../sagas/300.json")),
+    ("nobody", include_str!("../sagas/nobody.json")),
+    ("bird-box", include_str!("../sagas/bird-box.json")),
+    ("la-plateforme", include_str!("../sagas/la-plateforme.json")),
+    (
+        "american-psycho",
+        include_str!("../sagas/american-psycho.json"),
+    ),
+    ("hunger-games", include_str!("../sagas/hunger-games.json")),
+    ("shining", include_str!("../sagas/shining.json")),
+    ("kaamelott", include_str!("../sagas/kaamelott.json")),
+    ("steins-gate", include_str!("../sagas/steins-gate.json")),
+    (
+        "sword-art-online",
+        include_str!("../sagas/sword-art-online.json"),
+    ),
+    ("slime", include_str!("../sagas/slime.json")),
+    ("konosuba", include_str!("../sagas/konosuba.json")),
+    ("danmachi", include_str!("../sagas/danmachi.json")),
+    (
+        "assassination-classroom",
+        include_str!("../sagas/assassination-classroom.json"),
+    ),
+    ("blood-c", include_str!("../sagas/blood-c.json")),
+    ("berserk", include_str!("../sagas/berserk.json")),
+    ("demon-slayer", include_str!("../sagas/demon-slayer.json")),
+    ("psycho-pass", include_str!("../sagas/psycho-pass.json")),
+    ("overlord", include_str!("../sagas/overlord.json")),
+    (
+        "fullmetal-alchemist",
+        include_str!("../sagas/fullmetal-alchemist.json"),
+    ),
+    ("code-geass", include_str!("../sagas/code-geass.json")),
+    (
+        "attack-on-titan",
+        include_str!("../sagas/attack-on-titan.json"),
+    ),
+    ("death-note", include_str!("../sagas/death-note.json")),
+    ("made-in-abyss", include_str!("../sagas/made-in-abyss.json")),
+    ("chainsaw-man", include_str!("../sagas/chainsaw-man.json")),
+    ("spy-x-family", include_str!("../sagas/spy-x-family.json")),
+    ("goblin-slayer", include_str!("../sagas/goblin-slayer.json")),
+    ("accel-world", include_str!("../sagas/accel-world.json")),
+    ("south-park", include_str!("../sagas/south-park.json")),
+    ("simpsons", include_str!("../sagas/simpsons.json")),
+    ("black-mirror", include_str!("../sagas/black-mirror.json")),
+    ("the-gentlemen", include_str!("../sagas/the-gentlemen.json")),
+    (
+        "rick-and-morty",
+        include_str!("../sagas/rick-and-morty.json"),
+    ),
+    ("hellsing", include_str!("../sagas/hellsing.json")),
 ];
 const TMDB_IMAGES: &str = "https://image.tmdb.org/t/p";
 
@@ -496,12 +567,20 @@ mod tests {
     #[test]
     fn every_saga_of_the_repo_loads() {
         let sagas = load().unwrap();
+        assert_eq!(FILES.len(), sagas.len());
         assert_eq!(
             vec!["marvel", "harry-potter", "middle-earth"],
             sagas
                 .iter()
+                .take(3)
                 .map(|saga| saga.id.as_str())
                 .collect::<Vec<_>>()
+        );
+        assert!(
+            FILES
+                .iter()
+                .zip(&sagas)
+                .all(|((file, _), saga)| *file == saga.id)
         );
     }
 

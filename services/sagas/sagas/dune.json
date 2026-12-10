@@ -1,0 +1,168 @@
+{
+  "id": "dune",
+  "name": "Dune",
+  "accent": "#d9a441",
+  "branches": [
+    {
+      "id": "villeneuve",
+      "name": "Denis Villeneuve"
+    },
+    {
+      "id": "prophecy",
+      "name": "Dune: Prophecy"
+    },
+    {
+      "id": "lynch",
+      "name": "David Lynch"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "dune",
+      "type": "movie",
+      "tmdb": 841,
+      "title": "Dune",
+      "released": "1984-12-14",
+      "branch": "lynch",
+      "group": "1984",
+      "introduces": [
+        {
+          "name": "Paul Atreides",
+          "actor": "Kyle MacLachlan"
+        },
+        {
+          "name": "Lady Jessica",
+          "actor": "Francesca Annis"
+        },
+        {
+          "name": "Gurney Halleck",
+          "actor": "Patrick Stewart"
+        },
+        {
+          "name": "Shadout Mapes",
+          "actor": "Linda Hunt"
+        }
+      ]
+    },
+    {
+      "id": "dune-2021",
+      "type": "movie",
+      "tmdb": 438631,
+      "title": "Dune",
+      "released": "2021-09-15",
+      "branch": "villeneuve",
+      "group": "Paul Atréides",
+      "introduces": [
+        {
+          "name": "Paul Atreides",
+          "actor": "Timothée Chalamet"
+        },
+        {
+          "name": "Lady Jessica Atreides",
+          "actor": "Rebecca Ferguson"
+        },
+        {
+          "name": "Duke Leto Atreides",
+          "actor": "Oscar Isaac"
+        },
+        {
+          "name": "Duncan Idaho",
+          "actor": "Jason Momoa"
+        }
+      ]
+    },
+    {
+      "id": "dune-part-two",
+      "type": "movie",
+      "tmdb": 693134,
+      "title": "Dune: Part Two",
+      "released": "2024-02-27",
+      "branch": "villeneuve",
+      "group": "Paul Atréides",
+      "introduces": [
+        {
+          "name": "Chani",
+          "actor": "Zendaya"
+        },
+        {
+          "name": "Stilgar",
+          "actor": "Javier Bardem"
+        },
+        {
+          "name": "Gurney Halleck",
+          "actor": "Josh Brolin"
+        },
+        {
+          "name": "Feyd-Rautha",
+          "actor": "Austin Butler"
+        }
+      ]
+    },
+    {
+      "id": "dune-prophecy-1",
+      "type": "tv",
+      "tmdb": 90228,
+      "title": "Dune: Prophecy",
+      "released": "2024-11-17",
+      "branch": "prophecy",
+      "group": "Bene Gesserit",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Mother Superior Valya Harkonnen",
+          "actor": "Emily Watson"
+        },
+        {
+          "name": "Reverend Mother Tula Harkonnen",
+          "actor": "Olivia Williams"
+        },
+        {
+          "name": "Desmond Hart",
+          "actor": "Travis Fimmel"
+        },
+        {
+          "name": "Empress Natalya Arat Corrino",
+          "actor": "Jodhi May"
+        },
+        {
+          "name": "Princess Ynez Corrino",
+          "actor": "Sarah-Sofie Boussnina"
+        }
+      ]
+    },
+    {
+      "id": "dune-part-three",
+      "type": "movie",
+      "tmdb": 1170608,
+      "title": "Dune: Part Three",
+      "released": "2026-12-15",
+      "branch": "villeneuve",
+      "group": "Paul Atréides",
+      "introduces": [
+        {
+          "name": "Princess Irulan",
+          "actor": "Florence Pugh"
+        },
+        {
+          "name": "Farok",
+          "actor": "Isaach de Bankolé"
+        },
+        {
+          "name": "Reverend Mother Mohiam",
+          "actor": "Charlotte Rampling"
+        },
+        {
+          "name": "Alia Atreides",
+          "actor": "Anya Taylor-Joy"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "dune-prophecy-1",
+    "dune-2021",
+    "dune-part-two",
+    "dune-part-three",
+    "dune"
+  ]
+}

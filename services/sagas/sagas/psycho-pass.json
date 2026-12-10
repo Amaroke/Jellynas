@@ -1,0 +1,207 @@
+{
+  "id": "psycho-pass",
+  "name": "Psycho-Pass",
+  "accent": "#18b6c9",
+  "branches": [
+    {
+      "id": "series",
+      "name": "Séries"
+    },
+    {
+      "id": "films",
+      "name": "Films"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "psycho-pass-1",
+      "type": "tv",
+      "tmdb": 43865,
+      "title": "Psycho-Pass",
+      "released": "2012-10-12",
+      "branch": "series",
+      "group": "Série",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Akane Tsunemori",
+          "actor": "Kana Hanazawa"
+        },
+        {
+          "name": "Shinya Kogami",
+          "actor": "Tomokazu Seki"
+        },
+        {
+          "name": "Shougo Makishima",
+          "actor": "Takahiro Sakurai"
+        },
+        {
+          "name": "Mika Shimotsuki",
+          "actor": "Ayane Sakura"
+        },
+        {
+          "name": "Shion Karanomori",
+          "actor": "Miyuki Sawashiro"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-2",
+      "type": "tv",
+      "tmdb": 43865,
+      "title": "Psycho-Pass",
+      "released": "2014-10-10",
+      "branch": "series",
+      "group": "Série",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "psycho-pass-the-movie",
+      "type": "movie",
+      "tmdb": 296917,
+      "title": "PSYCHO-PASS: The Movie",
+      "released": "2015-01-09",
+      "branch": "films",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Nobuchika Ginoza",
+          "actor": "Kenji Nojima"
+        },
+        {
+          "name": "Teppei Sugo",
+          "actor": "Hiroki Touchi"
+        },
+        {
+          "name": "Jouji Saiga",
+          "actor": "Kazuhiro Yamaji"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-sinners-of-the-system-case-1-crime-and-punishment",
+      "type": "movie",
+      "tmdb": 510242,
+      "title": "Psycho-Pass: Sinners of the System - Case.1 Crime and Punishment",
+      "released": "2019-01-25",
+      "branch": "films",
+      "group": "Sinners of the System",
+      "introduces": [
+        {
+          "name": "Tomomi Masaoka",
+          "actor": "Kinryu Arimoto"
+        },
+        {
+          "name": "Risa Aoyanagi",
+          "actor": "Masumi Asano"
+        },
+        {
+          "name": "Aiko Gentaku",
+          "actor": "Kimiko Saito"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-sinners-of-the-system-case-2-first-guardian",
+      "type": "movie",
+      "tmdb": 559562,
+      "title": "Psycho-Pass: Sinners of the System - Case.2 First Guardian",
+      "released": "2019-02-15",
+      "branch": "films",
+      "group": "Sinners of the System",
+      "introduces": []
+    },
+    {
+      "id": "psycho-pass-sinners-of-the-system-case-3-on-the-other-side-of-love-and-hate",
+      "type": "movie",
+      "tmdb": 559566,
+      "title": "Psycho-Pass: Sinners of the System - Case.3 On the Other Side of Love and Hate",
+      "released": "2019-03-18",
+      "branch": "films",
+      "group": "Sinners of the System",
+      "introduces": [
+        {
+          "name": "Tenzing Wangchuk",
+          "actor": "Sumire Morohoshi"
+        },
+        {
+          "name": "Kinlay Dorothy",
+          "actor": "Tomoyuki Shimura"
+        },
+        {
+          "name": "Guillermo Garcia",
+          "actor": "Tsutomu Isobe"
+        },
+        {
+          "name": "Tshering Gurung",
+          "actor": "Wataru Takagi"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-3",
+      "type": "tv",
+      "tmdb": 43865,
+      "title": "Psycho-Pass",
+      "released": "2019-10-25",
+      "branch": "series",
+      "group": "Série",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "psycho-pass-3-first-inspector",
+      "type": "movie",
+      "tmdb": 655431,
+      "title": "Psycho-Pass 3: First Inspector",
+      "released": "2020-03-27",
+      "branch": "films",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Irie Kazumichi",
+          "actor": "Junichi Suwabe"
+        },
+        {
+          "name": "Kei Michael Ignatov",
+          "actor": "Yuichi Nakamura"
+        },
+        {
+          "name": "Kisaragi Mao",
+          "actor": "Kaori Nazuka"
+        },
+        {
+          "name": "Shindou Arata",
+          "actor": "Yuki Kaji"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-providence",
+      "type": "movie",
+      "tmdb": 1012652,
+      "title": "Psycho-Pass: Providence",
+      "released": "2023-05-12",
+      "branch": "films",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Yayoi Kunizuka",
+          "actor": "Shizuka Itoh"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "psycho-pass-1",
+    "psycho-pass-2",
+    "psycho-pass-the-movie",
+    "psycho-pass-sinners-of-the-system-case-1-crime-and-punishment",
+    "psycho-pass-sinners-of-the-system-case-2-first-guardian",
+    "psycho-pass-sinners-of-the-system-case-3-on-the-other-side-of-love-and-hate",
+    "psycho-pass-3",
+    "psycho-pass-3-first-inspector",
+    "psycho-pass-providence"
+  ]
+}

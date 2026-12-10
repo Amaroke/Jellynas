@@ -1,0 +1,104 @@
+{
+  "id": "assassination-classroom",
+  "name": "Assassination Classroom",
+  "accent": "#f2c12e",
+  "branches": [
+    {
+      "id": "koro",
+      "name": "Koro-sensei"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "assassination-classroom-1",
+      "type": "tv",
+      "tmdb": 62110,
+      "title": "Assassination Classroom",
+      "released": "2015-01-09",
+      "branch": "koro",
+      "group": "Série",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Koro-sensei",
+          "actor": "Jun Fukuyama"
+        },
+        {
+          "name": "Nagisa Shiota",
+          "actor": "Mai Fuchigami"
+        },
+        {
+          "name": "Karma Akabane",
+          "actor": "Nobuhiko Okamoto"
+        },
+        {
+          "name": "Kaede Kayano",
+          "actor": "Aya Suzaki"
+        },
+        {
+          "name": "Touka yada",
+          "actor": "Ayaka Suwa"
+        }
+      ]
+    },
+    {
+      "id": "assassination-classroom-2",
+      "type": "tv",
+      "tmdb": 62110,
+      "title": "Assassination Classroom",
+      "released": "2016-01-08",
+      "branch": "koro",
+      "group": "Série",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "assassination-classroom-the-movie-365-days-time",
+      "type": "movie",
+      "tmdb": 431808,
+      "title": "Assassination Classroom the Movie: 365 Days' Time",
+      "released": "2016-11-19",
+      "branch": "koro",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Meg Kataoka",
+          "actor": "Chie Matsuura"
+        },
+        {
+          "name": "Sosuke Sugaya",
+          "actor": "Eiji Miyashita"
+        },
+        {
+          "name": "Kirara Hazama",
+          "actor": "Fuuko Saito"
+        }
+      ]
+    },
+    {
+      "id": "assassination-classroom-the-movie-our-time",
+      "type": "movie",
+      "tmdb": 1542877,
+      "title": "Assassination Classroom the Movie: Our Time",
+      "released": "2026-03-20",
+      "branch": "koro",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Tadaomi Karasuma",
+          "actor": "Tomokazu Sugita"
+        },
+        {
+          "name": "Irina Jelavic",
+          "actor": "Shizuka Itoh"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "assassination-classroom-1",
+    "assassination-classroom-2",
+    "assassination-classroom-the-movie-365-days-time",
+    "assassination-classroom-the-movie-our-time"
+  ]
+}

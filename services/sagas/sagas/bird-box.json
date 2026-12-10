@@ -1,0 +1,68 @@
+{
+  "id": "bird-box",
+  "name": "Bird Box",
+  "accent": "#4a6b5d",
+  "branches": [
+    {
+      "id": "box",
+      "name": "Bird Box"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "bird-box",
+      "type": "movie",
+      "tmdb": 405774,
+      "title": "Bird Box",
+      "released": "2018-12-13",
+      "branch": "box",
+      "group": "Netflix",
+      "introduces": [
+        {
+          "name": "Malorie Hayes",
+          "actor": "Sandra Bullock"
+        },
+        {
+          "name": "Tom",
+          "actor": "Trevante Rhodes"
+        },
+        {
+          "name": "Douglas",
+          "actor": "John Malkovich"
+        },
+        {
+          "name": "Jessica",
+          "actor": "Sarah Paulson"
+        }
+      ]
+    },
+    {
+      "id": "bird-box-barcelona",
+      "type": "movie",
+      "tmdb": 805320,
+      "title": "Bird Box Barcelona",
+      "released": "2023-07-14",
+      "branch": "box",
+      "group": "Netflix",
+      "introduces": [
+        {
+          "name": "Sebastián",
+          "actor": "Mario Casas"
+        },
+        {
+          "name": "Claire",
+          "actor": "Georgina Campbell"
+        },
+        {
+          "name": "Octavio",
+          "actor": "Diego Calva"
+        },
+        {
+          "name": "Sofia",
+          "actor": "Naila Schuberth"
+        }
+      ]
+    }
+  ],
+  "story": ["bird-box", "bird-box-barcelona"]
+}

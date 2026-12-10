@@ -1,0 +1,136 @@
+{
+  "id": "death-note",
+  "name": "Death Note",
+  "accent": "#2c2c2c",
+  "branches": [
+    {
+      "id": "anime",
+      "name": "Anime"
+    },
+    {
+      "id": "films",
+      "name": "Films japonais"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "death-note",
+      "type": "movie",
+      "tmdb": 16007,
+      "title": "Death Note",
+      "released": "2006-06-17",
+      "branch": "films",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Light Yagami",
+          "actor": "Tatsuya Fujiwara"
+        },
+        {
+          "name": "L",
+          "actor": "Kenichi Matsuyama"
+        },
+        {
+          "name": "Naomi Misora",
+          "actor": "Asaka Seto"
+        },
+        {
+          "name": "Raye Iwamatsu",
+          "actor": "Shigeki Hosokawa"
+        }
+      ]
+    },
+    {
+      "id": "death-note-1",
+      "type": "tv",
+      "tmdb": 13916,
+      "title": "Death Note",
+      "released": "2006-10-04",
+      "branch": "anime",
+      "group": "Anime",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Light Yagami",
+          "actor": "Mamoru Miyano"
+        },
+        {
+          "name": "L",
+          "actor": "Kappei Yamaguchi"
+        },
+        {
+          "name": "Ryuk",
+          "actor": "Shidou Nakamura"
+        },
+        {
+          "name": "Misa Amane",
+          "actor": "Aya Hirano"
+        },
+        {
+          "name": "Near",
+          "actor": "Noriko Hidaka"
+        }
+      ]
+    },
+    {
+      "id": "death-note-the-last-name",
+      "type": "movie",
+      "tmdb": 16140,
+      "title": "Death Note: The Last Name",
+      "released": "2006-10-28",
+      "branch": "films",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Misa Amane",
+          "actor": "Erika Toda"
+        },
+        {
+          "name": "Kiyomi Takada",
+          "actor": "Nana Katase"
+        },
+        {
+          "name": "TV Director",
+          "actor": "Magi"
+        },
+        {
+          "name": "Saeko Nishiyama",
+          "actor": "Sakura Uehara"
+        }
+      ]
+    },
+    {
+      "id": "death-note-light-up-the-new-world",
+      "type": "movie",
+      "tmdb": 382272,
+      "title": "Death Note: Light Up the NEW World",
+      "released": "2016-10-29",
+      "branch": "films",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Tsukuru Mishima",
+          "actor": "Masahiro Higashide"
+        },
+        {
+          "name": "Ryuzaki",
+          "actor": "Sosuke Ikematsu"
+        },
+        {
+          "name": "Yuki Shien",
+          "actor": "Masaki Suda"
+        },
+        {
+          "name": "Sho Nanase",
+          "actor": "Mina Fujii"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "death-note",
+    "death-note-1",
+    "death-note-the-last-name",
+    "death-note-light-up-the-new-world"
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "id": "kingsman",
+  "name": "Kingsman",
+  "accent": "#b08d57",
+  "branches": [
+    {
+      "id": "kingsman",
+      "name": "Kingsman"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "kingsman-the-secret-service",
+      "type": "movie",
+      "tmdb": 207703,
+      "title": "Kingsman: The Secret Service",
+      "released": "2015-01-24",
+      "branch": "kingsman",
+      "group": "Eggsy",
+      "introduces": [
+        {
+          "name": "Gary Unwin",
+          "actor": "Taron Egerton"
+        },
+        {
+          "name": "Harry Hart",
+          "actor": "Colin Firth"
+        },
+        {
+          "name": "Valentine",
+          "actor": "Samuel L. Jackson"
+        },
+        {
+          "name": "Merlin",
+          "actor": "Mark Strong"
+        }
+      ]
+    },
+    {
+      "id": "kingsman-the-golden-circle",
+      "type": "movie",
+      "tmdb": 343668,
+      "title": "Kingsman: The Golden Circle",
+      "released": "2017-09-20",
+      "branch": "kingsman",
+      "group": "Eggsy",
+      "introduces": [
+        {
+          "name": "Poppy",
+          "actor": "Julianne Moore"
+        },
+        {
+          "name": "Princess Tilde",
+          "actor": "Hanna Alström"
+        },
+        {
+          "name": "Ginger",
+          "actor": "Halle Berry"
+        },
+        {
+          "name": "Whiskey",
+          "actor": "Pedro Pascal"
+        }
+      ]
+    },
+    {
+      "id": "the-king-s-man",
+      "type": "movie",
+      "tmdb": 476669,
+      "title": "The King's Man",
+      "released": "2021-12-22",
+      "branch": "kingsman",
+      "group": "Les origines",
+      "introduces": [
+        {
+          "name": "Orlando Oxford",
+          "actor": "Ralph Fiennes"
+        },
+        {
+          "name": "Polly",
+          "actor": "Gemma Arterton"
+        },
+        {
+          "name": "Grigori Rasputin",
+          "actor": "Rhys Ifans"
+        },
+        {
+          "name": "Morton",
+          "actor": "Matthew Goode"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "the-king-s-man",
+    "kingsman-the-secret-service",
+    "kingsman-the-golden-circle"
+  ]
+}

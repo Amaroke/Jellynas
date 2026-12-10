@@ -1,0 +1,162 @@
+{
+  "id": "hunger-games",
+  "name": "Hunger Games",
+  "accent": "#e25822",
+  "branches": [
+    {
+      "id": "katniss",
+      "name": "Katniss Everdeen"
+    },
+    {
+      "id": "before",
+      "name": "Avant Katniss"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "the-hunger-games",
+      "type": "movie",
+      "tmdb": 70160,
+      "title": "The Hunger Games",
+      "released": "2012-03-12",
+      "branch": "katniss",
+      "group": "Katniss",
+      "introduces": [
+        {
+          "name": "Katniss Everdeen",
+          "actor": "Jennifer Lawrence"
+        },
+        {
+          "name": "Peeta Mellark",
+          "actor": "Josh Hutcherson"
+        },
+        {
+          "name": "Haymitch Abernathy",
+          "actor": "Woody Harrelson"
+        },
+        {
+          "name": "Effie Trinket",
+          "actor": "Elizabeth Banks"
+        }
+      ]
+    },
+    {
+      "id": "the-hunger-games-catching-fire",
+      "type": "movie",
+      "tmdb": 101299,
+      "title": "The Hunger Games: Catching Fire",
+      "released": "2013-11-15",
+      "branch": "katniss",
+      "group": "Katniss",
+      "introduces": [
+        {
+          "name": "Gale Hawthorne",
+          "actor": "Liam Hemsworth"
+        },
+        {
+          "name": "President Snow",
+          "actor": "Donald Sutherland"
+        },
+        {
+          "name": "Cinna",
+          "actor": "Lenny Kravitz"
+        },
+        {
+          "name": "Plutarch Heavensbee",
+          "actor": "Philip Seymour Hoffman"
+        }
+      ]
+    },
+    {
+      "id": "the-hunger-games-mockingjay-part-1",
+      "type": "movie",
+      "tmdb": 131631,
+      "title": "The Hunger Games: Mockingjay - Part 1",
+      "released": "2014-11-19",
+      "branch": "katniss",
+      "group": "Katniss",
+      "introduces": [
+        {
+          "name": "President Alma Coin",
+          "actor": "Julianne Moore"
+        },
+        {
+          "name": "Beetee",
+          "actor": "Jeffrey Wright"
+        }
+      ]
+    },
+    {
+      "id": "the-hunger-games-mockingjay-part-2",
+      "type": "movie",
+      "tmdb": 131634,
+      "title": "The Hunger Games: Mockingjay - Part 2",
+      "released": "2015-11-18",
+      "branch": "katniss",
+      "group": "Katniss",
+      "introduces": []
+    },
+    {
+      "id": "the-hunger-games-the-ballad-of-songbirds-snakes",
+      "type": "movie",
+      "tmdb": 695721,
+      "title": "The Hunger Games: The Ballad of Songbirds & Snakes",
+      "released": "2023-11-15",
+      "branch": "before",
+      "group": "Coriolanus Snow",
+      "introduces": [
+        {
+          "name": "Coriolanus Snow",
+          "actor": "Tom Blyth"
+        },
+        {
+          "name": "Lucy Gray Baird",
+          "actor": "Rachel Zegler"
+        },
+        {
+          "name": "Dean Casca Highbottom",
+          "actor": "Peter Dinklage"
+        },
+        {
+          "name": "Lucky Flickerman",
+          "actor": "Jason Schwartzman"
+        }
+      ]
+    },
+    {
+      "id": "the-hunger-games-sunrise-on-the-reaping",
+      "type": "movie",
+      "tmdb": 1300968,
+      "title": "The Hunger Games: Sunrise on the Reaping",
+      "released": "2026-11-18",
+      "branch": "before",
+      "group": "Haymitch",
+      "introduces": [
+        {
+          "name": "Haymitch Abernathy",
+          "actor": "Joseph Zada"
+        },
+        {
+          "name": "Plutarch Heavensbee",
+          "actor": "Jesse Plemons"
+        },
+        {
+          "name": "Maysilee Donner",
+          "actor": "Mckenna Grace"
+        },
+        {
+          "name": "President Snow",
+          "actor": "Ralph Fiennes"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "the-hunger-games-the-ballad-of-songbirds-snakes",
+    "the-hunger-games-sunrise-on-the-reaping",
+    "the-hunger-games",
+    "the-hunger-games-catching-fire",
+    "the-hunger-games-mockingjay-part-1",
+    "the-hunger-games-mockingjay-part-2"
+  ]
+}

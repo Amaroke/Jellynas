@@ -1,0 +1,68 @@
+{
+  "id": "300",
+  "name": "300",
+  "accent": "#9e1b1b",
+  "branches": [
+    {
+      "id": "sparta",
+      "name": "Les guerres médiques"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "300",
+      "type": "movie",
+      "tmdb": 1271,
+      "title": "300",
+      "released": "2007-03-07",
+      "branch": "sparta",
+      "group": "Zack Snyder",
+      "introduces": [
+        {
+          "name": "King Leonidas",
+          "actor": "Gerard Butler"
+        },
+        {
+          "name": "Gorgo",
+          "actor": "Lena Headey"
+        },
+        {
+          "name": "Theron",
+          "actor": "Dominic West"
+        },
+        {
+          "name": "Dilios",
+          "actor": "David Wenham"
+        }
+      ]
+    },
+    {
+      "id": "300-rise-of-an-empire",
+      "type": "movie",
+      "tmdb": 53182,
+      "title": "300: Rise of an Empire",
+      "released": "2014-03-05",
+      "branch": "sparta",
+      "group": "Zack Snyder",
+      "introduces": [
+        {
+          "name": "Themistocles",
+          "actor": "Sullivan Stapleton"
+        },
+        {
+          "name": "Artemisia",
+          "actor": "Eva Green"
+        },
+        {
+          "name": "Scylias",
+          "actor": "Callan Mulvey"
+        },
+        {
+          "name": "Xerxes",
+          "actor": "Rodrigo Santoro"
+        }
+      ]
+    }
+  ],
+  "story": ["300", "300-rise-of-an-empire"]
+}

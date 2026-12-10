@@ -1,0 +1,221 @@
+{
+  "id": "breaking-bad",
+  "name": "Breaking Bad",
+  "accent": "#3a8f3a",
+  "branches": [
+    {
+      "id": "walter",
+      "name": "Breaking Bad"
+    },
+    {
+      "id": "saul",
+      "name": "Better Call Saul"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "breaking-bad-1",
+      "type": "tv",
+      "tmdb": 1396,
+      "title": "Breaking Bad",
+      "released": "2008-01-20",
+      "branch": "walter",
+      "group": "Breaking Bad",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Walter White",
+          "actor": "Bryan Cranston"
+        },
+        {
+          "name": "Jesse Pinkman",
+          "actor": "Aaron Paul"
+        },
+        {
+          "name": "Skyler White",
+          "actor": "Anna Gunn"
+        },
+        {
+          "name": "Walter White Jr.",
+          "actor": "RJ Mitte"
+        },
+        {
+          "name": "Hank Schrader",
+          "actor": "Dean Norris"
+        }
+      ]
+    },
+    {
+      "id": "breaking-bad-2",
+      "type": "tv",
+      "tmdb": 1396,
+      "title": "Breaking Bad",
+      "released": "2009-03-08",
+      "branch": "walter",
+      "group": "Breaking Bad",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "breaking-bad-3",
+      "type": "tv",
+      "tmdb": 1396,
+      "title": "Breaking Bad",
+      "released": "2010-03-21",
+      "branch": "walter",
+      "group": "Breaking Bad",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "breaking-bad-4",
+      "type": "tv",
+      "tmdb": 1396,
+      "title": "Breaking Bad",
+      "released": "2011-07-17",
+      "branch": "walter",
+      "group": "Breaking Bad",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "breaking-bad-5",
+      "type": "tv",
+      "tmdb": 1396,
+      "title": "Breaking Bad",
+      "released": "2012-07-15",
+      "branch": "walter",
+      "group": "Breaking Bad",
+      "season": 5,
+      "introduces": []
+    },
+    {
+      "id": "better-call-saul-1",
+      "type": "tv",
+      "tmdb": 60059,
+      "title": "Better Call Saul",
+      "released": "2015-02-08",
+      "branch": "saul",
+      "group": "Better Call Saul",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Jimmy McGill",
+          "actor": "Bob Odenkirk"
+        },
+        {
+          "name": "Mike Ehrmantraut",
+          "actor": "Jonathan Banks"
+        },
+        {
+          "name": "Kim Wexler",
+          "actor": "Rhea Seehorn"
+        },
+        {
+          "name": "Howard Hamlin",
+          "actor": "Patrick Fabian"
+        },
+        {
+          "name": "Nacho Varga",
+          "actor": "Michael Mando"
+        }
+      ]
+    },
+    {
+      "id": "better-call-saul-2",
+      "type": "tv",
+      "tmdb": 60059,
+      "title": "Better Call Saul",
+      "released": "2016-02-15",
+      "branch": "saul",
+      "group": "Better Call Saul",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "better-call-saul-3",
+      "type": "tv",
+      "tmdb": 60059,
+      "title": "Better Call Saul",
+      "released": "2017-04-10",
+      "branch": "saul",
+      "group": "Better Call Saul",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "better-call-saul-4",
+      "type": "tv",
+      "tmdb": 60059,
+      "title": "Better Call Saul",
+      "released": "2018-08-06",
+      "branch": "saul",
+      "group": "Better Call Saul",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "el-camino-a-breaking-bad-movie",
+      "type": "movie",
+      "tmdb": 559969,
+      "title": "El Camino: A Breaking Bad Movie",
+      "released": "2019-10-11",
+      "branch": "walter",
+      "group": "Breaking Bad",
+      "introduces": [
+        {
+          "name": "Todd",
+          "actor": "Jesse Plemons"
+        },
+        {
+          "name": "Skinny Pete",
+          "actor": "Charles Baker"
+        },
+        {
+          "name": "Badger",
+          "actor": "Matt Jones"
+        },
+        {
+          "name": "Neil",
+          "actor": "Scott MacArthur"
+        }
+      ]
+    },
+    {
+      "id": "better-call-saul-5",
+      "type": "tv",
+      "tmdb": 60059,
+      "title": "Better Call Saul",
+      "released": "2020-02-23",
+      "branch": "saul",
+      "group": "Better Call Saul",
+      "season": 5,
+      "introduces": []
+    },
+    {
+      "id": "better-call-saul-6",
+      "type": "tv",
+      "tmdb": 60059,
+      "title": "Better Call Saul",
+      "released": "2022-04-18",
+      "branch": "saul",
+      "group": "Better Call Saul",
+      "season": 6,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "better-call-saul-1",
+    "better-call-saul-2",
+    "better-call-saul-3",
+    "better-call-saul-4",
+    "better-call-saul-5",
+    "breaking-bad-1",
+    "breaking-bad-2",
+    "breaking-bad-3",
+    "breaking-bad-4",
+    "breaking-bad-5",
+    "el-camino-a-breaking-bad-movie",
+    "better-call-saul-6"
+  ]
+}

@@ -1,0 +1,303 @@
+{
+  "id": "planet-of-the-apes",
+  "name": "La Planète des singes",
+  "accent": "#a0784a",
+  "branches": [
+    {
+      "id": "reboot",
+      "name": "César et après"
+    },
+    {
+      "id": "original",
+      "name": "Saga originale"
+    },
+    {
+      "id": "burton",
+      "name": "Tim Burton"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 871,
+      "title": "Planet of the Apes",
+      "released": "1968-02-07",
+      "branch": "original",
+      "group": "1968 à 1973",
+      "introduces": [
+        {
+          "name": "George Taylor",
+          "actor": "Charlton Heston"
+        },
+        {
+          "name": "Cornelius",
+          "actor": "Roddy McDowall"
+        },
+        {
+          "name": "Zira",
+          "actor": "Kim Hunter"
+        },
+        {
+          "name": "Dr. Zaius",
+          "actor": "Maurice Evans"
+        }
+      ]
+    },
+    {
+      "id": "beneath-the-planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 1685,
+      "title": "Beneath the Planet of the Apes",
+      "released": "1970-04-23",
+      "branch": "original",
+      "group": "1968 à 1973",
+      "introduces": [
+        {
+          "name": "Brent",
+          "actor": "James Franciscus"
+        },
+        {
+          "name": "Nova",
+          "actor": "Linda Harrison"
+        },
+        {
+          "name": "Mendez",
+          "actor": "Paul Richards"
+        },
+        {
+          "name": "Fat Man",
+          "actor": "Victor Buono"
+        }
+      ]
+    },
+    {
+      "id": "escape-from-the-planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 1687,
+      "title": "Escape from the Planet of the Apes",
+      "released": "1971-05-20",
+      "branch": "original",
+      "group": "1968 à 1973",
+      "introduces": [
+        {
+          "name": "Dr. Lewis Dixon",
+          "actor": "Bradford Dillman"
+        },
+        {
+          "name": "Dr. Stephanie Branton",
+          "actor": "Natalie Trundy"
+        },
+        {
+          "name": "Dr. Otto Hasslein",
+          "actor": "Eric Braeden"
+        },
+        {
+          "name": "The President",
+          "actor": "William Windom"
+        }
+      ]
+    },
+    {
+      "id": "conquest-of-the-planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 1688,
+      "title": "Conquest of the Planet of the Apes",
+      "released": "1972-06-29",
+      "branch": "original",
+      "group": "1968 à 1973",
+      "introduces": [
+        {
+          "name": "Breck",
+          "actor": "Don Murray"
+        },
+        {
+          "name": "Armando",
+          "actor": "Ricardo Montalban"
+        },
+        {
+          "name": "MacDonald",
+          "actor": "Hari Rhodes"
+        },
+        {
+          "name": "Kolp",
+          "actor": "Severn Darden"
+        }
+      ]
+    },
+    {
+      "id": "battle-for-the-planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 1705,
+      "title": "Battle for the Planet of the Apes",
+      "released": "1973-06-15",
+      "branch": "original",
+      "group": "1968 à 1973",
+      "introduces": [
+        {
+          "name": "MacDonald",
+          "actor": "Austin Stoker"
+        },
+        {
+          "name": "Aldo",
+          "actor": "Claude Akins"
+        },
+        {
+          "name": "Virgil",
+          "actor": "Paul Williams"
+        },
+        {
+          "name": "Mutant",
+          "actor": "Richard Eastham"
+        }
+      ]
+    },
+    {
+      "id": "planet-of-the-apes-2001",
+      "type": "movie",
+      "tmdb": 869,
+      "title": "Planet of the Apes",
+      "released": "2001-07-26",
+      "branch": "burton",
+      "group": "Remake",
+      "introduces": [
+        {
+          "name": "Captain Leo Davidson",
+          "actor": "Mark Wahlberg"
+        },
+        {
+          "name": "Thade",
+          "actor": "Tim Roth"
+        },
+        {
+          "name": "Ari",
+          "actor": "Helena Bonham Carter"
+        },
+        {
+          "name": "Attar",
+          "actor": "Michael Clarke Duncan"
+        }
+      ]
+    },
+    {
+      "id": "rise-of-the-planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 61791,
+      "title": "Rise of the Planet of the Apes",
+      "released": "2011-08-03",
+      "branch": "reboot",
+      "group": "César",
+      "introduces": [
+        {
+          "name": "Caesar",
+          "actor": "Andy Serkis"
+        },
+        {
+          "name": "Will Rodman",
+          "actor": "James Franco"
+        },
+        {
+          "name": "Caroline Aranha",
+          "actor": "Freida Pinto"
+        },
+        {
+          "name": "Charles Rodman",
+          "actor": "John Lithgow"
+        }
+      ]
+    },
+    {
+      "id": "dawn-of-the-planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 119450,
+      "title": "Dawn of the Planet of the Apes",
+      "released": "2014-07-08",
+      "branch": "reboot",
+      "group": "César",
+      "introduces": [
+        {
+          "name": "Malcolm",
+          "actor": "Jason Clarke"
+        },
+        {
+          "name": "Koba",
+          "actor": "Toby Kebbell"
+        },
+        {
+          "name": "Dreyfus",
+          "actor": "Gary Oldman"
+        },
+        {
+          "name": "Ellie",
+          "actor": "Keri Russell"
+        }
+      ]
+    },
+    {
+      "id": "war-for-the-planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 281338,
+      "title": "War for the Planet of the Apes",
+      "released": "2017-07-11",
+      "branch": "reboot",
+      "group": "César",
+      "introduces": [
+        {
+          "name": "The Colonel",
+          "actor": "Woody Harrelson"
+        },
+        {
+          "name": "Maurice",
+          "actor": "Karin Konoval"
+        },
+        {
+          "name": "Rocket",
+          "actor": "Terry Notary"
+        },
+        {
+          "name": "Bad Ape",
+          "actor": "Steve Zahn"
+        }
+      ]
+    },
+    {
+      "id": "kingdom-of-the-planet-of-the-apes",
+      "type": "movie",
+      "tmdb": 653346,
+      "title": "Kingdom of the Planet of the Apes",
+      "released": "2024-05-08",
+      "branch": "reboot",
+      "group": "Après César",
+      "introduces": [
+        {
+          "name": "Noa",
+          "actor": "Owen Teague"
+        },
+        {
+          "name": "Nova",
+          "actor": "Freya Allan"
+        },
+        {
+          "name": "Proximus Caesar",
+          "actor": "Kevin Durand"
+        },
+        {
+          "name": "Raka",
+          "actor": "Peter Macon"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "rise-of-the-planet-of-the-apes",
+    "dawn-of-the-planet-of-the-apes",
+    "war-for-the-planet-of-the-apes",
+    "kingdom-of-the-planet-of-the-apes",
+    "planet-of-the-apes",
+    "beneath-the-planet-of-the-apes",
+    "escape-from-the-planet-of-the-apes",
+    "conquest-of-the-planet-of-the-apes",
+    "battle-for-the-planet-of-the-apes",
+    "planet-of-the-apes-2001"
+  ]
+}

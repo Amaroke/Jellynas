@@ -1,0 +1,100 @@
+{
+  "id": "spy-x-family",
+  "name": "Spy x Family",
+  "accent": "#e8597a",
+  "branches": [
+    {
+      "id": "forger",
+      "name": "Les Forger"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "spy-x-family-1",
+      "type": "tv",
+      "tmdb": 120089,
+      "title": "SPY x FAMILY",
+      "released": "2022-04-09",
+      "branch": "forger",
+      "group": "Série",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Loid Forger",
+          "actor": "Takuya Eguchi"
+        },
+        {
+          "name": "Anya Forger",
+          "actor": "Atsumi Tanezaki"
+        },
+        {
+          "name": "Yor Forger",
+          "actor": "Saori Hayami"
+        },
+        {
+          "name": "Bond Forger",
+          "actor": "Kenichirou Matsuda"
+        },
+        {
+          "name": "Ikeniere",
+          "actor": "Shoumaru Zouza"
+        }
+      ]
+    },
+    {
+      "id": "spy-x-family-2",
+      "type": "tv",
+      "tmdb": 120089,
+      "title": "SPY x FAMILY",
+      "released": "2023-10-07",
+      "branch": "forger",
+      "group": "Série",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "spy-x-family-code-white",
+      "type": "movie",
+      "tmdb": 1062807,
+      "title": "SPY x FAMILY CODE: White",
+      "released": "2023-12-22",
+      "branch": "forger",
+      "group": "Film",
+      "introduces": [
+        {
+          "name": "Domitri",
+          "actor": "Tomoya Nakamura"
+        },
+        {
+          "name": "Luca",
+          "actor": "Kento Kaku"
+        },
+        {
+          "name": "Snidel",
+          "actor": "Banjo Ginga"
+        },
+        {
+          "name": "Type F",
+          "actor": "Shunsuke Takeuchi"
+        }
+      ]
+    },
+    {
+      "id": "spy-x-family-3",
+      "type": "tv",
+      "tmdb": 120089,
+      "title": "SPY x FAMILY",
+      "released": "2025-10-04",
+      "branch": "forger",
+      "group": "Série",
+      "season": 3,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "spy-x-family-1",
+    "spy-x-family-2",
+    "spy-x-family-code-white",
+    "spy-x-family-3"
+  ]
+}
