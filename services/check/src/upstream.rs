@@ -116,17 +116,6 @@ pub fn flag_health(report: &mut Report, source: &str, health: &Value) {
 pub fn ratio(report: &mut Report, input: &Input) {
     let lines = input.logs.get("ratio").cloned().unwrap_or_default();
     let last: Vec<&String> = lines.iter().rev().take(15).collect();
-    if let Some(line) = lines
-        .iter()
-        .rev()
-        .find(|line| line.contains("Cannot read the profile"))
-    {
-        report.flag(
-            Severity::Low,
-            "ratio",
-            format!("ratio could not read the profile of a tracker on its last try, it tries again on its next run: {line}"),
-        );
-    }
     report.fact("ratio", json!(last.into_iter().rev().collect::<Vec<_>>()));
 }
 
@@ -222,16 +211,6 @@ mod tests {
         let mut later = Report::default();
         prowlarr(&mut later, &api, "2026-11-26T20:00:00Z".parse().unwrap());
         assert!(later.findings.is_empty());
-    }
-
-    #[test]
-    fn ratio_unable_to_read_the_profile_is_flagged() {
-        let input = parse(
-            "log|ratio|Cannot read the profile of Alpha, ratio spends no download on it: io\n",
-        );
-        let mut report = Report::default();
-        ratio(&mut report, &input);
-        assert!(report.flagged(Severity::Low, "could not read the profile of a tracker"));
     }
 
     #[test]
