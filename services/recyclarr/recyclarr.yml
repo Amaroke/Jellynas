@@ -90,7 +90,7 @@ radarr:
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 15000
+          until_score: 10000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p, HDTV-1080p]
@@ -308,7 +308,7 @@ sonarr:
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 15000
+          until_score: 10000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p, HDTV-1080p]
