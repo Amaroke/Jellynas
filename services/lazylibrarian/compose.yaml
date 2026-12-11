@@ -1,7 +1,7 @@
 ---
 services:
   lazylibrarian:
-    image: lscr.io/linuxserver/lazylibrarian:6329e8c3-ls418
+    image: lscr.io/linuxserver/lazylibrarian:156467e9-ls419
     container_name: lazylibrarian
     restart: unless-stopped
     networks:
