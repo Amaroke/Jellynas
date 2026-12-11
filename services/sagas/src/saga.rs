@@ -60,6 +60,8 @@ pub struct Node {
     #[serde(default)]
     pub season: Option<u32>,
     #[serde(default)]
+    pub joins: Vec<String>,
+    #[serde(default)]
     pub introduces: Vec<Character>,
 }
 
@@ -158,6 +160,11 @@ pub fn check(saga: &Saga) -> Result<(), String> {
             (Kind::Tv, None) => return Err(format!("{} is a show without a season", node.key)),
             (Kind::Movie, Some(_)) => return Err(format!("{} is a movie with a season", node.key)),
             _ => {}
+        }
+    }
+    for node in &saga.nodes {
+        if let Some(lost) = node.joins.iter().find(|key| !keys.contains(key.as_str())) {
+            return Err(format!("{} joins the unknown step {lost}", node.key));
         }
     }
     let story: BTreeSet<&str> = saga.story.iter().map(String::as_str).collect();
@@ -262,6 +269,7 @@ fn step(node: &Node, library: &Library, details: &Details, today: &str) -> Step 
         "season": node.season,
         "branch": node.branch,
         "group": node.group,
+        "joins": node.joins,
         "item": item,
         "episodes": episodes,
         "poster": poster,
@@ -469,6 +477,7 @@ mod tests {
             branch: "main".into(),
             group: "Phase 1".into(),
             season,
+            joins: vec![],
             introduces: vec![],
         }
     }
@@ -574,6 +583,17 @@ mod tests {
         let mut led = saga();
         led.branches.swap(0, 1);
         assert!(check(&led).unwrap_err().contains("main line"));
+    }
+
+    #[test]
+    fn a_step_joins_only_a_known_step() {
+        let mut crossed = saga();
+        crossed.nodes[3].joins = vec!["first".into()];
+        assert!(check(&crossed).is_ok());
+        let resolved = resolve(&crossed, &library(), &Details::new(), "2026-12-10");
+        assert_eq!(json!(["first"]), resolved["steps"]["soon"]["joins"]);
+        crossed.nodes[3].joins = vec!["nowhere".into()];
+        assert!(check(&crossed).unwrap_err().contains("nowhere"));
     }
 
     #[test]

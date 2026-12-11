@@ -521,6 +521,32 @@ main {
 .road {
   position: relative;
 }
+.road.lanes .stop {
+  --w: 92px;
+}
+.road.lanes .cast {
+  flex-wrap: wrap;
+}
+.lane-head {
+  position: absolute;
+  top: 24px;
+  z-index: 2;
+}
+.lane-head .kicker {
+  color: var(--lane);
+}
+.lane-head .name {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.road path.cross {
+  stroke-width: 3;
+  stroke-dasharray: 2 8;
+  opacity: 1;
+}
 .fork {
   margin-top: 56px;
   padding-top: 32px;
@@ -528,6 +554,7 @@ main {
 }
 .fork header {
   max-width: 640px;
+  margin-bottom: 28px;
 }
 .fork .kicker {
   color: var(--lane);
