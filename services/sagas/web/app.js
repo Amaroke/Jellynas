@@ -384,6 +384,99 @@
     });
   };
 
+  const roadPaths = (drawing, route, lit, tint) => {
+    const parts = spline(route);
+    const whole = `M ${route[0]} ${parts.join(" ")}`;
+    drawing.append(
+      svg("path", { d: whole, class: "edge" }),
+      svg("path", { d: whole, class: "asphalt" }),
+      svg("path", { d: whole, class: "dash" }),
+    );
+    if (lit < 0) return;
+    const walked = `M ${route[0]} ${parts.slice(0, lit + 1).join(" ")}`;
+    const glow = svg("path", { d: walked, class: "glow" });
+    const line = svg("path", { d: walked, class: "walked", pathLength: "1" });
+    if (tint) {
+      glow.style.stroke = `color-mix(in srgb, ${tint} 35%, transparent)`;
+      line.style.stroke = tint;
+    }
+    drawing.append(glow, line);
+  };
+
+  const layLanes = (road, entries, lanes, steps) => {
+    const width = road.clientWidth;
+    const wide = 92;
+    const gap = 200;
+    const top = 170;
+    const column = width / lanes.length;
+    const xs = lanes.map((_, index) =>
+      Math.round(column * index + wide / 2 + 24),
+    );
+    const bottoms = lanes.map(() => -Infinity);
+    const placed = new Map();
+    let last = top;
+    for (const entry of entries) {
+      const y = Math.max(last, bottoms[entry.lane] + gap);
+      bottoms[entry.lane] = y;
+      last = y;
+      placed.set(entry.key, [xs[entry.lane], y]);
+    }
+    const height = last + top;
+    road.style.height = `${height}px`;
+    const drawing = road.querySelector("svg");
+    drawing.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    drawing.replaceChildren();
+    const radius = 36;
+    for (const entry of entries) {
+      for (const target of steps[entry.key].joins || []) {
+        const to = placed.get(target);
+        if (!to) continue;
+        const [x1, y1] = placed.get(entry.key);
+        const x2 = to[0];
+        const y2 = to[1] - 58;
+        const across = Math.sign(x2 - x1) || 1;
+        const down = Math.sign(y2 - y1) || 1;
+        const path = svg("path", {
+          d: `M ${x1} ${y1} V ${y2 - radius * down} Q ${x1} ${y2} ${x1 + radius * across} ${y2} H ${x2}`,
+          class: "cross",
+        });
+        path.style.stroke = lanes[entry.lane].color;
+        drawing.append(path);
+      }
+    }
+    lanes.forEach((lane, index) => {
+      const points = entries
+        .filter((entry) => entry.lane === index)
+        .map((entry) => placed.get(entry.key));
+      if (!points.length) return;
+      const start = index === 0 ? 0 : points[0][1] - 90;
+      const end = index === 0 ? height : points.at(-1)[1] + 90;
+      roadPaths(
+        drawing,
+        [[xs[index], start], ...points, [xs[index], end]],
+        lane.lit,
+        index === 0 ? null : lane.color,
+      );
+      lane.head.style.left = `${xs[index] - wide / 2}px`;
+      lane.head.style.width = `${column - 24}px`;
+    });
+    for (const entry of entries) {
+      const [x, y] = placed.get(entry.key);
+      entry.box.classList.remove("flip");
+      entry.box.style.left = `${x}px`;
+      entry.box.style.top = `${y}px`;
+      entry.box.style.setProperty("--tilt", `${entry.order % 2 ? -1 : 1}`);
+      entry.box.style.setProperty(
+        "--room",
+        `${Math.max(110, Math.min(300, column - wide - 46))}px`,
+      );
+    }
+  };
+
+  const wideScreen = window.matchMedia("(min-width: 1100px)");
+  let rebuild = null;
+  wideScreen.addEventListener("change", () => rebuild && rebuild());
+
   let ticking = null;
 
   const ticker = (saga) => {
@@ -586,6 +679,17 @@
       app.append(tabs);
 
       const roads = [];
+      const split =
+        wideScreen.matches &&
+        keys.some((key) => aside.has(saga.steps[key].branch));
+      const lineLit = (line) => {
+        let lit = -1;
+        line.forEach((key, index) => {
+          if (states.get(key).seen) lit = index;
+        });
+        if (line.includes(next)) lit = Math.max(lit, line.indexOf(next) - 1);
+        return lit;
+      };
       const trace = (line) => {
         const road = element("div", "road");
         road.append(svg("svg", { "aria-hidden": "true" }));
@@ -601,14 +705,59 @@
           road.append(box);
           return box;
         });
-        let lit = -1;
-        line.forEach((key, index) => {
-          if (states.get(key).seen) lit = index;
-        });
-        if (line.includes(next)) lit = Math.max(lit, line.indexOf(next) - 1);
-        roads.push([road, stops, lit]);
+        roads.push([road, stops, lineLit(line)]);
         return road;
       };
+      if (split) {
+        const road = element("div", "road lanes");
+        road.append(svg("svg", { "aria-hidden": "true" }));
+        const side = saga.branches.filter(
+          (branch) =>
+            aside.has(branch.id) &&
+            keys.some((key) => saga.steps[key].branch === branch.id),
+        );
+        const lanes = [
+          { id: null, name: "La suite", kicker: saga.name, color: saga.accent },
+          ...side.map((branch) => ({
+            id: branch.id,
+            name: branch.name,
+            kicker: "Parallèle",
+            color: colors.get(branch.id),
+          })),
+        ];
+        const laneOf = (key) =>
+          Math.max(
+            0,
+            lanes.findIndex((lane) => lane.id === saga.steps[key].branch),
+          );
+        lanes.forEach((lane, index) => {
+          lane.head = element("div", "lane-head");
+          lane.head.style.setProperty("--lane", lane.color);
+          lane.head.append(
+            element("div", "kicker", lane.kicker),
+            element("div", "name", lane.name),
+          );
+          road.append(lane.head);
+          lane.lit = lineLit(keys.filter((key) => laneOf(key) === index));
+        });
+        const entries = keys.map((key, order) => {
+          const step = saga.steps[key];
+          const box = stop(
+            step,
+            states.get(key),
+            key === next,
+            names.get(step.branch),
+            colors.get(step.branch),
+          );
+          road.append(box);
+          return { key, order, box, lane: laneOf(key) };
+        });
+        app.append(road);
+        if (saga.next) app.append(ticker(saga));
+        redraw = () => layLanes(road, entries, lanes, saga.steps);
+        redraw();
+        return;
+      }
       app.append(trace(main));
       for (const branch of saga.branches.filter((one) => aside.has(one.id))) {
         const line = keys.filter((key) => saga.steps[key].branch === branch.id);
@@ -634,6 +783,7 @@
       };
       redraw();
     };
+    rebuild = draw;
     draw();
   };
 
@@ -654,6 +804,7 @@
 
   const show = () => {
     redraw = null;
+    rebuild = null;
     clearInterval(ticking);
     document.documentElement.style.removeProperty("--accent");
     const who = credentials();

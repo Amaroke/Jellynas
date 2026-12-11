@@ -805,7 +805,11 @@ Android TV and Swiftfin have no such tab.
 - A movie is a step, and so is each season of a show.
 - A parallel branch, another version outside the main line such as the Dune of
   David Lynch, the HBO series of Harry Potter or the X-Men of Fox, gets its own
-  road under the main one. The next step to watch comes from the main line.
+  road under the main one. On a wide screen, the parallel branches run as
+  lanes beside the main road instead, each step at its place in the order,
+  and a dotted line joins a step to the one it crosses into, such as the
+  Spider-Man of Raimi and of Webb to No Way Home. The next step to watch comes
+  from the main line.
 - Each Friend sees what they watched, read from their own Jellyfin session, how
   many steps they watched, and the next step to watch. Two shares sum it up:
   what they watched of the titles on Jellyfin, and of the whole Saga. A season counts as
@@ -828,7 +832,7 @@ shows only its name. The page asks Jellyfin itself what the Friend watched.
 Each Saga is one file of `services/sagas/sagas/`: its branches, the first one
 the main line and the others marked `parallel` when they stand apart, then its steps,
 each with its TMDB id, its type, its release date, its season for a show, its
-branch, its group and the characters it brings in, then the keys of its steps in
+branch, the keys of the steps it crosses into in `joins`, its group and the characters it brings in, then the keys of its steps in
 the story order. The release order follows the dates. To add a Saga, add its
 file and name it in `FILES` of `services/sagas/src/saga.rs`. The Sagas
 cover Marvel, Harry Potter, Middle-earth, Star Wars, Westeros, Breaking Bad,
