@@ -837,7 +837,7 @@ mod tests {
             "/qualityprofile".into(),
             json!([
                 {"id": 1, "name": "MULTi 1080p", "upgradeAllowed": false, "cutoffFormatScore": 100000},
-                {"id": 2, "name": "Anime 1080p", "upgradeAllowed": true, "cutoffFormatScore": 6000},
+                {"id": 2, "name": "Anime 1080p", "upgradeAllowed": true, "cutoffFormatScore": 10000},
             ]),
         );
         pages

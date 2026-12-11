@@ -1612,11 +1612,11 @@ A release needs 10000, so without French subtitles it is refused, whatever its
 group or codec. The original audio rests on the score alone: in Radarr,
 [policy](#policy) keeps the language of `Anime 1080p` on Any, since Radarr reads
 a `MULTi-FRENCH` release as French only and the Original language would refuse
-it. The upgrade cutoff is 1080p at 15000, which only an H265 release
-with French subtitles reaches: an H264 release with every bonus stays below.
-Below that cutoff, Radarr and Sonarr replace the file when a better release
-turns up by RSS, so an anime taken in H264 or 720p moves to 1080p H265 once one
-exists. The language alone never makes an upgrade. Every 5 minutes,
+it. The upgrade cutoff is 1080p at 10000, the minimum: any 1080p release with
+French subtitles reaches it, in H264 or H265. Below that cutoff, Radarr and
+Sonarr replace the file when a better release turns up by RSS, so an anime
+taken in 720p or without French subtitles moves to 1080p VOSTFR once one
+exists. x265 only ranks the releases at grab time. Every 5 minutes,
 [policy](#policy) also searches one anime episode below that cutoff in Sonarr
 and one anime movie in Radarr, drawn at random among the files not searched yet,
 so the old anime get better one file at a time rather than in a burst the
