@@ -251,6 +251,7 @@
       "released": "2004-12-08",
       "branch": "classics",
       "group": "Blade",
+      "joins": ["deadpool-and-wolverine"],
       "introduces": [
         {
           "name": "Hannibal King",
@@ -274,6 +275,7 @@
       "released": "2005-01-14",
       "branch": "classics",
       "group": "Daredevil",
+      "joins": ["deadpool-and-wolverine"],
       "introduces": [
         {
           "name": "Abby Miller",
@@ -320,6 +322,7 @@
       "released": "2006-05-26",
       "branch": "x-men",
       "group": "X-Men",
+      "joins": ["the-marvels"],
       "introduces": [
         {
           "name": "Hank McCoy / Le Fauve",
@@ -374,6 +377,7 @@
       "released": "2007-05-04",
       "branch": "sony",
       "group": "Sam Raimi",
+      "joins": ["spider-man-no-way-home"],
       "introduces": [
         {
           "name": "Eddie Brock / Venom",
@@ -397,6 +401,7 @@
       "released": "2007-06-15",
       "branch": "classics",
       "group": "Les 4 Fantastiques",
+      "joins": ["deadpool-and-wolverine"],
       "introduces": [
         {
           "name": "Norrin Radd / Le Surfer d'argent",
@@ -821,6 +826,7 @@
       "released": "2014-05-02",
       "branch": "sony",
       "group": "Marc Webb",
+      "joins": ["spider-man-no-way-home"],
       "introduces": [
         {
           "name": "Max Dillon / Electro",
@@ -1648,6 +1654,7 @@
       "released": "2018-05-18",
       "branch": "x-men",
       "group": "Deadpool",
+      "joins": ["deadpool-and-wolverine"],
       "introduces": [
         {
           "name": "Nathan Summers / Cable",
@@ -2180,6 +2187,7 @@
       "released": "2021-10-01",
       "branch": "sony",
       "group": "Sony's Spider-Man Universe",
+      "joins": ["spider-man-no-way-home"],
       "introduces": [
         {
           "name": "Cletus Kasady / Carnage",
