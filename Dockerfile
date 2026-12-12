@@ -15,6 +15,7 @@ COPY services/policy/Cargo.toml services/policy/
 COPY services/pr-radar/Cargo.toml services/pr-radar/
 COPY services/ratio/Cargo.toml services/ratio/
 COPY services/sagas/Cargo.toml services/sagas/
+COPY services/twitch-drops-bot/Cargo.toml services/twitch-drops-bot/
 COPY services/ups/Cargo.toml services/ups/
 COPY tests/repo/Cargo.toml tests/repo/
 COPY tools/checkup/Cargo.toml tools/checkup/
@@ -74,6 +75,10 @@ ENTRYPOINT ["/ratio"]
 FROM scratch AS sagas
 COPY --from=builder /src/target/release/sagas /sagas
 ENTRYPOINT ["/sagas"]
+
+FROM scratch AS twitch-drops-bot
+COPY --from=builder /src/target/release/twitch-drops-bot /twitch-drops-bot
+ENTRYPOINT ["/twitch-drops-bot"]
 
 FROM scratch AS ups
 COPY --from=builder /src/target/release/ups /ups

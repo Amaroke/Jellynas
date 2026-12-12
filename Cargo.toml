@@ -10,6 +10,7 @@ members = [
   "services/pr-radar",
   "services/ratio",
   "services/sagas",
+  "services/twitch-drops-bot",
   "services/ups",
   "tests/repo",
   "tools/checkup",

@@ -1,0 +1,40 @@
+---
+services:
+  twitch-drops-bot:
+    image: ghcr.io/amaroke/jellynas-twitch-drops-bot:main
+    container_name: twitch-drops-bot
+    restart: unless-stopped
+    networks:
+      - internal-zone
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
+    user: ${PUID}:${PGID}
+    mem_limit: 128m
+    environment:
+      TZ: ${TZ}
+      TWITCH_DROPS_MINER_URL: http://twitch-drops-miner:8080
+      TWITCH_DROPS_MINER_PASSWORD: ${TWITCH_DROPS_MINER_PASSWORD}
+      TWITCH_DROPS_BOT_TOKEN: ${TWITCH_DROPS_BOT_TOKEN}
+      TWITCH_DROPS_BOT_CHANNEL_ID: ${TWITCH_DROPS_BOT_CHANNEL_ID}
+      TWITCH_DROPS_BOT_ADMIN_ID: ${TWITCH_DROPS_BOT_ADMIN_ID}
+    labels:
+      kuma.twitch-drops-bot.http.name: Twitch drops bot
+      kuma.twitch-drops-bot.http.url: http://twitch-drops-bot:8000/health
+      docker-volume-backup.stop-during-backup: "true"
+      dashboard.name: Twitch drops bot
+      dashboard.section: Discord
+      dashboard.description: Offers each new game with drops on Discord
+      dashboard.icon: twitch.svg
+      dashboard.switchable: "true"
+      cd.doco.deployment.autostart: "false"
+    volumes:
+      - ${APPDATA_ROOT}/twitch-drops-bot:/state
+    healthcheck:
+      test:
+        - "CMD"
+        - "/twitch-drops-bot"
+        - "health"
+      timeout: 10s
+      start_period: 60s
