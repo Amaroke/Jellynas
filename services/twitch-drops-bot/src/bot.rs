@@ -1,4 +1,4 @@
-use crate::message::{MASK, MINE, UNDO};
+use crate::message::{MASK, MINE};
 use crate::offers::{Choice, Offers};
 use jiff::Timestamp;
 use serenity::all::{
@@ -20,7 +20,6 @@ fn choice(id: &str) -> Option<Choice> {
     match id {
         MINE => Some(Choice::Mined),
         MASK => Some(Choice::Masked),
-        UNDO => Some(Choice::Pending),
         _ => None,
     }
 }
@@ -87,7 +86,6 @@ mod tests {
     fn each_button_makes_its_choice() {
         assert_eq!(Some(Choice::Mined), choice("mine"));
         assert_eq!(Some(Choice::Masked), choice("mask"));
-        assert_eq!(Some(Choice::Pending), choice("undo"));
         assert_eq!(None, choice("other"));
     }
 }

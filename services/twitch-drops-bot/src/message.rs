@@ -1,12 +1,10 @@
 use crate::miner::{Campaign, Drop, key};
-use crate::offers::{Choice, Offer};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 pub const MINE: &str = "mine";
 pub const MASK: &str = "mask";
-pub const UNDO: &str = "undo";
 
 const CAMPAIGNS: usize = 5;
 const NAME: usize = 200;
@@ -144,30 +142,13 @@ fn button(id: &str, label: &str, style: u8) -> Value {
     json!({"type": 2, "custom_id": id, "label": label, "style": style})
 }
 
-fn validated(sign: &str, offer: &Offer, choice: &str) -> (String, Vec<Value>, Vec<Value>) {
-    (
-        format!("{sign} **{}** · Validé : {choice}", cut(&offer.name, NAME)),
-        Vec::new(),
-        vec![button(UNDO, "Annuler", SECONDARY)],
-    )
-}
-
-pub fn body(offer: &Offer) -> Value {
-    let (content, embeds, buttons) = match offer.choice {
-        Choice::Pending => (
-            String::new(),
-            vec![offer.embed.clone()],
-            vec![
-                button(MINE, "Miner", PRIMARY),
-                button(MASK, "Masquer", SECONDARY),
-            ],
-        ),
-        Choice::Mined => validated("✅", offer, "miné"),
-        Choice::Masked => validated("🙈", offer, "masqué"),
-    };
+pub fn body(embed: &Value) -> Value {
+    let buttons = [
+        button(MINE, "Miner", PRIMARY),
+        button(MASK, "Masquer", SECONDARY),
+    ];
     json!({
-        "content": content,
-        "embeds": embeds,
+        "embeds": [embed],
         "components": [{"type": 1, "components": buttons}],
         "allowed_mentions": {"parse": []},
     })
