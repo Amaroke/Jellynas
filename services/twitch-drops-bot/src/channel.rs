@@ -1,11 +1,10 @@
 use crate::http::{self, Reply};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::thread;
 use std::time::Duration;
 
 const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
 const TRIES: usize = 5;
-const SUPPRESS_NOTIFICATIONS: u64 = 1 << 12;
 
 pub struct Channel {
     agent: ureq::Agent,
@@ -48,12 +47,8 @@ impl Channel {
         Err("Discord still limits the rate".into())
     }
 
-    pub fn post(&self, body: &Value, quiet: bool) -> Result<String, String> {
-        let mut body = body.clone();
-        if quiet {
-            body["flags"] = json!(SUPPRESS_NOTIFICATIONS);
-        }
-        let reply = self.send("POST", &self.messages, Some(&body))?;
+    pub fn post(&self, body: &Value) -> Result<String, String> {
+        let reply = self.send("POST", &self.messages, Some(body))?;
         reply.body["id"]
             .as_str()
             .map(str::to_string)

@@ -201,39 +201,25 @@ impl Scene {
     fn waits(&self, index: usize) -> bool {
         let body = self.body(index);
         let buttons = &body["components"][0]["components"];
-        body["content"] == ""
-            && body["embeds"][0]["title"].is_string()
+        body["embeds"][0]["title"].is_string()
             && buttons[0]["label"] == "Miner"
             && buttons[1]["label"] == "Masquer"
-    }
-
-    fn says(&self, index: usize, content: &str) -> bool {
-        let body = self.body(index);
-        let buttons = &body["components"][0]["components"];
-        body["content"] == content
-            && body["embeds"] == json!([])
-            && buttons[0]["label"] == "Annuler"
-            && buttons[1].is_null()
     }
 }
 
 #[test]
-fn the_first_start_offers_every_game_but_the_listed_ones_without_a_notification() {
+fn every_game_but_the_listed_ones_is_offered_once_with_a_notification() {
     let mut scene = scene(
         &["Rust"],
         vec![live("rust"), live("Apex"), live("Valorant")],
     );
     scene.refresh(NOW);
+    scene.refresh(NOW);
     assert_eq!(vec![1, 2], scene.ids());
     assert_eq!("Apex", scene.body(0)["embeds"][0]["title"]);
     assert_eq!("Valorant", scene.body(1)["embeds"][0]["title"]);
-    assert!((0..2).all(|index| scene.waits(index) && scene.body(index)["flags"] == 4096));
-
-    scene.world().campaigns.push(live("Dota 2"));
-    scene.refresh(NOW);
-    assert_eq!(vec![1, 2, 3], scene.ids());
-    assert_eq!(Value::Null, scene.body(2)["flags"]);
-    assert_eq!(3, scene.world().writes);
+    assert!((0..2).all(|index| scene.waits(index) && scene.body(index)["flags"].is_null()));
+    assert_eq!(2, scene.world().writes);
     assert_eq!(1, scene.world().logins);
 }
 
@@ -284,28 +270,33 @@ fn a_huge_campaign_stays_under_the_limits_of_discord() {
 }
 
 #[test]
-fn mine_adds_the_game_last_and_undo_takes_it_back() {
-    let mut scene = scene(&["Rust"], vec![live("Apex")]);
+fn mine_adds_the_game_last_and_deletes_its_message() {
+    let mut scene = scene(&["Rust"], vec![live("Apex"), live("Valorant")]);
     scene.refresh(NOW);
     scene.press("1", Choice::Mined);
     assert_eq!(vec!["Rust", "Apex"], scene.world().listed);
-    assert!(scene.says(0, "✅ **Apex** · Validé : miné"));
-
-    scene.press("1", Choice::Pending);
-    assert_eq!(vec!["Rust"], scene.world().listed);
-    assert!(scene.waits(0));
+    assert_eq!(vec![2], scene.ids());
+    scene.refresh(NOW);
+    assert_eq!(vec![2], scene.ids());
 }
 
 #[test]
-fn a_masked_game_never_comes_back_even_after_a_restart() {
+fn a_masked_game_never_comes_back_with_any_later_campaign() {
     let mut scene = scene(&[], vec![live("Apex")]);
     scene.refresh(NOW);
     scene.press("1", Choice::Masked);
+    assert!(scene.ids().is_empty());
     scene.offers = open(&scene.base, &scene.folder, "secret");
-    scene.world().campaigns = vec![campaign("Apex", NOW + 5 * DAY, NOW + 9 * DAY)];
-    scene.refresh(NOW + 6 * DAY);
-    assert_eq!(vec![1], scene.ids());
-    assert!(scene.says(0, "🙈 **Apex** · Validé : masqué"));
+    for week in 1..5 {
+        let start = NOW + week * 7 * DAY;
+        scene.world().campaigns = Vec::new();
+        scene.refresh(start - DAY);
+        scene.world().campaigns = vec![campaign("Apex", start, start + 3 * DAY)];
+        scene.refresh(start);
+    }
+    assert!(scene.ids().is_empty());
+    assert_eq!(1, scene.world().posted);
+    assert!(scene.world().listed.is_empty());
 }
 
 #[test]
@@ -322,18 +313,18 @@ fn a_game_without_an_answer_is_offered_anew_by_its_next_campaign() {
     scene.world().campaigns.push(next);
     scene.refresh(NOW + 3 * DAY);
     assert_eq!(vec![2, 3], scene.ids());
-    assert_eq!(Value::Null, scene.body(1)["flags"]);
 }
 
 #[test]
-fn a_change_in_the_miner_changes_the_message() {
+fn a_change_in_the_miner_is_followed() {
     let mut scene = scene(&[], vec![live("Apex")]);
     scene.refresh(NOW);
     scene.world().listed.push("apex".into());
     scene.refresh(NOW);
-    assert!(scene.says(0, "✅ **Apex** · Validé : miné"));
+    assert!(scene.ids().is_empty());
     scene.world().listed.clear();
     scene.refresh(NOW);
+    assert_eq!(vec![2], scene.ids());
     assert!(scene.waits(0));
 }
 
@@ -353,15 +344,6 @@ fn a_message_of_no_game_changes_nothing() {
     scene.refresh(NOW);
     assert!(scene.offers.press("99", Choice::Mined, NOW).is_err());
     assert!(scene.world().listed.is_empty());
-}
-
-#[test]
-fn an_empty_miner_is_not_the_first_start() {
-    let mut scene = scene(&[], Vec::new());
-    scene.refresh(NOW);
-    scene.world().campaigns.push(live("Apex"));
-    scene.refresh(NOW);
-    assert_eq!(4096, scene.body(0)["flags"]);
 }
 
 #[test]

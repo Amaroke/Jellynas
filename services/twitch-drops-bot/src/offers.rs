@@ -26,7 +26,6 @@ pub struct Offer {
 
 #[derive(Default, Deserialize, Serialize)]
 struct State {
-    started: bool,
     offers: BTreeMap<String, Offer>,
 }
 
@@ -104,11 +103,19 @@ impl Offers {
     }
 
     fn show(&mut self, key: &str, now: i64) -> Result<(), String> {
-        let quiet = !self.state.started;
         let Some(offer) = self.state.offers.get_mut(key) else {
             return Ok(());
         };
-        let body = message::body(offer);
+        if offer.choice != Choice::Pending {
+            let Some(message) = &offer.message else {
+                return Ok(());
+            };
+            self.channel.delete(message)?;
+            offer.message = None;
+            offer.shown = None;
+            return self.save();
+        }
+        let body = message::body(&offer.embed);
         if offer.message.is_some() && offer.shown.as_ref() == Some(&body) {
             return Ok(());
         }
@@ -117,8 +124,8 @@ impl Offers {
         {
             offer.message = None;
         }
-        if offer.message.is_none() && offer.choice == Choice::Pending && offer.until > now {
-            offer.message = Some(self.channel.post(&body, quiet)?);
+        if offer.message.is_none() && offer.until > now {
+            offer.message = Some(self.channel.post(&body)?);
         }
         offer.shown = offer.message.is_some().then_some(body);
         self.save()
@@ -126,9 +133,6 @@ impl Offers {
 
     pub fn refresh(&mut self, now: i64) -> Result<usize, String> {
         let settings = self.miner.settings()?;
-        if settings.available.is_empty() {
-            return Ok(0);
-        }
         let listed = settings.listed.iter().map(|name| key(name)).collect();
         let games = message::games(self.miner.campaigns()?, now)?;
         self.follow(&listed);
@@ -145,10 +149,6 @@ impl Offers {
         if let Some(error) = errors.into_iter().next() {
             return Err(error);
         }
-        if !self.state.started {
-            self.state.started = true;
-            self.save()?;
-        }
         Ok(keys.len())
     }
 
@@ -160,9 +160,8 @@ impl Offers {
             .find(|(_, offer)| offer.message.as_deref() == Some(message))
             .ok_or("this message offers no game any more")?;
         let key = key.clone();
-        match choice {
-            Choice::Mined => self.miner.add(&offer.name)?,
-            Choice::Pending | Choice::Masked => self.miner.remove(&offer.name)?,
+        if choice == Choice::Mined {
+            self.miner.add(&offer.name)?;
         }
         offer.choice = choice;
         self.save()?;
