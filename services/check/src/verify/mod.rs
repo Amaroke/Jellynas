@@ -125,7 +125,14 @@ impl Verify {
         self.not_mounted("bazarr", "torrents", TORRENTS);
         self.not_mounted("tdarr", "torrents", TORRENTS);
         self.not_mounted("cross-seed", "media", MEDIA_TREE);
-        for service in ["ratio", "discord-posts", "pr-radar", "ups", "beszel"] {
+        for service in [
+            "ratio",
+            "discord-posts",
+            "pr-radar",
+            "twitch-drops-miner",
+            "ups",
+            "beszel",
+        ] {
             self.not_mounted(service, "", MEDIA);
         }
         self.not_mounted("beszel-agent", "media", MEDIA_TREE);
@@ -153,6 +160,7 @@ impl Verify {
             ("beszel", "/api/beszel/info"),
             ("uptime-kuma", "/metrics"),
             ("dozzle", "/"),
+            ("twitch-drops-miner", "/api/status"),
         ] {
             self.login_required(service, &format!("https://{service}.{lan}:{port}{path}"));
         }

@@ -159,6 +159,7 @@
 	handle @prs {
 		reverse_proxy pr-radar:8000
 	}
+	import lan twitch-drops-miner twitch-drops-miner:8080
 	import lan beszel beszel:8090
 	import lan uptime-kuma uptime-kuma:3001
 	import lan dozzle dozzle:8080

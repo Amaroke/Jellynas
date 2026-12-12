@@ -35,17 +35,18 @@ guide is written so that an AI agent can follow it as well as a person.
 17. [Discord messages](#discord-messages)
 18. [PR radar](#pr-radar)
 19. [Private tracker ratio](#private-tracker-ratio)
-20. [Observation](#observation)
-21. [Beszel](#beszel)
-22. [Uptime Kuma](#uptime-kuma)
-23. [Dozzle](#dozzle)
-24. [Dashboard](#dashboard)
-25. [Backup](#backup)
-26. [UPS](#ups)
-27. [Verify the NAS](#verify-the-nas)
-28. [Check the Automation stack](#check-the-automation-stack)
-29. [On hold](#on-hold)
-30. [Contributing](#contributing)
+20. [Twitch Drops Miner](#twitch-drops-miner)
+21. [Observation](#observation)
+22. [Beszel](#beszel)
+23. [Uptime Kuma](#uptime-kuma)
+24. [Dozzle](#dozzle)
+25. [Dashboard](#dashboard)
+26. [Backup](#backup)
+27. [UPS](#ups)
+28. [Verify the NAS](#verify-the-nas)
+29. [Check the Automation stack](#check-the-automation-stack)
+30. [On hold](#on-hold)
+31. [Contributing](#contributing)
 
 ## Prerequisites
 
@@ -305,30 +306,31 @@ Once [Deploy](#deploy) is done, each tool answers at its own address. Type and
 bookmark it with its port: without one, the browser opens port 443 or 80 of the
 NAS, where the TrueNAS UI answers whatever the name.
 
-| Service     | Address                                                   | Reached from  |
-| ----------- | --------------------------------------------------------- | ------------- |
-| Jellyfin    | `https://jellyfin.<DOMAIN>:<CADDY_HTTPS_PORT>`            | Anywhere      |
-| Seerr       | `https://seerr.<DOMAIN>:<CADDY_HTTPS_PORT>`               | Anywhere      |
-| Aurral      | `https://aurral.<DOMAIN>:<CADDY_HTTPS_PORT>`              | Anywhere      |
-| Kavita      | `https://kavita.<DOMAIN>:<CADDY_HTTPS_PORT>`              | Anywhere      |
-| Authelia    | `https://auth.<DOMAIN>:<CADDY_HTTPS_PORT>`                | Anywhere      |
-| TrueNAS     | `https://truenas.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`         | Local network |
-| Jellyfin    | `https://jellyfin.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`        | Local network |
-| Seerr       | `https://seerr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`           | Local network |
-| Aurral      | `https://aurral.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
-| Kavita      | `https://kavita.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
-| lldap       | `https://lldap.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`           | Local network |
-| qBittorrent | `https://qbittorrent.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`     | Local network |
-| Prowlarr    | `https://prowlarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`        | Local network |
-| Radarr      | `https://radarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
-| Sonarr      | `https://sonarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
-| slskd       | `https://slskd.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`           | Local network |
-| Actions     | `https://actions.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/actions` | Local network |
-| PR radar    | `https://prs.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/pulls`       | Local network |
-| Beszel      | `https://beszel.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
-| Uptime Kuma | `https://uptime-kuma.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`     | Local network |
-| Dozzle      | `https://dozzle.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
-| Dashboard   | `https://dashboard.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`       | Local network |
+| Service            | Address                                                      | Reached from  |
+| ------------------ | ------------------------------------------------------------ | ------------- |
+| Jellyfin           | `https://jellyfin.<DOMAIN>:<CADDY_HTTPS_PORT>`               | Anywhere      |
+| Seerr              | `https://seerr.<DOMAIN>:<CADDY_HTTPS_PORT>`                  | Anywhere      |
+| Aurral             | `https://aurral.<DOMAIN>:<CADDY_HTTPS_PORT>`                 | Anywhere      |
+| Kavita             | `https://kavita.<DOMAIN>:<CADDY_HTTPS_PORT>`                 | Anywhere      |
+| Authelia           | `https://auth.<DOMAIN>:<CADDY_HTTPS_PORT>`                   | Anywhere      |
+| TrueNAS            | `https://truenas.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`            | Local network |
+| Jellyfin           | `https://jellyfin.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`           | Local network |
+| Seerr              | `https://seerr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`              | Local network |
+| Aurral             | `https://aurral.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`             | Local network |
+| Kavita             | `https://kavita.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`             | Local network |
+| lldap              | `https://lldap.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`              | Local network |
+| qBittorrent        | `https://qbittorrent.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`        | Local network |
+| Prowlarr           | `https://prowlarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`           | Local network |
+| Radarr             | `https://radarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`             | Local network |
+| Sonarr             | `https://sonarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`             | Local network |
+| slskd              | `https://slskd.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`              | Local network |
+| Actions            | `https://actions.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/actions`    | Local network |
+| PR radar           | `https://prs.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/pulls`          | Local network |
+| Twitch Drops Miner | `https://twitch-drops-miner.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` | Local network |
+| Beszel             | `https://beszel.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`             | Local network |
+| Uptime Kuma        | `https://uptime-kuma.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`        | Local network |
+| Dozzle             | `https://dozzle.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`             | Local network |
+| Dashboard          | `https://dashboard.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`          | Local network |
 
 cross-seed has an API only, which the other containers reach at
 `http://cross-seed:2468`. The first certificates take a few minutes, follow them
@@ -3073,6 +3075,39 @@ the last is 48 hours old.
    ```sh
    docker compose logs ratio | grep Credit
    ```
+
+## Twitch Drops Miner
+
+Requires [Deploy](#deploy).
+
+[Twitch Drops Miner](https://github.com/rangermix/TwitchDropsMiner) earns the
+timed drops of Twitch for the games the Admin picks. It follows the streams
+without downloading their video, switches channel when one goes offline and
+claims each drop. Twitch may act against an account that automates its views, so
+use it at your own risk. The web client of Twitch, left open on a stream, can
+replace it.
+
+### First start of Twitch Drops Miner
+
+The folder of its appdata holds the session of Twitch. Docker creates it at the
+first start, and the service, which runs as root, keeps its files to itself.
+
+1. Open `https://twitch-drops-miner.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`. It shows
+   the sign-in page of Twitch in a browser that runs in the container.
+2. Under that browser, expand "Dashboard password" and set one. Nothing protects
+   the page before that. `scripts/check.sh verify` checks that it then asks for
+   the login.
+3. Sign in to Twitch and click "Finish sign in". If Twitch refuses that browser,
+   pick "Use desktop helper" and follow its steps.
+4. Link the account of each game on the
+   [drops page of Twitch](https://www.twitch.tv/drops/campaigns), since a
+   campaign without a linked account is skipped.
+5. In Settings > Games, add the games in order of priority, then click "Reload
+   Campaigns".
+
+Avoid watching Twitch with the same account while it runs, the two views disturb
+the progress of the drops. `TZ` in `.env` must be the timezone of the home, or
+Twitch can refuse the browser.
 
 ## Observation
 
