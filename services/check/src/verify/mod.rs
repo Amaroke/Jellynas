@@ -130,6 +130,7 @@ impl Verify {
             "discord-posts",
             "pr-radar",
             "twitch-drops-miner",
+            "twitch-drops-bot",
             "ups",
             "beszel",
         ] {
