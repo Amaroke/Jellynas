@@ -1,0 +1,30 @@
+---
+services:
+  twitch-drops-miner:
+    image: rangermix/twitch-drops-miner:2.7.0
+    container_name: twitch-drops-miner
+    restart: unless-stopped
+    networks:
+      - internal-zone
+    security_opt:
+      - no-new-privileges
+    mem_limit: 1g
+    shm_size: 256m
+    stop_grace_period: 30s
+    environment:
+      TZ: ${TZ}
+      PUBLIC_BASE_URL: https://twitch-drops-miner.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
+    labels:
+      kuma.twitch-drops-miner.http.name: Twitch Drops Miner
+      kuma.twitch-drops-miner.http.url: http://twitch-drops-miner:8080/healthz
+      docker-volume-backup.stop-during-backup: "true"
+      dashboard.name: Twitch Drops Miner
+      dashboard.section: Automation
+      dashboard.description: Earns the timed drops of Twitch
+      dashboard.monitor: http://twitch-drops-miner:8080/healthz
+      dashboard.icon: twitch.svg
+      dashboard.href: https://twitch-drops-miner.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
+      dashboard.switchable: "true"
+      cd.doco.deployment.autostart: "false"
+    volumes:
+      - ${APPDATA_ROOT}/twitch-drops-miner:/app/data
