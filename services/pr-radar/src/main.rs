@@ -4,7 +4,7 @@ mod pulls;
 
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
-use pulls::{Kind, Pull, Pulls};
+use pulls::Pulls;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -14,10 +14,8 @@ use std::{env, process, thread};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const GITHUB: &str = "https://api.github.com/graphql";
-const DISCORD: &str = "https://discord.com/api/v10/webhooks";
-const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
+const USER_AGENT: &str = "pr-radar (https://github.com/Amaroke/Jellynas, 1.0)";
 const INTERVAL: Duration = Duration::from_secs(180);
-const EMBEDS_PER_MESSAGE: usize = 10;
 const PORT: u16 = 8000;
 
 struct Radar {
@@ -68,17 +66,14 @@ impl Radar {
             .is_some_and(|last| now.duration_since(last) < limit)
     }
 
-    fn run_once(
-        &self,
-        read: impl FnOnce() -> Result<Pulls, String>,
-        send: impl FnOnce(Vec<Value>) -> Result<(), String>,
-    ) -> Result<Vec<(Kind, Pull)>, String> {
-        let found = pulls::poll(&self.state, read, send)?;
+    fn run_once(&self, read: impl FnOnce() -> Result<Pulls, String>) -> Result<usize, String> {
+        let current = read()?;
+        pulls::save(&self.state, &current)?;
         *self
             .last_success
             .lock()
             .unwrap_or_else(|poison| poison.into_inner()) = Some(Timestamp::now());
-        Ok(found)
+        Ok(current.len())
     }
 }
 
@@ -130,22 +125,11 @@ fn serve(radar: Arc<Radar>, address: &str) -> Result<Arc<Server>, String> {
     Ok(server)
 }
 
-fn settings(env: &HashMap<String, String>) -> Result<(String, String), String> {
-    let read = |name: &str| env.get(name).map(|value| value.trim()).unwrap_or_default();
-    let token = read("PR_RADAR_GITHUB_TOKEN");
-    let (id, secret) = (
-        read("DISCORD_PR_WEBHOOK_ID"),
-        read("DISCORD_PR_WEBHOOK_TOKEN"),
-    );
-    if token.is_empty() {
-        return Err("PR_RADAR_GITHUB_TOKEN must be set in .env".into());
+fn token(env: &HashMap<String, String>) -> Result<String, String> {
+    match env.get("PR_RADAR_GITHUB_TOKEN").map(|value| value.trim()) {
+        Some(token) if !token.is_empty() => Ok(token.to_string()),
+        _ => Err("PR_RADAR_GITHUB_TOKEN must be set in .env".into()),
     }
-    if id.is_empty() || secret.is_empty() {
-        return Err(
-            "DISCORD_PR_WEBHOOK_ID and DISCORD_PR_WEBHOOK_TOKEN must be set in .env".into(),
-        );
-    }
-    Ok((token.to_string(), format!("{id}/{secret}")))
 }
 
 fn agent() -> ureq::Agent {
@@ -156,73 +140,33 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
-fn request(
-    agent: &ureq::Agent,
-    url: &str,
-    service: &str,
-    payload: &Value,
-    authorization: Option<&str>,
-) -> Result<Value, String> {
-    let mut builder = ureq::http::Request::builder()
-        .method("POST")
-        .uri(url)
-        .header("Content-Type", "application/json")
-        .header("User-Agent", USER_AGENT);
-    if let Some(authorization) = authorization {
-        builder = builder.header("Authorization", authorization);
-    }
-    let request = builder
-        .body(payload.to_string())
-        .map_err(|error| error.to_string())?;
-    let mut response = agent
-        .run(request)
-        .map_err(|error| format!("{service} is unreachable: {error}"))?;
-    let status = response.status().as_u16();
-    if !(200..300).contains(&status) {
-        return Err(format!("HTTP {status} from {service}"));
-    }
-    let text = response
-        .body_mut()
-        .read_to_string()
-        .map_err(|error| error.to_string())?;
-    if text.is_empty() {
-        return Ok(Value::Null);
-    }
-    serde_json::from_str(&text).map_err(|error| format!("{service} answered {error}"))
-}
-
 fn graphql(
     agent: &ureq::Agent,
     token: &str,
     query: &str,
     variables: Value,
 ) -> Result<Value, String> {
-    let reply = request(
-        agent,
-        GITHUB,
-        "GitHub",
-        &json!({"query": query, "variables": variables}),
-        Some(&format!("Bearer {token}")),
-    )?;
-    github::answer(reply)
-}
-
-fn post(agent: &ureq::Agent, hook: &str, embeds: Vec<Value>) -> Result<(), String> {
-    for chunk in embeds.chunks(EMBEDS_PER_MESSAGE) {
-        let payload = json!({
-            "content": "",
-            "embeds": chunk,
-            "allowed_mentions": {"parse": []},
-        });
-        request(
-            agent,
-            &format!("{DISCORD}/{hook}"),
-            "Discord",
-            &payload,
-            None,
-        )?;
+    let request = ureq::http::Request::builder()
+        .method("POST")
+        .uri(GITHUB)
+        .header("Content-Type", "application/json")
+        .header("User-Agent", USER_AGENT)
+        .header("Authorization", format!("Bearer {token}"))
+        .body(json!({"query": query, "variables": variables}).to_string())
+        .map_err(|error| error.to_string())?;
+    let mut response = agent
+        .run(request)
+        .map_err(|error| format!("GitHub is unreachable: {error}"))?;
+    let status = response.status().as_u16();
+    if !(200..300).contains(&status) {
+        return Err(format!("HTTP {status} from GitHub"));
     }
-    Ok(())
+    let text = response
+        .body_mut()
+        .read_to_string()
+        .map_err(|error| error.to_string())?;
+    let reply = serde_json::from_str(&text).map_err(|error| format!("GitHub answered {error}"))?;
+    github::answer(reply)
 }
 
 fn health() -> bool {
@@ -240,7 +184,7 @@ fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
         process::exit(if health() { 0 } else { 1 });
     }
-    let (token, hook) = settings(&env::vars().collect()).unwrap_or_else(|error| {
+    let token = token(&env::vars().collect()).unwrap_or_else(|error| {
         eprintln!("{error}");
         process::exit(1);
     });
@@ -252,17 +196,14 @@ fn main() {
     }
     let agent = agent();
     loop {
-        let found = radar.run_once(
-            || {
-                github::fetch(
-                    |query, variables| graphql(&agent, &token, query, variables),
-                    Timestamp::now(),
-                )
-            },
-            |embeds| post(&agent, &hook, embeds),
-        );
+        let found = radar.run_once(|| {
+            github::fetch(
+                |query, variables| graphql(&agent, &token, query, variables),
+                Timestamp::now(),
+            )
+        });
         match found {
-            Ok(found) => println!("Polled GitHub, {} event(s) sent to Discord", found.len()),
+            Ok(count) => println!("Polled GitHub, {count} pull request(s)"),
             Err(error) => println!("Cannot poll: {error}"),
         }
         thread::sleep(INTERVAL);
@@ -307,7 +248,7 @@ mod tests {
         );
         assert_eq!(503, get(&base, "/health").0);
 
-        radar.run_once(|| Ok(keyed([pull(1)])), |_| Ok(())).unwrap();
+        radar.run_once(|| Ok(keyed([pull(1)]))).unwrap();
         assert_eq!(200, get(&base, "/health").0);
         assert_eq!(1, json(&get(&base, "/status").2)["open"]);
         let listed = json(&get(&base, "/pulls.json").2);
@@ -334,20 +275,11 @@ mod tests {
     }
 
     #[test]
-    fn the_token_and_both_parts_of_the_webhook_are_required() {
-        let full: HashMap<String, String> = [
-            ("PR_RADAR_GITHUB_TOKEN", "t"),
-            ("DISCORD_PR_WEBHOOK_ID", "1"),
-            ("DISCORD_PR_WEBHOOK_TOKEN", " x "),
-        ]
-        .into_iter()
-        .map(|(name, value)| (name.to_string(), value.to_string()))
-        .collect();
-        assert_eq!(Ok(("t".to_string(), "1/x".to_string())), settings(&full));
-        for missing in full.keys() {
-            let mut env = full.clone();
-            env.insert(missing.clone(), "  ".into());
-            assert!(settings(&env).is_err(), "{missing}");
-        }
+    fn the_token_is_required() {
+        let env =
+            |value: &str| HashMap::from([("PR_RADAR_GITHUB_TOKEN".to_string(), value.to_string())]);
+        assert_eq!(Ok("t".to_string()), token(&env(" t ")));
+        assert!(token(&env("  ")).is_err());
+        assert!(token(&HashMap::new()).is_err());
     }
 }
