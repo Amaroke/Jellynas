@@ -3105,18 +3105,19 @@ The `twitch-drops-bot` service offers each game with drops that is not in the
 list of Twitch Drops Miner, in one message in French with its campaigns, their
 dates and rewards, and whether its account is linked. A message comes as soon as
 the campaign is known, even before it starts. The first start offers every game
-already there, without a notification. Anyone in the channel reads the messages,
-only the Admin can press their buttons:
+already there, about a hundred. Anyone in the channel reads the messages, only
+the Admin can press their buttons, and the message goes once one is pressed:
 
 - "Miner" adds the game at the end of the list. Change its priority in Twitch
   Drops Miner.
-- "Masquer" never offers the game again.
-- "Annuler" takes either choice back.
+- "Masquer" never offers the game again, whatever its later campaigns.
 
-A game without an answer keeps its buttons. When its campaigns are over and a new
-one comes, the bot deletes the message and posts a new one. A game added to the
-list or removed from it in Twitch Drops Miner changes its message within a
-minute. Keep the setting that mines only the games of the list on, or Twitch
+A game without an answer keeps its message. When its campaigns are over and a new
+one comes, the bot deletes the message and posts a new one. The list of Twitch
+Drops Miner has the last word: adding a game there deletes its message, and
+removing one there offers it again. To take a mask back, add the game there.
+
+Keep the setting that mines only the games of the list on, or Twitch
 Drops Miner also mines the games that were masked or left without an answer.
 
 The choices live in `${APPDATA_ROOT}/twitch-drops-bot/state.json`. Uptime Kuma

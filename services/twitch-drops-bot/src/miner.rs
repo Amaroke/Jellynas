@@ -7,8 +7,6 @@ use serde_json::{Value, json};
 pub struct Settings {
     #[serde(rename = "games_to_watch")]
     pub listed: Vec<String>,
-    #[serde(rename = "games_available")]
-    pub available: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -113,28 +111,14 @@ impl Miner {
             .map(|inventory| inventory.campaigns)
     }
 
-    fn list(&mut self, games: &[String]) -> Result<(), String> {
-        let body = json!({"games_to_watch": games});
-        self.call::<Value>("POST", "/api/settings", Some(&body))
-            .map(|_| ())
-    }
-
     pub fn add(&mut self, game: &str) -> Result<(), String> {
         let mut listed = self.settings()?.listed;
         if listed.iter().any(|name| key(name) == key(game)) {
             return Ok(());
         }
         listed.push(game.into());
-        self.list(&listed)
-    }
-
-    pub fn remove(&mut self, game: &str) -> Result<(), String> {
-        let mut listed = self.settings()?.listed;
-        let before = listed.len();
-        listed.retain(|name| key(name) != key(game));
-        if listed.len() == before {
-            return Ok(());
-        }
-        self.list(&listed)
+        let body = json!({"games_to_watch": listed});
+        self.call::<Value>("POST", "/api/settings", Some(&body))
+            .map(|_| ())
     }
 }
