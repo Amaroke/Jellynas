@@ -299,7 +299,6 @@ const P = [
       ["backup", "appdata", "reads", "deploy"],
       ["backup", "backups", "archives", "deploy"],
       ["backup", "discord", "alerts", "deploy"],
-      ["prradar", "discord", "", "deploy"],
       ["discordposts", "discord", "posts", "deploy"],
       ["musicbot", "discord", "voice", "deploy"],
     ],

@@ -2637,15 +2637,8 @@ webhook, or `failed` with the reason.
 The `pr-radar` service follows the pull requests of every GitHub repo of the
 Admin, whoever opened them, Renovate and Dependabot included, and the pull
 requests the Admin opened elsewhere. Every 3 minutes,
-`services/pr-radar` reads them through the GraphQL API of GitHub and
-posts to the PR channel of the Discord server dedicated to the NAS:
-
-- a new pull request, in green, with its author and the state of its CI,
-- a CI that turns red, in red, once per commit,
-- a merge, in purple, and a close without merge, in grey.
-
-The first run only remembers what is open, so it posts nothing. The state lives
-in `${APPDATA_ROOT}/pr-radar/state.json`.
+`services/pr-radar` reads them through the GraphQL API of GitHub. The state
+lives in `${APPDATA_ROOT}/pr-radar/state.json`.
 
 The Pull requests section of the Dashboard, and
 `https://prs.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/pulls`, show the open pull requests, ready ones first,
@@ -2653,15 +2646,11 @@ then those waiting on their CI or on an update, then those to fix, then the
 drafts. Each one gives its repo, author, CI, merge state, review, labels, size
 and age, and links to its files, its checks and its merge box on GitHub.
 `http://pr-radar:8000/status` gives the same counts as JSON. Uptime Kuma watches
-`/health`, which fails after three polls in a row that could not reach GitHub or
-Discord.
+`/health`, which fails after three polls in a row that could not reach GitHub.
 
-1. In GitHub, Settings > Developer settings > Fine-grained tokens, create a
-   token for All repositories, read-only, with the permissions Pull requests,
-   Commit statuses and Actions, and set it as `PR_RADAR_GITHUB_TOKEN` in `.env`.
-2. In Discord, in the settings of the PR channel, Integrations > Webhooks, create
-   a webhook and set both parts of its URL as `DISCORD_PR_WEBHOOK_ID` and
-   `DISCORD_PR_WEBHOOK_TOKEN` in `.env`.
+In GitHub, Settings > Developer settings > Fine-grained tokens, create a
+token for All repositories, read-only, with the permissions Pull requests,
+Commit statuses and Actions, and set it as `PR_RADAR_GITHUB_TOKEN` in `.env`.
 
 On the computer of the Admin, [gh-dash](https://github.com/dlvhdr/gh-dash) shows
 the same pull requests in the terminal, with `is:open user:<login>` as the
