@@ -126,6 +126,12 @@ first time, announced once to the Friends on Discord. A replaced or re-encoded
 file is no Arrival, and the Private library has none.
 _Avoid_: new release, new episode, notification
 
+**Offer**:
+A game with Twitch drops that the list of Twitch Drops Miner lacks, posted once
+on Discord until the Admin mines or masks it. Masking is the choice never to be
+offered that game again.
+_Avoid_: proposal, suggestion, hide
+
 ### Ratio
 
 **Tracker**:

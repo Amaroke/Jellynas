@@ -29,6 +29,7 @@ include:
   - services/discord-posts/compose.yaml
   - services/pr-radar/compose.yaml
   - services/twitch-drops-miner/compose.yaml
+  - services/twitch-drops-bot/compose.yaml
   - services/beszel/compose.yaml
   - services/ups/compose.yaml
   - services/uptime-kuma/compose.yaml

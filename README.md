@@ -193,6 +193,7 @@ mkdir -p "$BACKUP_ROOT" \
   "$DATA_ROOT"/media/{movies,shows}/.recycle \
   "$APPDATA_ROOT"/{seerr,lldap,authelia,aurral,recyclarr,cross-seed} \
   "$APPDATA_ROOT"/{ratio,discord-posts,pr-radar,slskd} \
+  "$APPDATA_ROOT"/twitch-drops-bot \
   "$APPDATA_ROOT"/dashboard
 chown -R "$PUID:$PGID" "$DATA_ROOT" "$APPDATA_ROOT"
 ```
@@ -3098,6 +3099,52 @@ Avoid watching Twitch with the same account while it runs, the two views disturb
 the progress of the drops. `TZ` in `.env` must be the timezone of the home, or
 Twitch can refuse the browser.
 
+### Games on Discord
+
+The `twitch-drops-bot` service offers each game with drops that is not in the
+list of Twitch Drops Miner, in one message in French with its campaigns, their
+dates and rewards, and whether its account is linked. A message comes as soon as
+the campaign is known, even before it starts. The first start offers every game
+already there, without a notification. Anyone in the channel reads the messages,
+only the Admin can press their buttons:
+
+- "Miner" adds the game at the end of the list. Change its priority in Twitch
+  Drops Miner.
+- "Masquer" never offers the game again.
+- "Annuler" takes either choice back.
+
+A game without an answer keeps its buttons. When its campaigns are over and a new
+one comes, the bot deletes the message and posts a new one. A game added to the
+list or removed from it in Twitch Drops Miner changes its message within a
+minute. Keep the setting that mines only the games of the list on, or Twitch
+Drops Miner also mines the games that were masked or left without an answer.
+
+The choices live in `${APPDATA_ROOT}/twitch-drops-bot/state.json`. Uptime Kuma
+watches `/health`, which fails 15 minutes after the last refresh that reached
+both Twitch Drops Miner and Discord. `scripts/check.sh verify` checks that the
+bot mounts no media.
+
+1. On [the Discord developer
+   portal](https://discord.com/developers/applications), click "New Application"
+   and name it Jellynas. The music bot keeps its own application.
+2. In Bot, turn "Public Bot" off, click "Reset Token" and copy the token into
+   `TWITCH_DROPS_BOT_TOKEN`. If Discord refuses to turn it off, set "Install
+   Link" to "None" in Installation first.
+3. In OAuth2 > URL Generator, tick the scope `bot`, then the permissions View
+   Channels, Send Messages, Embed Links and Read Message History. Open the
+   generated URL and add the bot to your server.
+4. In Discord, User Settings > Advanced, turn on Developer Mode. Right click the
+   channel, click "Copy Channel ID" and paste it into
+   `TWITCH_DROPS_BOT_CHANNEL_ID`. Right click your name, click "Copy User ID" and
+   paste it into `TWITCH_DROPS_BOT_ADMIN_ID`.
+5. Copy the dashboard password of Twitch Drops Miner into
+   `TWITCH_DROPS_MINER_PASSWORD`.
+6. Restart doco-cd to apply `.env`:
+
+   ```sh
+   docker restart doco-cd
+   ```
+
 ## Observation
 
 Requires [Deploy](#deploy).
@@ -3607,6 +3654,7 @@ night, or the settings of the service in its web UI.
 | Every minute                               | Refresh Monitored Downloads of Radarr and Sonarr                                                                          | Imports what qBittorrent finished                                                                                                                                                                       | Settings of Radarr and Sonarr                |
 | Every minute                               | Download sync of Seerr                                                                                                    | Reads the progress of the downloads from Radarr and Sonarr                                                                                                                                              | Settings of Seerr                            |
 | Every minute                               | Webhook Item Added and Item Deleted of Jellyfin                                                                           | Sends what the Webhook plugin queued                                                                                                                                                                    | Jellyfin, its own                            |
+| Every minute                               | Refresh of the [Twitch drops bot](#games-on-discord)                                                                      | Offers on Discord each new game with drops                                                                                                                                                              | `services/twitch-drops-bot/src/main.rs`      |
 | Every 3 minutes                            | [PR radar](#pr-radar)                                                                                                     | Reads the pull requests of the repo                                                                                                                                                                     | `services/pr-radar`                          |
 | Every 5 minutes                            | Import List Sync, Messaging Cleanup and Clear Expired Cache of Radarr, Sonarr and Prowlarr                                | Housekeeping of the queue and the cache                                                                                                                                                                 | Radarr, Sonarr and Prowlarr, their own       |
 | Every 5 minutes                            | Recently added scan of Seerr                                                                                              | Marks as available what Jellyfin added                                                                                                                                                                  | Settings of Seerr                            |
