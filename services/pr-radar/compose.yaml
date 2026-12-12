@@ -15,8 +15,6 @@ services:
     environment:
       TZ: ${TZ}
       PR_RADAR_GITHUB_TOKEN: ${PR_RADAR_GITHUB_TOKEN}
-      DISCORD_PR_WEBHOOK_ID: ${DISCORD_PR_WEBHOOK_ID}
-      DISCORD_PR_WEBHOOK_TOKEN: ${DISCORD_PR_WEBHOOK_TOKEN}
     labels:
       kuma.pr-radar.http.name: PR radar
       kuma.pr-radar.http.url: http://pr-radar:8000/health
