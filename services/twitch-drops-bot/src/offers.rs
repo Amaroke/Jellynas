@@ -14,10 +14,20 @@ pub enum Choice {
     Masked,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub enum Trial {
+    Due,
+    Running,
+    #[default]
+    Over,
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct Offer {
     pub name: String,
     pub choice: Choice,
+    #[serde(default)]
+    pub trial: Trial,
     pub until: i64,
     pub embed: Value,
     pub message: Option<String>,
@@ -76,20 +86,51 @@ impl Offers {
 
     fn follow(&mut self, listed: &BTreeSet<String>) {
         for (key, offer) in &mut self.state.offers {
+            let running = offer.trial == Trial::Running;
             if listed.contains(key) {
-                offer.choice = Choice::Mined;
-            } else if offer.choice == Choice::Mined {
+                if !running {
+                    offer.choice = Choice::Mined;
+                    offer.trial = Trial::Over;
+                }
+            } else if running || offer.choice == Choice::Mined {
                 offer.choice = Choice::Pending;
+                offer.trial = Trial::Over;
             }
         }
     }
 
-    fn take(&mut self, key: &str, game: Game, listed: bool, now: i64) -> Result<(), String> {
+    fn try_new(&mut self) -> Result<(), String> {
+        let due = |offer: &&mut Offer| offer.trial == Trial::Due;
+        let offers = &mut self.state.offers;
+        let games: Vec<String> = offers
+            .values_mut()
+            .filter(due)
+            .map(|offer| offer.name.clone())
+            .collect();
+        if games.is_empty() {
+            return Ok(());
+        }
+        self.miner.first(&games)?;
+        for offer in offers.values_mut().filter(due) {
+            offer.trial = Trial::Running;
+        }
+        self.save()
+    }
+
+    fn take(
+        &mut self,
+        key: &str,
+        game: Game,
+        listed: bool,
+        trial: Trial,
+        now: i64,
+    ) -> Result<(), String> {
         let Some(offer) = self.state.offers.get_mut(key) else {
             if !listed {
                 let offer = Offer {
                     name: game.name,
                     choice: Choice::Pending,
+                    trial,
                     until: game.until,
                     embed: game.embed,
                     message: None,
@@ -127,7 +168,7 @@ impl Offers {
             offer.shown = None;
             return self.save();
         }
-        let body = message::body(&offer.embed);
+        let body = message::body(&offer.embed, offer.trial == Trial::Running);
         if offer.message.is_some() && offer.shown.as_ref() == Some(&body) {
             return Ok(());
         }
@@ -148,12 +189,18 @@ impl Offers {
         let listed = settings.listed.iter().map(|name| key(name)).collect();
         let games = message::games(self.miner.campaigns()?, now)?;
         self.follow(&listed);
+        let trial = if self.state.offers.is_empty() {
+            Trial::Over
+        } else {
+            Trial::Due
+        };
         let mut errors = Vec::new();
         for (key, game) in games {
             let listed = listed.contains(&key);
-            errors.extend(self.take(&key, game, listed, now).err());
+            errors.extend(self.take(&key, game, listed, trial, now).err());
         }
         self.save()?;
+        errors.extend(self.try_new().err());
         let keys: Vec<String> = self.state.offers.keys().cloned().collect();
         for key in &keys {
             errors.extend(self.show(key, now).err());
@@ -172,10 +219,13 @@ impl Offers {
             .find(|(_, offer)| offer.message.as_deref() == Some(message))
             .ok_or("this message offers no game any more")?;
         let key = key.clone();
-        if choice == Choice::Mined {
-            self.miner.add(&offer.name)?;
+        match choice {
+            Choice::Mined => self.miner.last(&offer.name)?,
+            Choice::Masked => self.miner.remove(&offer.name)?,
+            Choice::Pending => {}
         }
         offer.choice = choice;
+        offer.trial = Trial::Over;
         self.save()?;
         self.show(&key, now)
     }

@@ -142,12 +142,18 @@ fn button(id: &str, label: &str, style: u8) -> Value {
     json!({"type": 2, "custom_id": id, "label": label, "style": style})
 }
 
-pub fn body(embed: &Value) -> Value {
+pub fn body(embed: &Value, mined: bool) -> Value {
+    let (content, keep) = if mined {
+        ("⛏️ Miné en attendant ta réponse", "Garder")
+    } else {
+        ("", "Miner")
+    };
     let buttons = [
-        button(MINE, "Miner", PRIMARY),
+        button(MINE, keep, PRIMARY),
         button(MASK, "Masquer", SECONDARY),
     ];
     json!({
+        "content": content,
         "embeds": [embed],
         "components": [{"type": 1, "components": buttons}],
         "allowed_mentions": {"parse": []},

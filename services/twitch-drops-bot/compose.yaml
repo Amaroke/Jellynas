@@ -25,7 +25,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Twitch drops bot
       dashboard.section: Discord
-      dashboard.description: Offers each new game with drops on Discord
+      dashboard.description: Mines each new game with drops and offers it on Discord
       dashboard.icon: twitch.svg
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"
