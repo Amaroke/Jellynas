@@ -3552,7 +3552,9 @@ as it comes back. doco-cd carries it as well: running, it would see the stopped
 services, start them again mid-backup, and restart the services the load of the
 backup turns unhealthy, such as Gluetun. The backup stops the services one by
 one, which takes minutes, so doco-cd does not poll in that hour either: a poll
-before its own turn to stop would start the first ones again. `cargo test`
+before its own turn to stop would start the first ones again, Uptime Kuma
+included, which then alerts on every stopped service. The image of doco-cd sets
+`TZ` to UTC, so its `compose.yaml` points `TZ` at the time of the Host. `cargo test`
 checks that every service with an appdata folder either carries the label or is
 listed in `tests/repo/src/backup.rs` as one that keeps running.
 
