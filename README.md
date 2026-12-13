@@ -3106,7 +3106,9 @@ Twitch can refuse the browser.
 The `twitch-drops-bot` service offers each game with drops that is not in the
 list of Twitch Drops Miner, in one message in French with its campaigns, their
 dates and rewards, and whether its account is linked. A message comes as soon as
-the campaign is known, even before it starts. The first start offers every game
+the campaign is known, even before it starts. A game the miner lists without a
+drop left to earn is offered too, with no campaign in its message until one
+comes. The first start offers every game
 already there, about a hundred. Anyone in the channel reads the messages, only
 the Admin can press their buttons, and the message goes once one is pressed:
 

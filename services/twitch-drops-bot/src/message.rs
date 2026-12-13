@@ -112,6 +112,18 @@ fn game(campaigns: &[Dated]) -> Game {
     }
 }
 
+pub fn idle(name: &str) -> Game {
+    Game {
+        name: name.into(),
+        until: i64::MAX,
+        embed: json!({
+            "title": cut(name, NAME),
+            "description": "Aucun drop à récupérer pour l'instant",
+            "color": PURPLE,
+        }),
+    }
+}
+
 pub fn games(campaigns: Vec<Campaign>, now: i64) -> Result<BTreeMap<String, Game>, String> {
     let mut grouped: BTreeMap<String, Vec<Dated>> = BTreeMap::new();
     for campaign in campaigns {

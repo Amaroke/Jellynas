@@ -146,7 +146,13 @@ impl Offers {
     pub fn refresh(&mut self, now: i64) -> Result<usize, String> {
         let settings = self.miner.settings()?;
         let listed = settings.listed.iter().map(|name| key(name)).collect();
-        let games = message::games(self.miner.campaigns()?, now)?;
+        let mut games = message::games(self.miner.campaigns()?, now)?;
+        for name in &settings.available {
+            let key = key(name);
+            if !self.state.offers.contains_key(&key) {
+                games.entry(key).or_insert_with(|| message::idle(name));
+            }
+        }
         self.follow(&listed);
         let mut errors = Vec::new();
         for (key, game) in games {

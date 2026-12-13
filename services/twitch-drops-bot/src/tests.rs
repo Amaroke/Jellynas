@@ -390,11 +390,42 @@ fn a_message_of_no_game_changes_nothing() {
 }
 
 #[test]
-fn a_finished_or_ended_campaign_is_not_offered() {
+fn a_game_without_a_drop_left_is_offered_once_without_campaign() {
     let mut finished = live("Apex");
     finished["finished"] = json!(true);
     let ended = campaign("Rust", NOW - 2 * DAY, NOW - DAY);
-    let mut scene = scene(&[], vec![finished, ended]);
+    let listed = campaign("Warframe", NOW - 2 * DAY, NOW - DAY);
+    let mut scene = scene(&["Warframe"], vec![finished, ended, listed]);
+    scene.refresh(NOW);
+    scene.refresh(NOW + DAY);
+    assert_eq!(vec![1, 2], scene.ids());
+    let embed = &scene.body(0)["embeds"][0];
+    assert_eq!("Apex", embed["title"]);
+    assert_eq!(
+        "Aucun drop à récupérer pour l'instant",
+        embed["description"]
+    );
+    assert!(scene.waits(1));
+}
+
+#[test]
+fn a_campaign_fills_the_message_of_a_game_that_had_none() {
+    let ended = campaign("Apex", NOW - 2 * DAY, NOW - DAY);
+    let mut scene = scene(&[], vec![ended]);
+    scene.refresh(NOW);
+    scene.world().campaigns.push(live("Apex"));
+    scene.refresh(NOW);
+    assert_eq!(vec![1], scene.ids());
+    assert_eq!("Apex week", scene.body(0)["embeds"][0]["fields"][0]["name"]);
+}
+
+#[test]
+fn a_masked_game_without_campaign_stays_masked() {
+    let ended = campaign("Apex", NOW - 2 * DAY, NOW - DAY);
+    let mut scene = scene(&[], vec![ended]);
+    scene.refresh(NOW);
+    scene.press("1", Choice::Masked);
+    scene.world().campaigns.push(live("Apex"));
     scene.refresh(NOW);
     assert!(scene.ids().is_empty());
 }

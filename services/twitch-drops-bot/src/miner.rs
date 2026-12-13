@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 pub struct Settings {
     #[serde(rename = "games_to_watch")]
     pub listed: Vec<String>,
+    #[serde(rename = "games_available")]
+    pub available: Vec<String>,
 }
 
 #[derive(Deserialize)]
