@@ -12,6 +12,10 @@ Demande-moi tes identifiants en message privé.
 - Ton compte est personnel, ne le prête pas, ne donne jamais ton mot de passe.
 - Ne partage pas l'adresse du serveur Discord, ni aucun des liens.
 - Ne mets pas de capture du serveur ou du contenu en ligne.
+- Essaie de respecter un peu tes crédits : chaque film ou série demandé en
+  retire sa taille, et leur salon montre où tu en es.
+- Dans Seerr, ne demande pas plus d'une saison à la fois. Tu pourras demander la
+  suivante quand tu auras fini.
 - Je conserve les logs de connexion et d'activité, je peux donc savoir qui a
   fait quoi.
 - Je peux supprimer ton compte à tout moment si tu ne respectes pas ces règles.
