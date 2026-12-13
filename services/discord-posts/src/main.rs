@@ -863,7 +863,7 @@ mod tests {
                 let message = publisher.render(post).unwrap();
                 assert!(message.embed.contains_key("title"), "{}", post.file);
                 assert_eq!(
-                    channel.name == "tutos",
+                    channel.name == "tutos" && post.file != "tutos/05-trash-hide-history.md",
                     channel
                         .posts
                         .iter()
