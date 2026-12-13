@@ -115,14 +115,34 @@ impl Miner {
         self.call("GET", "/static/app.js", None)
     }
 
-    pub fn add(&mut self, game: &str) -> Result<(), String> {
-        let mut listed = self.settings()?.listed;
-        if listed.iter().any(|name| key(name) == key(game)) {
+    fn list(&mut self, change: impl FnOnce(&mut Vec<String>)) -> Result<(), String> {
+        let before = self.settings()?.listed;
+        let mut listed = before.clone();
+        change(&mut listed);
+        if listed == before {
             return Ok(());
         }
-        listed.push(game.into());
         let body = json!({"games_to_watch": listed});
         self.call::<Value>("POST", "/api/settings", Some(&body))
             .map(|_| ())
+    }
+
+    pub fn first(&mut self, games: &[String]) -> Result<(), String> {
+        self.list(|listed| {
+            let keys: Vec<String> = listed.iter().map(|name| key(name)).collect();
+            let new = games.iter().filter(|game| !keys.contains(&key(game)));
+            listed.splice(0..0, new.cloned());
+        })
+    }
+
+    pub fn last(&mut self, game: &str) -> Result<(), String> {
+        self.list(|listed| {
+            listed.retain(|name| key(name) != key(game));
+            listed.push(game.into());
+        })
+    }
+
+    pub fn remove(&mut self, game: &str) -> Result<(), String> {
+        self.list(|listed| listed.retain(|name| key(name) != key(game)))
     }
 }
