@@ -109,8 +109,13 @@ mod tests {
     #[test]
     fn tls_clients_find_a_crypto_provider() {
         install_crypto();
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("no crypto provider installed")
+            .clone();
         let roots = rustls::RootCertStore::empty();
-        rustls::ClientConfig::builder()
+        rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .with_root_certificates(roots)
             .with_no_client_auth();
     }
