@@ -78,5 +78,7 @@ fn polls_main_of_the_repo_every_minute_but_in_the_hour_of_the_backup() {
 
 #[test]
 fn doco_cd_reads_its_schedule_in_the_time_of_the_nas() {
-    assert!(read(&doco_cd()).contains("- /etc/localtime:/etc/localtime:ro"));
+    let text = read(&doco_cd());
+    assert!(text.contains("- /etc/localtime:/etc/localtime:ro"));
+    assert!(text.contains("\n      TZ: /etc/localtime\n"));
 }
