@@ -303,6 +303,64 @@ fn a_masked_game_never_comes_back_with_any_later_campaign() {
     assert!(scene.world().listed.is_empty());
 }
 
+fn known() -> Scene {
+    let mut scene = scene(&["Rust"], vec![live("Apex")]);
+    scene.refresh(NOW);
+    scene.press("1", Choice::Masked);
+    let new = [live("Expo"), live("Gala")];
+    scene.world().campaigns.extend(new);
+    scene.refresh(NOW);
+    scene
+}
+
+#[test]
+fn a_new_game_is_mined_first_until_the_choice() {
+    let mut scene = known();
+    scene.refresh(NOW);
+    assert_eq!(vec!["Expo", "Gala", "Rust"], scene.world().listed);
+    assert_eq!(vec![2, 3], scene.ids());
+    let body = scene.body(0);
+    assert_eq!("⛏️ Miné en attendant ta réponse", body["content"]);
+    assert_eq!("Garder", body["components"][0]["components"][0]["label"]);
+}
+
+#[test]
+fn keeping_a_new_game_moves_it_last() {
+    let mut scene = known();
+    scene.press("2", Choice::Mined);
+    scene.refresh(NOW);
+    assert_eq!(vec!["Gala", "Rust", "Expo"], scene.world().listed);
+    assert_eq!(vec![3], scene.ids());
+}
+
+#[test]
+fn masking_a_new_game_takes_it_off_the_list_for_good() {
+    let mut scene = known();
+    scene.press("2", Choice::Masked);
+    scene.refresh(NOW);
+    assert_eq!(vec!["Gala", "Rust"], scene.world().listed);
+    assert_eq!(vec![3], scene.ids());
+}
+
+#[test]
+fn a_new_game_removed_in_the_miner_is_not_mined_again() {
+    let mut scene = known();
+    scene.world().listed.remove(0);
+    scene.refresh(NOW);
+    scene.refresh(NOW);
+    assert_eq!(vec!["Gala", "Rust"], scene.world().listed);
+    assert_eq!(vec![2, 3], scene.ids());
+    assert!(scene.waits(0));
+}
+
+#[test]
+fn the_games_of_a_first_start_wait_for_the_choice() {
+    let mut scene = scene(&["Rust"], vec![live("Apex")]);
+    scene.refresh(NOW);
+    scene.refresh(NOW);
+    assert_eq!(vec!["Rust"], scene.world().listed);
+}
+
 fn page(scene: &Scene, password: &str, url: &str) -> (u16, String) {
     let mut page = Page {
         miner: Miner::new(&scene.base, password),

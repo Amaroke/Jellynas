@@ -3107,17 +3107,20 @@ The `twitch-drops-bot` service offers each game with drops that is not in the
 list of Twitch Drops Miner, in one message in French with its campaigns, their
 dates and rewards, and whether its account is linked. A message comes as soon as
 the campaign is known, even before it starts. The first start offers every game
-already there, about a hundred. Anyone in the channel reads the messages, only
+already there, about a hundred, and mines none of them. From then on, the bot
+puts each new game at the top of the list at once, so a short event is not missed
+at night, and the miner watches it before the others until the Admin answers.
+Anyone in the channel reads the messages, only
 the Admin can press their buttons, and the message goes once one is pressed:
 
-- "Miner" adds the game at the end of the list. Change its priority in Twitch
-  Drops Miner.
-- "Masquer" never offers the game again, whatever its later campaigns.
+- "Garder" moves the game to the end of the list. Change its priority in Twitch
+  Drops Miner. The button reads "Miner" for a game that is not in the list.
+- "Masquer" takes the game off the list and never offers the game again, whatever its later campaigns.
 
 A game without an answer keeps its message. When its campaigns are over and a new
 one comes, the bot deletes the message and posts a new one. The list of Twitch
 Drops Miner has the last word: adding a game there deletes its message, and
-removing one there offers it again. To take a mask back, add the game there.
+removing one there offers it again without mining it. To take a mask back, add the game there.
 
 The page of Twitch Drops Miner also hides the masked games, in Inventory and in
 Settings > Games, where "Show masked games" brings them back until the page is
