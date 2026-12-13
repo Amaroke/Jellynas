@@ -49,6 +49,6 @@ pub fn send(
     Ok(Reply {
         status: response.status().as_u16(),
         cookie,
-        body: serde_json::from_str(&text).unwrap_or(Value::Null),
+        body: serde_json::from_str(&text).unwrap_or(Value::String(text)),
     })
 }

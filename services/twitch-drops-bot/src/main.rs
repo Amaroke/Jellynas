@@ -4,6 +4,7 @@ mod http;
 mod message;
 mod miner;
 mod offers;
+mod page;
 #[cfg(test)]
 mod tests;
 
@@ -12,6 +13,7 @@ use channel::Channel;
 use jiff::Timestamp;
 use miner::Miner;
 use offers::Offers;
+use page::Page;
 use serenity::all::{Client, GatewayIntents, UserId};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -46,11 +48,15 @@ fn healthy(last: i64, now: i64) -> bool {
     now - last < STALE
 }
 
-fn serve(last: Arc<AtomicI64>) -> Result<(), String> {
+fn serve(last: Arc<AtomicI64>, mut page: Page) -> Result<(), String> {
     let server = Server::http(format!("0.0.0.0:{PORT}"))
         .map_err(|error| format!("Cannot listen on port {PORT}: {error}"))?;
     thread::spawn(move || {
         for request in server.incoming_requests() {
+            if let Some(response) = page.answer(request.url()) {
+                let _ = request.respond(response);
+                continue;
+            }
             let healthy = healthy(last.load(Ordering::Relaxed), Timestamp::now().as_second());
             let (code, body) = match request.url() {
                 "/health" if healthy => (200, "ok"),
@@ -84,16 +90,17 @@ async fn run() -> Result<(), String> {
     let token = required("TWITCH_DROPS_BOT_TOKEN")?;
     let channel = Channel::new(DISCORD, &token, id("TWITCH_DROPS_BOT_CHANNEL_ID")?);
     let admin = UserId::new(id("TWITCH_DROPS_BOT_ADMIN_ID")?);
-    let miner = Miner::new(
-        &required("TWITCH_DROPS_MINER_URL")?,
-        env::var("TWITCH_DROPS_MINER_PASSWORD")
-            .unwrap_or_default()
-            .trim(),
-    );
+    let url = required("TWITCH_DROPS_MINER_URL")?;
+    let password = env::var("TWITCH_DROPS_MINER_PASSWORD").unwrap_or_default();
+    let miner = || Miner::new(&url, password.trim());
     let path = PathBuf::from("/state/state.json");
-    let offers = Arc::new(Mutex::new(Offers::open(miner, channel, path)?));
+    let page = Page {
+        miner: miner(),
+        path: path.clone(),
+    };
+    let offers = Arc::new(Mutex::new(Offers::open(miner(), channel, path)?));
     let last = Arc::new(AtomicI64::new(0));
-    serve(Arc::clone(&last))?;
+    serve(Arc::clone(&last), page)?;
     let handler = Handler {
         admin,
         offers: Arc::clone(&offers),
