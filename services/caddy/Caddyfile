@@ -159,6 +159,22 @@
 	handle @prs {
 		reverse_proxy pr-radar:8000
 	}
+	@twitchdropsmask {
+		host twitch-drops-miner.lan.{$DOMAIN}
+		remote_ip {$LAN_SUBNET}
+		path /static/app.js /static/masked.json
+	}
+	handle @twitchdropsmask {
+		reverse_proxy twitch-drops-bot:8000 twitch-drops-miner:8080 {
+			lb_policy first
+			lb_try_duration 2s
+			fail_duration 30s
+			@failed status 5xx
+			handle_response @failed {
+				reverse_proxy twitch-drops-miner:8080
+			}
+		}
+	}
 	import lan twitch-drops-miner twitch-drops-miner:8080
 	import lan beszel beszel:8090
 	import lan uptime-kuma uptime-kuma:3001
