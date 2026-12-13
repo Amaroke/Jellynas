@@ -2,6 +2,7 @@ use crate::channel::Channel;
 use crate::healthy;
 use crate::miner::Miner;
 use crate::offers::{Choice, Offers};
+use crate::page::Page;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -38,6 +39,9 @@ impl World {
         }
         if self.miner_down {
             return (503, json!({}));
+        }
+        if url == "/static/app.js" {
+            return (200, json!("const miner = 1;"));
         }
         if *method == Method::Post {
             self.listed = serde_json::from_value(body["games_to_watch"].clone()).unwrap();
@@ -89,7 +93,7 @@ impl World {
                 .unwrap_or_default()
         };
         let url = request.url().to_string();
-        let (code, reply) = if url.starts_with("/api/") {
+        let (code, reply) = if url.starts_with("/api/") || url.starts_with("/static/") {
             let signed = header("Cookie") == "tdm_session=abc";
             if header("X-TDM-Request") == "1" {
                 self.miner(request.method(), &url, signed, &body)
@@ -297,6 +301,45 @@ fn a_masked_game_never_comes_back_with_any_later_campaign() {
     assert!(scene.ids().is_empty());
     assert_eq!(1, scene.world().posted);
     assert!(scene.world().listed.is_empty());
+}
+
+fn page(scene: &Scene, password: &str, url: &str) -> (u16, String) {
+    let mut page = Page {
+        miner: Miner::new(&scene.base, password),
+        path: scene.folder.path().join("state.json"),
+    };
+    let response = page.answer(url).unwrap();
+    let code = response.status_code().0;
+    let mut body = String::new();
+    response.into_reader().read_to_string(&mut body).unwrap();
+    (code, body)
+}
+
+#[test]
+fn the_page_of_the_miner_gets_the_masked_games_only() {
+    let mut scene = scene(
+        &["Rust"],
+        vec![live("Apex"), live("Rust"), live("Valorant")],
+    );
+    scene.refresh(NOW);
+    scene.press("1", Choice::Masked);
+    let expected = (200, r#"["apex"]"#.to_string());
+    assert_eq!(expected, page(&scene, "secret", "/static/masked.json"));
+}
+
+#[test]
+fn the_script_of_the_miner_comes_first_and_the_mask_after_it() {
+    let scene = scene(&[], vec![]);
+    let (code, script) = page(&scene, "secret", "/static/app.js?v=2.7.0");
+    assert_eq!(200, code);
+    assert!(script.starts_with("const miner = 1;\n;(() => {"));
+    assert!(script.contains("/static/masked.json"));
+}
+
+#[test]
+fn a_script_out_of_reach_lets_caddy_turn_to_the_miner() {
+    let scene = scene(&[], vec![]);
+    assert_eq!(502, page(&scene, "wrong", "/static/app.js").0);
 }
 
 #[test]

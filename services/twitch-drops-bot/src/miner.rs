@@ -111,6 +111,10 @@ impl Miner {
             .map(|inventory| inventory.campaigns)
     }
 
+    pub fn script(&mut self) -> Result<String, String> {
+        self.call("GET", "/static/app.js", None)
+    }
+
     pub fn add(&mut self, game: &str) -> Result<(), String> {
         let mut listed = self.settings()?.listed;
         if listed.iter().any(|name| key(name) == key(game)) {

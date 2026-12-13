@@ -3117,6 +3117,13 @@ one comes, the bot deletes the message and posts a new one. The list of Twitch
 Drops Miner has the last word: adding a game there deletes its message, and
 removing one there offers it again. To take a mask back, add the game there.
 
+The page of Twitch Drops Miner also hides the masked games, in Inventory and in
+Settings > Games, where "Show masked games" brings them back until the page is
+reloaded. The miner has no option for that, so Caddy takes its `app.js` from the
+bot, which adds `services/twitch-drops-bot/src/mask.js` at its end. When the bot
+is off, or an update of the miner breaks the script, the page shows every game
+and the mining goes on.
+
 Keep the setting that mines only the games of the list on, or Twitch
 Drops Miner also mines the games that were masked or left without an answer.
 

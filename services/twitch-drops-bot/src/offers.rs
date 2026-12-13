@@ -4,7 +4,7 @@ use crate::miner::{Miner, key};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
@@ -36,14 +36,26 @@ pub struct Offers {
     state: State,
 }
 
+fn read(path: &Path) -> Result<State, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text)
+            .map_err(|error| format!("Cannot read {}: {error}", path.display())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(State::default()),
+        Err(error) => Err(format!("Cannot read {}: {error}", path.display())),
+    }
+}
+
+pub fn masked(path: &Path) -> Result<Vec<String>, String> {
+    let offers = read(path)?.offers.into_iter();
+    Ok(offers
+        .filter(|(_, offer)| offer.choice == Choice::Masked)
+        .map(|(key, _)| key)
+        .collect())
+}
+
 impl Offers {
     pub fn open(miner: Miner, channel: Channel, path: PathBuf) -> Result<Offers, String> {
-        let state = match fs::read_to_string(&path) {
-            Ok(text) => serde_json::from_str(&text)
-                .map_err(|error| format!("Cannot read {}: {error}", path.display()))?,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => State::default(),
-            Err(error) => return Err(format!("Cannot read {}: {error}", path.display())),
-        };
+        let state = read(&path)?;
         let offers = Offers {
             miner,
             channel,
