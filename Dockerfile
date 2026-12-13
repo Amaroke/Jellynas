@@ -48,7 +48,7 @@ ENTRYPOINT ["/discord-posts"]
 
 FROM node:26.15.0-alpine3.24 AS music-bot
 # renovate: datasource=github-releases depName=yt-dlp/yt-dlp versioning=loose
-ARG YT_DLP_VERSION=2026.12.06
+ARG YT_DLP_VERSION=2026.12.12
 ADD https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp_musllinux.zip /tmp/yt-dlp.zip
 RUN unzip -q /tmp/yt-dlp.zip -d /opt/yt-dlp && \
     rm /tmp/yt-dlp.zip && \
