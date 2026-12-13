@@ -2443,6 +2443,8 @@ channel:
   `tutos/04-kavita.md`: one message per service, what it is for, its address,
   its video tutorial, then how to use it. Change them when a service moves a
   button or a setting, or its video changes.
+- `tutos/05-trash-hide-history.md`: how to mark an item as played, hide it, ask
+  for its deletion and read the watch history in Jellyfin.
 - `patch/<date>.md` are the [Patch notes](#patch-notes).
 - `suggestions/01-suggestions.md` asks the Friends to post their problems and
   ideas in that channel, where the Admin reads them with the
