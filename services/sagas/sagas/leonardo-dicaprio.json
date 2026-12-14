@@ -1,0 +1,449 @@
+{
+  "id": "leonardo-dicaprio",
+  "name": "Leonardo DiCaprio",
+  "accent": "#c9962b",
+  "filmography": true,
+  "branches": [
+    {
+      "id": "films",
+      "name": "Films"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "this-boys-life",
+      "type": "movie",
+      "tmdb": 8092,
+      "title": "This Boy's Life",
+      "released": "1993-04-09",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Toby",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "whats-eating-gilbert-grape",
+      "type": "movie",
+      "tmdb": 1587,
+      "title": "What's Eating Gilbert Grape",
+      "released": "1993-12-17",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Arnie Grape",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-quick-and-the-dead",
+      "type": "movie",
+      "tmdb": 12106,
+      "title": "The Quick and the Dead",
+      "released": "1995-02-09",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Kid",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-basketball-diaries",
+      "type": "movie",
+      "tmdb": 10474,
+      "title": "The Basketball Diaries",
+      "released": "1995-04-21",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Jim Carroll",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "total-eclipse",
+      "type": "movie",
+      "tmdb": 36834,
+      "title": "Total Eclipse",
+      "released": "1995-11-03",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Arthur Rimbaud",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "romeo-juliet",
+      "type": "movie",
+      "tmdb": 454,
+      "title": "Romeo + Juliet",
+      "released": "1996-11-01",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Romeo",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "marvins-room",
+      "type": "movie",
+      "tmdb": 9819,
+      "title": "Marvin's Room",
+      "released": "1996-12-18",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Hank Lacker",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "titanic",
+      "type": "movie",
+      "tmdb": 597,
+      "title": "Titanic",
+      "released": "1997-12-18",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Jack Dawson",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-man-in-the-iron-mask",
+      "type": "movie",
+      "tmdb": 9313,
+      "title": "The Man in the Iron Mask",
+      "released": "1998-03-12",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "King Louis XIV / Philippe",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "celebrity",
+      "type": "movie",
+      "tmdb": 9466,
+      "title": "Celebrity",
+      "released": "1998-09-25",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Brandon",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-beach",
+      "type": "movie",
+      "tmdb": 1907,
+      "title": "The Beach",
+      "released": "2000-02-03",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Richard",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "gangs-of-new-york",
+      "type": "movie",
+      "tmdb": 3131,
+      "title": "Gangs of New York",
+      "released": "2002-12-14",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Amsterdam Vallon",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "catch-me-if-you-can",
+      "type": "movie",
+      "tmdb": 640,
+      "title": "Catch Me If You Can",
+      "released": "2002-12-16",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Frank Abagnale Jr.",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-aviator",
+      "type": "movie",
+      "tmdb": 2567,
+      "title": "The Aviator",
+      "released": "2004-12-17",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Howard Hughes",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-departed",
+      "type": "movie",
+      "tmdb": 1422,
+      "title": "The Departed",
+      "released": "2006-10-04",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Billy",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "blood-diamond",
+      "type": "movie",
+      "tmdb": 1372,
+      "title": "Blood Diamond",
+      "released": "2006-12-08",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Danny Archer",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "body-of-lies",
+      "type": "movie",
+      "tmdb": 12113,
+      "title": "Body of Lies",
+      "released": "2008-10-09",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Roger Ferris",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "revolutionary-road",
+      "type": "movie",
+      "tmdb": 4148,
+      "title": "Revolutionary Road",
+      "released": "2008-12-19",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Frank Wheeler",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "shutter-island",
+      "type": "movie",
+      "tmdb": 11324,
+      "title": "Shutter Island",
+      "released": "2010-02-14",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Teddy Daniels",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "inception",
+      "type": "movie",
+      "tmdb": 27205,
+      "title": "Inception",
+      "released": "2010-07-15",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Dom Cobb",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "j-edgar",
+      "type": "movie",
+      "tmdb": 88794,
+      "title": "J. Edgar",
+      "released": "2011-11-09",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "John Edgar Hoover",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "django-unchained",
+      "type": "movie",
+      "tmdb": 68718,
+      "title": "Django Unchained",
+      "released": "2012-12-25",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Calvin J. Candie",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-great-gatsby",
+      "type": "movie",
+      "tmdb": 64682,
+      "title": "The Great Gatsby",
+      "released": "2013-05-09",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Jay Gatsby",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-wolf-of-wall-street",
+      "type": "movie",
+      "tmdb": 106646,
+      "title": "The Wolf of Wall Street",
+      "released": "2013-12-25",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Jordan Belfort",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "the-revenant",
+      "type": "movie",
+      "tmdb": 281957,
+      "title": "The Revenant",
+      "released": "2015-12-25",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Hugh Glass",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "once-upon-a-time-in-hollywood",
+      "type": "movie",
+      "tmdb": 466272,
+      "title": "Once Upon a Time in... Hollywood",
+      "released": "2019-07-24",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Rick Dalton",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "dont-look-up",
+      "type": "movie",
+      "tmdb": 646380,
+      "title": "Don't Look Up",
+      "released": "2021-12-08",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Dr. Randall Mindy",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "killers-of-the-flower-moon",
+      "type": "movie",
+      "tmdb": 466420,
+      "title": "Killers of the Flower Moon",
+      "released": "2023-10-18",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Ernest Burkhart",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    },
+    {
+      "id": "one-battle-after-another",
+      "type": "movie",
+      "tmdb": 1054867,
+      "title": "One Battle After Another",
+      "released": "2025-09-23",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Bob",
+          "actor": "Leonardo DiCaprio"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,461 @@
+{
+  "id": "mads-mikkelsen",
+  "name": "Mads Mikkelsen",
+  "accent": "#b3262e",
+  "filmography": true,
+  "branches": [
+    {
+      "id": "films",
+      "name": "Films"
+    },
+    {
+      "id": "series",
+      "name": "Série"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pusher",
+      "type": "movie",
+      "tmdb": 2061,
+      "title": "Pusher",
+      "released": "1996-08-30",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Tonny",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "king-arthur",
+      "type": "movie",
+      "tmdb": 9477,
+      "title": "King Arthur",
+      "released": "2004-07-07",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Tristan",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "pusher-ii",
+      "type": "movie",
+      "tmdb": 11328,
+      "title": "Pusher II",
+      "released": "2004-12-25",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Tonny",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "adams-apples",
+      "type": "movie",
+      "tmdb": 1023,
+      "title": "Adam's Apples",
+      "released": "2005-04-15",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Ivan",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "after-the-wedding",
+      "type": "movie",
+      "tmdb": 3549,
+      "title": "After the Wedding",
+      "released": "2006-02-24",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Jacob Pederson",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "casino-royale",
+      "type": "movie",
+      "tmdb": 36557,
+      "title": "Casino Royale",
+      "released": "2006-11-14",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Le Chiffre",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "valhalla-rising",
+      "type": "movie",
+      "tmdb": 37861,
+      "title": "Valhalla Rising",
+      "released": "2010-03-10",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "One-Eye",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "clash-of-the-titans",
+      "type": "movie",
+      "tmdb": 18823,
+      "title": "Clash of the Titans",
+      "released": "2010-03-26",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Draco",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "the-three-musketeers",
+      "type": "movie",
+      "tmdb": 52451,
+      "title": "The Three Musketeers",
+      "released": "2011-08-31",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Rochefort",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "a-royal-affair",
+      "type": "movie",
+      "tmdb": 88273,
+      "title": "A Royal Affair",
+      "released": "2012-03-29",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Johann Friedrich Struensee",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "the-hunt",
+      "type": "movie",
+      "tmdb": 103663,
+      "title": "The Hunt",
+      "released": "2012-10-25",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Lucas",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "charlie-countryman",
+      "type": "movie",
+      "tmdb": 41602,
+      "title": "Charlie Countryman",
+      "released": "2013-02-09",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Nigel",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "hannibal-1",
+      "type": "tv",
+      "tmdb": 40008,
+      "title": "Hannibal",
+      "released": "2013-04-04",
+      "branch": "series",
+      "group": "Hannibal",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Hannibal Lecter",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "hannibal-2",
+      "type": "tv",
+      "tmdb": 40008,
+      "title": "Hannibal",
+      "released": "2014-02-28",
+      "branch": "series",
+      "group": "Hannibal",
+      "season": 2,
+      "introduces": []
+    },
+    {
+      "id": "the-salvation",
+      "type": "movie",
+      "tmdb": 266285,
+      "title": "The Salvation",
+      "released": "2014-05-22",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Jon Jensen",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "hannibal-3",
+      "type": "tv",
+      "tmdb": 40008,
+      "title": "Hannibal",
+      "released": "2015-06-04",
+      "branch": "series",
+      "group": "Hannibal",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "doctor-strange",
+      "type": "movie",
+      "tmdb": 284052,
+      "title": "Doctor Strange",
+      "released": "2016-10-25",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Kaecilius",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "rogue-one-a-star-wars-story",
+      "type": "movie",
+      "tmdb": 330459,
+      "title": "Rogue One: A Star Wars Story",
+      "released": "2016-12-14",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Galen Erso",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "at-eternitys-gate",
+      "type": "movie",
+      "tmdb": 491472,
+      "title": "At Eternity's Gate",
+      "released": "2018-11-15",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "The Priest",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "arctic",
+      "type": "movie",
+      "tmdb": 453755,
+      "title": "Arctic",
+      "released": "2018-11-21",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "H. Overgård",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "polar",
+      "type": "movie",
+      "tmdb": 483906,
+      "title": "Polar",
+      "released": "2019-01-25",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Duncan Vizla",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "another-round",
+      "type": "movie",
+      "tmdb": 580175,
+      "title": "Another Round",
+      "released": "2020-09-24",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Martin",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "riders-of-justice",
+      "type": "movie",
+      "tmdb": 663870,
+      "title": "Riders of Justice",
+      "released": "2020-11-19",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Markus",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "chaos-walking",
+      "type": "movie",
+      "tmdb": 412656,
+      "title": "Chaos Walking",
+      "released": "2021-02-24",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Mayor David Prentiss",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "fantastic-beasts-the-secrets-of-dumbledore",
+      "type": "movie",
+      "tmdb": 338953,
+      "title": "Fantastic Beasts: The Secrets of Dumbledore",
+      "released": "2022-04-06",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Gellert Grindelwald",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "indiana-jones-and-the-dial-of-destiny",
+      "type": "movie",
+      "tmdb": 335977,
+      "title": "Indiana Jones and the Dial of Destiny",
+      "released": "2023-06-25",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Dr. Voller",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "the-promised-land",
+      "type": "movie",
+      "tmdb": 980026,
+      "title": "The Promised Land",
+      "released": "2023-10-05",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Ludvig Kahlen",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "mufasa-the-lion-king",
+      "type": "movie",
+      "tmdb": 762509,
+      "title": "Mufasa: The Lion King",
+      "released": "2024-12-18",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Kiros",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "the-last-viking",
+      "type": "movie",
+      "tmdb": 1295400,
+      "title": "The Last Viking",
+      "released": "2025-10-09",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Manfred",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    },
+    {
+      "id": "dust-bunny",
+      "type": "movie",
+      "tmdb": 1043197,
+      "title": "Dust Bunny",
+      "released": "2025-12-11",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Intriguing Neighbor",
+          "actor": "Mads Mikkelsen"
+        }
+      ]
+    }
+  ]
+}

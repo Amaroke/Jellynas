@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-const FILES: [(&str, &str); 23] = [
+const FILES: [(&str, &str); 26] = [
     ("marvel", include_str!("../sagas/marvel.json")),
     ("harry-potter", include_str!("../sagas/harry-potter.json")),
     ("middle-earth", include_str!("../sagas/middle-earth.json")),
@@ -34,6 +34,18 @@ const FILES: [(&str, &str); 23] = [
     (
         "hayao-miyazaki",
         include_str!("../sagas/hayao-miyazaki.json"),
+    ),
+    (
+        "mads-mikkelsen",
+        include_str!("../sagas/mads-mikkelsen.json"),
+    ),
+    (
+        "leonardo-dicaprio",
+        include_str!("../sagas/leonardo-dicaprio.json"),
+    ),
+    (
+        "joaquin-phoenix",
+        include_str!("../sagas/joaquin-phoenix.json"),
     ),
 ];
 const TMDB_IMAGES: &str = "https://image.tmdb.org/t/p";
