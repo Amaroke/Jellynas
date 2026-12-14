@@ -61,9 +61,19 @@
     return found;
   };
 
-  const progress = (item, episodes, data) => {
+  const progress = (item, episodes, data, parts = []) => {
     if (!item || !data.has(item))
       return { owned: false, seen: false, watched: 0 };
+    if (parts.length > 1) {
+      const left = parts.filter((part) => !data.get(part)?.Played);
+      return {
+        owned: true,
+        seen: left.length === 0,
+        watched: parts.length - left.length,
+        total: parts.length,
+        open: left[0],
+      };
+    }
     const user = data.get(item);
     if (episodes == null)
       return {
@@ -157,7 +167,10 @@
     document.title = "Sagas";
     const sagas = await api("sagas", who);
     const data = await userData(
-      sagas.flatMap((saga) => saga.items),
+      sagas.flatMap((saga) => [
+        ...saga.items,
+        ...Object.values(saga.parts).flat(),
+      ]),
       who,
     );
     app.replaceChildren();
@@ -182,7 +195,11 @@
       for (const saga of group) {
         let done = 0;
         for (const item of saga.items)
-          if (progress(item, saga.episodes[item] ?? null, data).seen) done += 1;
+          if (
+            progress(item, saga.episodes[item] ?? null, data, saga.parts[item])
+              .seen
+          )
+            done += 1;
         const card = element("a", "saga");
         card.href = `#/${saga.id}`;
         card.style.setProperty("--accent", saga.accent);
@@ -281,7 +298,9 @@
     box.dataset.key = step.key;
     box.style.setProperty("--lane", color);
     const frame = element("a", "frame");
-    frame.href = state.owned ? `/web/#/details?id=${step.item}` : step.seerr;
+    frame.href = state.owned
+      ? `/web/#/details?id=${state.open ?? step.item}`
+      : step.seerr;
     frame.setAttribute(
       "aria-label",
       state.owned ? step.title : `${step.title} · Demander dans Seerr`,
@@ -540,11 +559,14 @@
     const saga = await api(`sagas/${encodeURIComponent(id)}`, who);
     const steps = Object.values(saga.steps);
     const data = await userData(
-      steps.map((step) => step.item).filter(Boolean),
+      steps.flatMap((step) => [step.item, ...step.parts]).filter(Boolean),
       who,
     );
     const states = new Map(
-      steps.map((step) => [step.key, progress(step.item, step.episodes, data)]),
+      steps.map((step) => [
+        step.key,
+        progress(step.item, step.episodes, data, step.parts),
+      ]),
     );
     const colors = new Map(
       saga.branches.map((branch, index) => [
@@ -638,7 +660,7 @@
       }
       if (next) {
         const play = element("a", "button primary", "▶ Regarder");
-        play.href = `/web/#/details?id=${focus.item}`;
+        play.href = `/web/#/details?id=${focusState.open ?? focus.item}`;
         lead.append(play);
       }
       const poster = element("img", "cover");

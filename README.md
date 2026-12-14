@@ -841,7 +841,10 @@ Each Saga is one file of `services/sagas/sagas/`: its branches, the first one
 the main line and the others marked `parallel` when they stand apart, then its steps,
 each with its TMDB id, its type, its release date, its season for a show, its
 branch, the keys of the steps it crosses into in `joins`, its group and the characters it brings in, then the keys of its steps in
-the story order. The release order follows the dates. To add a Saga, add its
+the story order. A film that Sonarr files as specials of its show, as many anime
+films are, names them in `special`, with the TMDB id of the show and the numbers
+of the episodes: its step then opens the special, and counts as watched once all
+of them are. The release order follows the dates. To add a Saga, add its
 file and name it in `FILES` of `services/sagas/src/saga.rs`. The Sagas
 cover Marvel, Harry Potter, Middle-earth, Star Wars, Westeros, Breaking Bad,
 Hannibal Lecter, Mad Max, Planet of the Apes, Dune, Pirates of the Caribbean,

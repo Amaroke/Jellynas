@@ -60,9 +60,8 @@ impl Sources {
         )?;
         let wanted: BTreeSet<String> = sagas
             .iter()
-            .flat_map(Saga::wanted)
-            .filter(|(kind, _)| *kind == Kind::Tv)
-            .map(|(_, tmdb)| tmdb.to_string())
+            .flat_map(Saga::shows)
+            .map(|tmdb| tmdb.to_string())
             .collect();
         let mut episodes = BTreeMap::new();
         for show in items["Items"].as_array().into_iter().flatten() {
