@@ -11,6 +11,7 @@ mod jellyfin;
 mod kavita;
 mod lazylibrarian;
 mod ldap;
+mod nyaa;
 mod prowlarr;
 mod seerr;
 mod shelver;
@@ -112,6 +113,13 @@ impl App {
         match self {
             App::Arr(arr, api, _) => arr::search_missing(arr, api),
             _ => Ok(()),
+        }
+    }
+
+    fn reserve(&self) -> Result<usize, String> {
+        match self {
+            App::Arr(arr, api, _) => nyaa::reserve(arr, api),
+            _ => Ok(0),
         }
     }
 
@@ -599,6 +607,10 @@ fn main() {
                 let mut ledger = load_ledger(path);
                 let now = Timestamp::now().to_string();
                 for app in &apps {
+                    if let Err(error) = app.reserve() {
+                        eprintln!("Cannot keep the anime of {} to Nyaa: {error}", app.name());
+                        continue;
+                    }
                     if let Err(error) = app.upgrade(&mut ledger, &now) {
                         eprintln!("Cannot search an upgrade of {}: {error}", app.name());
                     }

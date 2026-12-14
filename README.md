@@ -805,6 +805,8 @@ Android TV and Swiftfin have no such tab.
 
 - Two orders: the release order, by default, and the story order. The choice
   stays on the device.
+- The Filmographies, the films of one director, sit in their own section under
+  the Sagas. They follow the release order only.
 - Each step names its branch, for example MCU, Marvel Television, X-Men,
   Sony or the other Marvel films, with the colour of that branch.
 - A movie is a step, and so is each season of a show.
@@ -843,9 +845,13 @@ the story order. The release order follows the dates. To add a Saga, add its
 file and name it in `FILES` of `services/sagas/src/saga.rs`. The Sagas
 cover Marvel, Harry Potter, Middle-earth, Star Wars, Westeros, Breaking Bad,
 Hannibal Lecter, Mad Max, Planet of the Apes, Dune, Pirates of the Caribbean,
-Shrek, Kingsman, Poirot, Hunger Games and Blade Runner. `cargo test`
+Shrek, Kingsman, Poirot, Hunger Games, Blade Runner, The Boys, Sword Art Online,
+Psycho-Pass, That Time I Got Reincarnated as a Slime, KonoSuba and DanMachi. `cargo test`
 checks that every step is in the story order once. The Marvel story order puts
 the titles from outside the MCU at the year their story takes place in.
+
+A file with `"filmography": true` is a Filmography: it has no `story`. The
+only one holds the films Hayao Miyazaki directed, shorts left out.
 
 Dates, titles, posters and cast follow Seerr by themselves. A new movie or a new
 season needs its step in the file: the `update-sagas` skill finds them and adds
@@ -2778,6 +2784,17 @@ first gives to every Japanese animated movie, removes the
 tag from the rest, and keeps one delay profile on that tag: torrent preferred,
 a torrent delay of 24 hours, no bypass for the highest quality. The default
 delay profile keeps no delay, so everything else is grabbed at once.
+
+An anime file the Library already holds is only upgraded from Nyaa, so an
+upgrade costs no ratio. Every 5 minutes, policy tags `nyaa-only` every anime
+movie with a file and every anime series with no monitored episode missing, and
+keeps one release profile on that tag per indexer other than Nyaa, named `Nyaa
+only: no <indexer>`, which refuses all of its releases. A series with an episode
+missing gets its own tag, `nyaa-only-<series id>`, and its own release profiles,
+which refuse every title but those of its missing episodes, or of a season
+without any file. Both go once the series is complete. Everything else uses
+every indexer: the other movies and shows, and the anime without a file. An
+interactive search still lists the refused releases, and can grab them by hand.
 
 ### Approve the private grabs
 

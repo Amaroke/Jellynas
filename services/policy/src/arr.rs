@@ -204,7 +204,7 @@ fn anime_language(arr: &Arr, api: &impl Api) -> Result<usize, String> {
     Ok(changed)
 }
 
-fn labelled(value: &Value) -> Option<Value> {
+pub fn labelled(value: &Value) -> Option<Value> {
     let found = match value.as_array() {
         Some(tags) => tags.iter().find(|tag| tag["label"] == json!(ANIME_TAG)),
         None => Some(value).filter(|tag| tag["label"] == json!(ANIME_TAG)),
@@ -276,7 +276,7 @@ fn tag_anime(arr: &Arr, api: &impl Api, tag: &Value) -> Result<usize, String> {
                 || (!profiles.is_empty() && japanese_animation(item))
         }
     };
-    let (list, param, _) = arr.rename;
+    let (list, _, _) = arr.rename;
     let items = api.get(list)?.as_array().cloned().unwrap_or_default();
     let mut changed = assign_anime_profile(arr, api, &profiles, &items)?;
     let mut add = vec![];
@@ -291,13 +291,27 @@ fn tag_anime(arr: &Arr, api: &impl Api, tag: &Value) -> Result<usize, String> {
             _ => {}
         }
     }
+    changed += retag(arr, api, ANIME_TAG, tag, add, remove)?;
+    Ok(changed)
+}
+
+pub fn retag(
+    arr: &Arr,
+    api: &impl Api,
+    label: &str,
+    tag: &Value,
+    add: Vec<Value>,
+    remove: Vec<Value>,
+) -> Result<usize, String> {
+    let (list, param, _) = arr.rename;
+    let mut changed = 0;
     for (ids, apply, verb) in [(add, "add", "tagged"), (remove, "remove", "untagged")] {
         if ids.is_empty() {
             continue;
         }
         let body = json!({format!("{param}s"): ids, "tags": [tag], "applyTags": apply});
         api.send("PUT", &format!("{list}/editor"), &body)?;
-        println!("{} anime: {verb} {} items", arr.name, ids.len());
+        println!("{} {label}: {verb} {} items", arr.name, ids.len());
         changed += 1;
     }
     Ok(changed)

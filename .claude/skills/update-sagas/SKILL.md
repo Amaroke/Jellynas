@@ -34,6 +34,9 @@ For each Saga asked, or every Saga when none is named:
   more that the file lacks is a new step, even with no date yet.
 - A spin-off or a new show of the franchise: `/api/v1/search?query=...`, the
   query encoded with `jq -sRr @uri`.
+- A Filmography, such as `hayao-miyazaki`: `/api/v1/person/608/combined_credits`
+  lists under `crew` the titles with the `job` `Director`. Leave out the shorts
+  and the episodes of shows.
 
 Done when every movie, collection and show of the Saga is checked and each
 title found is either in the file or left out on purpose, as a documentary or
@@ -46,6 +49,8 @@ Add each new step to `nodes` with its TMDB id, `type` `movie` or `tv`, the
 `2099-12-31` when none is known), its `branch` and `group`, and up to five
 `introduces` taken from the Seerr cast, a character met earlier left out.
 Then insert its key in `story` where its story takes place.
+
+A Filmography holds `"filmography": true` and no `story`.
 
 Mark a branch `"parallel": true` when it stands apart from the main line: a
 remake, a reboot, another continuity. The first branch is always the main
