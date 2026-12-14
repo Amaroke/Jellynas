@@ -52,6 +52,11 @@ Add each new step to `nodes` with its TMDB id, `type` `movie` or `tv`, the
 `introduces` taken from the Seerr cast, a character met earlier left out.
 Then insert its key in `story` where its story takes place.
 
+An anime film is often filed by Sonarr as a special of its show rather than as
+a movie of Radarr. When the specials of the show on TVDB hold it, add
+`"special": { "show": <tmdb of the show>, "episodes": [<numbers>] }` with the
+numbers of Sonarr, read from `/api/v3/episode?seriesId=<id>&seasonNumber=0`.
+
 A Filmography holds `"filmography": true` and no `story`. For an actor,
 `introduces` names only the character they play.
 

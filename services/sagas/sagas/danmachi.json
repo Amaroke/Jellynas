@@ -82,6 +82,7 @@
       "id": "danmachi-arrow-of-the-orion",
       "type": "movie",
       "tmdb": 553835,
+      "special": { "show": 62745, "episodes": [2] },
       "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?: Arrow of the Orion",
       "released": "2019-02-15",
       "branch": "films",

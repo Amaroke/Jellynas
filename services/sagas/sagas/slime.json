@@ -85,6 +85,7 @@
       "id": "slime-scarlet-bond",
       "type": "movie",
       "tmdb": 876792,
+      "special": { "show": 82684, "episodes": [9] },
       "title": "That Time I Got Reincarnated as a Slime the Movie: Scarlet Bond",
       "released": "2022-11-25",
       "branch": "films",
