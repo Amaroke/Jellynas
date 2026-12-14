@@ -285,6 +285,10 @@ fn step(node: &Node, library: &Library, details: &Details, today: &str) -> Step 
             })
         })
         .collect();
+    let kind = match node.kind {
+        Kind::Movie => "movie",
+        Kind::Tv => "tv",
+    };
     let value = json!({
         "key": node.key,
         "title": title,
@@ -294,6 +298,7 @@ fn step(node: &Node, library: &Library, details: &Details, today: &str) -> Step 
         "group": node.group,
         "joins": node.joins,
         "item": item,
+        "seerr": format!("/go/seerr/{kind}/{}", node.tmdb),
         "episodes": episodes,
         "poster": poster,
         "fallback": tmdb_poster,
@@ -690,6 +695,19 @@ mod tests {
         );
         assert_eq!(json!("2029-05-01"), later["date"]);
         assert_eq!(json!(false), later["out"]);
+    }
+
+    #[test]
+    fn a_step_links_to_its_page_in_seerr() {
+        let resolved = resolve(&saga(), &library(), &Details::new(), "2026-12-10");
+        assert_eq!(
+            json!("/go/seerr/movie/3"),
+            resolved["steps"]["later"]["seerr"]
+        );
+        assert_eq!(
+            json!("/go/seerr/tv/2"),
+            resolved["steps"]["show-1"]["seerr"]
+        );
     }
 
     #[test]

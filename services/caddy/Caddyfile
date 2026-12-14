@@ -60,6 +60,9 @@
 		redir /go/kavita https://kavita.{$DOMAIN}:{$CADDY_HTTPS_PORT}
 		redir /go/aurral https://aurral.{$DOMAIN}:{$CADDY_HTTPS_PORT}
 		redir /go/seerr https://seerr.{$DOMAIN}:{$CADDY_HTTPS_PORT}
+		handle_path /go/seerr/* {
+			redir https://seerr.{$DOMAIN}:{$CADDY_HTTPS_PORT}{uri}
+		}
 		@sagas path /sagas /sagas/*
 		reverse_proxy @sagas sagas:8000
 		reverse_proxy jellyfin:8096
@@ -103,6 +106,9 @@
 		redir /go/kavita https://kavita.lan.{$DOMAIN}:{$CADDY_HTTPS_PORT}
 		redir /go/aurral https://aurral.lan.{$DOMAIN}:{$CADDY_HTTPS_PORT}
 		redir /go/seerr https://seerr.lan.{$DOMAIN}:{$CADDY_HTTPS_PORT}
+		handle_path /go/seerr/* {
+			redir https://seerr.lan.{$DOMAIN}:{$CADDY_HTTPS_PORT}{uri}
+		}
 	}
 	@sagas {
 		host jellyfin.lan.{$DOMAIN}
