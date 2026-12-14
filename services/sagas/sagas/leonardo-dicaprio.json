@@ -2,6 +2,7 @@
   "id": "leonardo-dicaprio",
   "name": "Leonardo DiCaprio",
   "accent": "#c9962b",
+  "filmography": true,
   "branches": [
     {
       "id": "films",
@@ -444,36 +445,5 @@
         }
       ]
     }
-  ],
-  "story": [
-    "this-boys-life",
-    "whats-eating-gilbert-grape",
-    "the-quick-and-the-dead",
-    "the-basketball-diaries",
-    "total-eclipse",
-    "romeo-juliet",
-    "marvins-room",
-    "titanic",
-    "the-man-in-the-iron-mask",
-    "celebrity",
-    "the-beach",
-    "gangs-of-new-york",
-    "catch-me-if-you-can",
-    "the-aviator",
-    "the-departed",
-    "blood-diamond",
-    "body-of-lies",
-    "revolutionary-road",
-    "shutter-island",
-    "inception",
-    "j-edgar",
-    "django-unchained",
-    "the-great-gatsby",
-    "the-wolf-of-wall-street",
-    "the-revenant",
-    "once-upon-a-time-in-hollywood",
-    "dont-look-up",
-    "killers-of-the-flower-moon",
-    "one-battle-after-another"
   ]
 }

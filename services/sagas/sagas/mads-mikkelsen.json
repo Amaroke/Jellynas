@@ -2,6 +2,7 @@
   "id": "mads-mikkelsen",
   "name": "Mads Mikkelsen",
   "accent": "#b3262e",
+  "filmography": true,
   "branches": [
     {
       "id": "films",
@@ -456,37 +457,5 @@
         }
       ]
     }
-  ],
-  "story": [
-    "pusher",
-    "king-arthur",
-    "pusher-ii",
-    "adams-apples",
-    "after-the-wedding",
-    "casino-royale",
-    "valhalla-rising",
-    "clash-of-the-titans",
-    "the-three-musketeers",
-    "a-royal-affair",
-    "the-hunt",
-    "charlie-countryman",
-    "hannibal-1",
-    "hannibal-2",
-    "the-salvation",
-    "hannibal-3",
-    "doctor-strange",
-    "rogue-one-a-star-wars-story",
-    "at-eternitys-gate",
-    "arctic",
-    "polar",
-    "another-round",
-    "riders-of-justice",
-    "chaos-walking",
-    "fantastic-beasts-the-secrets-of-dumbledore",
-    "indiana-jones-and-the-dial-of-destiny",
-    "the-promised-land",
-    "mufasa-the-lion-king",
-    "the-last-viking",
-    "dust-bunny"
   ]
 }

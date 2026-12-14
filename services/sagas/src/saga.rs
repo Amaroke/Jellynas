@@ -92,8 +92,11 @@ pub struct Saga {
     pub id: String,
     pub name: String,
     pub accent: String,
+    #[serde(default)]
+    pub filmography: bool,
     pub branches: Vec<Branch>,
     pub nodes: Vec<Node>,
+    #[serde(default)]
     pub story: Vec<String>,
 }
 
@@ -188,6 +191,13 @@ pub fn check(saga: &Saga) -> Result<(), String> {
         if let Some(lost) = node.joins.iter().find(|key| !keys.contains(key.as_str())) {
             return Err(format!("{} joins the unknown step {lost}", node.key));
         }
+    }
+    if saga.filmography {
+        return if saga.story.is_empty() {
+            Ok(())
+        } else {
+            Err("a filmography has no story order".into())
+        };
     }
     let story: BTreeSet<&str> = saga.story.iter().map(String::as_str).collect();
     if story.len() != saga.story.len() {
@@ -328,6 +338,7 @@ pub fn resolve(saga: &Saga, library: &Library, details: &Details, today: &str) -
         "id": saga.id,
         "name": saga.name,
         "accent": saga.accent,
+        "filmography": saga.filmography,
         "branches": saga.branches.iter().map(|branch| json!({"id": branch.id, "name": branch.name, "parallel": branch.parallel})).collect::<Vec<_>>(),
         "orders": {"release": release, "story": saga.story},
         "next": next,
@@ -370,6 +381,7 @@ pub fn summary(saga: &Saga, library: &Library, details: &Details, today: &str) -
         "id": saga.id,
         "name": saga.name,
         "accent": saga.accent,
+        "filmography": saga.filmography,
         "steps": steps.len(),
         "items": items,
         "episodes": episodes,
@@ -514,6 +526,7 @@ mod tests {
             id: "test".into(),
             name: "Test".into(),
             accent: "#000000".into(),
+            filmography: false,
             branches: vec![
                 Branch {
                     id: "main".into(),
@@ -585,6 +598,25 @@ mod tests {
         let mut twice = saga();
         twice.story.push("first".into());
         assert!(check(&twice).is_err());
+    }
+
+    #[test]
+    fn a_filmography_has_no_story_order() {
+        let mut films = saga();
+        films.filmography = true;
+        assert!(check(&films).unwrap_err().contains("no story order"));
+        films.story.clear();
+        assert!(check(&films).is_ok());
+        let resolved = resolve(&films, &library(), &Details::new(), "2026-12-10");
+        assert_eq!(json!(true), resolved["filmography"]);
+        assert_eq!(
+            json!(["first", "show-1", "soon", "later"]),
+            resolved["orders"]["release"]
+        );
+        let card = summary(&films, &library(), &Details::new(), "2026-12-10");
+        assert_eq!(json!(true), card["filmography"]);
+        films.filmography = false;
+        assert!(check(&films).is_err());
     }
 
     #[test]

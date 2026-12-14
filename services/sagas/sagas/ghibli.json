@@ -2,6 +2,7 @@
   "id": "ghibli",
   "name": "Studio Ghibli",
   "accent": "#5aa84f",
+  "filmography": true,
   "branches": [
     {
       "id": "miyazaki",
@@ -665,31 +666,5 @@
         }
       ]
     }
-  ],
-  "story": [
-    "nausicaa-of-the-valley-of-the-wind",
-    "castle-in-the-sky",
-    "grave-of-the-fireflies",
-    "my-neighbor-totoro",
-    "kikis-delivery-service",
-    "only-yesterday",
-    "porco-rosso",
-    "ocean-waves",
-    "pom-poko",
-    "whisper-of-the-heart",
-    "princess-mononoke",
-    "my-neighbors-the-yamadas",
-    "spirited-away",
-    "the-cat-returns",
-    "howls-moving-castle",
-    "tales-from-earthsea",
-    "ponyo",
-    "arrietty",
-    "from-up-on-poppy-hill",
-    "the-wind-rises",
-    "the-tale-of-the-princess-kaguya",
-    "when-marnie-was-there",
-    "earwig-and-the-witch",
-    "the-boy-and-the-heron"
   ]
 }

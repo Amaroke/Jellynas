@@ -2,6 +2,7 @@
   "id": "joaquin-phoenix",
   "name": "Joaquin Phoenix",
   "accent": "#2f9e62",
+  "filmography": true,
   "branches": [
     {
       "id": "films",
@@ -459,37 +460,5 @@
         }
       ]
     }
-  ],
-  "story": [
-    "parenthood",
-    "to-die-for",
-    "u-turn",
-    "8mm",
-    "the-yards",
-    "gladiator",
-    "quills",
-    "signs",
-    "brother-bear",
-    "the-village",
-    "ladder-49",
-    "hotel-rwanda",
-    "walk-the-line",
-    "we-own-the-night",
-    "two-lovers",
-    "the-master",
-    "the-immigrant",
-    "her",
-    "inherent-vice",
-    "irrational-man",
-    "you-were-never-really-here",
-    "mary-magdalene",
-    "dont-worry-he-wont-get-far-on-foot",
-    "the-sisters-brothers",
-    "joker",
-    "cmon-cmon",
-    "beau-is-afraid",
-    "napoleon",
-    "joker-folie-a-deux",
-    "eddington"
   ]
 }

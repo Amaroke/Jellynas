@@ -52,8 +52,8 @@ Add each new step to `nodes` with its TMDB id, `type` `movie` or `tv`, the
 `introduces` taken from the Seerr cast, a character met earlier left out.
 Then insert its key in `story` where its story takes place.
 
-In a filmography, `introduces` holds only the character the actor plays, and
-`story` follows the release order.
+A filmography holds `"filmography": true` and no `story`. Its `introduces` names
+only the character the actor plays.
 
 Mark a branch `"parallel": true` when it stands apart from the main line: a
 remake, a reboot, another continuity. The first branch is always the main
