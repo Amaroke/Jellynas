@@ -1,0 +1,172 @@
+{
+  "id": "danmachi",
+  "name": "DanMachi",
+  "accent": "#d94f70",
+  "branches": [
+    {
+      "id": "series",
+      "name": "DanMachi"
+    },
+    {
+      "id": "films",
+      "name": "Film"
+    },
+    {
+      "id": "oratoria",
+      "name": "Sword Oratoria",
+      "parallel": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "danmachi-1",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2015-04-04",
+      "branch": "series",
+      "group": "DanMachi",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Bell Cranel",
+          "actor": "Yoshitsugu Matsuoka"
+        },
+        {
+          "name": "Hestia",
+          "actor": "Inori Minase"
+        },
+        {
+          "name": "Ais Wallenstein",
+          "actor": "Saori Onishi"
+        },
+        {
+          "name": "Liliruca Arde",
+          "actor": "Maaya Uchida"
+        },
+        {
+          "name": "Welf Crozzo",
+          "actor": "Yoshimasa Hosoya"
+        }
+      ]
+    },
+    {
+      "id": "sword-oratoria-1",
+      "type": "tv",
+      "tmdb": 70590,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon? On the Side: Sword Oratoria",
+      "released": "2017-04-15",
+      "branch": "oratoria",
+      "group": "Sword Oratoria",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Lefiya Viridis",
+          "actor": "Juri Kimura"
+        },
+        {
+          "name": "Tiona Hiryute",
+          "actor": "Rie Murakawa"
+        },
+        {
+          "name": "Tione Hiryute",
+          "actor": "Minami Takahashi"
+        },
+        {
+          "name": "Finn Deimne",
+          "actor": "Mutsumi Tamura"
+        }
+      ]
+    },
+    {
+      "id": "danmachi-arrow-of-the-orion",
+      "type": "movie",
+      "tmdb": 553835,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?: Arrow of the Orion",
+      "released": "2019-02-15",
+      "branch": "films",
+      "group": "Film",
+      "introduces": [
+        {
+          "name": "Artemis",
+          "actor": "Maaya Sakamoto"
+        }
+      ]
+    },
+    {
+      "id": "danmachi-2",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2019-07-13",
+      "branch": "series",
+      "group": "DanMachi",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Haruhime Sanjouno",
+          "actor": "Haruka Chisuga"
+        },
+        {
+          "name": "Apollo",
+          "actor": "Ryota Osaka"
+        },
+        {
+          "name": "Aisha Belka",
+          "actor": "Akeno Watanabe"
+        }
+      ]
+    },
+    {
+      "id": "danmachi-3",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2020-10-03",
+      "branch": "series",
+      "group": "DanMachi",
+      "season": 3,
+      "introduces": [
+        {
+          "name": "Lyd",
+          "actor": "Masaaki Mizunaka"
+        },
+        {
+          "name": "Gros",
+          "actor": "Tetsu Inada"
+        }
+      ]
+    },
+    {
+      "id": "danmachi-4",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2022-07-23",
+      "branch": "series",
+      "group": "DanMachi",
+      "season": 4,
+      "introduces": []
+    },
+    {
+      "id": "danmachi-5",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2024-10-05",
+      "branch": "series",
+      "group": "DanMachi",
+      "season": 5,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "danmachi-1",
+    "sword-oratoria-1",
+    "danmachi-arrow-of-the-orion",
+    "danmachi-2",
+    "danmachi-3",
+    "danmachi-4",
+    "danmachi-5"
+  ]
+}

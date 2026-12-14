@@ -840,7 +840,8 @@ the story order. The release order follows the dates. To add a Saga, add its
 file and name it in `FILES` of `services/sagas/src/saga.rs`. The Sagas
 cover Marvel, Harry Potter, Middle-earth, Star Wars, Westeros, Breaking Bad,
 Hannibal Lecter, Mad Max, Planet of the Apes, Dune, Pirates of the Caribbean,
-Shrek, Kingsman, Poirot, Hunger Games and Blade Runner. `cargo test`
+Shrek, Kingsman, Poirot, Hunger Games, Blade Runner, The Boys, Sword Art Online,
+Psycho-Pass, That Time I Got Reincarnated as a Slime, KonoSuba and DanMachi. `cargo test`
 checks that every step is in the story order once. The Marvel story order puts
 the titles from outside the MCU at the year their story takes place in.
 

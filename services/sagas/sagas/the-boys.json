@@ -1,0 +1,226 @@
+{
+  "id": "the-boys",
+  "name": "The Boys",
+  "accent": "#d7262b",
+  "branches": [
+    {
+      "id": "boys",
+      "name": "The Boys"
+    },
+    {
+      "id": "gen-v",
+      "name": "Gen V"
+    },
+    {
+      "id": "diabolical",
+      "name": "Diabolical"
+    },
+    {
+      "id": "rising",
+      "name": "Vought Rising"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "the-boys-1",
+      "type": "tv",
+      "tmdb": 76479,
+      "title": "The Boys",
+      "released": "2019-07-25",
+      "branch": "boys",
+      "group": "The Boys",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Billy Butcher",
+          "actor": "Karl Urban"
+        },
+        {
+          "name": "Hughie Campbell",
+          "actor": "Jack Quaid"
+        },
+        {
+          "name": "Homelander",
+          "actor": "Antony Starr"
+        },
+        {
+          "name": "Starlight",
+          "actor": "Erin Moriarty"
+        },
+        {
+          "name": "Queen Maeve",
+          "actor": "Dominique McElligott"
+        }
+      ]
+    },
+    {
+      "id": "the-boys-2",
+      "type": "tv",
+      "tmdb": 76479,
+      "title": "The Boys",
+      "released": "2020-09-03",
+      "branch": "boys",
+      "group": "The Boys",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Stormfront",
+          "actor": "Aya Cash"
+        },
+        {
+          "name": "Victoria Neuman",
+          "actor": "Claudia Doumit"
+        },
+        {
+          "name": "Stan Edgar",
+          "actor": "Giancarlo Esposito"
+        },
+        {
+          "name": "Ryan",
+          "actor": "Cameron Crovetti"
+        }
+      ]
+    },
+    {
+      "id": "diabolical-1",
+      "type": "tv",
+      "tmdb": 152483,
+      "title": "The Boys Presents: Diabolical",
+      "released": "2022-03-03",
+      "branch": "diabolical",
+      "group": "Diabolical",
+      "season": 1,
+      "introduces": []
+    },
+    {
+      "id": "the-boys-3",
+      "type": "tv",
+      "tmdb": 76479,
+      "title": "The Boys",
+      "released": "2022-06-02",
+      "branch": "boys",
+      "group": "The Boys",
+      "season": 3,
+      "introduces": [
+        {
+          "name": "Soldier Boy",
+          "actor": "Jensen Ackles"
+        }
+      ]
+    },
+    {
+      "id": "gen-v-1",
+      "type": "tv",
+      "tmdb": 205715,
+      "title": "Gen V",
+      "released": "2023-09-28",
+      "branch": "gen-v",
+      "group": "Gen V",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Marie Moreau",
+          "actor": "Jaz Sinclair"
+        },
+        {
+          "name": "Emma Meyer",
+          "actor": "Lizze Broadway"
+        },
+        {
+          "name": "Cate Dunlap",
+          "actor": "Maddie Phillips"
+        },
+        {
+          "name": "Andre Anderson",
+          "actor": "Chance Perdomo"
+        },
+        {
+          "name": "Sam Riordan",
+          "actor": "Asa Germann"
+        }
+      ]
+    },
+    {
+      "id": "the-boys-4",
+      "type": "tv",
+      "tmdb": 76479,
+      "title": "The Boys",
+      "released": "2024-06-13",
+      "branch": "boys",
+      "group": "The Boys",
+      "season": 4,
+      "introduces": [
+        {
+          "name": "Sister Sage",
+          "actor": "Susan Heyward"
+        },
+        {
+          "name": "Firecracker",
+          "actor": "Valorie Curry"
+        }
+      ]
+    },
+    {
+      "id": "gen-v-2",
+      "type": "tv",
+      "tmdb": 205715,
+      "title": "Gen V",
+      "released": "2025-09-17",
+      "branch": "gen-v",
+      "group": "Gen V",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Cipher",
+          "actor": "Hamish Linklater"
+        }
+      ]
+    },
+    {
+      "id": "the-boys-5",
+      "type": "tv",
+      "tmdb": 76479,
+      "title": "The Boys",
+      "released": "2026-04-08",
+      "branch": "boys",
+      "group": "The Boys",
+      "season": 5,
+      "introduces": []
+    },
+    {
+      "id": "vought-rising-1",
+      "type": "tv",
+      "tmdb": 259878,
+      "title": "Vought Rising",
+      "released": "2027-03-03",
+      "branch": "rising",
+      "group": "Vought Rising",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Bombsight",
+          "actor": "Mason Dye"
+        },
+        {
+          "name": "Torpedo",
+          "actor": "Will Hochman"
+        },
+        {
+          "name": "Fredrick Vought",
+          "actor": "Nicolo Pasetti"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "vought-rising-1",
+    "diabolical-1",
+    "the-boys-1",
+    "the-boys-2",
+    "the-boys-3",
+    "gen-v-1",
+    "the-boys-4",
+    "gen-v-2",
+    "the-boys-5"
+  ]
+}
