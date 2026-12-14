@@ -803,6 +803,8 @@ Android TV and Swiftfin have no such tab.
 
 - Two orders: the release order, by default, and the story order. The choice
   stays on the device.
+- The Filmographies, the films of one director, sit in their own section under
+  the Sagas. They follow the release order only.
 - Each step names its branch, for example MCU, Marvel Television, X-Men,
   Sony or the other Marvel films, with the colour of that branch.
 - A movie is a step, and so is each season of a show.
@@ -844,6 +846,9 @@ Shrek, Kingsman, Poirot, Hunger Games, Blade Runner, The Boys, Sword Art Online,
 Psycho-Pass, That Time I Got Reincarnated as a Slime, KonoSuba and DanMachi. `cargo test`
 checks that every step is in the story order once. The Marvel story order puts
 the titles from outside the MCU at the year their story takes place in.
+
+A file with `"filmography": true` is a Filmography: it has no `story`. The
+only one holds the films Hayao Miyazaki directed, shorts left out.
 
 Dates, titles, posters and cast follow Seerr by themselves. A new movie or a new
 season needs its step in the file: the `update-sagas` skill finds them and adds

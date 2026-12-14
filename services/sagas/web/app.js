@@ -137,11 +137,14 @@
 
   const share = (done, total) => (total ? Math.round((done / total) * 100) : 0);
 
-  const figures = (done, owned, total) => {
+  const figures = (done, owned, total, filmography) => {
     const row = element("div", "figures");
     for (const [value, name] of [
       [share(done, owned), "Sur Jellyfin"],
-      [share(done, total), "Toute la saga"],
+      [
+        share(done, total),
+        filmography ? "Toute la filmographie" : "Toute la saga",
+      ],
     ]) {
       const figure = element("div", "figure", String(value));
       figure.append(element("small", "", "%"), element("span", "", name));
@@ -168,57 +171,65 @@
       ),
     );
     app.append(intro);
-    const list = element("div", "shelf");
-    for (const saga of sagas) {
-      let done = 0;
-      for (const item of saga.items)
-        if (progress(item, saga.episodes[item] ?? null, data).seen) done += 1;
-      const card = element("a", "saga");
-      card.href = `#/${saga.id}`;
-      card.style.setProperty("--accent", saga.accent);
-      const posters = saga.posters || [];
-      if (posters[0]) {
-        const back = element("img", "backdrop");
-        back.src = posters[0];
-        back.alt = "";
-        card.append(back);
+    const shelves = [
+      [null, sagas.filter((saga) => !saga.filmography)],
+      ["Filmographies", sagas.filter((saga) => saga.filmography)],
+    ];
+    for (const [name, group] of shelves) {
+      if (!group.length) continue;
+      if (name) app.append(element("h2", "shelf-name", name));
+      const list = element("div", "shelf");
+      for (const saga of group) {
+        let done = 0;
+        for (const item of saga.items)
+          if (progress(item, saga.episodes[item] ?? null, data).seen) done += 1;
+        const card = element("a", "saga");
+        card.href = `#/${saga.id}`;
+        card.style.setProperty("--accent", saga.accent);
+        const posters = saga.posters || [];
+        if (posters[0]) {
+          const back = element("img", "backdrop");
+          back.src = posters[0];
+          back.alt = "";
+          card.append(back);
+        }
+        const fan = element("div", "fan");
+        fan.style.setProperty("--c", (posters.length - 1) / 2);
+        posters.forEach((source, index) => {
+          const poster = element("img");
+          poster.src = source;
+          poster.alt = "";
+          poster.loading = "lazy";
+          poster.style.setProperty("--i", index);
+          fan.append(poster);
+        });
+        const text = element("div", "text");
+        text.append(
+          element("h2", "", saga.name),
+          figures(done, saga.items.length, saga.steps, saga.filmography),
+          element(
+            "div",
+            "facts",
+            `${done} vus sur ${saga.steps} · ${saga.items.length} dans la bibliothèque`,
+          ),
+        );
+        const left = saga.next ? days(saga.next.date) : 0;
+        text.append(
+          element(
+            "div",
+            saga.next ? "tag" : "tag none",
+            !saga.next
+              ? "·"
+              : left <= 0
+                ? `${saga.next.title} · aujourd'hui`
+                : `${saga.next.title} · J-${left}`,
+          ),
+        );
+        card.append(fan, text);
+        list.append(card);
       }
-      const fan = element("div", "fan");
-      fan.style.setProperty("--c", (posters.length - 1) / 2);
-      posters.forEach((source, index) => {
-        const poster = element("img");
-        poster.src = source;
-        poster.alt = "";
-        poster.loading = "lazy";
-        poster.style.setProperty("--i", index);
-        fan.append(poster);
-      });
-      const text = element("div", "text");
-      text.append(
-        element("h2", "", saga.name),
-        figures(done, saga.items.length, saga.steps),
-        element(
-          "div",
-          "facts",
-          `${done} vus sur ${saga.steps} · ${saga.items.length} dans la bibliothèque`,
-        ),
-      );
-      const left = saga.next ? days(saga.next.date) : 0;
-      text.append(
-        element(
-          "div",
-          saga.next ? "tag" : "tag none",
-          !saga.next
-            ? "·"
-            : left <= 0
-              ? `${saga.next.title} · aujourd'hui`
-              : `${saga.next.title} · J-${left}`,
-        ),
-      );
-      card.append(fan, text);
-      list.append(card);
+      app.append(list);
     }
-    app.append(list);
   };
 
   const character = (person, met) => {
@@ -546,7 +557,9 @@
         .map((branch) => branch.id),
     );
     let order =
-      localStorage.getItem(orderKey) === "story" ? "story" : "release";
+      !saga.filmography && localStorage.getItem(orderKey) === "story"
+        ? "story"
+        : "release";
     document.title = `${saga.name} · Sagas`;
     document.documentElement.style.setProperty("--accent", saga.accent);
 
@@ -576,7 +589,11 @@
         hero.append(back);
       }
       const lead = element("div", "lead");
-      const crumb = element("div", "crumb", "Sagas ");
+      const crumb = element(
+        "div",
+        "crumb",
+        saga.filmography ? "Filmographies " : "Sagas ",
+      );
       crumb.append(
         element("b", "", "/"),
         document.createTextNode(` ${saga.name}`),
@@ -624,7 +641,7 @@
       poster.src = focus.poster || "";
       poster.alt = "";
       const stats = element("div", "stats");
-      const big = figures(done, owned, keys.length);
+      const big = figures(done, owned, keys.length, saga.filmography);
       big.classList.add("big");
       const segments = element("div", "segments");
       for (const key of keys) {
@@ -648,11 +665,14 @@
       app.append(hero);
 
       const tabs = element("nav", "tabs");
-      tabs.setAttribute("role", "tablist");
-      for (const [value, name] of [
-        ["release", "Ordre de sortie"],
-        ["story", "Ordre de l'histoire"],
-      ]) {
+      const choices = saga.filmography
+        ? []
+        : [
+            ["release", "Ordre de sortie"],
+            ["story", "Ordre de l'histoire"],
+          ];
+      if (choices.length) tabs.setAttribute("role", "tablist");
+      for (const [value, name] of choices) {
         const button = element("button", "", name);
         button.type = "button";
         button.setAttribute("role", "tab");
