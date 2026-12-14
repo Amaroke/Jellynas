@@ -2776,6 +2776,17 @@ tag from the rest, and keeps one delay profile on that tag: torrent preferred,
 a torrent delay of 24 hours, no bypass for the highest quality. The default
 delay profile keeps no delay, so everything else is grabbed at once.
 
+An anime file the Library already holds is only upgraded from Nyaa, so an
+upgrade costs no ratio. Every 5 minutes, policy tags `nyaa-only` every anime
+movie with a file and every anime series with no monitored episode missing, and
+keeps one release profile on that tag per indexer other than Nyaa, named `Nyaa
+only: no <indexer>`, which refuses all of its releases. A series with an episode
+missing gets its own tag, `nyaa-only-<series id>`, and its own release profiles,
+which refuse every title but those of its missing episodes, or of a season
+without any file. Both go once the series is complete. Everything else uses
+every indexer: the other movies and shows, and the anime without a file. An
+interactive search still lists the refused releases, and can grab them by hand.
+
 ### Approve the private grabs
 
 Radarr and Sonarr search the private trackers on their own, by RSS and
