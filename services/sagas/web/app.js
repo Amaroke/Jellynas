@@ -269,9 +269,13 @@
     const box = element("div", `stop ${kind}`);
     box.dataset.key = step.key;
     box.style.setProperty("--lane", color);
-    const frame = element(state.owned ? "a" : "div", "frame");
-    if (state.owned) frame.href = `/web/#/details?id=${step.item}`;
-    frame.setAttribute("aria-label", step.title);
+    const frame = element("a", "frame");
+    frame.href = state.owned ? `/web/#/details?id=${step.item}` : step.seerr;
+    frame.setAttribute(
+      "aria-label",
+      state.owned ? step.title : `${step.title} · Demander dans Seerr`,
+    );
+    if (!state.owned) frame.title = "Demander dans Seerr";
     const poster = element("img");
     poster.alt = "";
     poster.loading = "lazy";

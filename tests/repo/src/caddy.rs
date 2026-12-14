@@ -34,6 +34,21 @@ fn the_access_log_drops_the_query_and_the_headers() {
 }
 
 #[test]
+fn a_title_of_the_sagas_opens_in_seerr_on_the_same_side() {
+    let link = "handle_path /go/seerr/* {";
+    for (site, host) in [(public_site(), "seerr"), (lan_site(), "seerr.lan")] {
+        let start = site.find(link).unwrap();
+        assert!(
+            site[start + link.len()..]
+                .trim_start()
+                .starts_with(&format!(
+                    "redir https://{host}.{{$DOMAIN}}:{{$CADDY_HTTPS_PORT}}{{uri}}"
+                ))
+        );
+    }
+}
+
+#[test]
 fn the_lan_sites_write_no_access_log() {
     assert!(!lan_site().contains("log {"));
 }

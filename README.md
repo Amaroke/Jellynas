@@ -737,7 +737,9 @@ web config of the image, so Jellyfin draws them like the libraries and moves
 them under "Plus" when the header runs out of room. Each link but Sagas points at
 `/go/<app>` on Jellyfin, which Caddy redirects to the app on the same side,
 public or local, so the file holds no domain. The Custom CSS of the theme puts
-them after the libraries, since Jellyfin draws them first.
+them after the libraries, since Jellyfin draws them first. The Sagas open one
+title in Seerr the same way, through `/go/seerr/movie/<TMDB id>` and
+`/go/seerr/tv/<TMDB id>`.
 
 The JavaScript Injector plugin holds five scripts of policy.
 `BACK_TO_SHOW`, in `services/policy/src/jellyfin.rs`: on the page of a season or
@@ -821,7 +823,8 @@ Android TV and Swiftfin have no such tab.
   countdown names the next title of the Saga to come out.
 - Each step shows the main characters it brings in, with their actor, in
   colour once the step is watched.
-- A click on a step opens its page in Jellyfin.
+- A click on a step opens its page in Jellyfin, or in Seerr when the Library
+  lacks it, to request it.
 
 How it works: the `sagas` service serves the page at `/sagas/` on the name of
 Jellyfin, so it reuses the Jellyfin session of the Friend, and answers only a
