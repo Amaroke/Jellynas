@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-const FILES: [(&str, &str); 22] = [
+const FILES: [(&str, &str); 23] = [
     ("marvel", include_str!("../sagas/marvel.json")),
     ("harry-potter", include_str!("../sagas/harry-potter.json")),
     ("middle-earth", include_str!("../sagas/middle-earth.json")),
@@ -31,6 +31,10 @@ const FILES: [(&str, &str); 22] = [
     ("slime", include_str!("../sagas/slime.json")),
     ("konosuba", include_str!("../sagas/konosuba.json")),
     ("danmachi", include_str!("../sagas/danmachi.json")),
+    (
+        "hayao-miyazaki",
+        include_str!("../sagas/hayao-miyazaki.json"),
+    ),
 ];
 const TMDB_IMAGES: &str = "https://image.tmdb.org/t/p";
 
@@ -79,8 +83,11 @@ pub struct Saga {
     pub id: String,
     pub name: String,
     pub accent: String,
+    #[serde(default)]
+    pub filmography: bool,
     pub branches: Vec<Branch>,
     pub nodes: Vec<Node>,
+    #[serde(default)]
     pub story: Vec<String>,
 }
 
@@ -175,6 +182,13 @@ pub fn check(saga: &Saga) -> Result<(), String> {
         if let Some(lost) = node.joins.iter().find(|key| !keys.contains(key.as_str())) {
             return Err(format!("{} joins the unknown step {lost}", node.key));
         }
+    }
+    if saga.filmography {
+        return if saga.story.is_empty() {
+            Ok(())
+        } else {
+            Err("a filmography has no story order".into())
+        };
     }
     let story: BTreeSet<&str> = saga.story.iter().map(String::as_str).collect();
     if story.len() != saga.story.len() {
@@ -271,6 +285,10 @@ fn step(node: &Node, library: &Library, details: &Details, today: &str) -> Step 
             })
         })
         .collect();
+    let kind = match node.kind {
+        Kind::Movie => "movie",
+        Kind::Tv => "tv",
+    };
     let value = json!({
         "key": node.key,
         "title": title,
@@ -280,6 +298,7 @@ fn step(node: &Node, library: &Library, details: &Details, today: &str) -> Step 
         "group": node.group,
         "joins": node.joins,
         "item": item,
+        "seerr": format!("/go/seerr/{kind}/{}", node.tmdb),
         "episodes": episodes,
         "poster": poster,
         "fallback": tmdb_poster,
@@ -315,6 +334,7 @@ pub fn resolve(saga: &Saga, library: &Library, details: &Details, today: &str) -
         "id": saga.id,
         "name": saga.name,
         "accent": saga.accent,
+        "filmography": saga.filmography,
         "branches": saga.branches.iter().map(|branch| json!({"id": branch.id, "name": branch.name, "parallel": branch.parallel})).collect::<Vec<_>>(),
         "orders": {"release": release, "story": saga.story},
         "next": next,
@@ -357,6 +377,7 @@ pub fn summary(saga: &Saga, library: &Library, details: &Details, today: &str) -
         "id": saga.id,
         "name": saga.name,
         "accent": saga.accent,
+        "filmography": saga.filmography,
         "steps": steps.len(),
         "items": items,
         "episodes": episodes,
@@ -501,6 +522,7 @@ mod tests {
             id: "test".into(),
             name: "Test".into(),
             accent: "#000000".into(),
+            filmography: false,
             branches: vec![
                 Branch {
                     id: "main".into(),
@@ -572,6 +594,25 @@ mod tests {
         let mut twice = saga();
         twice.story.push("first".into());
         assert!(check(&twice).is_err());
+    }
+
+    #[test]
+    fn a_filmography_has_no_story_order() {
+        let mut films = saga();
+        films.filmography = true;
+        assert!(check(&films).unwrap_err().contains("no story order"));
+        films.story.clear();
+        assert!(check(&films).is_ok());
+        let resolved = resolve(&films, &library(), &Details::new(), "2026-12-10");
+        assert_eq!(json!(true), resolved["filmography"]);
+        assert_eq!(
+            json!(["first", "show-1", "soon", "later"]),
+            resolved["orders"]["release"]
+        );
+        let card = summary(&films, &library(), &Details::new(), "2026-12-10");
+        assert_eq!(json!(true), card["filmography"]);
+        films.filmography = false;
+        assert!(check(&films).is_err());
     }
 
     #[test]
@@ -654,6 +695,19 @@ mod tests {
         );
         assert_eq!(json!("2029-05-01"), later["date"]);
         assert_eq!(json!(false), later["out"]);
+    }
+
+    #[test]
+    fn a_step_links_to_its_page_in_seerr() {
+        let resolved = resolve(&saga(), &library(), &Details::new(), "2026-12-10");
+        assert_eq!(
+            json!("/go/seerr/movie/3"),
+            resolved["steps"]["later"]["seerr"]
+        );
+        assert_eq!(
+            json!("/go/seerr/tv/2"),
+            resolved["steps"]["show-1"]["seerr"]
+        );
     }
 
     #[test]
