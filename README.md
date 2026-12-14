@@ -2793,8 +2793,17 @@ only: no <indexer>`, which refuses all of its releases. A series with an episode
 missing gets its own tag, `nyaa-only-<series id>`, and its own release profiles,
 which refuse every title but those of its missing episodes, or of a season
 without any file. Both go once the series is complete. Everything else uses
-every indexer: the other movies and shows, and the anime without a file. An
-interactive search still lists the refused releases, and can grab them by hand.
+every indexer: the other movies and shows, and the anime without a file.
+
+Those upgrades do not query the private trackers either. Radarr and Sonarr only
+search an indexer that holds a tag for the items with the same tag, so policy
+tags `private` every indexer other than Nyaa and every movie and series, except
+the ones tagged `nyaa-only`. An interactive search of those only lists Nyaa. A
+series with an episode missing keeps the private trackers for it, so policy
+searches no upgrade of its other episodes until it is complete. Seerr adds
+`private` to each Request, so its first search uses every indexer. A movie or
+series added by hand in Radarr or Sonarr gets the tag within 5 minutes: add it
+on the spot for its first search to use the private trackers.
 
 ### Approve the private grabs
 

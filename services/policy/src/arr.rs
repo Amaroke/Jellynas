@@ -1,5 +1,6 @@
 use crate::accounts::Account;
 use crate::api::{Api, report, rules, settle};
+use crate::nyaa::PRIVATE;
 use serde_json::{Map, Value, json};
 
 pub struct Arr {
@@ -204,6 +205,20 @@ fn anime_language(arr: &Arr, api: &impl Api) -> Result<usize, String> {
     Ok(changed)
 }
 
+pub fn tag_id(tags: &Value, label: &str) -> Option<Value> {
+    tags.as_array()
+        .into_iter()
+        .flatten()
+        .find(|tag| tag["label"] == json!(label))
+        .map(|tag| tag["id"].clone())
+}
+
+pub fn has(item: &Value, tag: &Value) -> bool {
+    item["tags"]
+        .as_array()
+        .is_some_and(|tags| tags.contains(tag))
+}
+
 pub fn labelled(value: &Value) -> Option<Value> {
     let found = match value.as_array() {
         Some(tags) => tags.iter().find(|tag| tag["label"] == json!(ANIME_TAG)),
@@ -282,10 +297,7 @@ fn tag_anime(arr: &Arr, api: &impl Api, tag: &Value) -> Result<usize, String> {
     let mut add = vec![];
     let mut remove = vec![];
     for item in &items {
-        let tagged = item["tags"]
-            .as_array()
-            .is_some_and(|tags| tags.contains(tag));
-        match (is_anime(item), tagged) {
+        match (is_anime(item), has(item, tag)) {
             (true, false) => add.push(item["id"].clone()),
             (false, true) => remove.push(item["id"].clone()),
             _ => {}
@@ -390,9 +402,15 @@ struct Upgrade {
     key: String,
     name: String,
     search: Value,
+    waits: bool,
 }
 
-fn upgrades_of(api: &impl Api, item: &Value, score: i64) -> Result<Vec<Upgrade>, String> {
+fn upgrades_of(
+    api: &impl Api,
+    item: &Value,
+    score: i64,
+    waits: bool,
+) -> Result<Vec<Upgrade>, String> {
     let title = item["title"].as_str().unwrap_or_default();
     let id = item["id"].as_i64().unwrap_or_default();
     let files = api.get(&format!("/episodefile?seriesId={id}"))?;
@@ -420,15 +438,18 @@ fn upgrades_of(api: &impl Api, item: &Value, score: i64) -> Result<Vec<Upgrade>,
                 key: format!("episode {}", episode["id"]),
                 name: format!("{title} S{season:02}E{number:02}"),
                 search: json!({"name": "EpisodeSearch", "episodeIds": [episode["id"]]}),
+                waits,
             }
         })
         .collect())
 }
 
 fn below_the_cutoff(arr: &Arr, api: &impl Api) -> Result<Vec<Upgrade>, String> {
-    let Some(tag) = labelled(&api.get("/tag")?) else {
+    let tags = api.get("/tag")?;
+    let Some(tag) = labelled(&tags) else {
         return Ok(vec![]);
     };
+    let private = tag_id(&tags, PRIVATE);
     let profiles = api.get("/qualityprofile")?;
     let cutoff = |id: &Value| {
         profiles
@@ -441,13 +462,11 @@ fn below_the_cutoff(arr: &Arr, api: &impl Api) -> Result<Vec<Upgrade>, String> {
     let (list, _, _) = arr.rename;
     let mut below = vec![];
     for item in api.get(list)?.as_array().into_iter().flatten() {
-        let anime = item["tags"]
-            .as_array()
-            .is_some_and(|tags| tags.contains(&tag));
-        let Some(score) = cutoff(&item["qualityProfileId"]).filter(|_| anime) else {
+        let Some(score) = cutoff(&item["qualityProfileId"]).filter(|_| has(item, &tag)) else {
             continue;
         };
-        below.extend(upgrades_of(api, item, score)?);
+        let waits = private.as_ref().is_some_and(|private| has(item, private));
+        below.extend(upgrades_of(api, item, score, waits)?);
     }
     below.sort_by_key(|upgrade| upgrade.order);
     Ok(below)
@@ -494,16 +513,21 @@ fn choose(
         todo.insert(upgrade.key.clone(), json!(upgrade.name));
     }
     let tries = |upgrade: &&Upgrade| failed[&upgrade.key]["tries"].as_u64().unwrap_or(0);
-    let candidates: Vec<usize> = if todo.is_empty() {
-        let fewest = below.iter().map(|upgrade| tries(&upgrade)).min()?;
-        (0..below.len())
+    let ready: Vec<usize> = (0..below.len())
+        .filter(|index| !below[*index].waits)
+        .collect();
+    let mut candidates: Vec<usize> = ready
+        .iter()
+        .copied()
+        .filter(|index| todo.contains_key(&below[*index].key))
+        .collect();
+    if candidates.is_empty() {
+        let fewest = ready.iter().map(|index| tries(&&below[*index])).min()?;
+        candidates = ready
+            .into_iter()
             .filter(|index| tries(&&below[*index]) == fewest)
-            .collect()
-    } else {
-        (0..below.len())
-            .filter(|index| todo.contains_key(&below[*index].key))
-            .collect()
-    };
+            .collect();
+    }
     let picked = *candidates.get(roll % candidates.len().max(1))?;
     let upgrade = &below[picked];
     section(book, "todo").remove(&upgrade.key);
@@ -914,6 +938,23 @@ mod tests {
         assert_eq!(vec![json!(101)], turn(&pages, &mut book, 0));
         assert_eq!(vec![json!(301)], turn(&pages, &mut book, 0));
         assert_eq!(json!(2), book["failed"]["episode 301"]["tries"]);
+    }
+
+    #[test]
+    fn an_anime_open_to_the_private_trackers_waits_without_counting_as_upgraded() {
+        let mut pages = series(&[1, 2]);
+        let mut book = Map::new();
+        turn(&pages, &mut book, 1);
+        pages.insert(
+            "/tag".into(),
+            json!([{"id": 4, "label": "anime"}, {"id": 8, "label": "private"}]),
+        );
+        pages.get_mut("/series").unwrap()[0]["tags"] = json!([4, 8]);
+        assert_eq!(vec![json!(201)], turn(&pages, &mut book, 0));
+        assert!(book["upgraded"].as_object().unwrap().is_empty());
+        assert!(book["todo"].get("episode 101").is_some());
+        pages.get_mut("/series").unwrap()[1]["tags"] = json!([4, 8]);
+        assert!(turn(&pages, &mut book, 0).is_empty());
     }
 
     #[test]
