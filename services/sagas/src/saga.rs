@@ -72,6 +72,12 @@ pub struct Character {
 }
 
 #[derive(Deserialize, Clone, Debug)]
+pub struct Special {
+    pub show: u64,
+    pub episodes: Vec<u32>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
 pub struct Node {
     #[serde(rename = "id")]
     pub key: String,
@@ -84,6 +90,8 @@ pub struct Node {
     pub group: String,
     #[serde(default)]
     pub season: Option<u32>,
+    #[serde(default)]
+    pub special: Option<Special>,
     #[serde(default)]
     pub joins: Vec<String>,
     #[serde(default)]
@@ -120,6 +128,7 @@ pub struct Show {
     pub id: String,
     pub name: String,
     pub seasons: BTreeMap<u32, OwnedSeason>,
+    pub specials: BTreeMap<u32, String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -189,6 +198,11 @@ pub fn check(saga: &Saga) -> Result<(), String> {
             (Kind::Movie, Some(_)) => return Err(format!("{} is a movie with a season", node.key)),
             _ => {}
         }
+        if let Some(special) = &node.special
+            && (node.kind == Kind::Tv || special.episodes.is_empty())
+        {
+            return Err(format!("{} is no movie filed as a special", node.key));
+        }
     }
     for node in &saga.nodes {
         if let Some(lost) = node.joins.iter().find(|key| !keys.contains(key.as_str())) {
@@ -220,6 +234,13 @@ impl Saga {
     pub fn wanted(&self) -> impl Iterator<Item = (Kind, u64)> + '_ {
         self.nodes.iter().map(|node| (node.kind, node.tmdb))
     }
+
+    pub fn shows(&self) -> impl Iterator<Item = u64> + '_ {
+        self.nodes.iter().filter_map(|node| match &node.special {
+            Some(special) => Some(special.show),
+            None => (node.kind == Kind::Tv).then_some(node.tmdb),
+        })
+    }
 }
 
 fn image(size: &str, path: &Option<String>) -> Value {
@@ -231,6 +252,22 @@ fn image(size: &str, path: &Option<String>) -> Value {
 
 fn season_title(name: &str, season: u32) -> String {
     format!("{name} · Saison {season}")
+}
+
+fn parts(node: &Node, library: &Library) -> Vec<String> {
+    let Some(special) = &node.special else {
+        return vec![];
+    };
+    if library.movies.contains_key(&node.tmdb) {
+        return vec![];
+    }
+    let held = library.shows.get(&special.show).map(|show| &show.specials);
+    special
+        .episodes
+        .iter()
+        .map(|number| held?.get(number).cloned())
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default()
 }
 
 struct Step {
@@ -262,10 +299,11 @@ fn step(node: &Node, library: &Library, details: &Details, today: &str) -> Step 
     .filter(|date| is_date(date))
     .unwrap_or_else(|| node.released.clone());
     let fallback = detail.title.clone().unwrap_or_else(|| node.title.clone());
+    let parts = parts(node, library);
     let (item, episodes, title) = match (node.kind, node.season) {
         (Kind::Movie, _) => match library.movies.get(&node.tmdb) {
             Some(owned) => (Some(owned.id.clone()), None, owned.name.clone()),
-            None => (None, None, fallback),
+            None => (parts.first().cloned(), None, fallback),
         },
         (Kind::Tv, Some(number)) => match library.shows.get(&node.tmdb) {
             Some(show) => match show.seasons.get(&number) {
@@ -281,6 +319,7 @@ fn step(node: &Node, library: &Library, details: &Details, today: &str) -> Step 
         (Kind::Tv, None) => (None, None, fallback),
     };
     let poster = match &item {
+        Some(_) if !parts.is_empty() && !tmdb_poster.is_null() => tmdb_poster.clone(),
         Some(id) => json!(format!(
             "/Items/{id}/Images/Primary?fillHeight=360&quality=90"
         )),
@@ -310,6 +349,7 @@ fn step(node: &Node, library: &Library, details: &Details, today: &str) -> Step 
         "group": node.group,
         "joins": node.joins,
         "item": item,
+        "parts": parts,
         "seerr": format!("/go/seerr/{kind}/{}", node.tmdb),
         "episodes": episodes,
         "poster": poster,
@@ -372,6 +412,20 @@ pub fn summary(saga: &Saga, library: &Library, details: &Details, today: &str) -
             )
         })
         .collect();
+    let parts: serde_json::Map<String, Value> = steps
+        .values()
+        .filter(|step| {
+            step["parts"]
+                .as_array()
+                .is_some_and(|parts| parts.len() > 1)
+        })
+        .map(|step| {
+            (
+                step["item"].as_str().unwrap_or_default().to_string(),
+                step["parts"].clone(),
+            )
+        })
+        .collect();
     let posters: Vec<Value> = whole["orders"]["release"]
         .as_array()
         .into_iter()
@@ -393,6 +447,7 @@ pub fn summary(saga: &Saga, library: &Library, details: &Details, today: &str) -
         "steps": steps.len(),
         "items": items,
         "episodes": episodes,
+        "parts": parts,
         "posters": posters,
         "next": whole["next"],
     })
@@ -421,7 +476,7 @@ pub fn library_from(items: &Value, episodes: &BTreeMap<String, Value>) -> Librar
                 let mut show = Show {
                     id: id.into(),
                     name: name.into(),
-                    seasons: BTreeMap::new(),
+                    ..Show::default()
                 };
                 for episode in episodes
                     .get(id)
@@ -435,6 +490,13 @@ pub fn library_from(items: &Value, episodes: &BTreeMap<String, Value>) -> Librar
                     ) else {
                         continue;
                     };
+                    if let (0, Some(special), Some(episode_id)) = (
+                        number,
+                        episode["IndexNumber"].as_u64(),
+                        episode["Id"].as_str(),
+                    ) {
+                        show.specials.insert(special as u32, episode_id.into());
+                    }
                     show.seasons
                         .entry(number as u32)
                         .or_insert(OwnedSeason {
@@ -519,6 +581,7 @@ mod tests {
             branch: "main".into(),
             group: "Phase 1".into(),
             season,
+            special: None,
             joins: vec![],
             introduces: vec![],
         }
@@ -686,6 +749,95 @@ mod tests {
         let season = &resolved["steps"]["show-1"];
         assert_eq!(json!("La série · Saison 1"), season["title"]);
         assert_eq!(json!(10), season["episodes"]);
+    }
+
+    fn with_specials(numbers: &[u32]) -> Library {
+        let items = json!({"Items": [
+            {"Id": "s2", "Name": "La série", "Type": "Series", "ProviderIds": {"Tmdb": "2"}},
+        ]});
+        let episodes = BTreeMap::from([(
+            "s2".to_string(),
+            json!({"Items": numbers
+                .iter()
+                .map(|number| json!({"Id": format!("e{number}"), "SeasonId": "s2-0",
+                    "ParentIndexNumber": 0, "IndexNumber": number}))
+                .collect::<Vec<_>>()}),
+        )]);
+        library_from(&items, &episodes)
+    }
+
+    fn filed_as_specials(episodes: &[u32]) -> Saga {
+        let mut filed = saga();
+        filed.nodes[0].special = Some(Special {
+            show: 2,
+            episodes: episodes.to_vec(),
+        });
+        filed
+    }
+
+    #[test]
+    fn a_movie_filed_as_specials_opens_them_under_its_own_title_and_poster() {
+        let details = Details::from([(
+            (Kind::Movie, 1),
+            detail_from(
+                Kind::Movie,
+                &json!({"title": "Le film", "posterPath": "/p.jpg"}),
+            ),
+        )]);
+        let filed = filed_as_specials(&[16, 17]);
+        let library = with_specials(&[12, 16, 17]);
+        let resolved = resolve(&filed, &library, &details, "2026-12-10");
+        let first = &resolved["steps"]["first"];
+        assert_eq!(json!("e16"), first["item"]);
+        assert_eq!(json!(["e16", "e17"]), first["parts"]);
+        assert_eq!(json!("Le film"), first["title"]);
+        assert_eq!(
+            json!("https://image.tmdb.org/t/p/w342/p.jpg"),
+            first["poster"]
+        );
+        let card = summary(&filed, &library, &details, "2026-12-10");
+        assert_eq!(json!({"e16": ["e16", "e17"]}), card["parts"]);
+    }
+
+    #[test]
+    fn a_movie_lacking_one_of_its_specials_is_missing() {
+        let resolved = resolve(
+            &filed_as_specials(&[16, 17]),
+            &with_specials(&[16]),
+            &Details::new(),
+            "2026-12-10",
+        );
+        assert_eq!(Value::Null, resolved["steps"]["first"]["item"]);
+    }
+
+    #[test]
+    fn a_movie_of_the_library_wins_over_its_special() {
+        let mut both = library();
+        both.shows
+            .get_mut(&2)
+            .unwrap()
+            .specials
+            .insert(16, "e16".into());
+        let resolved = resolve(
+            &filed_as_specials(&[16]),
+            &both,
+            &Details::new(),
+            "2026-12-10",
+        );
+        assert_eq!(json!("m1"), resolved["steps"]["first"]["item"]);
+        assert_eq!(json!([]), resolved["steps"]["first"]["parts"]);
+    }
+
+    #[test]
+    fn only_a_movie_is_filed_as_a_special() {
+        assert!(check(&filed_as_specials(&[16])).is_ok());
+        assert!(check(&filed_as_specials(&[])).is_err());
+        let mut broken = saga();
+        broken.nodes[1].special = Some(Special {
+            show: 2,
+            episodes: vec![1],
+        });
+        assert!(check(&broken).is_err());
     }
 
     #[test]

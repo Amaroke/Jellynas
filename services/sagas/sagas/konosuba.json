@@ -69,6 +69,7 @@
       "id": "konosuba-legend-of-crimson",
       "type": "movie",
       "tmdb": 532067,
+      "special": { "show": 65844, "episodes": [5] },
       "title": "KONOSUBA – God's blessing on this wonderful world! Legend of Crimson",
       "released": "2019-08-30",
       "branch": "films",
@@ -116,16 +117,6 @@
       "introduces": []
     },
     {
-      "id": "konosuba-3-bonus-stage",
-      "type": "movie",
-      "tmdb": 1445721,
-      "title": "Konosuba: God's Blessing on This Wonderful World! 3: Bonus Stage",
-      "released": "2025-03-14",
-      "branch": "films",
-      "group": "Films",
-      "introduces": []
-    },
-    {
       "id": "konosuba-4",
       "type": "tv",
       "tmdb": 65844,
@@ -143,7 +134,6 @@
     "konosuba-2",
     "konosuba-legend-of-crimson",
     "konosuba-3",
-    "konosuba-3-bonus-stage",
     "konosuba-4"
   ]
 }
