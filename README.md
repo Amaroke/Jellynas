@@ -1620,19 +1620,19 @@ French subtitles reaches it, in H264 or H265. Below that cutoff, Radarr and
 Sonarr replace the file when a better release turns up by RSS, so an anime
 taken in 720p or without French subtitles moves to 1080p VOSTFR once one
 exists. x265 only ranks the releases at grab time. Every 5 minutes,
-[policy](#policy) also searches one anime episode below that cutoff in Sonarr
-and one anime movie in Radarr, drawn at random among the files not searched yet,
-so the old anime get better one file at a time rather than in a burst the
-trackers refuse. Once every file was searched, it draws again among the files
+[policy](#policy) also searches one anime episode below that cutoff in Sonarr,
+drawn at random among the files not searched yet, so the old anime get better
+one file at a time rather than in a burst the trackers refuse. An anime movie is
+only upgraded by RSS. Once every file was searched, it draws again among the files
 searched the fewest times. It keeps the round in
-`${APPDATA_ROOT}/policy/upgrades.json`, one section per app: `todo` for the files
+`${APPDATA_ROOT}/policy/upgrades.json`, under `Sonarr`: `todo` for the files
 left to search, `failed` for the files searched that stay below the cutoff, with
 the time and the number of searches, and `upgraded` for the files that reached
 it since:
 
 ```sh
 jq '.Sonarr.todo | length' "$APPDATA_ROOT/policy/upgrades.json"
-jq '.Radarr.upgraded' "$APPDATA_ROOT/policy/upgrades.json"
+jq '.Sonarr.upgraded' "$APPDATA_ROOT/policy/upgrades.json"
 ```
 
 Both profiles also give small bonuses that only rank releases that already
@@ -2180,7 +2180,7 @@ Radarr and Sonarr only search an item when it is added or shows up in the RSS.
 So after its nightly pass, once a day, policy starts "Search All" of Wanted >
 Missing in both, for the monitored items only. The pass at its start and a
 pass that tries again the same day search nothing. Every 5 minutes, from its
-start, it also searches one anime file below the upgrade cutoff in each. A
+start, it also searches one anime episode below the upgrade cutoff in Sonarr. A
 release of a private tracker still lands stopped in qBittorrent, see
 [Approve the private grabs](#approve-the-private-grabs).
 
