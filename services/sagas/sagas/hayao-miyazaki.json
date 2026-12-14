@@ -1,0 +1,338 @@
+{
+  "id": "hayao-miyazaki",
+  "name": "Hayao Miyazaki",
+  "accent": "#5aa84f",
+  "filmography": true,
+  "branches": [
+    {
+      "id": "films",
+      "name": "Films"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "the-castle-of-cagliostro",
+      "type": "movie",
+      "tmdb": 15371,
+      "title": "The Castle of Cagliostro",
+      "released": "1979-07-06",
+      "branch": "films",
+      "group": "Années 1970",
+      "introduces": [
+        {
+          "name": "Arsène Lupin III",
+          "actor": "Yasuo Yamada"
+        },
+        {
+          "name": "Daisuke Jigen",
+          "actor": "Kiyoshi Kobayashi"
+        },
+        {
+          "name": "Fujiko Mine",
+          "actor": "Eiko Masuyama"
+        },
+        {
+          "name": "Lady Clarisse de Cagliostro",
+          "actor": "Sumi Shimamoto"
+        }
+      ]
+    },
+    {
+      "id": "nausicaa-of-the-valley-of-the-wind",
+      "type": "movie",
+      "tmdb": 81,
+      "title": "Nausicaä of the Valley of the Wind",
+      "released": "1984-03-11",
+      "branch": "films",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Nausicaä",
+          "actor": "Sumi Shimamoto"
+        },
+        {
+          "name": "Mito",
+          "actor": "Ichiro Nagai"
+        },
+        {
+          "name": "Yupa",
+          "actor": "Gorō Naya"
+        },
+        {
+          "name": "Asbel",
+          "actor": "Yoji Matsuda"
+        }
+      ]
+    },
+    {
+      "id": "castle-in-the-sky",
+      "type": "movie",
+      "tmdb": 10515,
+      "title": "Castle in the Sky",
+      "released": "1986-08-02",
+      "branch": "films",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Sheeta",
+          "actor": "Keiko Yokozawa"
+        },
+        {
+          "name": "Pazu",
+          "actor": "Mayumi Tanaka"
+        },
+        {
+          "name": "Muska",
+          "actor": "Minori Terada"
+        },
+        {
+          "name": "Dola",
+          "actor": "Kotoe Hatsui"
+        }
+      ]
+    },
+    {
+      "id": "my-neighbor-totoro",
+      "type": "movie",
+      "tmdb": 8392,
+      "title": "My Neighbor Totoro",
+      "released": "1988-04-16",
+      "branch": "films",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Satsuki Kusakabe",
+          "actor": "Noriko Hidaka"
+        },
+        {
+          "name": "Mei Kusakabe",
+          "actor": "Chika Sakamoto"
+        },
+        {
+          "name": "Totoro",
+          "actor": "Hitoshi Takagi"
+        },
+        {
+          "name": "Tatsuo Kusakabe",
+          "actor": "Shigesato Itoi"
+        }
+      ]
+    },
+    {
+      "id": "kikis-delivery-service",
+      "type": "movie",
+      "tmdb": 16859,
+      "title": "Kiki's Delivery Service",
+      "released": "1989-07-29",
+      "branch": "films",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Kiki / Ursula",
+          "actor": "Minami Takayama"
+        },
+        {
+          "name": "Jiji",
+          "actor": "Rei Sakuma"
+        },
+        {
+          "name": "Tombo",
+          "actor": "Kappei Yamaguchi"
+        },
+        {
+          "name": "Osono",
+          "actor": "Keiko Toda"
+        }
+      ]
+    },
+    {
+      "id": "porco-rosso",
+      "type": "movie",
+      "tmdb": 11621,
+      "title": "Porco Rosso",
+      "released": "1992-07-18",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Porco Rosso",
+          "actor": "Shūichirō Moriyama"
+        },
+        {
+          "name": "Madame Gina",
+          "actor": "Tokiko Kato"
+        },
+        {
+          "name": "Grandpa Piccolo",
+          "actor": "Bunshi Katsura VI"
+        },
+        {
+          "name": "Mamma Aiuto Boss",
+          "actor": "Tsunehiko Kamijou"
+        }
+      ]
+    },
+    {
+      "id": "princess-mononoke",
+      "type": "movie",
+      "tmdb": 128,
+      "title": "Princess Mononoke",
+      "released": "1997-07-12",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Ashitaka",
+          "actor": "Yoji Matsuda"
+        },
+        {
+          "name": "San / Kaya",
+          "actor": "Yuriko Ishida"
+        },
+        {
+          "name": "Eboshi Gozen",
+          "actor": "Yuko Tanaka"
+        },
+        {
+          "name": "Jikobo",
+          "actor": "Kaoru Kobayashi"
+        }
+      ]
+    },
+    {
+      "id": "spirited-away",
+      "type": "movie",
+      "tmdb": 129,
+      "title": "Spirited Away",
+      "released": "2001-07-20",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Chihiro",
+          "actor": "Rumi Hiiragi"
+        },
+        {
+          "name": "Haku",
+          "actor": "Miyu Irino"
+        },
+        {
+          "name": "Yubaba / Zeniba",
+          "actor": "Mari Natsuki"
+        },
+        {
+          "name": "Father",
+          "actor": "Takashi Naito"
+        }
+      ]
+    },
+    {
+      "id": "howls-moving-castle",
+      "type": "movie",
+      "tmdb": 4935,
+      "title": "Howl's Moving Castle",
+      "released": "2004-09-09",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Sophie",
+          "actor": "Chieko Baisho"
+        },
+        {
+          "name": "Howl",
+          "actor": "Takuya Kimura"
+        },
+        {
+          "name": "Witch of the Waste",
+          "actor": "Akihiro Miwa"
+        },
+        {
+          "name": "Calcifer",
+          "actor": "Tatsuya Gashuin"
+        }
+      ]
+    },
+    {
+      "id": "ponyo",
+      "type": "movie",
+      "tmdb": 12429,
+      "title": "Ponyo",
+      "released": "2008-07-19",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Ponyo",
+          "actor": "Yuria Kozuki"
+        },
+        {
+          "name": "Sosuke",
+          "actor": "Hiroki Doi"
+        },
+        {
+          "name": "Fujimoto",
+          "actor": "George Tokoro"
+        },
+        {
+          "name": "Risa",
+          "actor": "Tomoko Yamaguchi"
+        }
+      ]
+    },
+    {
+      "id": "the-wind-rises",
+      "type": "movie",
+      "tmdb": 149870,
+      "title": "The Wind Rises",
+      "released": "2013-07-20",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Jiro Horikoshi",
+          "actor": "Hideaki Anno"
+        },
+        {
+          "name": "Honjô",
+          "actor": "Hidetoshi Nishijima"
+        },
+        {
+          "name": "Naoko Satomi",
+          "actor": "Miori Takimoto"
+        },
+        {
+          "name": "Kurokawa",
+          "actor": "Masahiko Nishimura"
+        }
+      ]
+    },
+    {
+      "id": "the-boy-and-the-heron",
+      "type": "movie",
+      "tmdb": 508883,
+      "title": "The Boy and the Heron",
+      "released": "2023-07-14",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Mahito Maki",
+          "actor": "Soma Santoki"
+        },
+        {
+          "name": "Gray Heron",
+          "actor": "Masaki Suda"
+        },
+        {
+          "name": "Kiriko",
+          "actor": "Ko Shibasaki"
+        },
+        {
+          "name": "Lady Himi",
+          "actor": "Aimyon"
+        }
+      ]
+    }
+  ]
+}

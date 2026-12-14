@@ -51,9 +51,9 @@ place of the collections of Jellyfin.
 _Avoid_: collection, franchise, boxset
 
 **Filmography**:
-The main films of an actor or of a studio, drawn as a road like a Saga but in the
+The films of one director, drawn as a road like a Saga but in the
 release order only. It sits in its own section under the Sagas, on the same page.
-_Avoid_: actor saga
+_Avoid_: director saga
 
 **Media tree**:
 The folders of the data root that hold the Library.

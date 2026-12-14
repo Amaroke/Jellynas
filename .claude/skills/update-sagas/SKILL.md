@@ -34,11 +34,9 @@ For each Saga asked, or every Saga when none is named:
   more that the file lacks is a new step, even with no date yet.
 - A spin-off or a new show of the franchise: `/api/v1/search?query=...`, the
   query encoded with `jq -sRr @uri`.
-- A filmography, such as `mads-mikkelsen`: `/api/v1/person/{id}/combined_credits`
-  lists the titles of the actor, the id coming from a search of the name. Keep
-  the films with at least 500 votes and the main films out since 2025. For
-  `ghibli`, `/api/v1/discover/movies/studio/10342` lists the films: leave out the
-  shorts and the documentaries.
+- A Filmography, such as `hayao-miyazaki`: `/api/v1/person/608/combined_credits`
+  lists under `crew` the titles with the `job` `Director`. Leave out the shorts
+  and the episodes of shows.
 
 Done when every movie, collection and show of the Saga is checked and each
 title found is either in the file or left out on purpose, as a documentary or
@@ -52,8 +50,7 @@ Add each new step to `nodes` with its TMDB id, `type` `movie` or `tv`, the
 `introduces` taken from the Seerr cast, a character met earlier left out.
 Then insert its key in `story` where its story takes place.
 
-A filmography holds `"filmography": true` and no `story`. Its `introduces` names
-only the character the actor plays.
+A Filmography holds `"filmography": true` and no `story`.
 
 Mark a branch `"parallel": true` when it stands apart from the main line: a
 remake, a reboot, another continuity. The first branch is always the main
