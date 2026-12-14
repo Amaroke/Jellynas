@@ -1,0 +1,149 @@
+{
+  "id": "konosuba",
+  "name": "KonoSuba",
+  "accent": "#e8622c",
+  "branches": [
+    {
+      "id": "series",
+      "name": "KonoSuba"
+    },
+    {
+      "id": "films",
+      "name": "Films"
+    },
+    {
+      "id": "explosion",
+      "name": "An Explosion"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "konosuba-1",
+      "type": "tv",
+      "tmdb": 65844,
+      "title": "KONOSUBA - God's blessing on this wonderful world!",
+      "released": "2016-01-14",
+      "branch": "series",
+      "group": "KonoSuba",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Kazuma",
+          "actor": "Jun Fukushima"
+        },
+        {
+          "name": "Aqua",
+          "actor": "Sora Amamiya"
+        },
+        {
+          "name": "Megumin",
+          "actor": "Rie Takahashi"
+        },
+        {
+          "name": "Darkness",
+          "actor": "Ai Kayano"
+        },
+        {
+          "name": "Wiz",
+          "actor": "Yui Horie"
+        }
+      ]
+    },
+    {
+      "id": "konosuba-2",
+      "type": "tv",
+      "tmdb": 65844,
+      "title": "KONOSUBA - God's blessing on this wonderful world!",
+      "released": "2017-01-12",
+      "branch": "series",
+      "group": "KonoSuba",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Vanir",
+          "actor": "Masakazu Nishida"
+        }
+      ]
+    },
+    {
+      "id": "konosuba-legend-of-crimson",
+      "type": "movie",
+      "tmdb": 532067,
+      "title": "KONOSUBA – God's blessing on this wonderful world! Legend of Crimson",
+      "released": "2019-08-30",
+      "branch": "films",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Sylvia",
+          "actor": "Akeno Watanabe"
+        }
+      ]
+    },
+    {
+      "id": "konosuba-an-explosion-1",
+      "type": "tv",
+      "tmdb": 203040,
+      "title": "KONOSUBA – An Explosion on This Wonderful World!",
+      "released": "2023-04-06",
+      "branch": "explosion",
+      "group": "An Explosion",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Komekko",
+          "actor": "Maria Naganawa"
+        },
+        {
+          "name": "Arue",
+          "actor": "Kaori Nazuka"
+        },
+        {
+          "name": "Cecily",
+          "actor": "Fairouz Ai"
+        }
+      ]
+    },
+    {
+      "id": "konosuba-3",
+      "type": "tv",
+      "tmdb": 65844,
+      "title": "KONOSUBA - God's blessing on this wonderful world!",
+      "released": "2024-04-10",
+      "branch": "series",
+      "group": "KonoSuba",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "konosuba-3-bonus-stage",
+      "type": "movie",
+      "tmdb": 1445721,
+      "title": "Konosuba: God's Blessing on This Wonderful World! 3: Bonus Stage",
+      "released": "2025-03-14",
+      "branch": "films",
+      "group": "Films",
+      "introduces": []
+    },
+    {
+      "id": "konosuba-4",
+      "type": "tv",
+      "tmdb": 65844,
+      "title": "KONOSUBA - God's blessing on this wonderful world!",
+      "released": "2099-12-31",
+      "branch": "series",
+      "group": "KonoSuba",
+      "season": 4,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "konosuba-an-explosion-1",
+    "konosuba-1",
+    "konosuba-2",
+    "konosuba-legend-of-crimson",
+    "konosuba-3",
+    "konosuba-3-bonus-stage",
+    "konosuba-4"
+  ]
+}

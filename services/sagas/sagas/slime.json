@@ -1,0 +1,141 @@
+{
+  "id": "slime",
+  "name": "Réincarné en Slime",
+  "accent": "#3ec6c0",
+  "branches": [
+    {
+      "id": "series",
+      "name": "Série"
+    },
+    {
+      "id": "films",
+      "name": "Films"
+    },
+    {
+      "id": "diaries",
+      "name": "The Slime Diaries",
+      "parallel": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "slime-1",
+      "type": "tv",
+      "tmdb": 82684,
+      "title": "That Time I Got Reincarnated as a Slime",
+      "released": "2018-10-02",
+      "branch": "series",
+      "group": "Tensura",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Rimuru",
+          "actor": "Miho Okasaki"
+        },
+        {
+          "name": "Veldora",
+          "actor": "Tomoaki Maeno"
+        },
+        {
+          "name": "Benimaru",
+          "actor": "Makoto Furukawa"
+        },
+        {
+          "name": "Shion",
+          "actor": "Mao Ichimichi"
+        },
+        {
+          "name": "Milim",
+          "actor": "Rina Hidaka"
+        }
+      ]
+    },
+    {
+      "id": "slime-2",
+      "type": "tv",
+      "tmdb": 82684,
+      "title": "That Time I Got Reincarnated as a Slime",
+      "released": "2021-01-12",
+      "branch": "series",
+      "group": "Tensura",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Clayman",
+          "actor": "Takehito Koyasu"
+        },
+        {
+          "name": "Hinata Sakaguchi",
+          "actor": "Manami Numakura"
+        }
+      ]
+    },
+    {
+      "id": "slime-diaries-1",
+      "type": "tv",
+      "tmdb": 118541,
+      "title": "The Slime Diaries",
+      "released": "2021-04-06",
+      "branch": "diaries",
+      "group": "The Slime Diaries",
+      "season": 1,
+      "introduces": []
+    },
+    {
+      "id": "slime-scarlet-bond",
+      "type": "movie",
+      "tmdb": 876792,
+      "title": "That Time I Got Reincarnated as a Slime the Movie: Scarlet Bond",
+      "released": "2022-11-25",
+      "branch": "films",
+      "group": "Films",
+      "introduces": []
+    },
+    {
+      "id": "slime-3",
+      "type": "tv",
+      "tmdb": 82684,
+      "title": "That Time I Got Reincarnated as a Slime",
+      "released": "2024-04-05",
+      "branch": "series",
+      "group": "Tensura",
+      "season": 3,
+      "introduces": []
+    },
+    {
+      "id": "slime-tears-of-the-azure-sea",
+      "type": "movie",
+      "tmdb": 1363974,
+      "title": "That Time I Got Reincarnated as a Slime the Movie: Tears of the Azure Sea",
+      "released": "2026-02-27",
+      "branch": "films",
+      "group": "Films",
+      "introduces": [
+        {
+          "name": "Zodon",
+          "actor": "Koichi Domoto"
+        }
+      ]
+    },
+    {
+      "id": "slime-4",
+      "type": "tv",
+      "tmdb": 82684,
+      "title": "That Time I Got Reincarnated as a Slime",
+      "released": "2026-04-03",
+      "branch": "series",
+      "group": "Tensura",
+      "season": 4,
+      "introduces": []
+    }
+  ],
+  "story": [
+    "slime-1",
+    "slime-diaries-1",
+    "slime-2",
+    "slime-scarlet-bond",
+    "slime-3",
+    "slime-tears-of-the-azure-sea",
+    "slime-4"
+  ]
+}

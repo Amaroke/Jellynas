@@ -1,0 +1,173 @@
+{
+  "id": "psycho-pass",
+  "name": "Psycho-Pass",
+  "accent": "#1fb5a8",
+  "branches": [
+    {
+      "id": "series",
+      "name": "Séries"
+    },
+    {
+      "id": "films",
+      "name": "Films"
+    },
+    {
+      "id": "sinners",
+      "name": "Sinners of the System"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "psycho-pass-1",
+      "type": "tv",
+      "tmdb": 43865,
+      "title": "Psycho-Pass",
+      "released": "2012-10-12",
+      "branch": "series",
+      "group": "Psycho-Pass",
+      "season": 1,
+      "introduces": [
+        {
+          "name": "Akane Tsunemori",
+          "actor": "Kana Hanazawa"
+        },
+        {
+          "name": "Shinya Kogami",
+          "actor": "Tomokazu Seki"
+        },
+        {
+          "name": "Nobuchika Ginoza",
+          "actor": "Kenji Nojima"
+        },
+        {
+          "name": "Shogo Makishima",
+          "actor": "Takahiro Sakurai"
+        },
+        {
+          "name": "Tomomi Masaoka",
+          "actor": "Kinryu Arimoto"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-2",
+      "type": "tv",
+      "tmdb": 43865,
+      "title": "Psycho-Pass",
+      "released": "2014-10-10",
+      "branch": "series",
+      "group": "Psycho-Pass",
+      "season": 2,
+      "introduces": [
+        {
+          "name": "Kirito Kamui",
+          "actor": "Ryohei Kimura"
+        },
+        {
+          "name": "Sakuya Togane",
+          "actor": "Keiji Fujiwara"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-the-movie",
+      "type": "movie",
+      "tmdb": 296917,
+      "title": "PSYCHO-PASS: The Movie",
+      "released": "2015-01-09",
+      "branch": "films",
+      "group": "Films",
+      "introduces": []
+    },
+    {
+      "id": "sinners-of-the-system-1",
+      "type": "movie",
+      "tmdb": 510242,
+      "title": "Psycho-Pass: Sinners of the System - Case.1 Crime and Punishment",
+      "released": "2019-01-25",
+      "branch": "sinners",
+      "group": "Sinners of the System",
+      "introduces": []
+    },
+    {
+      "id": "sinners-of-the-system-2",
+      "type": "movie",
+      "tmdb": 559562,
+      "title": "Psycho-Pass: Sinners of the System - Case.2 First Guardian",
+      "released": "2019-02-15",
+      "branch": "sinners",
+      "group": "Sinners of the System",
+      "introduces": []
+    },
+    {
+      "id": "sinners-of-the-system-3",
+      "type": "movie",
+      "tmdb": 559566,
+      "title": "Psycho-Pass: Sinners of the System - Case.3 On the Other Side of Love and Hate",
+      "released": "2019-03-18",
+      "branch": "sinners",
+      "group": "Sinners of the System",
+      "introduces": [
+        {
+          "name": "Tenzing Wangchuk",
+          "actor": "Sumire Morohoshi"
+        },
+        {
+          "name": "Frederica Hanashiro",
+          "actor": "Takako Honda"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-3",
+      "type": "tv",
+      "tmdb": 43865,
+      "title": "Psycho-Pass",
+      "released": "2019-10-25",
+      "branch": "series",
+      "group": "Psycho-Pass",
+      "season": 3,
+      "introduces": [
+        {
+          "name": "Arata Shindo",
+          "actor": "Yuki Kaji"
+        },
+        {
+          "name": "Kei Mikhail Ignatov",
+          "actor": "Yuichi Nakamura"
+        }
+      ]
+    },
+    {
+      "id": "psycho-pass-first-inspector",
+      "type": "movie",
+      "tmdb": 655431,
+      "title": "Psycho-Pass 3: First Inspector",
+      "released": "2020-03-27",
+      "branch": "films",
+      "group": "Films",
+      "introduces": []
+    },
+    {
+      "id": "psycho-pass-providence",
+      "type": "movie",
+      "tmdb": 1012652,
+      "title": "Psycho-Pass: Providence",
+      "released": "2023-05-12",
+      "branch": "films",
+      "group": "Films",
+      "introduces": []
+    }
+  ],
+  "story": [
+    "psycho-pass-1",
+    "psycho-pass-2",
+    "psycho-pass-the-movie",
+    "sinners-of-the-system-1",
+    "sinners-of-the-system-2",
+    "sinners-of-the-system-3",
+    "psycho-pass-providence",
+    "psycho-pass-3",
+    "psycho-pass-first-inspector"
+  ]
+}
