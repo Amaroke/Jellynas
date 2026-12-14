@@ -158,6 +158,17 @@
       "group": "DanMachi",
       "season": 5,
       "introduces": []
+    },
+    {
+      "id": "danmachi-6",
+      "type": "tv",
+      "tmdb": 62745,
+      "title": "Is It Wrong to Try to Pick Up Girls in a Dungeon?",
+      "released": "2099-12-31",
+      "branch": "series",
+      "group": "DanMachi",
+      "season": 6,
+      "introduces": []
     }
   ],
   "story": [
@@ -167,6 +178,7 @@
     "danmachi-2",
     "danmachi-3",
     "danmachi-4",
-    "danmachi-5"
+    "danmachi-5",
+    "danmachi-6"
   ]
 }
