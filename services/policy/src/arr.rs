@@ -378,20 +378,6 @@ pub fn search_missing(arr: &Arr, api: &impl Api) -> Result<(), String> {
     Ok(())
 }
 
-fn files(arr: &Arr, api: &impl Api, item: &Value) -> Result<Vec<Value>, String> {
-    match arr.anime {
-        Anime::SeriesType => Ok(api
-            .get(&format!("/episodefile?seriesId={}", item["id"]))?
-            .as_array()
-            .cloned()
-            .unwrap_or_default()),
-        Anime::Profile(_) => Ok(Some(item["movieFile"].clone())
-            .filter(Value::is_object)
-            .into_iter()
-            .collect()),
-    }
-}
-
 fn below_cutoff(file: &Value, score: i64) -> bool {
     file["qualityCutoffNotMet"] == json!(true)
         || file["customFormatScore"]
@@ -406,49 +392,37 @@ struct Upgrade {
     search: Value,
 }
 
-fn upgrades_of(
-    arr: &Arr,
-    api: &impl Api,
-    item: &Value,
-    score: i64,
-) -> Result<Vec<Upgrade>, String> {
+fn upgrades_of(api: &impl Api, item: &Value, score: i64) -> Result<Vec<Upgrade>, String> {
     let title = item["title"].as_str().unwrap_or_default();
     let id = item["id"].as_i64().unwrap_or_default();
-    let below: Vec<Value> = files(arr, api, item)?
+    let files = api.get(&format!("/episodefile?seriesId={id}"))?;
+    let below: Vec<&Value> = files
+        .as_array()
         .into_iter()
+        .flatten()
         .filter(|file| below_cutoff(file, score))
+        .map(|file| &file["id"])
         .collect();
     if below.is_empty() {
         return Ok(vec![]);
     }
-    match arr.anime {
-        Anime::Profile(_) => Ok(vec![Upgrade {
-            order: (id, 0, 0),
-            key: format!("movie {id}"),
-            name: title.into(),
-            search: json!({"name": "MoviesSearch", "movieIds": [id]}),
-        }]),
-        Anime::SeriesType => {
-            let files: Vec<&Value> = below.iter().map(|file| &file["id"]).collect();
-            Ok(api
-                .get(&format!("/episode?seriesId={id}"))?
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|episode| files.contains(&&episode["episodeFileId"]))
-                .map(|episode| {
-                    let season = episode["seasonNumber"].as_i64().unwrap_or_default();
-                    let number = episode["episodeNumber"].as_i64().unwrap_or_default();
-                    Upgrade {
-                        order: (id, season, number),
-                        key: format!("episode {}", episode["id"]),
-                        name: format!("{title} S{season:02}E{number:02}"),
-                        search: json!({"name": "EpisodeSearch", "episodeIds": [episode["id"]]}),
-                    }
-                })
-                .collect())
-        }
-    }
+    Ok(api
+        .get(&format!("/episode?seriesId={id}"))?
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|episode| below.contains(&&episode["episodeFileId"]))
+        .map(|episode| {
+            let season = episode["seasonNumber"].as_i64().unwrap_or_default();
+            let number = episode["episodeNumber"].as_i64().unwrap_or_default();
+            Upgrade {
+                order: (id, season, number),
+                key: format!("episode {}", episode["id"]),
+                name: format!("{title} S{season:02}E{number:02}"),
+                search: json!({"name": "EpisodeSearch", "episodeIds": [episode["id"]]}),
+            }
+        })
+        .collect())
 }
 
 fn below_the_cutoff(arr: &Arr, api: &impl Api) -> Result<Vec<Upgrade>, String> {
@@ -473,7 +447,7 @@ fn below_the_cutoff(arr: &Arr, api: &impl Api) -> Result<Vec<Upgrade>, String> {
         let Some(score) = cutoff(&item["qualityProfileId"]).filter(|_| anime) else {
             continue;
         };
-        below.extend(upgrades_of(arr, api, item, score)?);
+        below.extend(upgrades_of(api, item, score)?);
     }
     below.sort_by_key(|upgrade| upgrade.order);
     Ok(below)
@@ -551,6 +525,9 @@ pub fn search_upgrade(
     now: &str,
     roll: usize,
 ) -> Result<(), String> {
+    if !matches!(arr.anime, Anime::SeriesType) {
+        return Ok(());
+    }
     let below = below_the_cutoff(arr, api)?;
     let Some(picked) = choose(book, &below, now, roll) else {
         return Ok(());
@@ -1002,25 +979,20 @@ mod tests {
     }
 
     #[test]
-    fn radarr_searches_one_movie_below_the_cutoff() {
+    fn radarr_searches_no_upgrade() {
         let mut pages = upgradable();
         pages.insert(
             "/movie".into(),
             json!([
                 {"id": 7, "title": "Suzume", "qualityProfileId": 2, "tags": [4],
                  "movieFile": {"qualityCutoffNotMet": true, "customFormatScore": 0}},
-                {"id": 8, "title": "Akira", "qualityProfileId": 2, "tags": [4]},
             ]),
         );
         let fake = Fake::new(pages);
         let mut book = Map::new();
         assert_eq!(Ok(()), search_upgrade(&radarr(), &fake, &mut book, NOW, 3));
-        assert_eq!(vec!["POST /command"], fake.paths());
-        assert_eq!(
-            json!({"name": "MoviesSearch", "movieIds": [7]}),
-            fake.body(0)
-        );
-        assert_eq!(json!("Suzume"), book["failed"]["movie 7"]["name"]);
+        assert!(fake.paths().is_empty());
+        assert!(book.is_empty());
     }
 
     #[test]
