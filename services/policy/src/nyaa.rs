@@ -1,9 +1,10 @@
 use crate::api::{Api, report, rules, settle};
-use crate::arr::{Anime, Arr, labelled, retag};
+use crate::arr::{Anime, Arr, has, labelled, retag, tag_id};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 const TAG: &str = "nyaa-only";
+pub const PRIVATE: &str = "private";
 const PUBLIC: &str = "Nyaa";
 const PREFIX: &str = "Nyaa only: no ";
 const EVERY_RELEASE: &str = "/./";
@@ -23,7 +24,7 @@ pub fn reserve(arr: &Arr, api: &impl Api) -> Result<usize, String> {
     let (list, _, _) = arr.rename;
     let items = api.get(list)?.as_array().cloned().unwrap_or_default();
     let groups = groups(arr, api, &items, &anime)?;
-    let mut changed = 0;
+    let mut changed = open_private(arr, api, &tags, &items, &groups[0].items)?;
     let mut owned = vec![];
     for group in &groups {
         let (tag, added) = own_tag(arr, api, &tags, &group.label)?;
@@ -41,6 +42,43 @@ pub fn reserve(arr: &Arr, api: &impl Api) -> Result<usize, String> {
         }
     }
     Ok(changed)
+}
+
+fn open_private(
+    arr: &Arr,
+    api: &impl Api,
+    tags: &Value,
+    items: &[Value],
+    whole: &[Value],
+) -> Result<usize, String> {
+    let (tag, mut changed) = own_tag(arr, api, tags, PRIVATE)?;
+    let open: Vec<Value> = items
+        .iter()
+        .map(|item| item["id"].clone())
+        .filter(|id| !whole.contains(id))
+        .collect();
+    changed += mark(arr, api, items, PRIVATE, &tag, &open)?;
+    let indexers = api.get("/indexer")?;
+    let untagged: Vec<&Value> = indexers
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|indexer| is_private(indexer) && !has(indexer, &tag))
+        .map(|indexer| &indexer["id"])
+        .collect();
+    if !untagged.is_empty() {
+        let body = json!({"ids": untagged, "tags": [tag], "applyTags": "add"});
+        api.send("PUT", "/indexer/bulk", &body)?;
+        println!("{} {PRIVATE}: tagged {} indexers", arr.name, untagged.len());
+        changed += 1;
+    }
+    Ok(changed)
+}
+
+fn is_private(indexer: &Value) -> bool {
+    indexer["name"]
+        .as_str()
+        .is_some_and(|name| !name.starts_with(PUBLIC))
 }
 
 fn groups(arr: &Arr, api: &impl Api, items: &[Value], anime: &Value) -> Result<Vec<Group>, String> {
@@ -149,13 +187,8 @@ fn all_but_missing(episodes: &[Value]) -> Option<String> {
 }
 
 fn own_tag(arr: &Arr, api: &impl Api, tags: &Value, label: &str) -> Result<(Value, usize), String> {
-    let found = tags
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|tag| tag["label"] == json!(label));
-    if let Some(tag) = found {
-        return Ok((tag["id"].clone(), 0));
+    if let Some(id) = tag_id(tags, label) {
+        return Ok((id, 0));
     }
     let id = api.post("/tag", &json!({"label": label}))?["id"].clone();
     if !id.is_number() {
@@ -169,10 +202,7 @@ fn refuse(arr: &Arr, api: &impl Api, groups: &[(&Group, Value)]) -> Result<usize
     let indexers = api.get("/indexer")?;
     let mut wanted = vec![];
     for indexer in indexers.as_array().into_iter().flatten() {
-        let Some(name) = indexer["name"]
-            .as_str()
-            .filter(|name| !name.starts_with(PUBLIC))
-        else {
+        let Some(name) = indexer["name"].as_str().filter(|_| is_private(indexer)) else {
             continue;
         };
         for (group, tag) in groups {
@@ -225,12 +255,6 @@ fn refuse(arr: &Arr, api: &impl Api, groups: &[(&Group, Value)]) -> Result<usize
     Ok(changed)
 }
 
-fn has(item: &Value, tag: &Value) -> bool {
-    item["tags"]
-        .as_array()
-        .is_some_and(|tags| tags.contains(tag))
-}
-
 fn mark(
     arr: &Arr,
     api: &impl Api,
@@ -269,13 +293,17 @@ mod tests {
         BTreeMap::from([
             (
                 "/tag".into(),
-                json!([{"id": 4, "label": "anime"}, {"id": 9, "label": "nyaa-only"}]),
+                json!([
+                    {"id": 4, "label": "anime"},
+                    {"id": 8, "label": "private"},
+                    {"id": 9, "label": "nyaa-only"},
+                ]),
             ),
             (
                 "/indexer".into(),
                 json!([
-                    {"id": 1, "name": "Nyaa.si (Prowlarr)"},
-                    {"id": 3, "name": "Alpha (Prowlarr)"},
+                    {"id": 1, "name": "Nyaa.si (Prowlarr)", "tags": []},
+                    {"id": 3, "name": "Alpha (Prowlarr)", "tags": [8]},
                 ]),
             ),
             (
@@ -342,8 +370,8 @@ mod tests {
             "/series",
             json!([
                 series(1, json!([4]), 12, 12),
-                series(3, json!([4, 9]), 0, 0),
-                series(4, json!([]), 10, 10),
+                series(3, json!([4, 8, 9]), 0, 0),
+                series(4, json!([8]), 10, 10),
                 series(5, json!([4, 9]), 24, 24),
             ]),
         ));
@@ -363,12 +391,54 @@ mod tests {
     }
 
     #[test]
+    fn only_a_complete_anime_leaves_the_private_indexers() {
+        let mut pages = pages(
+            "/series",
+            json!([
+                series(1, json!([4, 8, 9]), 12, 12),
+                series(2, json!([4]), 0, 12),
+                series(3, json!([]), 10, 10),
+            ]),
+        );
+        pages.insert(
+            "/indexer".into(),
+            json!([
+                {"id": 1, "name": "Nyaa.si (Prowlarr)", "tags": []},
+                {"id": 3, "name": "Alpha (Prowlarr)", "tags": []},
+            ]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(3), reserve(&sonarr(), &fake));
+        assert_eq!(
+            vec![
+                "PUT /series/editor",
+                "PUT /series/editor",
+                "PUT /indexer/bulk"
+            ],
+            fake.paths()
+        );
+        assert_eq!(
+            json!({"seriesIds": [2, 3], "tags": [8], "applyTags": "add"}),
+            fake.body(0)
+        );
+        assert_eq!(
+            json!({"seriesIds": [1], "tags": [8], "applyTags": "remove"}),
+            fake.body(1)
+        );
+        assert_eq!(
+            json!({"ids": [3], "tags": [8], "applyTags": "add"}),
+            fake.body(2)
+        );
+    }
+
+    #[test]
     fn a_series_with_an_episode_missing_gets_its_own_rule() {
-        let mut pages = pages("/series", json!([series(2, json!([4, 9]), 1, 2)]));
+        let mut pages = pages("/series", json!([series(2, json!([4, 8, 9]), 1, 2)]));
         pages.insert(
             "/tag".into(),
             json!([
                 {"id": 4, "label": "anime"},
+                {"id": 8, "label": "private"},
                 {"id": 9, "label": "nyaa-only"},
                 {"id": 10, "label": "nyaa-only-2"},
             ]),
@@ -412,6 +482,7 @@ mod tests {
             "/tag".into(),
             json!([
                 {"id": 4, "label": "anime"},
+                {"id": 8, "label": "private"},
                 {"id": 9, "label": "nyaa-only"},
                 {"id": 10, "label": "nyaa-only-2"},
             ]),
@@ -525,8 +596,8 @@ mod tests {
             "/movie",
             json!([
                 {"id": 1, "tags": [4], "hasFile": true},
-                {"id": 2, "tags": [4], "hasFile": false},
-                {"id": 3, "tags": [], "hasFile": true},
+                {"id": 2, "tags": [4, 8], "hasFile": false},
+                {"id": 3, "tags": [8], "hasFile": true},
             ]),
         ));
         assert_eq!(Ok(1), reserve(&radarr(), &fake));
