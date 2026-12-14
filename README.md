@@ -841,7 +841,10 @@ file and name it in `FILES` of `services/sagas/src/saga.rs`. The Sagas
 cover Marvel, Harry Potter, Middle-earth, Star Wars, Westeros, Breaking Bad,
 Hannibal Lecter, Mad Max, Planet of the Apes, Dune, Pirates of the Caribbean,
 Shrek, Kingsman, Poirot, Hunger Games, Blade Runner, The Boys, Sword Art Online,
-Psycho-Pass, That Time I Got Reincarnated as a Slime, KonoSuba and DanMachi. `cargo test`
+Psycho-Pass, That Time I Got Reincarnated as a Slime, KonoSuba and DanMachi. Four
+more hold a filmography: the main films of Mads Mikkelsen, Leonardo DiCaprio and
+Joaquin Phoenix, and those of Studio Ghibli, where the story order is the release
+order. `cargo test`
 checks that every step is in the story order once. The Marvel story order puts
 the titles from outside the MCU at the year their story takes place in.
 

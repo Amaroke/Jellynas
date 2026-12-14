@@ -1,0 +1,495 @@
+{
+  "id": "joaquin-phoenix",
+  "name": "Joaquin Phoenix",
+  "accent": "#2f9e62",
+  "branches": [
+    {
+      "id": "films",
+      "name": "Films"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "parenthood",
+      "type": "movie",
+      "tmdb": 1552,
+      "title": "Parenthood",
+      "released": "1989-07-31",
+      "branch": "films",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Garry Buckman-Lampkin",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "to-die-for",
+      "type": "movie",
+      "tmdb": 577,
+      "title": "To Die For",
+      "released": "1995-09-22",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Jimmy Emmett",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "u-turn",
+      "type": "movie",
+      "tmdb": 10155,
+      "title": "U Turn",
+      "released": "1997-10-03",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Toby N. Tucker",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "8mm",
+      "type": "movie",
+      "tmdb": 8224,
+      "title": "8MM",
+      "released": "1999-02-26",
+      "branch": "films",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Max California",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "the-yards",
+      "type": "movie",
+      "tmdb": 19457,
+      "title": "The Yards",
+      "released": "2000-04-27",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Willie Gutierrez",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "gladiator",
+      "type": "movie",
+      "tmdb": 98,
+      "title": "Gladiator",
+      "released": "2000-05-04",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Commodus",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "quills",
+      "type": "movie",
+      "tmdb": 10876,
+      "title": "Quills",
+      "released": "2000-11-22",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Abbe du Coulmier",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "signs",
+      "type": "movie",
+      "tmdb": 2675,
+      "title": "Signs",
+      "released": "2002-08-02",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Merrill Hess",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "brother-bear",
+      "type": "movie",
+      "tmdb": 10009,
+      "title": "Brother Bear",
+      "released": "2003-10-23",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Kenai",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "the-village",
+      "type": "movie",
+      "tmdb": 6947,
+      "title": "The Village",
+      "released": "2004-07-30",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Lucius Hunt",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "ladder-49",
+      "type": "movie",
+      "tmdb": 11128,
+      "title": "Ladder 49",
+      "released": "2004-10-01",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Jack Morrison",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "hotel-rwanda",
+      "type": "movie",
+      "tmdb": 205,
+      "title": "Hotel Rwanda",
+      "released": "2004-12-22",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Jack Daglish",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "walk-the-line",
+      "type": "movie",
+      "tmdb": 69,
+      "title": "Walk the Line",
+      "released": "2005-09-13",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "John R. Cash",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "we-own-the-night",
+      "type": "movie",
+      "tmdb": 2001,
+      "title": "We Own the Night",
+      "released": "2007-10-12",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Bobby Green",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "two-lovers",
+      "type": "movie",
+      "tmdb": 10362,
+      "title": "Two Lovers",
+      "released": "2008-11-19",
+      "branch": "films",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Leonard Kraditor",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "the-master",
+      "type": "movie",
+      "tmdb": 68722,
+      "title": "The Master",
+      "released": "2012-09-14",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Freddie Quell",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "the-immigrant",
+      "type": "movie",
+      "tmdb": 152599,
+      "title": "The Immigrant",
+      "released": "2013-11-27",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Bruno Weiss",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "her",
+      "type": "movie",
+      "tmdb": 152601,
+      "title": "Her",
+      "released": "2013-12-18",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Theodore",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "inherent-vice",
+      "type": "movie",
+      "tmdb": 171274,
+      "title": "Inherent Vice",
+      "released": "2014-12-12",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Larry \"Doc\" Sportello",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "irrational-man",
+      "type": "movie",
+      "tmdb": 282984,
+      "title": "Irrational Man",
+      "released": "2015-07-17",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Abe",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "you-were-never-really-here",
+      "type": "movie",
+      "tmdb": 398181,
+      "title": "You Were Never Really Here",
+      "released": "2017-11-08",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Joe",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "mary-magdalene",
+      "type": "movie",
+      "tmdb": 407439,
+      "title": "Mary Magdalene",
+      "released": "2018-03-15",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Jesus",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "dont-worry-he-wont-get-far-on-foot",
+      "type": "movie",
+      "tmdb": 443009,
+      "title": "Don't Worry, He Won't Get Far on Foot",
+      "released": "2018-04-04",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "John Callahan",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "the-sisters-brothers",
+      "type": "movie",
+      "tmdb": 440161,
+      "title": "The Sisters Brothers",
+      "released": "2018-09-19",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Charlie Sisters",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "joker",
+      "type": "movie",
+      "tmdb": 475557,
+      "title": "Joker",
+      "released": "2019-10-01",
+      "branch": "films",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Arthur Fleck",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "cmon-cmon",
+      "type": "movie",
+      "tmdb": 632617,
+      "title": "C'mon C'mon",
+      "released": "2021-11-19",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Johnny",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "beau-is-afraid",
+      "type": "movie",
+      "tmdb": 798286,
+      "title": "Beau Is Afraid",
+      "released": "2023-04-14",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Beau Wassermann",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "napoleon",
+      "type": "movie",
+      "tmdb": 753342,
+      "title": "Napoleon",
+      "released": "2023-11-22",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Napoleon Bonaparte",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "joker-folie-a-deux",
+      "type": "movie",
+      "tmdb": 889737,
+      "title": "Joker: Folie à Deux",
+      "released": "2024-10-01",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Arthur Fleck",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    },
+    {
+      "id": "eddington",
+      "type": "movie",
+      "tmdb": 648878,
+      "title": "Eddington",
+      "released": "2025-07-16",
+      "branch": "films",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Joe Cross",
+          "actor": "Joaquin Phoenix"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "parenthood",
+    "to-die-for",
+    "u-turn",
+    "8mm",
+    "the-yards",
+    "gladiator",
+    "quills",
+    "signs",
+    "brother-bear",
+    "the-village",
+    "ladder-49",
+    "hotel-rwanda",
+    "walk-the-line",
+    "we-own-the-night",
+    "two-lovers",
+    "the-master",
+    "the-immigrant",
+    "her",
+    "inherent-vice",
+    "irrational-man",
+    "you-were-never-really-here",
+    "mary-magdalene",
+    "dont-worry-he-wont-get-far-on-foot",
+    "the-sisters-brothers",
+    "joker",
+    "cmon-cmon",
+    "beau-is-afraid",
+    "napoleon",
+    "joker-folie-a-deux",
+    "eddington"
+  ]
+}

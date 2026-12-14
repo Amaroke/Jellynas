@@ -1,0 +1,695 @@
+{
+  "id": "ghibli",
+  "name": "Studio Ghibli",
+  "accent": "#5aa84f",
+  "branches": [
+    {
+      "id": "miyazaki",
+      "name": "Hayao Miyazaki"
+    },
+    {
+      "id": "takahata",
+      "name": "Isao Takahata"
+    },
+    {
+      "id": "others",
+      "name": "Autres réalisateurs"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "nausicaa-of-the-valley-of-the-wind",
+      "type": "movie",
+      "tmdb": 81,
+      "title": "Nausicaä of the Valley of the Wind",
+      "released": "1984-03-11",
+      "branch": "miyazaki",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Nausicaä",
+          "actor": "Sumi Shimamoto"
+        },
+        {
+          "name": "Mito",
+          "actor": "Ichiro Nagai"
+        },
+        {
+          "name": "Yupa",
+          "actor": "Gorō Naya"
+        },
+        {
+          "name": "Asbel",
+          "actor": "Yoji Matsuda"
+        }
+      ]
+    },
+    {
+      "id": "castle-in-the-sky",
+      "type": "movie",
+      "tmdb": 10515,
+      "title": "Castle in the Sky",
+      "released": "1986-08-02",
+      "branch": "miyazaki",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Sheeta",
+          "actor": "Keiko Yokozawa"
+        },
+        {
+          "name": "Pazu",
+          "actor": "Mayumi Tanaka"
+        },
+        {
+          "name": "Muska",
+          "actor": "Minori Terada"
+        },
+        {
+          "name": "Dola",
+          "actor": "Kotoe Hatsui"
+        }
+      ]
+    },
+    {
+      "id": "grave-of-the-fireflies",
+      "type": "movie",
+      "tmdb": 12477,
+      "title": "Grave of the Fireflies",
+      "released": "1988-04-16",
+      "branch": "takahata",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Seita",
+          "actor": "Tsutomu Tatsumi"
+        },
+        {
+          "name": "Setsuko",
+          "actor": "Ayano Shiraishi"
+        },
+        {
+          "name": "Mother",
+          "actor": "Yoshiko Shinohara"
+        },
+        {
+          "name": "Auntie",
+          "actor": "Akemi Yamaguchi"
+        }
+      ]
+    },
+    {
+      "id": "my-neighbor-totoro",
+      "type": "movie",
+      "tmdb": 8392,
+      "title": "My Neighbor Totoro",
+      "released": "1988-04-16",
+      "branch": "miyazaki",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Satsuki Kusakabe",
+          "actor": "Noriko Hidaka"
+        },
+        {
+          "name": "Mei Kusakabe",
+          "actor": "Chika Sakamoto"
+        },
+        {
+          "name": "Totoro",
+          "actor": "Hitoshi Takagi"
+        },
+        {
+          "name": "Tatsuo Kusakabe",
+          "actor": "Shigesato Itoi"
+        }
+      ]
+    },
+    {
+      "id": "kikis-delivery-service",
+      "type": "movie",
+      "tmdb": 16859,
+      "title": "Kiki's Delivery Service",
+      "released": "1989-07-29",
+      "branch": "miyazaki",
+      "group": "Années 1980",
+      "introduces": [
+        {
+          "name": "Kiki / Ursula",
+          "actor": "Minami Takayama"
+        },
+        {
+          "name": "Jiji",
+          "actor": "Rei Sakuma"
+        },
+        {
+          "name": "Tombo",
+          "actor": "Kappei Yamaguchi"
+        },
+        {
+          "name": "Osono",
+          "actor": "Keiko Toda"
+        }
+      ]
+    },
+    {
+      "id": "only-yesterday",
+      "type": "movie",
+      "tmdb": 15080,
+      "title": "Only Yesterday",
+      "released": "1991-07-20",
+      "branch": "takahata",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Taeko Okajima",
+          "actor": "Miki Imai"
+        },
+        {
+          "name": "Taeko Okajima as a Fifth Grader",
+          "actor": "Yoko Honna"
+        },
+        {
+          "name": "Toshio",
+          "actor": "Toshiro Yanagiba"
+        },
+        {
+          "name": "Nanako Okajima",
+          "actor": "Yorie Yamashita"
+        }
+      ]
+    },
+    {
+      "id": "porco-rosso",
+      "type": "movie",
+      "tmdb": 11621,
+      "title": "Porco Rosso",
+      "released": "1992-07-18",
+      "branch": "miyazaki",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Porco Rosso",
+          "actor": "Shūichirō Moriyama"
+        },
+        {
+          "name": "Madame Gina",
+          "actor": "Tokiko Kato"
+        },
+        {
+          "name": "Grandpa Piccolo",
+          "actor": "Bunshi Katsura VI"
+        },
+        {
+          "name": "Mamma Aiuto Boss",
+          "actor": "Tsunehiko Kamijou"
+        }
+      ]
+    },
+    {
+      "id": "ocean-waves",
+      "type": "movie",
+      "tmdb": 21057,
+      "title": "Ocean Waves",
+      "released": "1993-10-09",
+      "branch": "others",
+      "group": "Tomomi Mochizuki",
+      "introduces": [
+        {
+          "name": "Taku Morisaki",
+          "actor": "Nobuo Tobita"
+        },
+        {
+          "name": "Rikako Muto",
+          "actor": "Yoko Sakamoto"
+        },
+        {
+          "name": "Yutaka Matsuno",
+          "actor": "Toshihiko Seki"
+        },
+        {
+          "name": "Akiko Shimizu",
+          "actor": "Yuri Amano"
+        }
+      ]
+    },
+    {
+      "id": "pom-poko",
+      "type": "movie",
+      "tmdb": 15283,
+      "title": "Pom Poko",
+      "released": "1994-07-16",
+      "branch": "takahata",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Shoukichi",
+          "actor": "Makoto Nonomura"
+        },
+        {
+          "name": "Old Fireball / Oroku",
+          "actor": "Nijiko Kiyokawa"
+        },
+        {
+          "name": "Gonta",
+          "actor": "Shigeru Izumiya"
+        },
+        {
+          "name": "Seizaemon",
+          "actor": "Norihei Miki"
+        }
+      ]
+    },
+    {
+      "id": "whisper-of-the-heart",
+      "type": "movie",
+      "tmdb": 37797,
+      "title": "Whisper of the Heart",
+      "released": "1995-07-15",
+      "branch": "others",
+      "group": "Yoshifumi Kondo",
+      "introduces": [
+        {
+          "name": "Shizuku Tsukishima",
+          "actor": "Yoko Honna"
+        },
+        {
+          "name": "Seiji Amasawa",
+          "actor": "Issey Takahashi"
+        },
+        {
+          "name": "Seiya Tsukishima",
+          "actor": "Takashi Tachibana"
+        },
+        {
+          "name": "Asako Tsukishima",
+          "actor": "Shigeru Muroi"
+        }
+      ]
+    },
+    {
+      "id": "princess-mononoke",
+      "type": "movie",
+      "tmdb": 128,
+      "title": "Princess Mononoke",
+      "released": "1997-07-12",
+      "branch": "miyazaki",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Ashitaka",
+          "actor": "Yoji Matsuda"
+        },
+        {
+          "name": "San / Kaya",
+          "actor": "Yuriko Ishida"
+        },
+        {
+          "name": "Eboshi Gozen",
+          "actor": "Yuko Tanaka"
+        },
+        {
+          "name": "Jikobo",
+          "actor": "Kaoru Kobayashi"
+        }
+      ]
+    },
+    {
+      "id": "my-neighbors-the-yamadas",
+      "type": "movie",
+      "tmdb": 16198,
+      "title": "My Neighbors the Yamadas",
+      "released": "1999-07-17",
+      "branch": "takahata",
+      "group": "Années 1990",
+      "introduces": [
+        {
+          "name": "Noboru Yamada",
+          "actor": "Hayato Isohata"
+        },
+        {
+          "name": "Shige Yamano",
+          "actor": "Masako Araki"
+        },
+        {
+          "name": "Nonoko Yamada",
+          "actor": "Naomi Uno"
+        },
+        {
+          "name": "Takashi Yamada",
+          "actor": "Toru Masuoka"
+        }
+      ]
+    },
+    {
+      "id": "spirited-away",
+      "type": "movie",
+      "tmdb": 129,
+      "title": "Spirited Away",
+      "released": "2001-07-20",
+      "branch": "miyazaki",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Chihiro",
+          "actor": "Rumi Hiiragi"
+        },
+        {
+          "name": "Haku",
+          "actor": "Miyu Irino"
+        },
+        {
+          "name": "Yubaba / Zeniba",
+          "actor": "Mari Natsuki"
+        },
+        {
+          "name": "Father",
+          "actor": "Takashi Naito"
+        }
+      ]
+    },
+    {
+      "id": "the-cat-returns",
+      "type": "movie",
+      "tmdb": 15370,
+      "title": "The Cat Returns",
+      "released": "2002-07-19",
+      "branch": "others",
+      "group": "Hiroyuki Morita",
+      "introduces": [
+        {
+          "name": "Haru Yoshioka",
+          "actor": "Chizuru Ikewaki"
+        },
+        {
+          "name": "Baron",
+          "actor": "Yoshihiko Hakamada"
+        },
+        {
+          "name": "Yuki",
+          "actor": "Aki Maeda"
+        },
+        {
+          "name": "Lune",
+          "actor": "Takayuki Yamada"
+        }
+      ]
+    },
+    {
+      "id": "howls-moving-castle",
+      "type": "movie",
+      "tmdb": 4935,
+      "title": "Howl's Moving Castle",
+      "released": "2004-09-09",
+      "branch": "miyazaki",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Sophie",
+          "actor": "Chieko Baisho"
+        },
+        {
+          "name": "Howl",
+          "actor": "Takuya Kimura"
+        },
+        {
+          "name": "Witch of the Waste",
+          "actor": "Akihiro Miwa"
+        },
+        {
+          "name": "Calcifer",
+          "actor": "Tatsuya Gashuin"
+        }
+      ]
+    },
+    {
+      "id": "tales-from-earthsea",
+      "type": "movie",
+      "tmdb": 37933,
+      "title": "Tales from Earthsea",
+      "released": "2006-07-29",
+      "branch": "others",
+      "group": "Goro Miyazaki",
+      "introduces": [
+        {
+          "name": "Arren",
+          "actor": "Junichi Okada"
+        },
+        {
+          "name": "Theru",
+          "actor": "Aoi Teshima"
+        },
+        {
+          "name": "Haitaka",
+          "actor": "Bunta Sugawara"
+        },
+        {
+          "name": "Cob",
+          "actor": "Yuko Tanaka"
+        }
+      ]
+    },
+    {
+      "id": "ponyo",
+      "type": "movie",
+      "tmdb": 12429,
+      "title": "Ponyo",
+      "released": "2008-07-19",
+      "branch": "miyazaki",
+      "group": "Années 2000",
+      "introduces": [
+        {
+          "name": "Ponyo",
+          "actor": "Yuria Kozuki"
+        },
+        {
+          "name": "Sosuke",
+          "actor": "Hiroki Doi"
+        },
+        {
+          "name": "Fujimoto",
+          "actor": "George Tokoro"
+        },
+        {
+          "name": "Risa",
+          "actor": "Tomoko Yamaguchi"
+        }
+      ]
+    },
+    {
+      "id": "arrietty",
+      "type": "movie",
+      "tmdb": 51739,
+      "title": "Arrietty",
+      "released": "2010-07-16",
+      "branch": "others",
+      "group": "Hiromasa Yonebayashi",
+      "introduces": [
+        {
+          "name": "Arrietty",
+          "actor": "Mirai Shida"
+        },
+        {
+          "name": "Sho",
+          "actor": "Ryunosuke Kamiki"
+        },
+        {
+          "name": "Pod",
+          "actor": "Tomokazu Miura"
+        },
+        {
+          "name": "Sadako Maki",
+          "actor": "Keiko Takeshita"
+        }
+      ]
+    },
+    {
+      "id": "from-up-on-poppy-hill",
+      "type": "movie",
+      "tmdb": 83389,
+      "title": "From Up on Poppy Hill",
+      "released": "2011-07-16",
+      "branch": "others",
+      "group": "Goro Miyazaki",
+      "introduces": [
+        {
+          "name": "Umi Matsuzaki",
+          "actor": "Masami Nagasawa"
+        },
+        {
+          "name": "Shun Kazama / Yuichiro Sawamura",
+          "actor": "Junichi Okada"
+        },
+        {
+          "name": "Hana Matsuzaki",
+          "actor": "Keiko Takeshita"
+        },
+        {
+          "name": "Miki Hokuto",
+          "actor": "Yuriko Ishida"
+        }
+      ]
+    },
+    {
+      "id": "the-wind-rises",
+      "type": "movie",
+      "tmdb": 149870,
+      "title": "The Wind Rises",
+      "released": "2013-07-20",
+      "branch": "miyazaki",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "Jiro Horikoshi",
+          "actor": "Hideaki Anno"
+        },
+        {
+          "name": "Honjô",
+          "actor": "Hidetoshi Nishijima"
+        },
+        {
+          "name": "Naoko Satomi",
+          "actor": "Miori Takimoto"
+        },
+        {
+          "name": "Kurokawa",
+          "actor": "Masahiko Nishimura"
+        }
+      ]
+    },
+    {
+      "id": "the-tale-of-the-princess-kaguya",
+      "type": "movie",
+      "tmdb": 149871,
+      "title": "The Tale of The Princess Kaguya",
+      "released": "2013-11-23",
+      "branch": "takahata",
+      "group": "Années 2010",
+      "introduces": [
+        {
+          "name": "The Princess Kaguya",
+          "actor": "Aki Asakura"
+        },
+        {
+          "name": "Sanuki no Miyatsuko",
+          "actor": "Takeo Chii"
+        },
+        {
+          "name": "Ōna / Narrator",
+          "actor": "Nobuko Miyamoto"
+        },
+        {
+          "name": "Sutemaru",
+          "actor": "Kengo Kora"
+        }
+      ]
+    },
+    {
+      "id": "when-marnie-was-there",
+      "type": "movie",
+      "tmdb": 242828,
+      "title": "When Marnie Was There",
+      "released": "2014-07-19",
+      "branch": "others",
+      "group": "Hiromasa Yonebayashi",
+      "introduces": [
+        {
+          "name": "Anna Sasaki",
+          "actor": "Sara Takatsuki"
+        },
+        {
+          "name": "Marnie",
+          "actor": "Kasumi Arimura"
+        },
+        {
+          "name": "Yoriko Sasaki",
+          "actor": "Nanako Matsushima"
+        },
+        {
+          "name": "Kiyomasa Oiwa",
+          "actor": "Susumu Terajima"
+        }
+      ]
+    },
+    {
+      "id": "earwig-and-the-witch",
+      "type": "movie",
+      "tmdb": 683127,
+      "title": "Earwig and the Witch",
+      "released": "2021-02-03",
+      "branch": "others",
+      "group": "Goro Miyazaki",
+      "introduces": [
+        {
+          "name": "Earwig",
+          "actor": "Kokoro Hirasawa"
+        },
+        {
+          "name": "Bella Yaga",
+          "actor": "Shinobu Terajima"
+        },
+        {
+          "name": "Thomas",
+          "actor": "Gaku Hamada"
+        },
+        {
+          "name": "Earwig's Mother",
+          "actor": "Sherina Munaf"
+        }
+      ]
+    },
+    {
+      "id": "the-boy-and-the-heron",
+      "type": "movie",
+      "tmdb": 508883,
+      "title": "The Boy and the Heron",
+      "released": "2023-07-14",
+      "branch": "miyazaki",
+      "group": "Années 2020",
+      "introduces": [
+        {
+          "name": "Mahito Maki",
+          "actor": "Soma Santoki"
+        },
+        {
+          "name": "Gray Heron",
+          "actor": "Masaki Suda"
+        },
+        {
+          "name": "Kiriko",
+          "actor": "Ko Shibasaki"
+        },
+        {
+          "name": "Lady Himi",
+          "actor": "Aimyon"
+        }
+      ]
+    }
+  ],
+  "story": [
+    "nausicaa-of-the-valley-of-the-wind",
+    "castle-in-the-sky",
+    "grave-of-the-fireflies",
+    "my-neighbor-totoro",
+    "kikis-delivery-service",
+    "only-yesterday",
+    "porco-rosso",
+    "ocean-waves",
+    "pom-poko",
+    "whisper-of-the-heart",
+    "princess-mononoke",
+    "my-neighbors-the-yamadas",
+    "spirited-away",
+    "the-cat-returns",
+    "howls-moving-castle",
+    "tales-from-earthsea",
+    "ponyo",
+    "arrietty",
+    "from-up-on-poppy-hill",
+    "the-wind-rises",
+    "the-tale-of-the-princess-kaguya",
+    "when-marnie-was-there",
+    "earwig-and-the-witch",
+    "the-boy-and-the-heron"
+  ]
+}
