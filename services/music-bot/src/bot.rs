@@ -11,7 +11,7 @@ use serenity::all::{
     ActivityData, ButtonStyle, ChannelId, ConnectionStage, Context, CreateActionRow,
     CreateAttachment, CreateButton, CreateEmbed, CreateEmbedAuthor, CreateEmbedFooter,
     CreateMessage, EditAttachments, EditMessage, EventHandler, GuildId, Interaction, Message,
-    MessageId, Ready, ShardStageUpdateEvent, UserId,
+    MessageFlags, MessageId, Ready, ShardStageUpdateEvent, UserId,
 };
 use serenity::async_trait;
 use songbird::events::EventData;
@@ -522,6 +522,7 @@ impl Bot {
         }
         let post = CreateMessage::new()
             .content(text)
+            .flags(MessageFlags::SUPPRESS_NOTIFICATIONS)
             .embed(embed)
             .components(buttons(track.is_none(), queued))
             .add_files(cover);
