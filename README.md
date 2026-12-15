@@ -2780,35 +2780,25 @@ or when it is freeleech too.
 Prowlarr syncs Nyaa to Radarr and Sonarr like any indexer. It returns almost
 only anime, so it costs nothing to search it for the other works.
 
-An anime often comes out on a private tracker a few hours before Nyaa. So
-Radarr and Sonarr wait 24 hours after the first release of an anime they find,
-then grab the best one seen in that time: Nyaa wins whenever it posts within
-the day. policy keeps this at every pass. It tags `anime` every Sonarr series
-of type Anime and every Radarr movie with the `Anime 1080p` profile, which it
-first gives to every Japanese animated movie, removes the
-tag from the rest, and keeps one delay profile on that tag: torrent preferred,
-a torrent delay of 24 hours, no bypass for the highest quality. The default
-delay profile keeps no delay, so everything else is grabbed at once.
+An anime only ever comes from Nyaa, so it costs no ratio and is grabbed as soon
+as Nyaa posts it. Every 5 minutes, policy tags `anime` every Sonarr series of
+type Anime and every Radarr movie with the `Anime 1080p` profile, which it first
+gives to every Japanese animated movie, and removes the tag from the rest. It
+then tags `nyaa-only` every anime, with or without a file, and keeps one release
+profile on that tag per indexer other than Nyaa, named `Nyaa only: no
+<indexer>`, which refuses all of its releases. No delay profile holds a release
+back: policy keeps the default one without delay and removes any other.
 
-An anime file the Library already holds is only upgraded from Nyaa, so an
-upgrade costs no ratio. Every 5 minutes, policy tags `nyaa-only` every anime
-movie with a file and every anime series with no monitored episode missing, and
-keeps one release profile on that tag per indexer other than Nyaa, named `Nyaa
-only: no <indexer>`, which refuses all of its releases. A series with an episode
-missing gets its own tag, `nyaa-only-<series id>`, and its own release profiles,
-which refuse every title but those of its missing episodes, or of a season
-without any file. Both go once the series is complete. Everything else uses
-every indexer: the other movies and shows, and the anime without a file.
-
-Those upgrades do not query the private trackers either. Radarr and Sonarr only
+Nor do Radarr and Sonarr query the private trackers for an anime. They only
 search an indexer that holds a tag for the items with the same tag, so policy
-tags `private` every indexer other than Nyaa and every movie and series, except
-the ones tagged `nyaa-only`. An interactive search of those only lists Nyaa. A
-series with an episode missing keeps the private trackers for it, so policy
-searches no upgrade of its other episodes until it is complete. Seerr adds
-`private` to each Request, so its first search uses every indexer. A movie or
-series added by hand in Radarr or Sonarr gets the tag within 5 minutes: add it
-on the spot for its first search to use the private trackers.
+tags `private` every indexer other than Nyaa and every movie and series but the
+anime. An interactive search of an anime only lists Nyaa. Seerr adds `private`
+to each Request, so its first search uses every indexer, and policy keeps
+`private` out of its anime tags in Sonarr, so a Requested anime series only
+searches Nyaa. Radarr cannot tell an anime movie apart in Seerr: its first
+search uses every indexer, and policy takes it back to Nyaa within 5 minutes. A
+movie or series added by hand in Radarr or Sonarr gets the tag within 5
+minutes: add it on the spot for its first search to use the private trackers.
 
 ### Approve the private grabs
 

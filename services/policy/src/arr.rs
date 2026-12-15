@@ -22,7 +22,6 @@ pub enum Anime {
 }
 
 const ANIME_TAG: &str = "anime";
-const ANIME_DELAY_MINUTES: u64 = 24 * 60;
 
 pub fn radarr() -> Arr {
     Arr {
@@ -183,7 +182,8 @@ pub fn enforce(arr: &Arr, api: &impl Api, accounts: &[Account]) -> Result<usize,
         changed += report(arr.name, "download client", &[&changes]);
     }
     changed += rename(arr, api)?;
-    changed += anime_wait(arr, api)?;
+    changed += mark_anime(arr, api)?.1;
+    changed += no_delay(arr, api)?;
     changed += anime_language(arr, api)?;
     Ok(changed)
 }
@@ -329,51 +329,26 @@ pub fn retag(
     Ok(changed)
 }
 
-fn delay_rules(delay: u64) -> Map<String, Value> {
-    let mut wanted = rules(json!({"torrentDelay": delay}));
-    if delay > 0 {
-        wanted.extend(rules(json!({
-            "enableTorrent": true,
-            "preferredProtocol": "torrent",
-            "bypassIfHighestQuality": false,
-            "bypassIfAboveCustomFormatScore": false,
-        })));
-    }
-    wanted
+pub fn mark_anime(arr: &Arr, api: &impl Api) -> Result<(Value, usize), String> {
+    let (tag, changed) = anime_tag(arr, api)?;
+    let tagged = tag_anime(arr, api, &tag)?;
+    Ok((tag, changed + tagged))
 }
 
-fn anime_wait(arr: &Arr, api: &impl Api) -> Result<usize, String> {
-    let (tag, mut changed) = anime_tag(arr, api)?;
-    changed += tag_anime(arr, api, &tag)?;
-    let profiles = api.get("/delayprofile")?;
-    let profiles = profiles.as_array().cloned().unwrap_or_default();
-    let tags_of = |profile: &Value| profile["tags"].as_array().cloned().unwrap_or_default();
-    if let Some(default) = profiles.iter().find(|profile| tags_of(profile).is_empty()) {
-        let path = format!("/delayprofile/{}", default["id"]);
-        let changes = settle(api, "PUT", &path, default, &delay_rules(0))?;
-        changed += report(arr.name, "default delay profile", &[&changes]);
-    }
-    let wanted = delay_rules(ANIME_DELAY_MINUTES);
-    match profiles
-        .iter()
-        .find(|profile| tags_of(profile).contains(&tag))
-    {
-        Some(anime) => {
-            let path = format!("/delayprofile/{}", anime["id"]);
-            let changes = settle(api, "PUT", &path, anime, &wanted)?;
-            changed += report(arr.name, "anime delay profile", &[&changes]);
-        }
-        None => {
-            let mut body = rules(json!({
-                "enableUsenet": true,
-                "usenetDelay": 0,
-                "minimumCustomFormatScore": 0,
-                "order": 1,
-                "tags": [tag],
-            }));
-            body.extend(wanted);
-            api.send("POST", "/delayprofile", &Value::Object(body))?;
-            println!("{} anime delay profile: added", arr.name);
+fn no_delay(arr: &Arr, api: &impl Api) -> Result<usize, String> {
+    let mut changed = 0;
+    for profile in api.get("/delayprofile")?.as_array().into_iter().flatten() {
+        let path = format!("/delayprofile/{}", profile["id"]);
+        if profile["tags"].as_array().is_none_or(Vec::is_empty) {
+            let wanted = rules(json!({"torrentDelay": 0}));
+            let changes = settle(api, "PUT", &path, profile, &wanted)?;
+            changed += report(arr.name, "default delay profile", &[&changes]);
+        } else if profile["torrentDelay"]
+            .as_u64()
+            .is_some_and(|delay| delay > 0)
+        {
+            api.send("DELETE", &path, &json!({}))?;
+            println!("{} delay profile {}: removed", arr.name, profile["id"]);
             changed += 1;
         }
     }
@@ -659,18 +634,7 @@ mod tests {
         );
         pages.insert(
             "/delayprofile".into(),
-            json!([
-                {"id": 1, "torrentDelay": 0, "tags": []},
-                {
-                    "id": 2,
-                    "enableTorrent": true,
-                    "preferredProtocol": "torrent",
-                    "torrentDelay": 1440,
-                    "bypassIfHighestQuality": false,
-                    "bypassIfAboveCustomFormatScore": false,
-                    "tags": [4],
-                },
-            ]),
+            json!([{"id": 1, "torrentDelay": 0, "tags": []}]),
         );
         pages
     }
@@ -774,20 +738,19 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_delay_profile_is_created() {
+    fn an_anime_waits_for_no_release() {
         let mut pages = in_line(&radarr());
         pages.insert(
             "/delayprofile".into(),
-            json!([{"id": 1, "torrentDelay": 0, "tags": []}]),
+            json!([
+                {"id": 1, "torrentDelay": 0, "tags": []},
+                {"id": 2, "torrentDelay": 1440, "tags": [4]},
+                {"id": 3, "torrentDelay": 0, "tags": [5]},
+            ]),
         );
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), enforce(&radarr(), &fake, &[]));
-        assert_eq!(vec!["POST /delayprofile"], fake.paths());
-        let profile = fake.body(0);
-        assert_eq!(json!([4]), profile["tags"]);
-        assert_eq!(json!(1440), profile["torrentDelay"]);
-        assert_eq!(json!("torrent"), profile["preferredProtocol"]);
-        assert_eq!(json!(false), profile["bypassIfHighestQuality"]);
+        assert_eq!(vec!["DELETE /delayprofile/2"], fake.paths());
     }
 
     #[test]
@@ -821,17 +784,6 @@ mod tests {
         assert_eq!(Ok(1), enforce(&radarr(), &fake, &[]));
         assert_eq!(vec!["PUT /delayprofile/1"], fake.paths());
         assert_eq!(json!(0), fake.body(0)["torrentDelay"]);
-    }
-
-    #[test]
-    fn a_shortened_anime_delay_is_set_back() {
-        let mut pages = in_line(&sonarr());
-        pages.insert("/downloadclient".into(), json!([]));
-        pages.get_mut("/delayprofile").unwrap()[1]["torrentDelay"] = json!(60);
-        let fake = Fake::new(pages);
-        assert_eq!(Ok(1), enforce(&sonarr(), &fake, &[]));
-        assert_eq!(vec!["PUT /delayprofile/2"], fake.paths());
-        assert_eq!(json!(1440), fake.body(0)["torrentDelay"]);
     }
 
     #[test]
