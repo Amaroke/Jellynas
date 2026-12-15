@@ -15,5 +15,4 @@ zip = { version = "9.9", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-fancy-regex = "0.21"
 tempfile.workspace = true
