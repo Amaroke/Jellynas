@@ -609,7 +609,7 @@ signs out the devices idle for 30 days.
 ### Playbacks on Discord
 
 Each time a Friend starts a movie or an episode, the Webhook plugin posts a
-silent message, which notifies nobody, in French in the Watching channel of
+message, which notifies the channel, in French in the Watching channel of
 the Discord server dedicated to the NAS: the Account, the title, with the show
 and SxxExx for an episode, the client and the device, the poster, and whether
 Jellyfin plays the file as it is, remuxes it or transcodes it. One message per
@@ -2561,8 +2561,8 @@ The issues channel of the Discord server of the Friends shows the open issues
 of the repo that carry `from:admin` or `from:friend`, in one message with an
 Admin section and a Friends section, so a Friend sees what is planned and what
 they asked for. Every day at midnight, `discord-posts` reads them from the
-public API of GitHub, without a token, posts the list as a silent message, which
-notifies nobody, then deletes the message of the day before. The list goes out
+public API of GitHub, without a token, posts the list as a message, which
+notifies the channel, then deletes the message of the day before. The list goes out
 once a day: at the first start of the service, then at midnight, and if that
 fails, at the next hourly run. A message of the day before that Discord refuses
 to delete is tried again every hour. Every hour, it also posts a short message
@@ -3342,8 +3342,8 @@ with TrueNAS on its own machine.
 
 Requires [Observation](#observation).
 
-Uptime Kuma checks every minute that each service answers, and sends a silent
-alert, which notifies nobody, when one stops and when it comes back. AutoKuma
+Uptime Kuma checks every minute that each service answers, and sends an
+alert, which notifies the channel, when one stops and when it comes back. AutoKuma
 writes its checks: each service carries its own in the `kuma.*` labels of its
 `compose.yaml`, and AutoKuma creates and updates the monitors of Uptime Kuma to
 match the running containers. It never deletes one, so a container that stops

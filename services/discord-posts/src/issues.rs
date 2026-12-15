@@ -12,7 +12,6 @@ pub const FRIEND_LABEL: &str = "from:friend";
 const TITLE: &str = "📋 Issues ouvertes";
 const COLOR: u32 = 0x3FB950;
 const DESCRIPTION_LIMIT: usize = 4000;
-const SILENT: u32 = 1 << 12;
 
 static ASKED_BY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^Asked by ([^.\n]+)").expect("valid regex"));
@@ -349,7 +348,6 @@ pub fn list_body(issues: &[Issue], friends: &HashMap<String, String>) -> Value {
         "content": "",
         "embeds": [{"title": TITLE, "description": fit(lines), "color": COLOR}],
         "allowed_mentions": {"parse": []},
-        "flags": SILENT,
     })
 }
 
@@ -562,7 +560,7 @@ mod tests {
             body["embeds"][0]["description"]
         );
         assert_eq!(json!({"parse": []}), body["allowed_mentions"]);
-        assert_eq!(json!(4096), body["flags"]);
+        assert!(body.get("flags").is_none());
     }
 
     #[test]
@@ -720,7 +718,7 @@ mod tests {
     }
 
     #[test]
-    fn the_summary_is_silent() {
+    fn the_summary_notifies() {
         let setup = Setup::new();
         setup.summary("2026-12-10");
         let calls = setup.fake.calls.lock().unwrap();
@@ -728,7 +726,7 @@ mod tests {
             .iter()
             .find(|(method, _, _)| method == "POST")
             .unwrap();
-        assert_eq!(json!(4096), body.as_ref().unwrap()["flags"]);
+        assert!(body.as_ref().unwrap().get("flags").is_none());
     }
 
     #[test]
