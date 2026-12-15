@@ -46,8 +46,8 @@ pub fn enforce(api: &impl Api) -> Result<usize, String> {
 pub fn reserve(api: &impl Api) -> Result<usize, String> {
     let mut changed = 0;
     for (kind, lists) in [
-        ("radarr", &["tags"] as &[&str]),
-        ("sonarr", &["tags", "animeTags"]),
+        ("radarr", &[("tags", true)] as &[(&str, bool)]),
+        ("sonarr", &[("tags", true), ("animeTags", false)]),
     ] {
         for server in api
             .get(&format!("/settings/{kind}"))?
@@ -62,19 +62,23 @@ pub fn reserve(api: &impl Api) -> Result<usize, String> {
             };
             let mut whole = rules(server.clone());
             whole.remove("id");
-            let mut missing = false;
-            for list in lists {
+            let mut drift = false;
+            for (list, private) in lists {
                 let mut tags = server[*list].as_array().cloned().unwrap_or_default();
-                if !tags.contains(&tag) {
-                    tags.push(tag.clone());
-                    whole.insert((*list).into(), json!(tags));
-                    missing = true;
+                if tags.contains(&tag) == *private {
+                    continue;
                 }
+                tags.retain(|kept| *kept != tag);
+                if *private {
+                    tags.push(tag.clone());
+                }
+                whole.insert((*list).into(), json!(tags));
+                drift = true;
             }
-            if missing {
+            if drift {
                 let path = format!("/settings/{kind}/{id}");
                 api.send("PUT", &path, &Value::Object(whole))?;
-                println!("Seerr {kind}: added the tag {PRIVATE} to the Requests");
+                println!("Seerr {kind}: set the tag {PRIVATE} of the Requests, none for the anime");
                 changed += 1;
             }
         }
@@ -172,9 +176,20 @@ mod tests {
         assert_eq!(Ok(1), reserve(&fake));
         assert_eq!(vec!["PUT /settings/sonarr/0"], fake.paths());
         assert_eq!(
-            json!({"name": "Sonarr", "tags": [2, 8], "animeTags": [8]}),
+            json!({"name": "Sonarr", "tags": [2, 8], "animeTags": []}),
             fake.body(0)
         );
+    }
+
+    #[test]
+    fn an_anime_request_keeps_to_nyaa() {
+        let fake = services(
+            json!({"id": 0, "tags": [8]}),
+            json!({"id": 0, "tags": [8], "animeTags": [3, 8]}),
+            json!([{"id": 8, "label": "private"}]),
+        );
+        assert_eq!(Ok(1), reserve(&fake));
+        assert_eq!(json!({"tags": [8], "animeTags": [3]}), fake.body(0));
     }
 
     #[test]
