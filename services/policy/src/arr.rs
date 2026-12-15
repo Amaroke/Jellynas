@@ -574,6 +574,8 @@ pub fn search_upgrade(
     Ok(())
 }
 
+pub const PROWLARR_DAILY: [&str; 3] = ["CleanUpHistory", "Housekeeping", "IndexerDefinitionUpdate"];
+
 pub fn housekeep(name: &str, api: &impl Api, tasks: &[&str]) -> Result<(), String> {
     for task in tasks {
         api.send("POST", "/command", &json!({"name": task}))?;

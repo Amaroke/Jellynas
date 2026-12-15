@@ -3,8 +3,8 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-pub const LASTING: Duration = Duration::from_secs(10 * 60);
-pub const DAILY: [&str; 3] = ["CleanUpHistory", "Housekeeping", "IndexerDefinitionUpdate"];
+pub const LASTING: Duration = Duration::from_secs(2 * 3600);
+pub const QUIET: Duration = Duration::from_secs(10 * 60);
 const ORANGE: u32 = 0xF5_A6_23;
 const RED: u32 = 0xE7_4C_3C;
 const GREEN: u32 = 0x2E_CC_71;
@@ -29,8 +29,8 @@ struct Open {
     told: bool,
 }
 
-#[derive(Default)]
 pub struct Watch {
+    app: &'static str,
     open: BTreeMap<String, Open>,
     last_error: Option<String>,
 }
@@ -55,24 +55,40 @@ pub fn parse(health: &Value) -> Vec<Issue> {
         .collect()
 }
 
-pub fn message(news: &News) -> Value {
+fn lasting() -> String {
     let minutes = LASTING.as_secs() / 60;
+    match minutes {
+        60 => "1 hour".into(),
+        _ if minutes.is_multiple_of(60) => format!("{} hours", minutes / 60),
+        _ => format!("{minutes} minutes"),
+    }
+}
+
+pub fn message(app: &str, news: &News) -> Value {
     let (title, issue, color) = match news {
         News::Lasting(issue) => (
-            format!("{} for {minutes} minutes", issue.source),
+            format!("{} for {}", issue.source, lasting()),
             issue,
             if issue.error { RED } else { ORANGE },
         ),
         News::Gone(issue) => (format!("{} resolved", issue.source), issue, GREEN),
     };
     json!({
-        "username": "Prowlarr",
+        "username": app,
         "allowed_mentions": {"parse": []},
         "embeds": [{"title": title, "description": issue.message, "color": color}],
     })
 }
 
 impl Watch {
+    pub fn new(app: &'static str) -> Self {
+        Watch {
+            app,
+            open: BTreeMap::new(),
+            last_error: None,
+        }
+    }
+
     pub fn step(&mut self, issues: Vec<Issue>, now: Instant) -> Vec<News> {
         for issue in issues {
             let open = self.open.entry(issue.source.clone()).or_insert(Open {
@@ -86,7 +102,7 @@ impl Watch {
         }
         let mut news = vec![];
         self.open.retain(|_, open| {
-            let gone = now.duration_since(open.seen) >= LASTING;
+            let gone = now.duration_since(open.seen) >= QUIET;
             if gone && open.told {
                 news.push(News::Gone(open.issue.clone()));
             }
@@ -101,24 +117,24 @@ impl Watch {
         news
     }
 
-    pub fn tend(&mut self, prowlarr: &impl Api, discord: &impl Api, now: Instant) {
-        let issues = match prowlarr.get("/health") {
+    pub fn tend(&mut self, app: &impl Api, discord: &impl Api, now: Instant) {
+        let issues = match app.get("/health") {
             Ok(health) => {
                 self.last_error = None;
                 parse(&health)
             }
             Err(error) => {
                 if self.last_error.as_ref() != Some(&error) {
-                    eprintln!("Cannot read the health of Prowlarr: {error}");
+                    eprintln!("Cannot read the health of {}: {error}", self.app);
                     self.last_error = Some(error);
                 }
                 return;
             }
         };
         for news in self.step(issues, now) {
-            match discord.send("POST", "", &message(&news)) {
-                Ok(()) => println!("Prowlarr health: told {news:?}"),
-                Err(error) => eprintln!("Cannot tell the health of Prowlarr: {error}"),
+            match discord.send("POST", "", &message(self.app, &news)) {
+                Ok(()) => println!("{} health: told {news:?}", self.app),
+                Err(error) => eprintln!("Cannot tell the health of {}: {error}", self.app),
             }
         }
     }
@@ -131,6 +147,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     const MINUTE: Duration = Duration::from_secs(60);
+    const HOURS_2: u32 = 120;
 
     fn indexers(names: &str) -> Value {
         json!({
@@ -169,22 +186,22 @@ mod tests {
     }
 
     #[test]
-    fn an_issue_is_told_once_after_ten_minutes() {
+    fn an_issue_is_told_once_after_two_hours() {
         let start = Instant::now();
-        let mut watch = Watch::default();
-        for minute in 0..10 {
+        let mut watch = Watch::new("Radarr");
+        for minute in 0..HOURS_2 {
             assert!(
                 watch
                     .step(vec![issue("BETA")], start + MINUTE * minute)
                     .is_empty()
             );
         }
-        let news = watch.step(vec![issue("BETA")], start + MINUTE * 10);
+        let news = watch.step(vec![issue("BETA")], start + MINUTE * HOURS_2);
         assert_eq!(
             vec!["lasting Indexers unavailable due to failures: BETA"],
             told(&news)
         );
-        for minute in 11..60 {
+        for minute in HOURS_2 + 1..HOURS_2 * 2 {
             assert!(
                 watch
                     .step(vec![issue("BETA")], start + MINUTE * minute)
@@ -194,17 +211,17 @@ mod tests {
     }
 
     #[test]
-    fn a_short_issue_is_never_told() {
+    fn an_issue_shorter_than_two_hours_is_never_told() {
         let start = Instant::now();
-        let mut watch = Watch::default();
-        for minute in 0..5 {
+        let mut watch = Watch::new("Sonarr");
+        for minute in 0..HOURS_2 - 1 {
             assert!(
                 watch
-                    .step(vec![issue("BETA")], start + MINUTE * minute)
+                    .step(vec![issue("GAMMA")], start + MINUTE * minute)
                     .is_empty()
             );
         }
-        for minute in 5..40 {
+        for minute in HOURS_2 - 1..HOURS_2 * 2 {
             assert!(watch.step(vec![], start + MINUTE * minute).is_empty());
         }
     }
@@ -212,9 +229,9 @@ mod tests {
     #[test]
     fn an_issue_that_flips_every_minute_is_still_told_once() {
         let start = Instant::now();
-        let mut watch = Watch::default();
+        let mut watch = Watch::new("Prowlarr");
         let mut all = vec![];
-        for minute in 0..60 {
+        for minute in 0..HOURS_2 * 2 {
             let issues = if minute % 2 == 0 {
                 vec![issue("BETA")]
             } else {
@@ -231,29 +248,33 @@ mod tests {
     #[test]
     fn an_issue_told_is_resolved_once_quiet_for_ten_minutes() {
         let start = Instant::now();
-        let mut watch = Watch::default();
-        for minute in 0..=10 {
+        let mut watch = Watch::new("Prowlarr");
+        for minute in 0..=HOURS_2 {
             watch.step(vec![issue("BETA")], start + MINUTE * minute);
         }
-        for minute in 11..20 {
+        for minute in HOURS_2 + 1..HOURS_2 + 10 {
             assert!(watch.step(vec![], start + MINUTE * minute).is_empty());
         }
-        let news = watch.step(vec![], start + MINUTE * 20);
+        let news = watch.step(vec![], start + MINUTE * (HOURS_2 + 10));
         assert_eq!(
             vec!["gone Indexers unavailable due to failures: BETA"],
             told(&news)
         );
-        assert!(watch.step(vec![], start + MINUTE * 21).is_empty());
+        assert!(
+            watch
+                .step(vec![], start + MINUTE * (HOURS_2 + 11))
+                .is_empty()
+        );
     }
 
     #[test]
     fn the_latest_message_of_an_issue_is_told() {
         let start = Instant::now();
-        let mut watch = Watch::default();
-        for minute in 0..10 {
+        let mut watch = Watch::new("Prowlarr");
+        for minute in 0..HOURS_2 {
             watch.step(vec![issue("BETA")], start + MINUTE * minute);
         }
-        let news = watch.step(vec![issue("BETA, GAMMA")], start + MINUTE * 10);
+        let news = watch.step(vec![issue("BETA, GAMMA")], start + MINUTE * HOURS_2);
         assert_eq!(
             vec!["lasting Indexers unavailable due to failures: BETA, GAMMA"],
             told(&news)
@@ -261,36 +282,36 @@ mod tests {
     }
 
     #[test]
-    fn tending_posts_each_news_to_discord() {
+    fn tending_posts_each_news_to_discord_under_the_name_of_the_app() {
         let start = Instant::now();
-        let prowlarr = Fake::new(BTreeMap::from([(
+        let sonarr = Fake::new(BTreeMap::from([(
             "/health".into(),
-            json!([indexers("BETA")]),
+            json!([indexers("GAMMA (Prowlarr)")]),
         )]));
         let discord = Fake::new(BTreeMap::new());
-        let mut watch = Watch::default();
-        for minute in 0..=10 {
-            watch.tend(&prowlarr, &discord, start + MINUTE * minute);
+        let mut watch = Watch::new("Sonarr");
+        for minute in 0..=HOURS_2 {
+            watch.tend(&sonarr, &discord, start + MINUTE * minute);
         }
         assert_eq!(vec!["POST "], discord.paths());
         let posted = discord.body(0);
-        assert_eq!(json!("Prowlarr"), posted["username"]);
+        assert_eq!(json!("Sonarr"), posted["username"]);
         let embed = &posted["embeds"][0];
-        assert_eq!(json!("IndexerStatusCheck for 10 minutes"), embed["title"]);
+        assert_eq!(json!("IndexerStatusCheck for 2 hours"), embed["title"]);
         assert_eq!(
-            json!("Indexers unavailable due to failures: BETA"),
+            json!("Indexers unavailable due to failures: GAMMA (Prowlarr)"),
             embed["description"]
         );
         assert_eq!(json!(ORANGE), embed["color"]);
     }
 
     #[test]
-    fn an_unreachable_prowlarr_tells_nothing() {
+    fn an_unreachable_app_tells_nothing() {
         let start = Instant::now();
         let prowlarr = Fake::new(BTreeMap::new());
         let discord = Fake::new(BTreeMap::new());
-        let mut watch = Watch::default();
-        for minute in 0..30 {
+        let mut watch = Watch::new("Prowlarr");
+        for minute in 0..HOURS_2 * 2 {
             watch.tend(&prowlarr, &discord, start + MINUTE * minute);
         }
         assert!(discord.paths().is_empty());
@@ -298,7 +319,7 @@ mod tests {
 
     #[test]
     fn a_resolved_issue_is_green() {
-        let posted = message(&News::Gone(issue("BETA")));
+        let posted = message("Prowlarr", &News::Gone(issue("BETA")));
         assert_eq!(
             json!("IndexerStatusCheck resolved"),
             posted["embeds"][0]["title"]

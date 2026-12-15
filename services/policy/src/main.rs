@@ -5,6 +5,7 @@ mod api;
 mod arr;
 mod aurral;
 mod beszel;
+mod health;
 mod hiding;
 mod idle;
 mod jellyfin;
@@ -12,7 +13,6 @@ mod kavita;
 mod lazylibrarian;
 mod ldap;
 mod nyaa;
-mod prowlarr;
 mod seerr;
 mod shelver;
 mod trash;
@@ -139,7 +139,7 @@ impl App {
     fn housekeep(&self) -> Result<(), String> {
         match self {
             App::Arr(arr, api, _) => arr::housekeep(arr.name, api, arr.daily),
-            App::Prowlarr(api, _) => arr::housekeep("Prowlarr", api, &prowlarr::DAILY),
+            App::Prowlarr(api, _) => arr::housekeep("Prowlarr", api, &arr::PROWLARR_DAILY),
             _ => Ok(()),
         }
     }
@@ -521,17 +521,21 @@ fn main() {
     }
     let mut last_trash_error = None;
     let mut trashed: Option<Instant> = None;
-    let health = apps.iter().find_map(|app| match app {
-        App::Prowlarr(api, Some(webhook)) => Some((
-            api,
-            Http {
+    let mut health: Vec<(health::Watch, &Http, Http)> = apps
+        .iter()
+        .filter_map(|app| match app {
+            App::Arr(arr, api, Some(webhook)) => Some((arr.name, api, webhook)),
+            App::Prowlarr(api, Some(webhook)) => Some(("Prowlarr", api, webhook)),
+            _ => None,
+        })
+        .map(|(name, api, webhook)| {
+            let discord = Http {
                 base: webhook.clone(),
                 header: None,
-            },
-        )),
-        _ => None,
-    });
-    let mut watch = prowlarr::Watch::default();
+            };
+            (health::Watch::new(name), api, discord)
+        })
+        .collect();
     if apps
         .iter()
         .any(|app| matches!(app, App::Arr(_, _, None) | App::Prowlarr(_, None)))
@@ -596,7 +600,7 @@ fn main() {
         println!("Next pass at {next}");
         loop {
             keep_hidden(jellyfin, &mut last_hiding_error);
-            if let Some((api, discord)) = &health {
+            for (watch, api, discord) in &mut health {
                 watch.tend(*api, discord, Instant::now());
             }
             if shelved.is_none_or(|last| last.elapsed() >= SHELVING_EVERY) {

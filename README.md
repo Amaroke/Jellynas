@@ -3267,26 +3267,25 @@ Kuma all speak to them through Shoutrrr URLs or their own notifiers.
 
 Once `DISCORD_ALERTS_WEBHOOK_ID` and `DISCORD_ALERTS_WEBHOOK_TOKEN` are in
 `.env`, [policy](#policy) keeps one Discord connection named `Discord alerts` in
-Settings > Connect of Radarr and Sonarr, on the alerts webhook. Only these
-events are on:
+Settings > Connect of Radarr and Sonarr, on the alerts webhook. Only "On Manual
+Interaction Required" is on, sent when an import fails and waits in Activity >
+Queue.
 
-- "On Health Issue", warnings included, such as an indexer or a download client
-  that fails.
-- "On Manual Interaction Required", sent when an import fails and waits in
-  Activity > Queue.
+Grabs, imports, upgrades, health issues and every other event stay off. policy
+puts back a connection removed or changed by hand, with its name and no tags,
+and removes any other Discord connection of the app. It saves the connection
+without its test, so a fix posts nothing: click "Test" in the connection to see
+a message in the channel.
 
-Grabs, imports, upgrades and every other event stay off. policy puts back a
-connection removed or changed by hand, with its name and no tags, and removes
-any other Discord connection of the app. It saves the connection without its test, so a fix posts nothing:
-click "Test" in the connection to see a message in the channel.
-
-Prowlarr gets no connection, since a failing indexer flips between failed and
-backed off every minute and each flip would post a message. policy reads the
-health of Prowlarr every minute instead, posts a warning or an error once it
-has lasted 10 minutes, and posts it resolved once it has been gone 10 minutes.
-An issue that clears up within 10 minutes posts nothing. policy needs
-`PROWLARR_API_KEY` in `.env` for Prowlarr, and removes the `Discord alerts`
-connection of Prowlarr.
+Health issues, such as an indexer or a download client that fails, do not go
+through the connection, since a tracker that is down or hits its grab limit
+for a few minutes would post a message each time, and a failing indexer flips
+between failed and backed off every minute. policy reads the health of Radarr,
+Sonarr and Prowlarr every minute instead, posts a warning or an error once it
+has lasted 2 hours, under the name of the app, and posts it resolved once it has
+been gone 10 minutes. An issue that clears up within 2 hours posts nothing.
+Prowlarr gets no connection: policy needs `PROWLARR_API_KEY` in `.env` for
+Prowlarr, and removes the `Discord alerts` connection of Prowlarr.
 
 ## Beszel
 
@@ -3699,7 +3698,7 @@ night, or the settings of the service in its web UI.
 | Every 5 seconds                            | [UPS](#ups)                                                                                                               | Reads the UPS, alerts on Discord and shuts the Host down on a low battery                                                                                                                               | `services/ups`                               |
 | Every minute, but 3:00 to 4:00             | Poll of [doco-cd](#doco-cd)                                                                                               | Deploys `main` when it changed                                                                                                                                                                          | `services/doco-cd/compose.yaml`              |
 | Every minute                               | Run of [ratio](#ratio)                                                                                                    | Reads the trackers and keeps the Farm                                                                                                                                                                   | `services/ratio`                             |
-| Every minute                               | [Hidden items](#hidden-items) and health of Prowlarr                                                                      | policy hides the blocked items in Jellyfin and posts the [Alerts of Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr)                                                                                    | `services/policy`                            |
+| Every minute                               | [Hidden items](#hidden-items) and health of Radarr, Sonarr and Prowlarr                                                   | policy hides the blocked items in Jellyfin and posts the [Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr)                                                                 | `services/policy`                            |
 | Every minute                               | Refresh Monitored Downloads of Radarr and Sonarr                                                                          | Imports what qBittorrent finished                                                                                                                                                                       | Settings of Radarr and Sonarr                |
 | Every minute                               | Download sync of Seerr                                                                                                    | Reads the progress of the downloads from Radarr and Sonarr                                                                                                                                              | Settings of Seerr                            |
 | Every minute                               | Webhook Item Added and Item Deleted of Jellyfin                                                                           | Sends what the Webhook plugin queued                                                                                                                                                                    | Jellyfin, its own                            |
