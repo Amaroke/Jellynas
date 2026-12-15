@@ -1,6 +1,7 @@
 ---
 name: write-discord
-description: Write the next Patch note for the Friends from the pull requests merged since the last one, or change any other Discord message of discord-posts/, then open a pull request for the Admin to review. Use when asked for a Patch note, to tell the Friends what changed, or to add, change, move or remove a Discord message or tuto.
+description: Write the next Patch note for the Friends from the pull requests merged since the last one, or change any other Discord message of discord-posts/, then open a pull request. Use when asked for a Patch note, to tell the Friends what changed, or to add, change, move or remove a Discord message or tuto.
+argument-hint: "[patch]"
 ---
 
 # Write Discord
@@ -9,6 +10,9 @@ The Discord messages of the Friends are the files of `discord-posts/`, one
 folder per channel, as the Discord messages section of the README sets out.
 This skill changes those files through a pull request. Publishing is the
 `publish-discord` skill, once the pull request is merged and deployed.
+
+Invoked as `/write-discord patch`, the skill writes the next Patch note: follow
+step 2a without asking what to write.
 
 ## 1. Start from main
 
@@ -78,9 +82,9 @@ Apply their changes and show it again, until they approve it.
 
 Commit, push, and open a pull request to `main`, as the Finishing a change
 section of `CLAUDE.md` sets out. A Patch note lists in the body the pull
-requests it covers and the ones it leaves out. Then offer the Admin, with
-buttons, to review the pull request now: on yes, walk them through its diff.
-Never merge it: merging deploys.
+requests it covers and the ones it leaves out. Give the Admin its link, without
+offering to review it: they approved the message in step 4. Never merge it:
+merging deploys.
 
 ## 6. Publish once deployed
 
