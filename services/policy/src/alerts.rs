@@ -2,11 +2,7 @@ use crate::api::{Api, report};
 use serde_json::{Map, Value, json};
 
 pub const NAME: &str = "Discord alerts";
-const EVENTS: [&str; 3] = [
-    "onHealthIssue",
-    "includeHealthWarnings",
-    "onManualInteractionRequired",
-];
+const EVENTS: [&str; 1] = ["onManualInteractionRequired"];
 const OPTIONS: [&str; 2] = ["includeHealthWarnings", "includeManualGrabs"];
 const MASK: &str = "********";
 
@@ -125,8 +121,8 @@ mod tests {
             "configContract": "DiscordSettings",
             "onGrab": false,
             "onDownload": false,
-            "onHealthIssue": true,
-            "includeHealthWarnings": true,
+            "onHealthIssue": false,
+            "includeHealthWarnings": false,
             "onHealthRestored": false,
             "onManualInteractionRequired": true,
             "supportsOnGrab": true,
@@ -172,17 +168,20 @@ mod tests {
         assert_eq!(json!(NAME), added["name"]);
         assert_eq!(json!(HOOK), added["fields"][0]["value"]);
         assert_eq!(json!(false), added["onGrab"]);
-        assert_eq!(json!(true), added["onHealthIssue"]);
+        assert_eq!(json!(false), added["onHealthIssue"]);
+        assert_eq!(json!(true), added["onManualInteractionRequired"]);
         assert_eq!(json!(true), added["supportsOnGrab"]);
     }
 
     #[test]
-    fn only_health_and_manual_interaction_stay_on() {
+    fn only_manual_interaction_stays_on() {
         let mut noisy = connection(3, NAME, "https://discord.com/api/webhooks/9/old");
         noisy["onGrab"] = json!(true);
         noisy["onDownload"] = json!(true);
         noisy["onManualInteractionRequired"] = json!(false);
         noisy["includeManualGrabs"] = json!(true);
+        noisy["onHealthIssue"] = json!(true);
+        noisy["includeHealthWarnings"] = json!(true);
         let fake = Fake::new(pages(json!([noisy])));
         assert_eq!(Ok(1), enforce("Sonarr", &fake, HOOK));
         assert_eq!(vec!["PUT /notification/3?forceSave=true"], fake.paths());
@@ -192,6 +191,8 @@ mod tests {
             "onDownload",
             "includeManualGrabs",
             "onHealthRestored",
+            "onHealthIssue",
+            "includeHealthWarnings",
         ] {
             assert_eq!(json!(false), saved[key], "{key}");
         }
