@@ -17,7 +17,12 @@ const SCALE: f32 = 4.0;
 const TEXT: &str = "#e2e8f0";
 const MUTED: &str = "#94a3b8";
 const BACK: &str = "#0f172a";
-const TIER_COLORS: [&str; 5] = ["#fb7185", "#fbbf24", "#facc15", "#34d399", "#a78bfa"];
+const UP: &str = "#60a5fa";
+const DOWN: &str = "#fb923c";
+const VIOLET_TEXT: &str = "#a78bfa";
+const ROSE_TEXT: &str = "#fb7185";
+const DAYS: usize = 30;
+const NAME_BESIDE_PAUSE: usize = 10;
 const REGULAR: &[u8] = include_bytes!("fonts/plex-sans-regular.ttf");
 const SEMIBOLD: &[u8] = include_bytes!("fonts/plex-sans-semibold.ttf");
 const PICTURE: &str = "farm.png";
@@ -93,7 +98,7 @@ pub fn until_next_hour(now: &ZonedDateTime) -> std::time::Duration {
     std::time::Duration::from_secs(3600 - into.min(3599) + 30)
 }
 
-pub type Tiers = BTreeMap<String, (usize, f64)>;
+pub type Sides = BTreeMap<String, bool>;
 
 fn trackers(board: &Value) -> Vec<&Value> {
     board["trackers"]
@@ -113,35 +118,26 @@ pub fn ready(board: &Value) -> bool {
     !board["updated_at"].is_null() && trackers(board).into_iter().any(shown)
 }
 
-fn tier_of_tracker(tracker: &Value) -> Option<(usize, f64)> {
-    let ratio = tracker["account"]["ratio"].as_f64()?;
-    let reached = tracker["tiers"]
-        .as_array()?
-        .iter()
-        .filter(|tier| tier["ratio"].as_f64().is_some_and(|tier| ratio >= tier))
-        .count();
-    Some((
-        reached,
-        tracker["account"]["floor"].as_f64().unwrap_or_default(),
-    ))
+fn under_floor(tracker: &Value) -> Option<bool> {
+    let account = &tracker["account"];
+    account["ratio"].as_f64()?;
+    Some(account["paused"].as_bool().unwrap_or(true))
 }
 
-pub fn tier_of(board: &Value) -> Tiers {
+pub fn sides_of(board: &Value) -> Sides {
     trackers(board)
         .into_iter()
         .filter_map(|tracker| {
             let name = tracker["name"].as_str()?.to_string();
-            Some((name, tier_of_tracker(tracker)?))
+            Some((name, under_floor(tracker)?))
         })
         .collect()
 }
 
-pub fn crossed(before: &Tiers, after: &Tiers) -> bool {
-    after.iter().any(|(name, (b, now))| {
-        before
-            .get(name)
-            .is_some_and(|(a, floor)| floor == now && a != b)
-    })
+pub fn crossed(before: &Sides, after: &Sides) -> bool {
+    after
+        .iter()
+        .any(|(name, now)| before.get(name).is_some_and(|then| then != now))
 }
 
 fn shown_trackers(board: &Value) -> Vec<&Value> {
@@ -294,45 +290,53 @@ impl Svg {
     }
 }
 
-fn place(ratio: f64, tiers: &[f64]) -> f64 {
-    let passed = tiers.iter().filter(|tier| **tier <= ratio).count();
-    let from = if passed > 0 { tiers[passed - 1] } else { 0.0 };
-    let part = match tiers.get(passed) {
-        Some(next) => (ratio - from) / (next - from),
-        None => 0.6 * (1.0 - from / ratio),
-    };
-    (passed as f64 + part) / (tiers.len() + 1) as f64
+fn bars(tracker: &Value) -> Vec<(f64, f64)> {
+    let days = tracker["history"].as_array().map_or(&[][..], Vec::as_slice);
+    let recent = &days[days.len().saturating_sub(DAYS)..];
+    let figure = |day: &Value, key: &str| day[key].as_f64().unwrap_or_default().max(0.0);
+    let most = recent
+        .iter()
+        .flat_map(|day| {
+            [
+                figure(day, "uploaded_day_gb"),
+                figure(day, "downloaded_day_gb"),
+            ]
+        })
+        .fold(0.0, f64::max);
+    if most <= 0.0 {
+        return vec![(0.0, 0.0); recent.len()];
+    }
+    recent
+        .iter()
+        .map(|day| {
+            (
+                figure(day, "uploaded_day_gb") / most,
+                figure(day, "downloaded_day_gb") / most,
+            )
+        })
+        .collect()
 }
 
-fn gauge(svg: &mut Svg, tracker: &Value, top: f64) {
-    let tiers: Vec<f64> = tracker["tiers"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|tier| tier["ratio"].as_f64())
-        .collect();
-    if tiers.is_empty() {
-        return;
-    }
+fn daily(svg: &mut Svg, tracker: &Value, middle: f64, reach: f64) {
     let width = CELL - 2.0 * INSET;
-    let band = width / (tiers.len() + 1) as f64;
-    svg.0.push_str(r#"<g clip-path="url(#bar)">"#);
-    for index in 0..=tiers.len() {
-        let color = TIER_COLORS[index % TIER_COLORS.len()];
-        svg.rect(INSET + band * index as f64, top, band, 8.0, 0.0, color);
+    let slot = width / DAYS as f64;
+    let first = DAYS - bars(tracker).len();
+    for (index, (up, down)) in bars(tracker).into_iter().enumerate() {
+        let x = INSET + slot * (first + index) as f64 + slot * 0.15;
+        if up > 0.0 {
+            let height = (up * reach).max(0.6);
+            svg.rect(x, middle - height, slot * 0.7, height, 0.4, UP);
+        }
+        if down > 0.0 {
+            let height = (down * reach).max(0.6);
+            svg.rect(x, middle + 0.5, slot * 0.7, height, 0.4, DOWN);
+        }
     }
-    svg.0.push_str("</g>");
-    if let Some(ratio) = tracker["account"]["ratio"].as_f64() {
-        let x = INSET + width * place(ratio, &tiers);
-        svg.rect(x - 2.0, top - 4.0, 4.0, 16.0, 2.0, BACK);
-        svg.rect(x - 1.25, top - 3.25, 2.5, 14.5, 1.25, "#ffffff");
-    }
-    for (index, tier) in tiers.iter().enumerate() {
-        let text = figure(Some(*tier), 2);
-        let text = text.strip_suffix('0').unwrap_or(&text);
-        let x = INSET + band * (index + 1) as f64;
-        svg.text(x, top + 23.0, 10.0, 400, MUTED, "middle", text);
-    }
+    let _ = write!(
+        svg.0,
+        r##"<rect x="{INSET}" y="{:.2}" width="{width:.2}" height="0.5" fill="#334155"/>"##,
+        middle
+    );
 }
 
 fn transfers(svg: &mut Svg, tracker: &Value, top: f64) {
@@ -348,13 +352,13 @@ fn transfers(svg: &mut Svg, tracker: &Value, top: f64) {
     svg.text(right, top, 10.0, 400, MUTED, "end", "24 h");
     let rows = [
         (
-            "#60a5fa",
+            UP,
             "M0 8 L4 0 L8 8 Z",
             account["uploaded_gb"].as_f64(),
             "uploaded_day_gb",
         ),
         (
-            "#fb7185",
+            DOWN,
             "M0 0 L4 8 L8 0 Z",
             account["downloaded_gb"].as_f64(),
             "downloaded_day_gb",
@@ -388,16 +392,26 @@ fn svg_of(trackers: &[&Value]) -> String {
             .as_str()
             .or(tracker["name"].as_str())
             .unwrap_or_default();
-        body.text(INSET, 17.0, 12.0, 600, TEXT, "start", name);
+        let under = under_floor(tracker).unwrap_or(true);
+        let name = if under && name.chars().count() > NAME_BESIDE_PAUSE {
+            let kept: String = name.chars().take(NAME_BESIDE_PAUSE - 1).collect();
+            format!("{kept}…")
+        } else {
+            name.to_string()
+        };
+        body.text(INSET, 17.0, 12.0, 600, TEXT, "start", &name);
+        if under {
+            body.text(CELL - INSET, 17.0, 10.0, 600, ROSE_TEXT, "end", "En pause");
+        }
+        let color = if under { ROSE_TEXT } else { VIOLET_TEXT };
         let ratio = figure(tracker["account"]["ratio"].as_f64(), 2);
-        body.text(INSET, 46.0, 30.0, 600, "#a78bfa", "start", &ratio);
-        gauge(&mut body, tracker, 59.0);
+        body.text(INSET, 46.0, 30.0, 600, color, "start", &ratio);
+        daily(&mut body, tracker, 74.0, 18.0);
         transfers(&mut body, tracker, 103.0);
         body.0.push_str("</svg>");
     }
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" font-family="IBM Plex Sans"><clipPath id="bar"><rect x="{INSET}" y="59" width="{}" height="8" rx="4"/></clipPath><rect width="100%" height="100%" fill="{BACK}"/>{}</svg>"#,
-        CELL - 2.0 * INSET,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" font-family="IBM Plex Sans"><rect width="100%" height="100%" fill="{BACK}"/>{}</svg>"#,
         body.0
     )
 }
@@ -413,12 +427,6 @@ mod tests {
             "display_name": name.to_uppercase(),
             "priority": 16,
             "account": {"ratio": 1.53, "floor": 2.0, "uploaded_gb": 1530.2, "downloaded_gb": 1000.0, "paused": false},
-            "tiers": [
-                {"name": "blocked", "ratio": 0.6, "gap_gb": -800.0},
-                {"name": "even", "ratio": 1.0, "gap_gb": -530.0},
-                {"name": "floor", "ratio": 2.0, "gap_gb": 470.0},
-                {"name": "goal", "ratio": 2.0, "gap_gb": 470.0}
-            ],
             "history": [
                 {"day": "2026-11-20", "uploaded_gb": 1500.0, "downloaded_gb": 990.0},
                 {"day": "2026-11-21", "uploaded_gb": 1520.0, "downloaded_gb": 995.0},
@@ -456,12 +464,11 @@ mod tests {
         let four = farm(&["alpha", "beta", "gamma", "delta"]);
         let svg = svg_of(&shown_trackers(&four));
         for text in [
-            "ALPHA", "DELTA", "1,53", "0,6", "1,0", "2,0", "1 530 Go", "10,2 Go", "1 000 Go",
-            "5,0 Go",
+            "ALPHA", "DELTA", "1,53", "1 530 Go", "10,2 Go", "1 000 Go", "5,0 Go",
         ] {
             assert!(svg.contains(&format!(">{text}<")), "{text}");
         }
-        for gone in ["117", "16", "22/11", "470,0 Go à envoyer"] {
+        for gone in ["117", "16", "22/11", "2,0", "0,6"] {
             assert!(!svg.contains(&format!(">{gone}<")), "{gone}");
         }
         let png = png_of(&svg).unwrap();
@@ -490,14 +497,36 @@ mod tests {
     }
 
     #[test]
-    fn a_ratio_sits_on_the_gauge_where_the_dashboard_puts_it() {
-        let at = |ratio: f64| (place(ratio, &[0.8, 1.0, 1.2, 2.0]) * 1000.0).round() / 10.0;
-        assert_eq!(0.0, at(0.0));
-        assert_eq!(10.0, at(0.4));
-        assert_eq!(20.0, at(0.8));
-        assert_eq!(50.0, at(1.1));
-        assert_eq!(70.0, at(1.6));
-        assert_eq!(86.0, at(4.0));
+    fn each_day_draws_its_upload_up_and_its_download_down() {
+        let svg = svg_of(&shown_trackers(&board()));
+        assert_eq!(1, svg.matches(&format!("fill=\"{UP}\"")).count() - 1);
+        assert_eq!(1, svg.matches(&format!("fill=\"{DOWN}\"")).count() - 1);
+        let mut month = board();
+        month["trackers"][0]["history"] = (1..=40)
+            .map(|day| json!({"day": format!("2026-10-{day:02}"), "uploaded_day_gb": day, "downloaded_day_gb": 1}))
+            .collect();
+        let svg = svg_of(&shown_trackers(&month));
+        assert_eq!(DAYS, svg.matches(&format!("fill=\"{UP}\"")).count() - 1);
+        assert_eq!(DAYS, svg.matches(&format!("fill=\"{DOWN}\"")).count() - 1);
+        let tallest = bars(&month["trackers"][0]).last().copied().unwrap();
+        assert_eq!((40.0 / 40.0, 1.0 / 40.0), tallest);
+    }
+
+    #[test]
+    fn the_ratio_turns_rose_once_ratio_pauses_the_tracker_and_violet_otherwise() {
+        let svg = svg_of(&shown_trackers(&board()));
+        assert!(svg.contains(&format!(
+            "fill=\"{VIOLET_TEXT}\" text-anchor=\"start\">1,53<"
+        )));
+        assert!(!svg.contains(">En pause<"));
+        let mut paused = board();
+        paused["trackers"][0]["account"]["ratio"] = json!(2.0);
+        paused["trackers"][0]["account"]["paused"] = json!(true);
+        paused["trackers"][0]["display_name"] = json!("A LONG TRACKER NAME");
+        let svg = svg_of(&shown_trackers(&paused));
+        assert!(svg.contains(&format!("fill=\"{ROSE_TEXT}\" text-anchor=\"start\">2,00<")));
+        assert!(svg.contains(">En pause<"));
+        assert!(svg.contains(">A LONG TR…<"));
     }
 
     #[test]
@@ -523,33 +552,31 @@ mod tests {
     }
 
     #[test]
-    fn the_tier_counts_the_tiers_already_reached() {
-        let alpha = |board: &Value| tier_of(board).get("alpha").copied();
-        assert_eq!(Some((2, 2.0)), alpha(&board()));
+    fn each_tracker_is_under_or_over_its_floor() {
+        let alpha = |board: &Value| sides_of(board).get("alpha").copied();
+        assert_eq!(Some(false), alpha(&board()));
         let mut unknown = board();
         unknown["trackers"][0]["account"]["ratio"] = Value::Null;
         assert_eq!(None, alpha(&unknown));
-        let mut close = board();
-        close["trackers"][0]["account"]["ratio"] = json!(1.999);
-        close["trackers"][0]["tiers"][2]["gap_gb"] = json!(0.0);
-        assert_eq!(Some((2, 2.0)), alpha(&close));
+        let mut paused = board();
+        paused["trackers"][0]["account"]["paused"] = json!(true);
+        assert_eq!(Some(true), alpha(&paused));
     }
 
     #[test]
-    fn only_a_move_of_the_ratio_crosses_a_tier() {
-        let tiers = |pairs: &[(&str, usize, f64)]| -> Tiers {
+    fn only_a_ratio_going_across_the_floor_crosses_it() {
+        let sides = |pairs: &[(&str, bool)]| -> Sides {
             pairs
                 .iter()
-                .map(|(name, reached, floor)| (name.to_string(), (*reached, *floor)))
+                .map(|(name, under)| (name.to_string(), *under))
                 .collect()
         };
         assert!(crossed(
-            &tiers(&[("a", 2, 2.0), ("b", 1, 1.2)]),
-            &tiers(&[("a", 2, 2.0), ("b", 2, 1.2)])
+            &sides(&[("a", true), ("b", true)]),
+            &sides(&[("a", true), ("b", false)])
         ));
-        assert!(!crossed(&tiers(&[("a", 2, 2.0)]), &tiers(&[("a", 2, 2.0)])));
-        assert!(!crossed(&tiers(&[("a", 3, 1.5)]), &tiers(&[("a", 2, 2.5)])));
-        assert!(!crossed(&tiers(&[]), &tiers(&[("a", 2, 2.0)])));
+        assert!(!crossed(&sides(&[("a", true)]), &sides(&[("a", true)])));
+        assert!(!crossed(&sides(&[]), &sides(&[("a", false)])));
     }
 
     #[test]
