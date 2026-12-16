@@ -1636,7 +1636,9 @@ taken in 720p or without French subtitles moves to 1080p VOSTFR once one
 exists. x265 only ranks the releases at grab time. Every 5 minutes,
 [policy](#policy) also searches one anime episode below that cutoff in Sonarr,
 drawn at random among the files not searched yet, so the old anime get better
-one file at a time rather than in a burst the trackers refuse. An anime movie is
+one file at a time rather than in a burst the trackers refuse. It skips a series
+tagged `private`, whose search would reach the private trackers, and keeps its
+files in `todo` without counting them as upgraded. An anime movie is
 only upgraded by RSS. Once every file was searched, it draws again among the files
 searched the fewest times. It keeps the round in
 `${APPDATA_ROOT}/policy/upgrades.json`, under `Sonarr`: `todo` for the files
@@ -2096,9 +2098,10 @@ docker restart doco-cd
 | Book source                    | HardCover                       |
 | ComicVine web search           | on                              |
 
-Each import is a copy, so the torrent keeps seeding from the torrents tree, and
-LazyLibrarian never removes a torrent before qBittorrent stops it at its seeding
-goal. LazyLibrarian sees the download directory at the same path as
+Each import is a copy, so the torrent keeps seeding from the torrents tree.
+ratio turns the share limits of qBittorrent off, so qBittorrent never stops a
+torrent and LazyLibrarian, which waits for a torrent to stop, never removes one:
+a book of a private tracker seeds forever, and ratio removes a public one. LazyLibrarian sees the download directory at the same path as
 qBittorrent. A change of the authentication type applies once LazyLibrarian
 restarts.
 
@@ -3565,7 +3568,8 @@ own, and deletes the archives older than 30 days. A failed backup sends an alert
 to the [Discord alerts](#discord-alerts) channel. What a service rebuilds on its
 own stays out of the archive, since keeping it would take gigabytes per archive:
 
-- the caches of Jellyfin, LazyLibrarian and Tdarr, and the logs of Tdarr,
+- the caches of Jellyfin, LazyLibrarian and Tdarr, and the logs of Caddy and
+  Tdarr,
 - the images of Jellyfin in `data/metadata` and the `MediaCover` of Radarr and
   Sonarr, fetched again at the next library scan or refresh,
 - the `resources` of Recyclarr, the copy of the guides it clones again at its
@@ -3703,6 +3707,7 @@ night, or the settings of the service in its web UI.
 | Every minute, but 3:00 to 4:00             | Poll of [doco-cd](#doco-cd)                                                                                               | Deploys `main` when it changed                                                                                                                                                                          | `services/doco-cd/compose.yaml`              |
 | Every minute                               | Run of [ratio](#ratio)                                                                                                    | Reads the trackers and keeps the Farm                                                                                                                                                                   | `services/ratio`                             |
 | Every minute                               | [Hidden items](#hidden-items) and health of Radarr, Sonarr and Prowlarr                                                   | policy hides the blocked items in Jellyfin and posts the [Alerts of Radarr, Sonarr and Prowlarr](#alerts-of-radarr-sonarr-and-prowlarr)                                                                 | `services/policy`                            |
+| Every minute                               | Sync of [Trash proposals](#trash-proposals)                                                                               | policy tells Discord of each new title of "Corbeille" and deletes the approved ones                                                                                                                     | `services/policy`                            |
 | Every minute                               | Refresh Monitored Downloads of Radarr and Sonarr                                                                          | Imports what qBittorrent finished                                                                                                                                                                       | Settings of Radarr and Sonarr                |
 | Every minute                               | Download sync of Seerr                                                                                                    | Reads the progress of the downloads from Radarr and Sonarr                                                                                                                                              | Settings of Seerr                            |
 | Every minute                               | Webhook Item Added and Item Deleted of Jellyfin                                                                           | Sends what the Webhook plugin queued                                                                                                                                                                    | Jellyfin, its own                            |
@@ -3711,6 +3716,7 @@ night, or the settings of the service in its web UI.
 | Every 5 minutes                            | Import List Sync, Messaging Cleanup and Clear Expired Cache of Radarr, Sonarr and Prowlarr                                | Housekeeping of the queue and the cache                                                                                                                                                                 | Radarr, Sonarr and Prowlarr, their own       |
 | Every 5 minutes                            | Recently added scan of Seerr                                                                                              | Marks as available what Jellyfin added                                                                                                                                                                  | Settings of Seerr                            |
 | Every 5 minutes                            | Friend library sync of Aurral                                                                                             | Reads the libraries shared by friends                                                                                                                                                                   | Aurral, its own                              |
+| Every 5 minutes                            | [Nyaa](#public-tracker) and `private` tags, and anime upgrade                                                             | policy tags the anime `nyaa-only` and the rest `private`, keeps `private` out of the anime tags of Seerr, and searches one anime episode of Sonarr below its cutoff                                     | `services/policy`                            |
 | Every 10 minutes                           | RSS of [cross-seed](#cross-seed)                                                                                          | Adds each new torrent of the trackers that matches one of qBittorrent                                                                                                                                   | `services/cross-seed/config.js`              |
 | Every 10 minutes                           | [Arrivals on Discord](#arrivals-on-discord)                                                                               | discord-posts announces the new items of the Library                                                                                                                                                    | `services/discord-posts`                     |
 | Every 10 minutes                           | Scan of the downloads of LazyLibrarian                                                                                    | Imports the finished books                                                                                                                                                                              | Settings of LazyLibrarian                    |
