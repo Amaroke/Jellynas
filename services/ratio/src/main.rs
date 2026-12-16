@@ -58,7 +58,7 @@ fn positive(name: &str, fallback: f64) -> f64 {
 }
 
 fn settings_from_env() -> Settings {
-    let sites = trackers::from_env(&env::vars().collect(), positive("RATIO_FLOOR", 1.2))
+    let sites = trackers::from_env(&env::vars().collect(), positive("RATIO_FLOOR", 2.0))
         .unwrap_or_else(|error| {
             eprintln!("{error}");
             std::process::exit(1);
@@ -149,7 +149,7 @@ fn run_once(
     }
     for (site, account) in settings.sites.iter().zip(&accounts) {
         let standing = state.trackers.entry(site.name.clone()).or_default();
-        let hold = standing.paused && controls.on(&of_tracker("hold", &site.name));
+        let hold = standing.paused;
         if let Err(error) = farm::use_prowlarr(standing, |standing| {
             farm::hold(prowlarr, site, standing, hold)
         }) {
