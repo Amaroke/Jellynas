@@ -62,7 +62,7 @@ radarr:
         name: MULTi 1080p
         reset_unmatched_scores:
           enabled: true
-        min_format_score: -5000
+        min_format_score: 0
         min_upgrade_format_score: 1
         upgrade:
           allowed: false
@@ -280,7 +280,7 @@ sonarr:
         name: MULTi 1080p
         reset_unmatched_scores:
           enabled: true
-        min_format_score: -5000
+        min_format_score: 0
         min_upgrade_format_score: 1
         upgrade:
           allowed: false

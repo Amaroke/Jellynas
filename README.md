@@ -1653,6 +1653,19 @@ Both profiles also give small bonuses that only rank releases that already
 pass: 500 for FreeLeech, 40 for VFF and VFI, 20 for a Bluray source and 5 for
 the main streaming services.
 
+`MULTi 1080p` needs a score of 0, the floor of the TRaSH Guides. Every release
+the guides score as unwanted gets -10000: among them the LQ and FR LQ groups,
+the LQ release titles, the upscales, BR-DISK, 3D, the extras, the line or mic
+dubs, the FastSUB of Sonarr, AV1, a French audio that is only VFQ or VQ, or no
+French audio at all. A single one of them refuses the release, whatever bonus
+it also has. x265, two tiers, FreeLeech and `Language: Original + French`
+together add more than 6000, so a floor of -5000 would let such a release
+through. Since `MULTi 1080p` never upgrades, a bad release it took would stay for
+good, so it refuses them up front. In Radarr, CAM, telesync, telecine and
+workprint are qualities, not custom formats, and no profile allows them, so they
+are refused before any score. Sonarr has no such quality and reads a CAM or a
+TS episode as HDTV, which `MULTi 1080p` does not allow either.
+
 ### Sync
 
 Recyclarr syncs every day at midnight in the time zone of `TZ`, not at its
@@ -1718,9 +1731,13 @@ curl -s -G -H "X-Api-Key: $RADARR_API_KEY" \
   "https://radarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/v3/parse"
 ```
 
-The answer holds `customFormats` and `customFormatScore`. A score below -5000
-means refused for `MULTi 1080p`, below 10000 for `Anime 1080p`. Sonarr
-answers the same on its own name with the name of an episode of a show it has.
+The answer holds `customFormats` and `customFormatScore`. A score below 0
+means refused for `MULTi 1080p`, below 10000 for `Anime 1080p`. The quality
+under `parsedMovieInfo` must also be one the profile allows: a CAM answers
+`"name": "CAM"` with a score of 0, and is refused for that quality alone. A
+`-YIFY` release answers `LQ` and `FR LQ`, with a score far below 0. Sonarr
+answers the same on its own name with the name of an episode of a show it has,
+under `parsedEpisodeInfo`, where a CAM reads as HDTV.
 
 ## slskd
 
