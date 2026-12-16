@@ -4,6 +4,7 @@ services:
     image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls172
     container_name: prowlarr
     restart: unless-stopped
+    mem_limit: 1g
     depends_on:
       flaresolverr:
         condition: service_healthy

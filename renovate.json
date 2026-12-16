@@ -102,11 +102,6 @@
     },
     {
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["lscr.io/linuxserver/bazarr"],
-      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$"
-    },
-    {
-      "matchDatasources": ["docker"],
       "matchPackageNames": ["lscr.io/linuxserver/lazylibrarian"],
       "versioning": "regex:^[0-9a-f]+-ls(?<major>\\d+)$"
     },

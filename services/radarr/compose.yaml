@@ -4,6 +4,7 @@ services:
     image: lscr.io/linuxserver/radarr:7.0.3.10918-ls331
     container_name: radarr
     restart: unless-stopped
+    mem_limit: 512m
     depends_on:
       prowlarr:
         condition: service_healthy

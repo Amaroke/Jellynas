@@ -45,8 +45,7 @@ guide is written so that an AI agent can follow it as well as a person.
 27. [UPS](#ups)
 28. [Verify the NAS](#verify-the-nas)
 29. [Check the Automation stack](#check-the-automation-stack)
-30. [On hold](#on-hold)
-31. [Contributing](#contributing)
+30. [Contributing](#contributing)
 
 ## Prerequisites
 
@@ -2646,7 +2645,7 @@ of its show, an hour at most, so that the title and poster are right.
 The service keeps every item it has seen in
 `${APPDATA_ROOT}/discord-posts/arrivals.json`, by its Jellyfin id and by what
 it is: the ids of the movie at TMDB, IMDb or TVDB and its folder, or the show,
-season and number of the episode. An upgrade, a replaced file or a re-encode by Tdarr is therefore
+season and number of the episode. An upgrade or a replaced file is therefore
 never announced again, and neither a full rescan nor a redeploy floods the
 channel. On its first run, without that file, the service records the whole
 Library and announces nothing. The Seerr notification of an available Request
@@ -2968,7 +2967,7 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
    under `/data/torrents`, mounted read-only: a file with more links than that
    has a copy in the Library. Once none of its files has one left, because the
    Admin deleted the movie or the episode in Radarr, Sonarr or the Library,
-   Radarr or Sonarr upgraded it, or Tdarr rewrote it, and at least a day after
+   or Radarr or Sonarr upgraded it, and at least a day after
    it finished, ratio moves the torrent into the `farm` category, files in
    place. It then counts in the Farm budget, 100 GB by default, which the board
    measures the Farm against. The board weighs only the disk the Farm alone
@@ -3541,9 +3540,6 @@ others, then restart doco-cd to apply `.env`:
 - Sonarr, `SONARR_API_KEY`: set in [Sonarr](#sonarr)
 - slskd, `SLSKD_API_KEY`: set in [slskd](#slskd)
 - Aurral, `AURRAL_API_KEY`: already set for [policy](#policy)
-- Bazarr and Tdarr, left empty while they are [On hold](#on-hold). Once back:
-  `BAZARR_API_KEY` from Settings > General > Security in Bazarr, and
-  `TDARR_API_KEY` as set in [Tdarr](#tdarr)
 - Beszel, `BESZEL_EMAIL` and `BESZEL_PASSWORD`: set in [Beszel](#beszel)
 
 ```sh
@@ -3592,8 +3588,7 @@ own, and deletes the archives older than 30 days. A failed backup sends an alert
 to the [Discord alerts](#discord-alerts) channel. What a service rebuilds on its
 own stays out of the archive, since keeping it would take gigabytes per archive:
 
-- the caches of Jellyfin, LazyLibrarian and Tdarr, and the logs of Caddy and
-  Tdarr,
+- the caches of Jellyfin and LazyLibrarian, and the logs of Caddy,
 - the images of Jellyfin in `data/metadata` and the `MediaCover` of Radarr and
   Sonarr, fetched again at the next library scan or refresh,
 - the `resources` of Recyclarr, the copy of the guides it clones again at its
@@ -3957,199 +3952,6 @@ broken files, cleans slskd leftovers, searches missing and failed tracks, and
 upgrades lossy tracks. For NAS it shows health and offers to clean leftovers.
 For Farm it shows tracker ratios, disk budget, hit-and-run torrents, and offers
 to flip switches.
-
-## On hold
-
-These services stay in the repo with their setup, but the NAS runs none of them
-until it has a use for them. Their lines are commented out in `compose.yaml`,
-their keys sit empty at the end of `.env`, so policy and the Dashboard leave
-them alone, and the [Architecture](#architecture) draws them dashed.
-
-Their lan names stay in Caddy: `bazarr` and `tdarr`, under `.lan.<DOMAIN>`, so
-each one is reachable again as soon as it runs.
-
-To bring one back, uncomment its line in `compose.yaml`, fill its keys in
-`.env`, and restart doco-cd:
-
-```sh
-docker restart doco-cd
-```
-
-Then follow its section below.
-
-### Tdarr
-
-Requires [Radarr](#radarr) and [Sonarr](#sonarr).
-
-Tdarr normalises every video of the Library to MKV H265 within 1920x1080, one
-compact format that most devices play directly, offline on a phone included. MP4
-holds subtitles and several audio tracks poorly, and H264 makes much larger
-files. Unmanic or FileFlows can replace it. It sees only the movies, shows and
-anime folders, under the same paths as Radarr and Sonarr, and never the torrents
-tree. It writes each new file beside the original, then swaps it in, so the
-hardlink to a seeding torrent breaks and the torrent keeps its own data: the
-video then takes its space twice while its torrent seeds. Its work files go to
-`<APPDATA_ROOT>/tdarr/cache`.
-
-The flow, `services/tdarr/flow.json`, picks the tracks of each file, embeds the
-subtitle files of Bazarr, replaces the original as MKV and asks Radarr or Sonarr
-to rescan its folder, following the rules of [Languages](#languages).
-
-#### Login of Tdarr
-
-1. In `.env`, set `TDARR_API_KEY` before the first start of Tdarr, to `tapi_`
-   followed by random letters and digits:
-
-   ```bash
-   echo "tapi_$(openssl rand -hex 16)"
-   ```
-
-2. Start Tdarr with `docker restart doco-cd`. It creates the `admin` login with
-   that key as its password, and its internal node connects with the same key.
-3. Open `https://tdarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` from a browser on the
-   local network and sign in with `admin` and the key.
-4. In Tools > Account, click "Change Password" and set a strong password,
-   distinct from the other tools, stored in your password manager. The key keeps
-   working for the node.
-
-#### Flow
-
-Tdarr keeps its flows in its own database, so the repo holds the flow as an
-export.
-
-1. In Flows, click "Import JSON Flow Template", paste the content of
-   `services/tdarr/flow.json`, and create the flow.
-2. After pulling a change to `services/tdarr/flow.json`, import it again and
-   pick "Update Existing Flow".
-
-#### Libraries of Tdarr
-
-In Libraries, click "Library +" once per folder:
-
-| Library | Source               |
-| ------- | -------------------- |
-| Movies  | `/data/media/movies` |
-| Shows   | `/data/media/shows`  |
-| Anime   | `/data/media/anime`  |
-
-For each library:
-
-1. In Source, enter the folder, check "Folder Watch", and leave "Hold Files
-   After Scanning" checked so a file still being copied by Radarr or Sonarr
-   waits before it is processed.
-2. In Transcode Cache, enter `/temp`.
-3. In Transcode, pick "Flows" and the `Jellynas normalise to MKV H265 1080p`
-   flow.
-4. Leave the output folder empty, so each file is replaced in place.
-
-#### Node
-
-On the home page, the internal node starts with one transcode and one health
-check CPU worker. Raise the transcode workers if the machine has cores to spare,
-each one encodes a file at a time.
-
-### Bazarr
-
-Requires [Recyclarr](#recyclarr) and [Tdarr](#tdarr).
-
-Bazarr finds the subtitles for watching in the original audio. It learns about
-each file from Radarr and Sonarr, then saves the subtitles next to it in the
-Library, where Tdarr embeds them into the video and deletes the subtitle files.
-It sees only the movies, shows and anime folders, under the same paths as Radarr
-and Sonarr, so no path mapping is needed. Jellyfin can also fetch subtitles on
-demand with its OpenSubtitles plugin, without embedding them.
-
-#### Login of Bazarr
-
-1. Open `https://bazarr.lan.<DOMAIN>:<CADDY_HTTPS_PORT>` from a browser on the
-   local network.
-2. In Settings > General > Security, set "Authentication" to "Form", enter a
-   username and a strong password, distinct from the other tools, stored in your
-   password manager, and save.
-
-#### Languages
-
-Every work in a foreign language, anime included, gets French and English
-subtitles, and a French original work gets none. Subtitles only serve to watch
-in the original audio. They are embedded in the video rather than left beside
-it, and only Tdarr writes the file, so Bazarr and Tdarr never rewrite the same
-video.
-
-Sonarr and Radarr tag each French original work so that Bazarr leaves it out. In
-Settings > Tags of Sonarr, click "+" under Auto Tagging, name the rule `French
-original`, check "Remove Tags Automatically", enter `french-original` as the
-tag, add the condition "Original Language is French", and save. Do the same in
-Radarr. Each work gets its tag at its next refresh, or right away with "Update
-All" in Series and in Movies.
-
-Then in Bazarr, Settings > Languages:
-
-1. Add French and English to "Languages Filter".
-2. Under "Languages Profile", click "Add New Profile", name it `French and
-English`, add French and English, and save the profile.
-3. Check "Series" and "Movies" under "Tag-Based Automatic Language Profile
-   Selection", and enter `french-original` under "Remove Profile Tags".
-4. Under "Default Language Profiles For Newly Added Shows", check "Series" and
-   "Movies" and pick `French and English` for both, then save.
-
-A subtitle track already inside the file counts as found, so a `MULTi` release
-with French subtitles needs no download.
-
-#### Providers
-
-In Settings > Providers, click "+" for each provider, fill in what it asks for,
-and save:
-
-| Provider          | Sign-up                                                                                         | Covers                                        |
-| ----------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| OpenSubtitles.com | Free account on [opensubtitles.com](https://www.opensubtitles.com), with a daily download limit | Movies and shows, the widest French catalogue |
-| Podnapisi         | None                                                                                            | Movies and shows                              |
-| Gestdown          | None                                                                                            | Shows, from the Addic7ed catalogue            |
-
-#### Sonarr and Radarr
-
-1. In Settings > Sonarr, check "Enabled", enter `sonarr` as the address and
-   `8989` as the port, paste the Sonarr API key, click "Test", then "Save".
-2. In Settings > Radarr, check "Enabled", enter `radarr` as the address and
-   `7878` as the port, paste the Radarr API key, click "Test", then "Save".
-
-Bazarr then lists every show and movie, picks the profile of each from its tags
-at every sync, and searches subtitles for each new file.
-
-#### Anime on an older NAS
-
-A NAS set up before anime got French and English subtitles still gives them
-French and Japanese ones. To switch it:
-
-1. In Settings > Tags of Sonarr and of Radarr, delete the `Anime` rule under
-   Auto Tagging. Then in Series of Sonarr, click "Select Series", select every
-   anime, click "Set Tags" at the bottom, pick `anime`, choose "Remove", and
-   apply. Do the same in Movies of Radarr. Back in Settings > Tags, delete the
-   `anime` tag, now unused.
-2. In Bazarr, Settings > Languages, delete the `French and Japanese` profile,
-   remove Japanese from "Languages Filter", and save. No work carries the
-   `anime` tag any more, so no sync gives it back that profile.
-3. In Series, click "Mass Edit", select every anime, pick `French and English`
-   as the profile, and save. Do the same in Movies for every anime movie.
-4. In Settings > Providers, delete Jimaku.cc. In the Metadata tab, delete AniDB,
-   and save.
-5. Import `services/tdarr/flow.json` again in Tdarr, as [Tdarr](#tdarr)
-   describes.
-
-#### Subtitles embedded by Tdarr
-
-The Library holds no subtitle file: Tdarr embeds each one into its video, so a
-Friend who downloads a video gets its subtitles. A subtitle that Bazarr finds
-after Tdarr has processed the video stays out of it until the video goes
-through Tdarr again. In Settings > Subtitles:
-
-1. Under "Embedded Subtitles", leave "Use Embedded Subtitles" checked, so an
-   embedded track counts as found and is never downloaded again.
-2. Under "Upgrading Subtitles", uncheck "Upgrade Previously Downloaded
-   Subtitles". An upgrade would add a second track of the same language to the
-   video.
-3. Under "Post-Processing", leave "Custom Post-Processing" unchecked.
-4. Save.
 
 ## Contributing
 
