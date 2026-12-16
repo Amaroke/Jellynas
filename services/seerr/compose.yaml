@@ -5,6 +5,7 @@ services:
     container_name: seerr
     init: true
     restart: unless-stopped
+    mem_limit: 768m
     networks:
       - seerr-zone
     security_opt:
