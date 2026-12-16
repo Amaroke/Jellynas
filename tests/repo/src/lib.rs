@@ -11,6 +11,7 @@ mod deploy;
 mod doco_cd;
 mod freeze;
 mod network_zones;
+mod recyclarr;
 mod scheduled_tasks;
 mod startup_order;
 mod uptime_kuma;
