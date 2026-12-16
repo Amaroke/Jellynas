@@ -1655,6 +1655,19 @@ Both profiles also give small bonuses that only rank releases that already
 pass: 500 for FreeLeech, 40 for VFF and VFI, 20 for a Bluray source and 5 for
 the main streaming services.
 
+`MULTi 1080p` needs a score of 0, the floor of the TRaSH Guides. Every release
+the guides score as unwanted gets -10000: among them the LQ and FR LQ groups,
+the LQ release titles, the upscales, BR-DISK, 3D, the extras, the line or mic
+dubs, the FastSUB of Sonarr, AV1, a French audio that is only VFQ or VQ, or no
+French audio at all. A single one of them refuses the release, whatever bonus
+it also has. x265, two tiers, FreeLeech and `Language: Original + French`
+together add more than 6000, so a floor of -5000 would let such a release
+through. Since `MULTi 1080p` never upgrades, a bad release it took would stay for
+good, so it refuses them up front. In Radarr, CAM, telesync, telecine and
+workprint are qualities, not custom formats, and no profile allows them, so they
+are refused before any score. Sonarr has no such quality and reads a CAM or a
+TS episode as HDTV, which `MULTi 1080p` does not allow either.
+
 ### Sync
 
 Recyclarr syncs every day at midnight in the time zone of `TZ`, not at its
@@ -1720,9 +1733,13 @@ curl -s -G -H "X-Api-Key: $RADARR_API_KEY" \
   "https://radarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/v3/parse"
 ```
 
-The answer holds `customFormats` and `customFormatScore`. A score below -5000
-means refused for `MULTi 1080p`, below 10000 for `Anime 1080p`. Sonarr
-answers the same on its own name with the name of an episode of a show it has.
+The answer holds `customFormats` and `customFormatScore`. A score below 0
+means refused for `MULTi 1080p`, below 10000 for `Anime 1080p`. The quality
+under `parsedMovieInfo` must also be one the profile allows: a CAM answers
+`"name": "CAM"` with a score of 0, and is refused for that quality alone. A
+`-YIFY` release answers `LQ` and `FR LQ`, with a score far below 0. Sonarr
+answers the same on its own name with the name of an episode of a show it has,
+under `parsedEpisodeInfo`, where a CAM reads as HDTV.
 
 ## slskd
 
@@ -2900,9 +2917,9 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
    totals entered in the Dashboard instead, plus what qBittorrent transferred on
    it since, removed torrents included. A new entry replaces the totals and
    starts that count again. A tracker with an `API_KEY` never uses them.
-2. **Holds each Ratio floor.** Under its floor, 1.2 by default, when its profile
+2. **Holds each Ratio floor.** Under its floor, `RATIO_FLOOR`, 2 by default and the same for every tracker, when its profile
    cannot be read or before its totals are first entered by hand, ratio spends no download on a tracker, whatever the
-   switches say. While the Hold switch of that tracker is on, it also moves
+   switches say. It also moves
    each of its `INDEXER_IDS` onto a sync profile named Paused, which it creates with RSS, automatic and interactive search
    off. Prowlarr pushes it to Radarr and Sonarr, whose sync level must stay
    Full Sync, so they stop downloading from that tracker. Every torrent keeps
@@ -2912,7 +2929,7 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
    holds on its own.
 3. **Sets the priority of each tracker.** The "Indexer Priority" of each of
    its `INDEXER_IDS` in Prowlarr is 25 divided by its Account ratio, rounded,
-   between 2 and 50: 21 at ratio 1.2, 13 at 2, 5 at 5. Nyaa keeps 1, the
+   between 2 and 50: 13 at ratio 2, 8 at 3, 5 at 5. Nyaa keeps 1, the
    highest. A tracker under its floor, or whose profile ratio never read, gets
    50 and goes last. Prowlarr pushes the priority to Radarr and Sonarr, so at
    equal quality and score they grab the release of Nyaa first, then of the
@@ -2993,10 +3010,9 @@ downloaded total with the download of the last 24 hours and the Seed count. It s
 `http://ratio:8000/board`, and takes a change of switch or setting at
 `http://ratio:8000/controls`, on the Compose network only. The switches and
 settings live in `${APPDATA_ROOT}/ratio/controls.json`, which drops any control
-ratio no longer knows. The Hold switch, the Ratio floor and the blocked, even
-and goal tiers of a tracker are named `hold:<NAME>`, `floor:<NAME>`,
-`blocked:<NAME>`, `even:<NAME>` and `goal:<NAME>` there, and the totals entered
-by hand `totals:<NAME>`. The Weight of an Account changes
+ratio no longer knows. The totals entered by hand are named `totals:<NAME>`
+there. The Ratio floor is the same for every tracker, set by `RATIO_FLOOR`
+in `.env`, and no control changes it. The Weight of an Account changes
 through `weight:<username>`. The settings of `.env` only give
 their first value.
 
@@ -3006,30 +3022,28 @@ Every other limit above is fixed in `services/ratio/src/farm.rs`.
 ### Farm board
 
 The Farm section of the Dashboard draws the Farm from
-`http://ratio:8000/board`: its switches and settings, its disk split by Origin
-and what each Origin earned. Below it, one section per tracker shows the
-Account ratio, the upload and the download, each with its last 24 hours, the
-Seed count and the priority of the tracker in Prowlarr, then one gauge of the
-ratio tiers with a small bar for the Account ratio, and a curve over 30 days of
-the upload and of the download. Under the gauge sit the blocked tier, 0.8 by
-default, the even tier, 1 by default, the floor, 1.2 by default, and the goal,
-2 by default: click a value to edit it, then press Enter to save it. The Hold
-switch of the tracker sits above the gauge. A switch or a setting goes to ratio,
-which runs at once.
+`http://ratio:8000/board`: its switches and settings, one form of the account
+totals for each tracker without an `API_KEY`, the Credits with their Weights,
+its disk split by Origin and what each Origin earned. A switch or a setting
+goes to ratio, which runs at once. The trackers themselves show on Discord
+only.
 
 The Dashboard also posts the trackers of the board, in French, to a channel of
 the Discord server dedicated to the NAS, the one of the
 [Discord alerts](#discord-alerts). One picture holds every tracker in two
-columns, so four trackers make a square. Each one shows its Account ratio, the
-gauge of the Dashboard with its bar and the value of each tier, then the
-upload and the download, each with its last 24 hours. The Dashboard draws the
+columns, so four trackers make a square. Each one shows its Account ratio,
+violet, or rose and marked "En pause" while ratio holds the tracker under its
+Ratio floor, then
+one bar per day over the last 30 days, the upload of the day upwards in blue and
+its download downwards in orange, then the upload and the download, each with
+its last 24 hours. The Dashboard draws the
 picture itself, from SVG to PNG with IBM Plex Sans, without any browser, with
 text large enough to read in the channel. The picture is framed in violet, or in
 rose when the downloads of at least one tracker are paused under its Ratio
 floor. Each day it
 posts a new message, then edits that one every hour until the next day, and at
 once when a switch or a setting changes or when the Account ratio of a tracker
-crosses a tier. While ratio has not filled its board yet, after a restart, the
+crosses its Ratio floor. While ratio has not filled its board yet, after a restart, the
 Dashboard publishes nothing and tries again every minute. The id of the message
 of the day sits in `${APPDATA_ROOT}/dashboard/farm-discord.json`. Without a
 webhook, the board stays off Discord.
@@ -3056,13 +3070,13 @@ Every 8 hours, at hours kept through restarts, a pass:
 
 1. **Shares the upload** each tracker counts since the last pass, the upload
    credit bought in the shop of the tracker included. The Admin share depends on
-   the Account ratio, and the Accounts split the rest by their Weight:
+   the Account ratio of that tracker, and the Accounts split the rest by their
+   Weight:
 
-   | Account ratio | Admin share                            |
-   | ------------- | -------------------------------------- |
-   | under 1       | 100 %                                  |
-   | from 1 to 1.2 | from 100 % to 50 %, in a straight line |
-   | from 1.2      | 50 %                                   |
+   | Account ratio         | Admin share |
+   | --------------------- | ----------- |
+   | under its Ratio floor | 100 %       |
+   | at or above it        | 50 %        |
 
    An upload below the highest one read shares nothing. An unreadable profile or
    lldap leaves the upload for the next pass.
@@ -3879,7 +3893,7 @@ groups of Leftovers it is given, among `docker`, `temporary`, `recycled` and
 `backups`. The skill `check-nas` shows both, and deletes what the Admin ticks.
 
 `sudo sh scripts/check.sh farm` reports the Farm: the Account ratio of each
-Tracker against its Ratio tiers, its Seed count, the room left in the disk budget
+Tracker against its Ratio floor, its Seed count, the room left in the disk budget
 and the torrents at risk of a Hit and run. Such a torrent was downloaded from its
 Tracker and is short of the Seeding goal in the Prowlarr definition of that
 Tracker, the seeding time when there is one, else the ratio. A cross-seed
