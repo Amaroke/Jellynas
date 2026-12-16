@@ -10,6 +10,7 @@ mod dashboard;
 mod deploy;
 mod doco_cd;
 mod freeze;
+mod memory;
 mod network_zones;
 mod recyclarr;
 mod scheduled_tasks;
