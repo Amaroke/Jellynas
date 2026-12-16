@@ -1,7 +1,7 @@
 ---
 services:
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls63
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls64
     container_name: jellyfin
     restart: unless-stopped
     networks:
