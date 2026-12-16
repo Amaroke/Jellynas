@@ -4,11 +4,10 @@ use crate::compose::{
 use std::path::PathBuf;
 
 const STOP_LABEL: &str = "docker-volume-backup.stop-during-backup";
-const KEEP_RUNNING: [&str; 7] = [
+const KEEP_RUNNING: [&str; 6] = [
     "backup",
     "caddy",
     "gluetun",
-    "recyclarr",
     "dozzle",
     "autokuma",
     "dashboard",
