@@ -440,30 +440,6 @@ pub fn record_day(
     standing.daily.retain(|e| e.day >= oldest);
 }
 
-fn tiers_of(account: Option<&Account>, site: &Site) -> Vec<Value> {
-    let mut found: Vec<(f64, Value)> = [
-        ("blocked", site.blocked),
-        ("even", site.even),
-        ("floor", site.floor),
-        ("goal", site.goal),
-    ]
-    .into_iter()
-    .map(|(name, ratio)| {
-        let gap = account.map(|a| {
-            let (up, down) = (a.uploaded as f64, a.downloaded as f64);
-            if up < ratio * down {
-                gigabytes(ratio * down - up)
-            } else {
-                -gigabytes(up / ratio - down)
-            }
-        });
-        (ratio, json!({"name": name, "ratio": ratio, "gap_gb": gap}))
-    })
-    .collect();
-    found.sort_by(|a, b| a.0.total_cmp(&b.0));
-    found.into_iter().map(|(_, tier)| tier).collect()
-}
-
 fn account_board(account: Option<&Account>, standing: &Standing, floor: f64) -> Value {
     let Some(a) = account else {
         return json!({"ratio": null, "floor": floor, "paused": true, "allowed": null});
@@ -511,7 +487,6 @@ fn tracker_board(site: &Site, standing: &Standing, seeds: Option<usize>) -> Valu
         "display_name": site.display,
         "by_hand": site.by_hand(),
         "account": account_board(account, standing, site.floor),
-        "tiers": tiers_of(account, site),
         "priority": standing.priority,
         "history": standing.daily,
         "seeds": seeds,
@@ -541,7 +516,6 @@ pub fn show_entry(tracker: &mut Value, site: &Site, totals: &Totals) {
         ..Standing::default()
     };
     tracker["account"] = account_board(Some(&account), &standing, site.floor);
-    tracker["tiers"] = json!(tiers_of(Some(&account), site));
 }
 
 pub fn farm_disk(qbt: &dyn Qbt, disk: &dyn Disk, torrents: &Torrents) -> BTreeMap<String, f64> {
@@ -783,37 +757,11 @@ mod tests {
     }
 
     #[test]
-    fn the_tiers_sort_with_the_floor_and_tell_how_far_each_is() {
-        let tiers = tiers_of(
-            Some(&account(150, 100)),
-            &crate::state::fakes::site("alpha"),
-        );
-        let names: Vec<&str> = tiers.iter().map(|t| t["name"].as_str().unwrap()).collect();
-        assert_eq!(vec!["blocked", "even", "floor", "goal"], names);
-    }
-
-    #[test]
-    fn the_tiers_and_the_account_tell_the_ratio() {
+    fn the_account_tells_the_ratio_and_the_floor() {
         let held = account(300 * GB as i64, 100 * GB as i64);
-        let site = crate::state::fakes::site("alpha");
-        let tiers = tiers_of(Some(&held), &site);
-        let even = tiers.iter().find(|t| t["name"] == "even").unwrap();
-        assert_eq!(json!(-200.0), even["gap_gb"]);
         let board = account_board(Some(&held), &Standing::default(), 2.0);
         assert_eq!(json!(3.0), board["ratio"]);
-    }
-
-    #[test]
-    fn each_tier_follows_the_settings_of_its_tracker() {
-        let mut site = crate::state::fakes::site("alpha");
-        site.blocked = 0.5;
-        site.even = 1.5;
-        site.goal = 4.0;
-        let ratios: Vec<f64> = tiers_of(None, &site)
-            .iter()
-            .map(|t| t["ratio"].as_f64().unwrap())
-            .collect();
-        assert_eq!(vec![0.5, 1.5, 2.0, 4.0], ratios);
+        assert_eq!(json!(2.0), board["floor"]);
     }
 
     #[test]
@@ -964,7 +912,7 @@ mod tests {
         assert_eq!("alpha", alpha["name"]);
         assert_eq!("ALPHA", alpha["display_name"]);
         assert_eq!(1, alpha["seeds"]);
-        assert_eq!(4, alpha["tiers"].as_array().unwrap().len());
+        assert!(alpha.get("tiers").is_none());
     }
 
     #[test]

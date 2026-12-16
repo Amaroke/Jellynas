@@ -20,161 +20,20 @@
   min-width: 0;
   align-content: start;
 }
-.panel figcaption,
-.kpi .label {
+.panel figcaption {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-@media (min-width: 700px) {
-  .kpis {
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  }
-}
-.kpi {
-  position: relative;
-  display: grid;
-  gap: 2px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--tone);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 10px 12px;
-  min-width: 0;
-}
-.kpi .value {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--tone);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
-}
-.kpi .sub {
-  color: var(--muted);
-  font-size: 12px;
-  min-height: 16px;
-}
-.kpi.ratio {
-  --tone: #a78bfa;
-}
-.kpi.up {
-  --tone: #60a5fa;
-}
-.kpi.down {
-  --tone: #fb7185;
-}
-.kpi.seeds {
-  --tone: #10b981;
-}
-.kpi.priority {
-  --tone: #22d3ee;
-}
-.charts,
 .pair {
   display: grid;
   gap: 12px;
   grid-template-columns: 1fr;
 }
 @media (min-width: 900px) {
-  .charts,
   .pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-.plot {
-  min-width: 0;
-  min-height: 200px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.plot .u-legend {
-  color: var(--text);
-  font-size: 12px;
-}
-.panel .head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.hold {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.track {
-  position: relative;
-  padding-top: 24px;
-  margin: 0 14px;
-}
-.gauge {
-  height: 12px;
-  border-radius: 6px;
-  overflow: hidden;
-  display: flex;
-}
-.gauge span {
-  flex: 1;
-  opacity: 0.85;
-}
-.cursor {
-  position: absolute;
-  top: 19px;
-  z-index: 1;
-  width: 3px;
-  height: 22px;
-  margin-left: -1.5px;
-  border-radius: 2px;
-  background: var(--text);
-  box-shadow: 0 0 0 1px var(--card);
-}
-.cursor b {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 12px;
-  line-height: 18px;
-  font-variant-numeric: tabular-nums;
-}
-.tiers {
-  position: relative;
-  height: 28px;
-}
-.tier {
-  position: absolute;
-  bottom: 0;
-  transform: translateX(-50%);
-}
-.tier:focus-within {
-  z-index: 1;
-}
-.tier button {
-  font: inherit;
-  font-size: 12px;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 5px;
-  cursor: pointer;
-}
-.tier button:hover {
-  color: var(--text);
-  background: var(--raised);
-}
-.tier form.number input {
-  width: 60px;
-  font-size: 12px;
-  padding: 2px 4px;
 }
 .legend {
   list-style: none;
@@ -487,8 +346,4 @@ form.number .save,
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-}
-.stack {
-  display: grid;
-  gap: 12px;
 }
