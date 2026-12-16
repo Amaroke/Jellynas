@@ -65,8 +65,8 @@ pub fn weight(controls: &Snapshot, account: &str) -> f64 {
     })
 }
 
-fn admin_share(ratio: f64) -> f64 {
-    1.0 - 2.5 * (ratio.clamp(1.0, 1.2) - 1.0)
+fn admin_share(ratio: f64, floor: f64) -> f64 {
+    if ratio < floor { 1.0 } else { 0.5 }
 }
 
 fn ratio_of(account: &Account) -> f64 {
@@ -175,7 +175,7 @@ fn share(
         let before = credit.uploaded.get(&site.name).copied();
         let growth = (account.uploaded - before.unwrap_or_default()).max(0) as f64;
         grown += growth;
-        pool += growth * (1.0 - admin_share(ratio_of(account)));
+        pool += growth * (1.0 - admin_share(ratio_of(account), site.floor));
         let highest = account.uploaded.max(before.unwrap_or_default());
         credit.uploaded.insert(site.name.clone(), highest);
     }
@@ -198,7 +198,7 @@ fn share(
         } else if total <= 0.0 {
             "no Account has a Weight"
         } else {
-            "every Account ratio is under 1"
+            "every Account ratio is under its floor"
         };
         println!("Credit: nothing shared, {why}");
         return;
@@ -425,15 +425,15 @@ mod tests {
     }
 
     #[test]
-    fn the_admin_share_follows_the_account_ratio() {
-        for (ratio, share) in [(0.5, 1.0), (1.0, 1.0), (1.1, 0.75), (1.2, 0.5), (9.0, 0.5)] {
-            assert!((admin_share(ratio) - share).abs() < 1e-9, "{ratio}");
+    fn the_admin_keeps_the_whole_upload_under_the_floor_and_half_above() {
+        for (ratio, share) in [(0.5, 1.0), (1.2, 1.0), (1.99, 1.0), (2.0, 0.5), (9.0, 0.5)] {
+            assert_eq!(share, admin_share(ratio, 2.0), "{ratio}");
         }
     }
 
     #[test]
     fn the_first_pass_shares_the_whole_upload_once() {
-        for (uploaded, shared) in [(90.0, 0.0), (110.0, 27.5), (120.0, 60.0), (300.0, 150.0)] {
+        for (uploaded, shared) in [(90.0, 0.0), (190.0, 0.0), (200.0, 100.0), (300.0, 150.0)] {
             let mut nas = Nas::new(&["boss", "a"]);
             let board = nas.run(0.0, Some((uploaded, 100.0)));
             assert_eq!(shared, held(&board, "a"), "{uploaded}");

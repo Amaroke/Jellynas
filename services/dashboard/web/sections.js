@@ -1,4 +1,3 @@
-const DAYS = 30;
 const FADE = { nyaa: "99", other: "55" };
 const colorOf = (item) =>
   (ORIGINS[item.origin] || ORIGINS.unknown) + (FADE[item.tracker] ?? "");
@@ -13,35 +12,23 @@ const ORIGINS = {
   manual: "#cbd5e1",
   unknown: "#94a3b8",
 };
-const TIERS = ["#fb7185", "#fbbf24", "#facc15", "#34d399", "#a78bfa"];
 const BEHAVIOURS = ["clean_public"];
-const TRACKER_TIERS = ["blocked", "even", "floor", "goal"];
 const NUMBERS = {
   farm_size_gb: { step: "1", min: 1, max: 100000 },
-  blocked: { step: "0.05", min: 0.1, max: 5 },
-  even: { step: "0.05", min: 0.1, max: 5 },
-  floor: { step: "0.05", min: 0.5, max: 5 },
-  goal: { step: "0.05", min: 0.5, max: 20 },
   weight: { step: "any", min: 0, max: 1000 },
 };
 const WORDS = {
   switches: {
     clean_public: "Clean Public torrents",
-    hold: "Hold Prowlarr under the floor",
   },
   numbers: {
     farm_size_gb: "Farm budget (GB)",
-    blocked: "Blocked tier",
-    even: "Even tier",
-    floor: "Ratio floor",
-    goal: "Goal tier",
     totals: "Account totals",
     weight: "Weight",
   },
   explainSwitches: {
     clean_public:
       "Removes a public torrent after 7 days of seeding or once it uploaded its own size, whether a private tracker copy exists or not. Its files stay while a private tracker copy seeds them.",
-    hold: "Under the floor, pauses this tracker in Prowlarr so Radarr and Sonarr stop downloading there. Everything keeps seeding.",
   },
   explainNumbers: {
     farm_size_gb:
@@ -163,264 +150,6 @@ function toggle(name, on) {
   return button;
 }
 
-function kpi(css, label, value, sub) {
-  return tag(
-    "div",
-    { class: `kpi ${css}` },
-    tag("span", { class: "label" }, label),
-    tag("span", { class: "value" }, value),
-    tag("span", { class: "sub" }, sub || ""),
-  );
-}
-
-function kpis(board) {
-  const account = board.account || {};
-  const today = (board.history || []).at(-1) || {};
-  const known = (value) => value !== undefined && value !== null;
-  const day = (value) => (known(value) ? `${size(value)} in 24 h` : "");
-  return tag(
-    "div",
-    { class: "kpis" },
-    kpi("ratio", "Account ratio", number(account.ratio, 2)),
-    kpi(
-      "up",
-      "Uploaded",
-      size(account.uploaded_gb),
-      day(today.uploaded_day_gb),
-    ),
-    kpi(
-      "down",
-      "Downloaded",
-      size(account.downloaded_gb),
-      day(today.downloaded_day_gb),
-    ),
-    kpi("seeds", "Seeds", number(board.seeds, 0)),
-    kpi("priority", "Prowlarr priority", number(board.priority, 0)),
-  );
-}
-
-function tierValue(tier) {
-  const title = WORDS.numbers[tier.base];
-  const value = Number(tier.ratio).toLocaleString("en-GB", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 2,
-  });
-  const button = tag(
-    "button",
-    {
-      type: "button",
-      title,
-      "aria-label": `${title} ${value}`,
-      "data-focus": tier.name,
-    },
-    value,
-  );
-  const holder = tag("span", { class: "tier" }, button);
-  button.onclick = () => {
-    const form = numberForm(tier.name, tier.ratio, null);
-    const input = form.querySelector("input");
-    const close = () => {
-      input.onblur = null;
-      holder.replaceChildren(button);
-    };
-    input.title = title;
-    input.onblur = () => {
-      if (document.activeElement !== input) close();
-    };
-    input.onkeydown = (event) => {
-      if (event.key !== "Escape") return;
-      close();
-      button.focus();
-    };
-    form.addEventListener("submit", () => {
-      if (!input.disabled) return;
-      input.onblur = null;
-      input.blur();
-    });
-    holder.replaceChildren(form);
-    input.focus();
-    input.select();
-  };
-  return holder;
-}
-
-function gauge(controls, tracker) {
-  const { switches = {}, numbers = {} } = controls || {};
-  const own = (base) => `${base}:${tracker.name}`;
-  const tiers = TRACKER_TIERS.filter((base) => own(base) in numbers)
-    .map((base) => ({ base, name: own(base), ratio: numbers[own(base)] }))
-    .sort((a, b) => a.ratio - b.ratio);
-  if (!tiers.length) return null;
-  const account = tracker.account || {};
-  const ratio = account.ratio ?? null;
-  const band = 100 / (tiers.length + 1);
-  const at = (value) => {
-    const passed = tiers.filter((tier) => tier.ratio <= value).length;
-    const from = passed ? tiers[passed - 1].ratio : 0;
-    const part =
-      passed < tiers.length
-        ? (value - from) / (tiers[passed].ratio - from)
-        : 0.6 * (1 - from / value);
-    return band * (passed + part);
-  };
-  const bands = [...tiers, null].map((_, index) =>
-    tag("span", { style: `background:${TIERS[index]}` }),
-  );
-  const cursor =
-    ratio === null
-      ? null
-      : tag(
-          "span",
-          {
-            class: "cursor",
-            style: `left:${at(ratio)}%`,
-            title: "Account ratio",
-          },
-          tag("b", {}, number(ratio, 2)),
-        );
-  const marks = tiers.map((tier, index) => {
-    const value = tierValue(tier);
-    value.style.left = `${band * (index + 1)}%`;
-    return value;
-  });
-  const hold = own("hold");
-  return tag(
-    "figure",
-    { class: "panel" },
-    tag(
-      "figcaption",
-      { class: "head" },
-      "Ratio tiers",
-      hold in switches
-        ? tag(
-            "span",
-            { class: "hold", title: WORDS.explainSwitches.hold },
-            "Hold",
-            toggle(hold, switches[hold]),
-          )
-        : null,
-    ),
-    tag(
-      "div",
-      { class: "track" },
-      cursor,
-      tag("div", { class: "gauge" }, ...bands),
-      tag("div", { class: "tiers" }, ...marks),
-    ),
-  );
-}
-
-function windowOf(history) {
-  const end = Date.parse(`${history.at(-1).day}T00:00:00Z`) / 1000;
-  const start = end - (DAYS - 1) * 86400;
-  return history.filter(
-    (entry) => Date.parse(`${entry.day}T00:00:00Z`) / 1000 >= start,
-  );
-}
-
-function chartBox(caption) {
-  const box = tag("div", { class: "plot" });
-  return [
-    tag(
-      "figure",
-      { class: "panel chart" },
-      tag("figcaption", {}, caption),
-      box,
-    ),
-    box,
-  ];
-}
-
-function color(name) {
-  return getComputedStyle(document.documentElement)
-    .getPropertyValue(name)
-    .trim();
-}
-
-function trends(board, draws) {
-  const entries = windowOf(board.history);
-  const days = entries.map(
-    (entry) => Date.parse(`${entry.day}T00:00:00Z`) / 1000,
-  );
-  const [transfer, transferBox] = chartBox("Upload and download");
-  draws.push((keep) => {
-    if (typeof uPlot === "undefined") {
-      transferBox.textContent = "Charts need uPlot, which did not load.";
-      return;
-    }
-    const muted = color("--muted");
-    const line = color("--line");
-    const day = (u, values) =>
-      values.map((value) =>
-        new Date(value * 1000).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "2-digit",
-        }),
-      );
-    const axis = (extra) => ({
-      stroke: muted,
-      grid: { stroke: line, width: 1 },
-      ticks: { stroke: line, width: 1 },
-      font: "11px system-ui",
-      ...extra,
-    });
-    const make = (box, options, data) => {
-      const plot = new uPlot(
-        { width: box.clientWidth || 300, height: 200, ...options },
-        data,
-        box,
-      );
-      const observer = new ResizeObserver(() =>
-        plot.setSize({ width: box.clientWidth, height: 200 }),
-      );
-      observer.observe(box);
-      keep.push({ plot, observer });
-    };
-    const shown = (unit, digits) => (u, value) =>
-      value === null || value === undefined
-        ? "-"
-        : `${number(value, digits)}${unit}`;
-    make(
-      transferBox,
-      {
-        scales: { x: { time: false } },
-        axes: [
-          axis({ values: day }),
-          axis({
-            size: 64,
-            values: (u, values) => values.map((value) => `${value} GB`),
-          }),
-        ],
-        series: [
-          { value: (u, value) => (value === null ? "" : day(u, [value])[0]) },
-          {
-            label: "Uploaded",
-            stroke: "#60a5fa",
-            width: 2,
-            fill: "#60a5fa22",
-            points: { show: false },
-            value: shown(" GB", 1),
-          },
-          {
-            label: "Downloaded",
-            stroke: "#fb7185",
-            width: 2,
-            fill: "#fb718522",
-            points: { show: false },
-            value: shown(" GB", 1),
-          },
-        ],
-      },
-      [
-        days,
-        entries.map((entry) => entry.uploaded_gb ?? null),
-        entries.map((entry) => entry.downloaded_gb ?? null),
-      ],
-    );
-  });
-  return transfer;
-}
-
 function setting(title, hint, control) {
   return tag(
     "div",
@@ -510,7 +239,7 @@ function totals(tracker) {
   return tag(
     "figure",
     { class: "panel" },
-    tag("figcaption", {}, WORDS.numbers.totals),
+    tag("figcaption", {}, `${WORDS.numbers.totals} · ${tracker.display_name}`),
     tag(
       "div",
       { class: "hint" },
@@ -796,6 +525,7 @@ function farmBlock(panel) {
     ...failures(),
     none,
     settings(board),
+    ...(board.trackers || []).map(totals),
     credits(board),
     tag(
       "div",
@@ -804,59 +534,6 @@ function farmBlock(panel) {
       earned(board.origins || []),
     ),
   );
-}
-
-function trackerBlock(panel, name, draws) {
-  const board = panel && panel.reading;
-  const tracker =
-    board && (board.trackers || []).find((found) => found.name === name);
-  if (!tracker)
-    return tag(
-      "div",
-      { class: "native" },
-      note(panel) || tag("p", { class: "empty" }, "Waiting for the Farm board"),
-    );
-  if (!(tracker.history || []).length) {
-    return tag(
-      "div",
-      { class: "native farm" },
-      note(panel),
-      ...failures(),
-      tag(
-        "p",
-        { class: "empty" },
-        "No history yet, ratio records its first day after its first run.",
-      ),
-      totals(tracker),
-      gauge(board.controls, tracker),
-    );
-  }
-  return tag(
-    "div",
-    { class: "native farm" },
-    note(panel),
-    ...failures(),
-    kpis(tracker),
-    tag(
-      "div",
-      { class: "pair" },
-      tag(
-        "div",
-        { class: "stack" },
-        gauge(board.controls, tracker),
-        totals(tracker),
-      ),
-      trends(tracker, draws),
-    ),
-  );
-}
-
-function trackerSections(panel) {
-  const board = panel && panel.reading;
-  return ((board && board.trackers) || []).map((tracker) => ({
-    slug: `tracker:${tracker.name}`,
-    title: `Farm · ${tracker.display_name}`,
-  }));
 }
 
 function age(created) {
@@ -873,26 +550,8 @@ function age(created) {
 }
 
 function native(slug) {
-  const draws = [];
-  let node = null;
-  if (slug === "farm") node = farmBlock(board.farm);
-  if (slug.startsWith("tracker:"))
-    node = trackerBlock(board.farm, slug.slice(8), draws);
-  if (slug === "health") node = healthBlock(board.health);
-  if (slug === "night") node = nightBlock(board.night);
-  if (node) node.draws = draws;
-  return node;
-}
-
-function mount(block) {
-  block.charts = [];
-  for (const draw of block.draws || []) draw(block.charts);
-}
-
-function unmount(block) {
-  for (const chart of block.charts || []) {
-    chart.observer.disconnect();
-    chart.plot.destroy();
-  }
-  block.charts = [];
+  if (slug === "farm") return farmBlock(board.farm);
+  if (slug === "health") return healthBlock(board.health);
+  if (slug === "night") return nightBlock(board.night);
+  return null;
 }
