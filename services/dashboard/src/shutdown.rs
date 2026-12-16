@@ -113,26 +113,29 @@ mod tests {
         };
         let containers = json!([
             container("aurral", "created", "true"),
-            container("tdarr", "created", "true"),
+            container("lazylibrarian", "created", "true"),
             container("caddy", "created", "false"),
-            container("bazarr", "exited", "true"),
+            container("slskd", "exited", "true"),
             container("sonarr", "running", "true"),
         ]);
         assert_eq!(
             vec!["id-aurral".to_string()],
-            unstarted(&containers, &shut_down(&["tdarr"]))
+            unstarted(&containers, &shut_down(&["lazylibrarian"]))
         );
     }
 
     #[test]
     fn a_shut_down_service_that_starts_again_is_stopped_at_once() {
-        let found = to_stop(&event("start", "tdarr"), &shut_down(&["tdarr"]));
-        assert_eq!(Some("id-tdarr".to_string()), found);
+        let found = to_stop(
+            &event("start", "lazylibrarian"),
+            &shut_down(&["lazylibrarian"]),
+        );
+        assert_eq!(Some("id-lazylibrarian".to_string()), found);
     }
 
     #[test]
     fn a_service_that_is_not_shut_down_starts_freely() {
-        let found = to_stop(&event("start", "sonarr"), &shut_down(&["tdarr"]));
+        let found = to_stop(&event("start", "sonarr"), &shut_down(&["lazylibrarian"]));
         assert_eq!(None, found);
     }
 
@@ -145,16 +148,19 @@ mod tests {
             "exec_start: sh",
             "destroy",
         ] {
-            let found = to_stop(&event(action, "tdarr"), &shut_down(&["tdarr"]));
+            let found = to_stop(
+                &event(action, "lazylibrarian"),
+                &shut_down(&["lazylibrarian"]),
+            );
             assert_eq!(None, found, "{action}");
         }
     }
 
     #[test]
     fn an_event_of_another_type_stops_nothing() {
-        let mut network = event("start", "tdarr");
+        let mut network = event("start", "lazylibrarian");
         network["Type"] = json!("network");
-        assert_eq!(None, to_stop(&network, &shut_down(&["tdarr"])));
+        assert_eq!(None, to_stop(&network, &shut_down(&["lazylibrarian"])));
     }
 
     fn service(name: &str, state: State, shutdown: bool) -> Service {
@@ -181,14 +187,14 @@ mod tests {
     #[test]
     fn a_shut_down_service_found_up_is_stopped() {
         let services = [
-            service("tdarr", State::Running, true),
-            service("bazarr", State::Restarting, true),
+            service("lazylibrarian", State::Running, true),
+            service("slskd", State::Restarting, true),
             service("radarr", State::Unhealthy, true),
             service("sonarr", State::Stopped, true),
             service("prowlarr", State::Running, false),
         ];
         assert_eq!(
-            vec!["id-tdarr", "id-bazarr", "id-radarr"],
+            vec!["id-lazylibrarian", "id-slskd", "id-radarr"],
             strays(&services)
         );
     }
@@ -199,10 +205,10 @@ mod tests {
         let path = state.path().join("shutdown.json");
         let mut list = Shutdown::load(path.clone()).unwrap();
         assert!(list.services().is_empty());
-        list.turn_off("tdarr").unwrap();
-        list.turn_off("bazarr").unwrap();
-        list.turn_on("tdarr").unwrap();
+        list.turn_off("lazylibrarian").unwrap();
+        list.turn_off("slskd").unwrap();
+        list.turn_on("lazylibrarian").unwrap();
         let reloaded = Shutdown::load(path).unwrap();
-        assert_eq!(&shut_down(&["bazarr"]), reloaded.services());
+        assert_eq!(&shut_down(&["slskd"]), reloaded.services());
     }
 }
