@@ -207,15 +207,15 @@ impl App {
             self.board.send_modify(|board| {
                 let mut changed = (**board).clone();
                 if self.farm_changes.load(Ordering::SeqCst) == changes {
-                    let tier_before = Self::farm_tier(changed.farm.as_ref());
+                    let sides_before = Self::farm_sides(changed.farm.as_ref());
                     changed.farm = Some(widgets::settle(changed.farm.as_ref(), farm, now));
                     crossed =
-                        farm_post::crossed(&tier_before, &Self::farm_tier(changed.farm.as_ref()));
+                        farm_post::crossed(&sides_before, &Self::farm_sides(changed.farm.as_ref()));
                 }
                 *board = Arc::new(changed);
             });
             if crossed {
-                println!("The Account ratio crossed a tier, the Farm board goes to Discord");
+                println!("An Account ratio crossed its floor, the Farm board goes to Discord");
                 self.wake_farm();
             }
             thread::sleep(FEEDS);
@@ -733,10 +733,10 @@ impl App {
         }
     }
 
-    fn farm_tier(panel: Option<&Panel<Value>>) -> farm_post::Tiers {
+    fn farm_sides(panel: Option<&Panel<Value>>) -> farm_post::Sides {
         panel
             .and_then(|panel| panel.reading.as_ref())
-            .map(farm_post::tier_of)
+            .map(farm_post::sides_of)
             .unwrap_or_default()
     }
 

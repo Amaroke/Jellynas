@@ -123,7 +123,7 @@ fn show_board(report: &mut Report, board: &Value, goals: &BTreeMap<String, Goal>
                 "displayName": tracker["display_name"],
                 "accountRatio": tracker["account"]["ratio"],
                 "paused": tracker["account"]["paused"],
-                "tiers": tracker["tiers"],
+                "floor": tracker["account"]["floor"],
                 "seedCount": tracker["seeds"],
                 "seedingGoal": {
                     "hours": goal.seconds.map(|seconds| seconds / HOUR),
@@ -271,13 +271,12 @@ torrent|g|alpha
     fn farm(updated_at: Value) -> Value {
         json!({
             "updated_at": updated_at,
-            "controls": {"switches": {"clean_public": true, "hold:alpha": false}},
+            "controls": {"switches": {"clean_public": false}},
             "farm": {"budget_gb": 100.0, "slices": [{"gb": 20.5}, {"gb": 10.0}]},
             "trackers": [{
                 "name": "alpha",
                 "display_name": "Alpha",
-                "account": {"ratio": 1.1, "paused": true},
-                "tiers": [{"name": "floor", "ratio": 1.2, "gap_gb": 5.0}],
+                "account": {"ratio": 1.1, "floor": 2.0, "paused": true},
                 "seeds": 12,
                 "history": [{"day": "2026-12-04"}],
             }],
@@ -293,7 +292,7 @@ torrent|g|alpha
                 "displayName": "Alpha",
                 "accountRatio": 1.1,
                 "paused": true,
-                "tiers": [{"name": "floor", "ratio": 1.2, "gap_gb": 5.0}],
+                "floor": 2.0,
                 "seedCount": 12,
                 "seedingGoal": {"hours": 48.0, "ratio": 1.0},
             }]),
@@ -303,7 +302,7 @@ torrent|g|alpha
             json!({"budgetGb": 100.0, "usedGb": 30.5, "roomGb": 69.5}),
             report.facts["disk"]
         );
-        assert_eq!(json!(false), report.facts["switches"]["hold:alpha"]);
+        assert_eq!(json!(false), report.facts["switches"]["clean_public"]);
     }
 
     #[test]

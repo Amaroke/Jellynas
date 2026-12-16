@@ -141,8 +141,7 @@ _Avoid_: proposal, suggestion, hide
 
 **Tracker**:
 One of the private trackers of the Admin, as many as `.env` lists, that the Farm
-works for. `.env` alone holds its name, and it has its own Account ratio, Ratio
-floor and Hold switch.
+works for. `.env` alone holds its name, and it has its own Account ratio.
 _Avoid_: site, indexer
 
 **Hit and run**:
@@ -165,7 +164,7 @@ _Avoid_: ratio, ratio folder, ratio torrents, cross-seed torrents, Zen reserve
 
 **Switch**:
 An on or off setting of the Farm that the Admin flips in the Dashboard, one per
-cleaning, and one Hold per Tracker.
+cleaning.
 _Avoid_: toggle, flag, button
 
 **Public torrent**:
@@ -185,9 +184,9 @@ the NAS adds its own transfers since.
 _Avoid_: real ratio, tracker ratio
 
 **Ratio floor**:
-The Account ratio, 1.2 unless the Dashboard sets another one for that
-Tracker, under which the NAS spends no download on the Tracker, not even for
-the Library.
+The Account ratio, `RATIO_FLOOR` of `.env`, 2 by default, the same for every
+Tracker, under which the NAS spends no download
+on the Tracker, not even for the Library, and pauses its indexers in Prowlarr.
 _Avoid_: margin, buffer
 
 **Indexer priority**:
@@ -195,12 +194,6 @@ The priority Prowlarr gives the indexers of a Tracker, which ratio sets from
 its Account ratio: 25 divided by the ratio, between 2 and 50. Nyaa stays first
 at 1, and a Tracker under its Ratio floor goes last at 50.
 _Avoid_: score, rank
-
-**Ratio tier**:
-An Account ratio the board of a Tracker marks: where the Tracker blocks
-downloads, 0.8 by default, even, 1 by default, the Ratio floor and the goal, 2
-by default. The Dashboard sets each one for each Tracker.
-_Avoid_: threshold, level
 
 **Origin**:
 What added a torrent to qBittorrent, radarr, sonarr or lazylibrarian for the
@@ -229,8 +222,9 @@ zero and blocks nothing. The Admin has none.
 _Avoid_: balance, quota, upload credit
 
 **Admin share**:
-The part of the upload the Admin keeps before the rest is split into Credit, set
-by the Account ratio of each Tracker.
+The part of the upload the Admin keeps before the rest is split into Credit: all
+of it while the Account ratio of the Tracker is under its Ratio floor, half of it
+at or above.
 _Avoid_: tax, cut
 
 **Weight**:

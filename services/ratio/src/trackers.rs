@@ -1,9 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const BLOCKED: f64 = 0.8;
-pub const EVEN: f64 = 1.0;
-pub const GOAL: f64 = 2.0;
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Site {
     pub name: String,
@@ -13,9 +9,6 @@ pub struct Site {
     pub key: String,
     pub indexers: Vec<String>,
     pub floor: f64,
-    pub blocked: f64,
-    pub even: f64,
-    pub goal: f64,
 }
 
 impl Site {
@@ -86,9 +79,6 @@ pub fn from_env(env: &BTreeMap<String, String>, floor: f64) -> Result<Vec<Site>,
             key,
             indexers: ids(&get("INDEXER_IDS")),
             floor,
-            blocked: BLOCKED,
-            even: EVEN,
-            goal: GOAL,
             name,
         });
     }

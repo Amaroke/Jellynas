@@ -37,10 +37,6 @@
       crossorigin
     />
     <link rel="stylesheet" href="/theme.css" />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.min.css"
-    />
     <link rel="stylesheet" href="/assets/sections.css" />
     <style>
       * {
@@ -967,7 +963,6 @@
       <span id="live">offline</span>
     </header>
     <main></main>
-    <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js"></script>
     <script src="/assets/sections.js"></script>
     <script id="sections" type="application/json">
       {{ sections|tojson }}
@@ -2270,17 +2265,6 @@
       function natives() {
         const shown = sections
           .filter((section) => NATIVE.has(section.slug))
-          .flatMap((section) =>
-            section.slug === "farm"
-              ? [
-                  section,
-                  ...trackerSections(board.farm).map((found) => ({
-                    ...found,
-                    accent: "farm",
-                  })),
-                ]
-              : [section],
-          )
           .concat([
             { slug: "health", title: "Health", accent: "status" },
             { slug: "night", title: "Last night", accent: "status" },
@@ -2362,18 +2346,6 @@
       );
 
       function refresh() {
-        const wanted = trackerSections(board.farm)
-          .map((section) => section.slug)
-          .join();
-        const present = [
-          ...main.querySelectorAll("section[data-slug^='tracker:']"),
-        ]
-          .map((node) => node.dataset.slug)
-          .join();
-        if (wanted !== present) {
-          render(current);
-          return;
-        }
         const focused =
           document.activeElement && document.activeElement.dataset
             ? document.activeElement.dataset.focus
@@ -2392,9 +2364,7 @@
           if (typing) continue;
           const fresh = native(block.parentElement.dataset.slug);
           if (!fresh) continue;
-          unmount(block);
           block.replaceWith(fresh);
-          mount(fresh);
         }
         if (focused) {
           const again = [...main.querySelectorAll("[data-focus]")].find(
@@ -2406,8 +2376,6 @@
 
       let current = JSON.parse(document.getElementById("services").textContent);
       let board = JSON.parse(document.getElementById("board").textContent);
-      for (const section of trackerSections(board.farm))
-        folded.add(section.slug);
 
       function render(services) {
         current = services;
@@ -2427,7 +2395,6 @@
         const restoreShelves = shelfScroll();
         for (const node of [...main.children]) {
           if (node === kept) continue;
-          node.querySelectorAll(".native").forEach(unmount);
           node.remove();
         }
         if (kept) {
@@ -2436,8 +2403,6 @@
         } else main.append(...fresh);
         restoreShelves();
         tick();
-        for (const block of main.querySelectorAll(".native"))
-          if (!kept || !kept.contains(block)) mount(block);
       }
 
       render(current);
@@ -2450,8 +2415,6 @@
         );
         stream.addEventListener("board", (event) => {
           board = JSON.parse(event.data);
-          for (const section of trackerSections(board.farm))
-            folded.add(section.slug);
           refresh();
         });
         stream.onopen = () => {
