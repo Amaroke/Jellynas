@@ -85,3 +85,49 @@ fn the_table_gives_the_time_of_the_list_of_issues() {
         times_of("[Issues on Discord](#issues-on-discord)")
     );
 }
+
+fn every(source: &str, name: &str) -> String {
+    let found = re(&format!(
+        r"const {name}: Duration = Duration::from_secs\((\d+)(?: \* (\d+))?\);"
+    ))
+    .captures(source)
+    .unwrap();
+    let seconds: u64 = found[1].parse::<u64>().unwrap()
+        * found
+            .get(2)
+            .map_or(1, |factor| factor.as_str().parse().unwrap());
+    match seconds / 60 {
+        1 => "Every minute".to_string(),
+        minutes => format!("Every {minutes} minutes"),
+    }
+}
+
+#[test]
+fn the_table_gives_the_sync_of_the_trash_proposals() {
+    let text = read(&root().join("services/policy/src/main.rs"));
+    assert_eq!(
+        vec![every(&text, "TRASH_EVERY")],
+        times_of("[Trash proposals](#trash-proposals)")
+    );
+}
+
+#[test]
+fn the_table_gives_the_loop_of_the_anime_upgrades() {
+    let text = read(&root().join("services/policy/src/main.rs"));
+    assert_eq!(
+        vec![every(&text, "UPGRADE_EVERY")],
+        times_of("[Nyaa](#public-tracker)")
+    );
+}
+
+#[test]
+fn the_table_gives_the_time_of_the_sync_of_recyclarr() {
+    let text = read(&root().join("services/recyclarr/compose.yaml"));
+    let found = re(r#"CRON_SCHEDULE: "(\d+) (\d+) \* \* \*""#)
+        .captures(&text)
+        .unwrap();
+    assert_eq!(
+        vec![format!("{}:{:0>2}", &found[2], &found[1])],
+        times_of("Sync of [Recyclarr](#recyclarr)")
+    );
+}
