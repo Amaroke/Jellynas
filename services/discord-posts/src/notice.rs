@@ -43,6 +43,17 @@ fn french(date: &str) -> Option<String> {
         .then(|| format!("{day} {month} {year}"))
 }
 
+fn gigabytes(asked: &Value) -> Option<String> {
+    let size = asked["credit_gb"].as_f64().filter(|size| *size >= 0.05)?;
+    Some(format!("{size:.1}").replace('.', ","))
+}
+
+fn admin(people: &HashMap<String, HashMap<String, String>>) -> Option<String> {
+    people
+        .get("admin")
+        .and_then(|admins| admins.values().min().cloned())
+}
+
 pub fn message(
     asked: &Value,
     people: &HashMap<String, HashMap<String, String>>,
@@ -59,26 +70,47 @@ pub fn message(
     let who = id.as_ref().map(|id| format!("<@{id}>")).unwrap_or(name);
     let mut tagged: Vec<String> = id.into_iter().collect();
     let content = match text("kind").as_str() {
-        "disabled" => format!(
-            "{who}, ton compte Jellynas est désactivé après un mois sans connexion. Demande à l'Admin si tu veux revenir."
-        ),
+        "disabled" => {
+            let handed = gigabytes(asked)
+                .map(|size| {
+                    format!(
+                        " Ton crédit de {size} Go revient à l'Admin, tu le retrouves si tu reviens."
+                    )
+                })
+                .unwrap_or_default();
+            format!(
+                "{who}, ton compte Jellynas est désactivé après un mois sans connexion.{handed} Demande à l'Admin si tu veux revenir."
+            )
+        }
         "warning" => {
             let day = french(&text("date")).ok_or("the warning gives no valid date")?;
             format!(
                 "{who}, ton compte Jellynas sera supprimé le {day} faute de connexion. Demande à l'Admin si tu veux le garder."
             )
         }
+        "unused" => {
+            let admin = admin(people);
+            let to = admin
+                .as_ref()
+                .map(|id| format!("<@{id}>"))
+                .unwrap_or("Admin".into());
+            tagged.splice(0..0, admin);
+            let handed = gigabytes(asked)
+                .map(|size| format!(" Son crédit de {size} Go te revient."))
+                .unwrap_or_default();
+            format!(
+                "{to}, le compte de {who} n'a jamais servi depuis sa création, il est désactivé après un mois.{handed} Tu peux le supprimer dès maintenant de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
+            )
+        }
         "delete" => {
-            let admin = people
-                .get("admin")
-                .and_then(|admins| admins.values().min().cloned());
+            let admin = admin(people);
             let to = admin
                 .as_ref()
                 .map(|id| format!("<@{id}>"))
                 .unwrap_or("Admin".into());
             tagged.splice(0..0, admin);
             format!(
-                "{to}, le compte de {who} est inactif depuis six mois. Tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
+                "{to}, le compte de {who} est inactif depuis trois mois. Tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
             )
         }
         other => return Err(format!("{other} is no kind of notice")),
@@ -139,7 +171,32 @@ mod tests {
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
-                "<@1>, le compte de <@2> est inactif depuis six mois. Tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
+                "<@1>, le compte de <@2> est inactif depuis trois mois. Tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
+            ),
+            found["content"]
+        );
+        assert_eq!(json!(["1", "2"]), found["allowed_mentions"]["users"]);
+    }
+
+    #[test]
+    fn a_disabled_friend_learns_how_much_credit_went_back_to_the_admin() {
+        let asked = json!({"kind": "disabled", "account": "elvarya", "name": "Elvarya", "credit_gb": 12.34});
+        assert_eq!(
+            json!(
+                "<@2>, ton compte Jellynas est désactivé après un mois sans connexion. Ton crédit de 12,3 Go revient à l'Admin, tu le retrouves si tu reviens. Demande à l'Admin si tu veux revenir."
+            ),
+            message(&asked, &people()).unwrap()["content"]
+        );
+    }
+
+    #[test]
+    fn an_account_never_used_tags_the_admin_to_delete_it_now() {
+        let asked =
+            json!({"kind": "unused", "account": "elvarya", "name": "Elvarya", "credit_gb": 0.0});
+        let found = message(&asked, &people()).unwrap();
+        assert_eq!(
+            json!(
+                "<@1>, le compte de <@2> n'a jamais servi depuis sa création, il est désactivé après un mois. Tu peux le supprimer dès maintenant de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
             ),
             found["content"]
         );

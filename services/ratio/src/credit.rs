@@ -49,6 +49,8 @@ pub struct Credit {
     pub downloaded: BTreeMap<String, (i64, i64)>,
     pub waiting: BTreeMap<String, (String, i64)>,
     pub passes: Vec<Pass>,
+    pub admin_credit: f64,
+    pub handed: BTreeMap<String, f64>,
 }
 
 pub struct Sources<'a> {
@@ -138,6 +140,26 @@ pub fn pass(
     credit.next_at = at + PERIOD;
     credit.passes.push(done);
     credit.passes.retain(|pass| pass.at > at - KEPT);
+}
+
+pub fn hand(credit: &mut Credit, id: &str) -> f64 {
+    if let Some(given) = credit.handed.get(id) {
+        return *given;
+    }
+    let held = credit.credits.get_mut(id).map(std::mem::take);
+    let given = held.unwrap_or_default().max(0.0);
+    credit.admin_credit += given;
+    credit.handed.insert(id.into(), given);
+    given
+}
+
+pub fn take_back(credit: &mut Credit, id: &str) -> f64 {
+    let Some(given) = credit.handed.remove(id) else {
+        return 0.0;
+    };
+    credit.admin_credit -= given;
+    *credit.credits.entry(id.into()).or_default() += given;
+    given
 }
 
 fn enrol(credit: &mut Credit, members: &[Member]) {
@@ -328,6 +350,7 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
         "admin": {
             "name": credit.admin,
             "earned_day_gb": over(&|pass| pass.kept),
+            "credit_gb": gigabytes(credit.admin_credit),
         },
         "accounts": lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>(),
     })
@@ -578,6 +601,57 @@ mod tests {
         let board = nas.run(30.0, Some((200.0, 100.0)));
         assert_eq!(timestamp_text(START + 24.0 * 3600.0), board["passed_at"]);
         assert_eq!(timestamp_text(START + 32.0 * 3600.0), board["next_at"]);
+    }
+
+    #[test]
+    fn a_disabled_account_hands_its_positive_credit_to_the_admin_once() {
+        let mut credit = Credit::default();
+        credit.credits.insert("a".into(), 30.0 * GB);
+        assert_eq!(30.0 * GB, hand(&mut credit, "a"));
+        assert_eq!(30.0 * GB, hand(&mut credit, "a"));
+        assert_eq!(30.0 * GB, credit.admin_credit);
+        assert_eq!(0.0, credit.credits["a"]);
+    }
+
+    #[test]
+    fn a_disabled_account_in_debt_starts_again_at_zero() {
+        let mut credit = Credit::default();
+        credit.credits.insert("a".into(), -5.0 * GB);
+        assert_eq!(0.0, hand(&mut credit, "a"));
+        assert_eq!(0.0, credit.admin_credit);
+        assert_eq!(0.0, credit.credits["a"]);
+        assert_eq!(0.0, take_back(&mut credit, "a"));
+        assert_eq!(0.0, credit.credits["a"]);
+    }
+
+    #[test]
+    fn an_account_enabled_again_takes_back_what_it_handed_once() {
+        let mut credit = Credit::default();
+        credit.credits.insert("a".into(), 30.0 * GB);
+        hand(&mut credit, "a");
+        *credit.credits.get_mut("a").unwrap() -= 2.0 * GB;
+        assert_eq!(30.0 * GB, take_back(&mut credit, "a"));
+        assert_eq!(0.0, take_back(&mut credit, "a"));
+        assert_eq!(28.0 * GB, credit.credits["a"]);
+        assert_eq!(0.0, credit.admin_credit);
+    }
+
+    #[test]
+    fn an_account_never_handed_takes_nothing_back() {
+        let mut credit = Credit::default();
+        credit.credits.insert("a".into(), 4.0 * GB);
+        assert_eq!(0.0, take_back(&mut credit, "a"));
+        assert_eq!(4.0 * GB, credit.credits["a"]);
+    }
+
+    #[test]
+    fn the_board_shows_the_credit_of_the_admin() {
+        let mut nas = Nas::new(&["boss", "a"]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        hand(&mut nas.state.credit, "a");
+        let board = nas.run(8.0, Some((200.0, 100.0)));
+        assert_eq!(100.0, board["admin"]["credit_gb"]);
+        assert_eq!(0.0, held(&board, "a"));
     }
 
     #[test]

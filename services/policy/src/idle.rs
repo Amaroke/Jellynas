@@ -22,12 +22,15 @@ pub struct Entry {
     pub warned: bool,
     pub asked: bool,
     pub enabled: Option<Date>,
+    pub handed: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
     Disable,
+    Hand,
     Tell,
+    TellUnused,
     Noted,
     Warn(Date),
     AskDelete,
@@ -41,23 +44,35 @@ pub fn steps(member: &Member, last: Option<Date>, entry: &Entry, today: Date) ->
     if entry.disabled.is_some() && !member.disabled {
         return vec![Step::Enabled];
     }
+    let tell = match last {
+        Some(_) => Step::Tell,
+        None => Step::TellUnused,
+    };
     let mut steps = vec![];
-    if member.disabled && entry.disabled.is_none() {
-        steps.push(Step::Noted);
-    } else if member.disabled && !entry.told {
-        steps.push(Step::Tell);
+    if member.disabled {
+        if entry.disabled.is_none() {
+            steps.push(Step::Noted);
+        }
+        if entry.handed.is_none() {
+            steps.push(Step::Hand);
+        }
+        if entry.disabled.is_some() && !entry.told {
+            steps.push(tell.clone());
+        }
     }
     let Some(since) = last.or(member.created).max(entry.enabled) else {
         return steps;
     };
-    let (Ok(disable), Ok(delete)) = (since.checked_add(1.month()), since.checked_add(6.months()))
+    let (Ok(disable), Ok(delete)) = (since.checked_add(1.month()), since.checked_add(3.months()))
     else {
         return steps;
     };
     let warn = delete.checked_sub(14.days()).unwrap_or(delete);
     if !member.disabled && today >= disable {
-        steps.push(Step::Disable);
-        steps.push(Step::Tell);
+        steps.extend([Step::Disable, Step::Hand, tell]);
+    }
+    if last.is_none() {
+        return steps;
     }
     if today >= delete {
         if !entry.asked {
@@ -78,6 +93,7 @@ pub struct World<'a> {
     pub aurral: Option<&'a dyn Api>,
     pub jellyfin: Option<&'a dyn Api>,
     pub discord: &'a dyn Api,
+    pub ratio: &'a dyn Api,
 }
 
 pub type State = BTreeMap<String, Entry>;
@@ -115,12 +131,19 @@ fn jellyfin_enable(api: &dyn Api, member: &Member) -> Result<(), String> {
     api.send("POST", &format!("/Users/{id}/Policy"), &policy)
 }
 
-fn tell(world: &World, member: &Member, kind: &str, date: Option<Date>) -> Result<(), String> {
+fn tell(world: &World, member: &Member, kind: &str, extra: Value) -> Result<(), String> {
     let mut body = json!({"kind": kind, "account": member.id, "name": member.name});
-    if let Some(date) = date {
-        body["date"] = json!(date.to_string());
+    for (key, value) in extra.as_object().into_iter().flatten() {
+        body[key] = value.clone();
     }
     world.discord.send("POST", "/notice", &body)
+}
+
+fn credit(world: &World, member: &Member, order: &str) -> Result<f64, String> {
+    let reply = world.ratio.post(order, &json!({"account": member.id}))?;
+    reply["credit_gb"]
+        .as_f64()
+        .ok_or(format!("ratio sent no credit_gb for {order}"))
 }
 
 fn apply(
@@ -136,8 +159,17 @@ fn apply(
             entry.disabled = Some(today);
             Ok(())
         }
-        Step::Tell => {
-            tell(world, member, "disabled", None)?;
+        Step::Hand => {
+            entry.handed = Some(credit(world, member, "/credit/disable")?);
+            Ok(())
+        }
+        Step::Tell | Step::TellUnused => {
+            let kind = if *step == Step::Tell {
+                "disabled"
+            } else {
+                "unused"
+            };
+            tell(world, member, kind, json!({"credit_gb": entry.handed}))?;
             entry.told = true;
             Ok(())
         }
@@ -147,12 +179,12 @@ fn apply(
             Ok(())
         }
         Step::Warn(day) => {
-            tell(world, member, "warning", Some(*day))?;
+            tell(world, member, "warning", json!({"date": day.to_string()}))?;
             entry.warned = true;
             Ok(())
         }
         Step::AskDelete => {
-            tell(world, member, "delete", None)?;
+            tell(world, member, "delete", json!({}))?;
             entry.asked = true;
             Ok(())
         }
@@ -163,6 +195,11 @@ fn apply(
             if let Some(jellyfin) = world.jellyfin {
                 jellyfin_enable(jellyfin, member)?;
             }
+            let back = credit(world, member, "/credit/enable")?;
+            println!(
+                "Idle Accounts: {} takes back {back:.2} GB of Credit",
+                member.id
+            );
             *entry = Entry {
                 enabled: Some(today),
                 ..Entry::default()
@@ -216,10 +253,12 @@ pub fn pass(
 fn said(step: &Step) -> String {
     match step {
         Step::Disable => "disabled after a month without activity".into(),
+        Step::Hand => "handed its Credit to the Admin".into(),
         Step::Tell => "told of the disabling".into(),
+        Step::TellUnused => "never used, the Admin was asked to delete it".into(),
         Step::Noted => "noted as disabled by the Admin".into(),
         Step::Warn(day) => format!("warned of the deletion on {day}"),
-        Step::AskDelete => "idle for six months, the Admin was asked to delete it".into(),
+        Step::AskDelete => "idle for three months, the Admin was asked to delete it".into(),
         Step::Enabled => "enabled again by the Admin".into(),
     }
 }
@@ -244,6 +283,7 @@ pub fn load(path: &Path) -> Result<State, String> {
                 warned: entry["warned"] == json!(true),
                 asked: entry["asked"] == json!(true),
                 enabled: day(entry, "enabled"),
+                handed: entry["handed"].as_f64(),
             };
             (id.clone(), entry)
         })
@@ -261,6 +301,7 @@ pub fn save(path: &Path, state: &State) -> Result<(), String> {
                 "warned": entry.warned,
                 "asked": entry.asked,
                 "enabled": day(entry.enabled),
+                "handed": entry.handed,
             });
             (id.clone(), entry)
         })
@@ -288,6 +329,7 @@ mod saved {
                     warned: true,
                     asked: false,
                     enabled: None,
+                    handed: Some(12.5),
                 },
             ),
             (
@@ -349,6 +391,14 @@ mod world {
         )]))
     }
 
+    fn ratio() -> Fake {
+        let moved = json!({"account": "yann", "credit_gb": 12.5});
+        Fake::new(BTreeMap::from([
+            ("/credit/disable".to_string(), moved.clone()),
+            ("/credit/enable".to_string(), moved),
+        ]))
+    }
+
     fn yann(disabled: bool) -> Member {
         Member {
             id: "yann".into(),
@@ -365,6 +415,7 @@ mod world {
 
     #[test]
     fn an_idle_friend_is_disabled_everywhere_and_told() {
+        let ratio = ratio();
         let (lldap, aurral, jellyfin, discord) = (
             Lldap::default(),
             aurral(),
@@ -376,6 +427,7 @@ mod world {
             aurral: Some(&aurral),
             jellyfin: Some(&jellyfin),
             discord: &discord,
+            ratio: &ratio,
         };
         let mut state = State::new();
         assert_eq!(
@@ -391,13 +443,104 @@ mod world {
         assert_eq!(vec!["yann".to_string()], *lldap.disabled.borrow());
         assert_eq!(vec!["PATCH /users/4"], aurral.paths());
         assert_eq!(json!({"status": "disabled"}), aurral.body(0));
+        assert_eq!(vec!["POST /credit/disable"], ratio.paths());
+        assert_eq!(json!({"account": "yann"}), ratio.body(0));
         assert_eq!(vec!["POST /notice"], discord.paths());
         assert_eq!(
-            json!({"kind": "disabled", "account": "yann", "name": "Yann"}),
+            json!({"kind": "disabled", "account": "yann", "name": "Yann", "credit_gb": 12.5}),
             discord.body(0)
         );
         assert_eq!(Some(date(2026, 12, 19)), state["yann"].disabled);
+        assert_eq!(Some(12.5), state["yann"].handed);
         assert!(state["yann"].told);
+    }
+
+    #[test]
+    fn an_account_never_used_tags_the_admin_to_delete_it_at_once() {
+        let ratio = ratio();
+        let (lldap, aurral, jellyfin, discord) = (
+            Lldap::default(),
+            aurral(),
+            jellyfin(),
+            Fake::new(BTreeMap::new()),
+        );
+        let world = World {
+            directory: &lldap,
+            aurral: Some(&aurral),
+            jellyfin: Some(&jellyfin),
+            discord: &discord,
+            ratio: &ratio,
+        };
+        let mut state = State::new();
+        let never = HashMap::new();
+        assert_eq!(
+            Ok(1),
+            pass(
+                &world,
+                &[yann(false)],
+                &never,
+                &mut state,
+                date(2026, 12, 19)
+            )
+        );
+        assert_eq!(
+            json!({"kind": "unused", "account": "yann", "name": "Yann", "credit_gb": 12.5}),
+            discord.body(0)
+        );
+        assert_eq!(
+            Ok(0),
+            pass(&world, &[yann(true)], &never, &mut state, date(2027, 9, 1))
+        );
+        assert_eq!(1, discord.paths().len());
+    }
+
+    #[test]
+    fn a_disabled_friend_is_told_once_ratio_took_the_credit() {
+        let ratio = Fake::new(BTreeMap::new());
+        let (lldap, aurral, jellyfin, discord) = (
+            Lldap::default(),
+            aurral(),
+            jellyfin(),
+            Fake::new(BTreeMap::new()),
+        );
+        let world = World {
+            directory: &lldap,
+            aurral: Some(&aurral),
+            jellyfin: Some(&jellyfin),
+            discord: &discord,
+            ratio: &ratio,
+        };
+        let mut state = State::new();
+        assert!(
+            pass(
+                &world,
+                &[yann(false)],
+                &seen(),
+                &mut state,
+                date(2026, 12, 19)
+            )
+            .is_err()
+        );
+        assert!(discord.paths().is_empty());
+        assert_eq!(Some(date(2026, 12, 19)), state["yann"].disabled);
+        assert_eq!(None, state["yann"].handed);
+        let ratio = self::ratio();
+        let world = World {
+            ratio: &ratio,
+            ..world
+        };
+        assert_eq!(
+            Ok(1),
+            pass(
+                &world,
+                &[yann(true)],
+                &seen(),
+                &mut state,
+                date(2026, 12, 20)
+            )
+        );
+        assert_eq!(json!(12.5), discord.body(0)["credit_gb"]);
+        assert_eq!(1, lldap.disabled.borrow().len());
     }
 
     struct Down;
@@ -422,12 +565,14 @@ mod world {
 
     #[test]
     fn a_disabled_friend_is_told_later_when_discord_is_down() {
+        let ratio = ratio();
         let (lldap, aurral, jellyfin) = (Lldap::default(), aurral(), jellyfin());
         let world = World {
             directory: &lldap,
             aurral: Some(&aurral),
             jellyfin: Some(&jellyfin),
             discord: &Down,
+            ratio: &ratio,
         };
         let mut state = State::new();
         assert!(
@@ -458,15 +603,17 @@ mod world {
             )
         );
         assert_eq!(
-            json!({"kind": "disabled", "account": "yann", "name": "Yann"}),
+            json!({"kind": "disabled", "account": "yann", "name": "Yann", "credit_gb": 12.5}),
             discord.body(0)
         );
         assert!(state["yann"].told);
         assert_eq!(1, lldap.disabled.borrow().len());
+        assert_eq!(1, ratio.paths().len());
     }
 
     #[test]
     fn a_friend_disabled_by_the_admin_can_be_put_back() {
+        let ratio = ratio();
         let (lldap, aurral, jellyfin, discord) = (
             Lldap::default(),
             aurral(),
@@ -478,6 +625,7 @@ mod world {
             aurral: Some(&aurral),
             jellyfin: Some(&jellyfin),
             discord: &discord,
+            ratio: &ratio,
         };
         let mut state = State::new();
         pass(
@@ -499,10 +647,15 @@ mod world {
         .unwrap();
         assert_eq!(Some(date(2026, 12, 10)), state["yann"].enabled);
         assert_eq!(vec!["POST /Users/j-yann/Policy"], jellyfin.paths());
+        assert_eq!(
+            vec!["POST /credit/disable", "POST /credit/enable"],
+            ratio.paths()
+        );
     }
 
     #[test]
     fn nothing_is_told_when_lldap_cannot_disable() {
+        let ratio = ratio();
         let lldap = Lldap {
             down: true,
             ..Lldap::default()
@@ -513,6 +666,7 @@ mod world {
             aurral: Some(&aurral),
             jellyfin: Some(&jellyfin),
             discord: &discord,
+            ratio: &ratio,
         };
         let mut state = State::new();
         assert!(
@@ -526,11 +680,13 @@ mod world {
             .is_err()
         );
         assert!(discord.paths().is_empty());
+        assert!(ratio.paths().is_empty());
         assert!(state.is_empty());
     }
 
     #[test]
     fn the_warning_and_the_question_to_the_admin_are_noted_once_sent() {
+        let ratio = ratio();
         let (lldap, aurral, jellyfin, discord) = (
             Lldap::default(),
             aurral(),
@@ -542,21 +698,23 @@ mod world {
             aurral: Some(&aurral),
             jellyfin: Some(&jellyfin),
             discord: &discord,
+            ratio: &ratio,
         };
         let mut state = State::from([(
             "yann".to_string(),
             Entry {
                 disabled: Some(date(2026, 12, 19)),
                 told: true,
+                handed: Some(0.0),
                 ..Entry::default()
             },
         )]);
         assert_eq!(
             Ok(1),
-            pass(&world, &[yann(true)], &seen(), &mut state, date(2027, 5, 5))
+            pass(&world, &[yann(true)], &seen(), &mut state, date(2027, 2, 5))
         );
         assert_eq!(
-            json!({"kind": "warning", "account": "yann", "name": "Yann", "date": "2027-05-19"}),
+            json!({"kind": "warning", "account": "yann", "name": "Yann", "date": "2027-02-19"}),
             discord.body(0)
         );
         assert!(state["yann"].warned);
@@ -567,7 +725,7 @@ mod world {
                 &[yann(true)],
                 &seen(),
                 &mut state,
-                date(2027, 5, 19)
+                date(2027, 2, 19)
             )
         );
         assert_eq!(
@@ -580,6 +738,7 @@ mod world {
 
     #[test]
     fn a_friend_put_back_by_the_admin_is_enabled_in_aurral_and_jellyfin() {
+        let ratio = ratio();
         let (lldap, aurral, jellyfin, discord) = (
             Lldap::default(),
             Fake::new(BTreeMap::from([(
@@ -594,12 +753,14 @@ mod world {
             aurral: Some(&aurral),
             jellyfin: Some(&jellyfin),
             discord: &discord,
+            ratio: &ratio,
         };
         let mut state = State::from([(
             "yann".to_string(),
             Entry {
                 disabled: Some(date(2026, 12, 19)),
                 warned: true,
+                handed: Some(12.5),
                 ..Entry::default()
             },
         )]);
@@ -614,6 +775,8 @@ mod world {
             )
         );
         assert_eq!(json!({"status": "active"}), aurral.body(0));
+        assert_eq!(vec!["POST /credit/enable"], ratio.paths());
+        assert_eq!(json!({"account": "yann"}), ratio.body(0));
         assert_eq!(vec!["POST /Users/j-yann/Policy"], jellyfin.paths());
         assert_eq!(
             json!({"IsDisabled": false, "MaxActiveSessions": 3}),
@@ -630,7 +793,8 @@ mod world {
     }
 
     #[test]
-    fn a_disabled_friend_still_active_in_aurral_is_disabled_there_at_the_next_pass() {
+    fn a_friend_put_back_while_ratio_is_down_is_enabled_at_the_next_pass() {
+        let ratio = Fake::new(BTreeMap::new());
         let (lldap, aurral, jellyfin, discord) = (
             Lldap::default(),
             aurral(),
@@ -642,12 +806,53 @@ mod world {
             aurral: Some(&aurral),
             jellyfin: Some(&jellyfin),
             discord: &discord,
+            ratio: &ratio,
+        };
+        let mut state = State::from([(
+            "yann".to_string(),
+            Entry {
+                disabled: Some(date(2026, 12, 19)),
+                handed: Some(12.5),
+                ..Entry::default()
+            },
+        )]);
+        let today = date(2027, 1, 5);
+        assert!(pass(&world, &[yann(false)], &seen(), &mut state, today).is_err());
+        assert_eq!(Some(12.5), state["yann"].handed);
+        let ratio = self::ratio();
+        let world = World {
+            ratio: &ratio,
+            ..world
+        };
+        assert_eq!(
+            Ok(1),
+            pass(&world, &[yann(false)], &seen(), &mut state, today)
+        );
+        assert_eq!(None, state["yann"].handed);
+    }
+
+    #[test]
+    fn a_disabled_friend_still_active_in_aurral_is_disabled_there_at_the_next_pass() {
+        let ratio = ratio();
+        let (lldap, aurral, jellyfin, discord) = (
+            Lldap::default(),
+            aurral(),
+            jellyfin(),
+            Fake::new(BTreeMap::new()),
+        );
+        let world = World {
+            directory: &lldap,
+            aurral: Some(&aurral),
+            jellyfin: Some(&jellyfin),
+            discord: &discord,
+            ratio: &ratio,
         };
         let mut state = State::from([(
             "yann".to_string(),
             Entry {
                 disabled: Some(date(2026, 12, 19)),
                 told: true,
+                handed: Some(0.0),
                 ..Entry::default()
             },
         )]);
@@ -667,6 +872,7 @@ mod world {
 
     #[test]
     fn a_friend_missing_from_aurral_is_disabled_in_lldap_only() {
+        let ratio = ratio();
         let (lldap, jellyfin, discord) = (Lldap::default(), jellyfin(), Fake::new(BTreeMap::new()));
         let aurral = Fake::new(BTreeMap::from([("/users".to_string(), json!([]))]));
         let world = World {
@@ -674,6 +880,7 @@ mod world {
             aurral: Some(&aurral),
             jellyfin: Some(&jellyfin),
             discord: &discord,
+            ratio: &ratio,
         };
         let mut state = State::new();
         assert_eq!(
@@ -725,7 +932,7 @@ mod tests {
             &Entry::default(),
             date(2026, 12, 19),
         );
-        assert_eq!(vec![Step::Disable, Step::Tell], found);
+        assert_eq!(vec![Step::Disable, Step::Hand, Step::Tell], found);
     }
 
     fn disabled() -> Member {
@@ -739,20 +946,21 @@ mod tests {
         Entry {
             disabled: Some(date(2026, 12, 19)),
             told: true,
+            handed: Some(0.0),
             ..Entry::default()
         }
     }
 
     #[test]
-    fn a_disabled_friend_is_warned_two_weeks_before_six_months() {
+    fn a_disabled_friend_is_warned_two_weeks_before_three_months() {
         let last = Some(date(2026, 11, 19));
         assert_eq!(
             Vec::<Step>::new(),
-            steps(&disabled(), last, &noted(), date(2027, 5, 4))
+            steps(&disabled(), last, &noted(), date(2027, 2, 4))
         );
         assert_eq!(
-            vec![Step::Warn(date(2027, 5, 19))],
-            steps(&disabled(), last, &noted(), date(2027, 5, 5))
+            vec![Step::Warn(date(2027, 2, 19))],
+            steps(&disabled(), last, &noted(), date(2027, 2, 5))
         );
     }
 
@@ -766,13 +974,13 @@ mod tests {
             &disabled(),
             Some(date(2026, 11, 19)),
             &entry,
-            date(2027, 5, 10),
+            date(2027, 2, 10),
         );
         assert_eq!(Vec::<Step>::new(), found);
     }
 
     #[test]
-    fn the_admin_is_asked_to_delete_after_six_months_once() {
+    fn the_admin_is_asked_to_delete_after_three_months_once() {
         let warned = Entry {
             warned: true,
             ..noted()
@@ -780,11 +988,11 @@ mod tests {
         let last = Some(date(2026, 11, 19));
         assert_eq!(
             Vec::<Step>::new(),
-            steps(&disabled(), last, &warned, date(2027, 5, 18))
+            steps(&disabled(), last, &warned, date(2027, 2, 18))
         );
         assert_eq!(
             vec![Step::AskDelete],
-            steps(&disabled(), last, &warned, date(2027, 5, 19))
+            steps(&disabled(), last, &warned, date(2027, 2, 19))
         );
         let asked = Entry {
             asked: true,
@@ -797,14 +1005,17 @@ mod tests {
     }
 
     #[test]
-    fn a_friend_found_past_six_months_is_disabled_and_the_admin_asked_without_a_warning() {
+    fn a_friend_found_past_three_months_is_disabled_and_the_admin_asked_without_a_warning() {
         let found = steps(
             &friend(),
-            Some(date(2026, 1, 1)),
+            Some(date(2026, 8, 1)),
             &Entry::default(),
             date(2026, 12, 10),
         );
-        assert_eq!(vec![Step::Disable, Step::Tell, Step::AskDelete], found);
+        assert_eq!(
+            vec![Step::Disable, Step::Hand, Step::Tell, Step::AskDelete],
+            found
+        );
     }
 
     #[test]
@@ -827,10 +1038,18 @@ mod tests {
     }
 
     #[test]
-    fn a_friend_never_seen_counts_from_the_creation_of_the_account() {
+    fn an_account_never_used_is_disabled_at_a_month_and_the_admin_asked_at_once() {
         assert_eq!(
-            vec![Step::Disable, Step::Tell],
+            Vec::<Step>::new(),
+            steps(&friend(), None, &Entry::default(), date(2026, 12, 18))
+        );
+        assert_eq!(
+            vec![Step::Disable, Step::Hand, Step::TellUnused],
             steps(&friend(), None, &Entry::default(), date(2026, 12, 19))
+        );
+        assert_eq!(
+            Vec::<Step>::new(),
+            steps(&disabled(), None, &noted(), date(2027, 9, 1))
         );
         let unknown = Member {
             created: None,
@@ -865,7 +1084,7 @@ mod tests {
             steps(&friend(), last, &entry, date(2027, 2, 4))
         );
         assert_eq!(
-            vec![Step::Disable, Step::Tell],
+            vec![Step::Disable, Step::Hand, Step::Tell],
             steps(&friend(), last, &entry, date(2027, 2, 5))
         );
     }
@@ -888,9 +1107,31 @@ mod tests {
     }
 
     #[test]
+    fn a_disabled_friend_whose_credit_did_not_move_yet_hands_it_before_being_told() {
+        let entry = Entry {
+            told: false,
+            handed: None,
+            ..noted()
+        };
+        let last = Some(date(2026, 11, 19));
+        assert_eq!(
+            vec![Step::Hand, Step::Tell],
+            steps(&disabled(), last, &entry, date(2026, 12, 20))
+        );
+        let told = Entry {
+            handed: None,
+            ..noted()
+        };
+        assert_eq!(
+            vec![Step::Hand],
+            steps(&disabled(), last, &told, date(2026, 12, 20))
+        );
+    }
+
+    #[test]
     fn a_friend_disabled_by_the_admin_is_noted_without_a_word() {
         assert_eq!(
-            vec![Step::Noted],
+            vec![Step::Noted, Step::Hand],
             steps(
                 &disabled(),
                 Some(date(2026, 12, 1)),

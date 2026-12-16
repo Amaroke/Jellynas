@@ -24,7 +24,8 @@ _Avoid_: profile
 **Disabled Account**:
 An Account policy moved from `jellynas_users` to `jellynas_disabled` after a
 month without activity in any app. It signs in nowhere until the Admin puts it
-back, and the Admin deletes it by hand after six months.
+back, and the Admin deletes it by hand after three months, or at once when it
+was never used. Its positive Credit goes to the Admin until it comes back.
 _Avoid_: suspended, banned, locked
 
 **Request**:
@@ -218,7 +219,8 @@ _Avoid_: debt, balance
 **Credit**:
 How much of the upload earned on every Tracker an Account other than the Admin
 holds, less what its Requests downloaded there. It may go below
-zero and blocks nothing. The Admin has none.
+zero and blocks nothing. The Admin holds only the Credit handed by Disabled
+Accounts.
 _Avoid_: balance, quota, upload credit
 
 **Admin share**:
