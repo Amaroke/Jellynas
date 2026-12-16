@@ -604,48 +604,6 @@ pub fn ups(status: &Value) -> Parsed {
     Ok(found)
 }
 
-fn missing(entry: &Value) -> String {
-    let names: Vec<&str> = entry["missing_subtitles"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|language| language["name"].as_str())
-        .collect();
-    if names.is_empty() {
-        "Missing subtitles".to_string()
-    } else {
-        format!("Missing {}", names.join(", "))
-    }
-}
-
-pub fn bazarr(movies: &Value, episodes: &Value) -> Parsed {
-    let mut found = reading(vec![
-        ("Missing episodes", count(whole(episodes, "total")?)),
-        ("Missing movies", count(whole(movies, "total")?)),
-    ]);
-    found.idle = Some("No subtitles missing".to_string());
-    let shows = episodes["data"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| {
-            let title = match entry["episode_number"].as_str() {
-                Some(number) => format!("{} {number}", entry["seriesTitle"].as_str()?),
-                None => entry["seriesTitle"].as_str()?.to_string(),
-            };
-            Some(failure(&title, &missing(entry)))
-        });
-    let films: Vec<Row> = movies["data"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| Some(failure(entry["title"].as_str()?, &missing(entry))))
-        .take(ROWS / 2)
-        .collect();
-    found.rows = shows.take(ROWS - films.len()).chain(films).collect();
-    Ok(found)
-}
-
 fn failing_until(statuses: &Value, id: u64, now: u64) -> Option<u64> {
     statuses
         .as_array()?
@@ -847,54 +805,6 @@ pub fn prowlarr(stats: &Value) -> Parsed {
         ("Failed grabs", count(totals[2])),
         ("Failed queries", count(totals[3])),
     ]))
-}
-
-fn worker(job: &Value) -> Option<Row> {
-    let file = job["file"].as_str()?;
-    let title = file.rsplit(['/', '\\']).next().unwrap_or(file).to_string();
-    let kind = match job["workerType"].as_str().unwrap_or("") {
-        kind if kind.starts_with("transcode") => "transcode",
-        kind if kind.starts_with("healthcheck") => "health check",
-        _ => "work",
-    };
-    let detail = match job["ETA"].as_str().filter(|eta| !eta.is_empty()) {
-        Some(eta) => format!("{kind} \u{b7} {eta} left"),
-        None => kind.to_string(),
-    };
-    Some(Row {
-        title,
-        detail,
-        progress: job["percentage"].as_f64().map(|percent| percent / 100.0),
-        image: None,
-        id: None,
-    })
-}
-
-pub fn tdarr(stats: &Value, nodes: &Value) -> Parsed {
-    let table = |index: u8| -> Result<u64, String> {
-        let viewable = whole(stats, &format!("table{index}ViewableCount")).unwrap_or(0);
-        if viewable > 0 {
-            return Ok(viewable);
-        }
-        whole(stats, &format!("table{index}Count"))
-    };
-    let mut found = reading(vec![
-        ("Queue", count(table(1)? + table(4)?)),
-        ("Processed", count(table(2)? + table(5)?)),
-        ("Errored", count(table(3)? + table(6)?)),
-        ("Saved", bytes(number(stats, "sizeDiff")? * 1e9)),
-    ]);
-    found.idle = Some("No transcode running".to_string());
-    found.rows = nodes
-        .as_object()
-        .into_iter()
-        .flat_map(|nodes| nodes.values())
-        .filter_map(|node| node["workers"].as_object())
-        .flat_map(|workers| workers.values())
-        .filter_map(worker)
-        .take(ROWS)
-        .collect();
-    Ok(found)
 }
 
 pub fn qbittorrent(torrents: &Value, trackers: &[Tracker]) -> Parsed {
@@ -1627,45 +1537,6 @@ mod tests {
     }
 
     #[test]
-    fn bazarr_counts_the_missing_subtitles() {
-        let reading = bazarr(
-            &json!({"data": [], "total": 0}),
-            &json!({"data": [{}], "total": 6}),
-        )
-        .unwrap();
-        assert_eq!(
-            vec![("Missing episodes", "6"), ("Missing movies", "0")],
-            figures(&reading)
-        );
-        assert_eq!(Some("No subtitles missing".to_string()), reading.idle);
-    }
-
-    #[test]
-    fn bazarr_lists_what_misses_subtitles() {
-        let episodes = json!({"total": 2, "data": [
-            {"seriesTitle": "Reincarnated as a Sword", "episode_number": "2x8", "episodeTitle": "The Island Kingdom", "missing_subtitles": [{"name": "Japanese"}, {"name": "French"}]},
-            {"seriesTitle": "Frieren", "episode_number": "1x1", "missing_subtitles": []}
-        ]});
-        let movies = json!({"total": 1, "data": [{"title": "Heat", "missing_subtitles": [{"name": "English"}]}]});
-        let reading = bazarr(&movies, &episodes).unwrap();
-        let row = |title: &str, detail: &str| Row {
-            title: title.into(),
-            detail: detail.into(),
-            progress: None,
-            image: None,
-            id: None,
-        };
-        assert_eq!(
-            vec![
-                row("Reincarnated as a Sword 2x8", "Missing Japanese, French"),
-                row("Frieren 1x1", "Missing subtitles"),
-                row("Heat", "Missing English"),
-            ],
-            reading.rows
-        );
-    }
-
-    #[test]
     fn prowlarr_sums_every_indexer() {
         let stats = json!({"indexers": [
             {"indexerName": "Alpha", "numberOfGrabs": 10, "numberOfQueries": 900, "numberOfFailedGrabs": 1, "numberOfFailedQueries": 30},
@@ -1678,62 +1549,6 @@ mod tests {
                 ("Queries", "2,100"),
                 ("Failed grabs", "1"),
                 ("Failed queries", "32")
-            ],
-            figures(&reading)
-        );
-    }
-
-    #[test]
-    fn tdarr_lists_its_running_workers() {
-        let stats = json!({
-            "sizeDiff": 0,
-            "table1Count": 0, "table2Count": 0, "table3Count": 0,
-            "table4Count": 0, "table5Count": 0, "table6Count": 0
-        });
-        let nodes = json!({"n1": {"workers": {
-            "w1": {"file": "/data/media/tv/Severance/S02E03.mkv", "percentage": 42.5, "workerType": "transcodecpu", "ETA": "0:12:30"},
-            "w2": {"file": "/data/media/movies/Heat.mkv", "workerType": "healthcheckcpu"}
-        }}});
-        let reading = tdarr(&stats, &nodes).unwrap();
-        let expected = vec![
-            Row {
-                title: "S02E03.mkv".into(),
-                detail: "transcode · 0:12:30 left".into(),
-                progress: Some(0.425),
-                image: None,
-                id: None,
-            },
-            Row {
-                title: "Heat.mkv".into(),
-                detail: "health check".into(),
-                progress: None,
-                image: None,
-                id: None,
-            },
-        ];
-        assert_eq!(expected, reading.rows);
-    }
-
-    #[test]
-    fn tdarr_prefers_the_viewable_counts() {
-        let stats = json!({
-            "sizeDiff": 1.5,
-            "table1Count": 9, "table1ViewableCount": 4,
-            "table2Count": 100, "table2ViewableCount": 0,
-            "table3Count": 2, "table3ViewableCount": 2,
-            "table4Count": 1, "table4ViewableCount": 1,
-            "table5Count": 7, "table5ViewableCount": 7,
-            "table6Count": 0, "table6ViewableCount": 0
-        });
-        let reading = tdarr(&stats, &json!({"n1": {"workers": {}}})).unwrap();
-        assert!(reading.rows.is_empty());
-        assert_eq!(Some("No transcode running".to_string()), reading.idle);
-        assert_eq!(
-            vec![
-                ("Queue", "5"),
-                ("Processed", "107"),
-                ("Errored", "2"),
-                ("Saved", "1.4 GiB")
             ],
             figures(&reading)
         );

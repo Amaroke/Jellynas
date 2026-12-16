@@ -184,8 +184,6 @@ fn the_backup_still_leaves_out_the_caches() {
         "/backup/appdata/jellyfin/cache/images/a.jpg",
         "/backup/appdata/jellyfin/data/metadata/a.jpg",
         "/backup/appdata/jellyfin/data/transcodes/a.ts",
-        "/backup/appdata/tdarr/cache/a",
-        "/backup/appdata/tdarr/logs/a.log",
         "/backup/appdata/caddy/logs/public.log",
     ] {
         assert!(exclude.is_match(left_out), "{left_out}");

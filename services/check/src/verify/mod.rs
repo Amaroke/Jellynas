@@ -122,8 +122,6 @@ impl Verify {
         for service in ["aurral-guard", "prowlarr", "flaresolverr", "recyclarr"] {
             self.not_mounted(service, "", MEDIA);
         }
-        self.not_mounted("bazarr", "torrents", TORRENTS);
-        self.not_mounted("tdarr", "torrents", TORRENTS);
         self.not_mounted("cross-seed", "media", MEDIA_TREE);
         for service in [
             "ratio",
@@ -156,8 +154,6 @@ impl Verify {
             ("sonarr", "/"),
             ("lazylibrarian", "/home"),
             ("slskd", "/api/v0/application"),
-            ("bazarr", "/bazarr.log"),
-            ("tdarr", "/api/v2/get-nodes"),
             ("beszel", "/api/beszel/info"),
             ("uptime-kuma", "/metrics"),
             ("dozzle", "/"),

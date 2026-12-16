@@ -22,8 +22,6 @@ include:
   - services/slskd/compose.yaml
   - services/lazylibrarian/compose.yaml
   - services/recyclarr/compose.yaml
-  # - services/tdarr/compose.yaml
-  # - services/bazarr/compose.yaml
   - services/cross-seed/compose.yaml
   - services/ratio/compose.yaml
   - services/discord-posts/compose.yaml
