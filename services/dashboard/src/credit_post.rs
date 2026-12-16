@@ -118,10 +118,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
     let held = admin["credit_gb"].as_f64().unwrap_or_default();
     if held >= 0.05 {
         let size = figure(Some(held), 1);
-        let line = format!(
-            "{} : **{size} Go** (crédit des comptes désactivés)\n",
-            name(admin)
-        );
+        let line = format!("{} : **{size} Go**\n", name(admin));
         list.push_str(&line);
     }
     let mut hidden = 0;
@@ -187,10 +184,7 @@ mod tests {
         let text = content(&credit, 1, 2);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
-            vec![
-                "Amaroke : **30,4 Go** (crédit des comptes désactivés)",
-                "Niixe : **1 042,5 Go** (+7,0)",
-            ],
+            vec!["Amaroke : **30,4 Go**", "Niixe : **1 042,5 Go** (+7,0)",],
             lines[2..4]
         );
     }
