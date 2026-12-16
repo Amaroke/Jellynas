@@ -71,21 +71,33 @@ pub fn message(
     let mut tagged: Vec<String> = id.into_iter().collect();
     let content = match text("kind").as_str() {
         "disabled" => {
+            let admin = admin(people);
+            let to = admin
+                .as_ref()
+                .map(|id| format!("<@{id}>"))
+                .unwrap_or("l'Admin".into());
+            tagged.splice(0..0, admin);
             let handed = gigabytes(asked)
                 .map(|size| {
                     format!(
-                        " Ton crédit de {size} Go revient à l'Admin, tu le retrouves si tu reviens."
+                        " Ton crédit de {size} Go revient à {to}, tu le retrouves si tu reviens."
                     )
                 })
                 .unwrap_or_default();
             format!(
-                "{who}, ton compte Jellynas est désactivé après un mois sans connexion.{handed} Demande à l'Admin si tu veux revenir."
+                "{who}, ton compte Jellynas est désactivé après un mois sans connexion.{handed} Demande à {to} si tu veux revenir."
             )
         }
         "warning" => {
             let day = french(&text("date")).ok_or("the warning gives no valid date")?;
+            let admin = admin(people);
+            let to = admin
+                .as_ref()
+                .map(|id| format!("<@{id}>"))
+                .unwrap_or("l'Admin".into());
+            tagged.splice(0..0, admin);
             format!(
-                "{who}, ton compte Jellynas sera supprimé le {day} faute de connexion. Demande à l'Admin si tu veux le garder."
+                "{who}, ton compte Jellynas sera supprimé le {day} faute de connexion. Demande à {to} si tu veux le garder."
             )
         }
         "unused" => {
@@ -103,18 +115,18 @@ pub fn message(
             )
         }
         "removed" => {
-            let admin = admin(people);
-            let to = admin
-                .as_ref()
-                .map(|id| format!("<@{id}>"))
-                .unwrap_or("Admin".into());
-            tagged.splice(0..0, admin);
             let handed = gigabytes(asked)
-                .map(|size| format!(" Ton crédit de {size} Go revient à l'Admin."))
+                .map(|size| {
+                    let admin = admin(people);
+                    let to = admin
+                        .as_ref()
+                        .map(|id| format!("<@{id}>"))
+                        .unwrap_or("l'Admin".into());
+                    tagged.splice(0..0, admin);
+                    format!(" Ton crédit de {size} Go revient à {to}.")
+                })
                 .unwrap_or_default();
-            format!(
-                "{who}, ton compte Jellynas est désactivé faute d'activité et va être supprimé.{handed} {to}, tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
-            )
+            format!("{who}, ton compte Jellynas est désactivé et supprimé.{handed}")
         }
         "delete" => {
             let admin = admin(people);
@@ -158,12 +170,12 @@ mod tests {
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
-                "<@2>, ton compte Jellynas est désactivé après un mois sans connexion. Demande à l'Admin si tu veux revenir."
+                "<@2>, ton compte Jellynas est désactivé après un mois sans connexion. Demande à <@1> si tu veux revenir."
             ),
             found["content"]
         );
         assert_eq!(
-            json!({"parse": [], "users": ["2"]}),
+            json!({"parse": [], "users": ["1", "2"]}),
             found["allowed_mentions"]
         );
     }
@@ -173,7 +185,7 @@ mod tests {
         let asked = json!({"kind": "warning", "account": "elvarya", "name": "Elvarya", "date": "2027-05-19"});
         assert_eq!(
             json!(
-                "<@2>, ton compte Jellynas sera supprimé le 19 mai 2027 faute de connexion. Demande à l'Admin si tu veux le garder."
+                "<@2>, ton compte Jellynas sera supprimé le 19 mai 2027 faute de connexion. Demande à <@1> si tu veux le garder."
             ),
             message(&asked, &people()).unwrap()["content"]
         );
@@ -197,7 +209,7 @@ mod tests {
         let asked = json!({"kind": "disabled", "account": "elvarya", "name": "Elvarya", "credit_gb": 12.34});
         assert_eq!(
             json!(
-                "<@2>, ton compte Jellynas est désactivé après un mois sans connexion. Ton crédit de 12,3 Go revient à l'Admin, tu le retrouves si tu reviens. Demande à l'Admin si tu veux revenir."
+                "<@2>, ton compte Jellynas est désactivé après un mois sans connexion. Ton crédit de 12,3 Go revient à <@1>, tu le retrouves si tu reviens. Demande à <@1> si tu veux revenir."
             ),
             message(&asked, &people()).unwrap()["content"]
         );
@@ -218,17 +230,29 @@ mod tests {
     }
 
     #[test]
-    fn a_friend_flagged_without_activity_is_told_and_the_admin_asked_to_delete() {
+    fn a_flagged_friend_is_told_its_account_is_removed_and_its_credit_goes_to_the_admin() {
         let asked =
             json!({"kind": "removed", "account": "elvarya", "name": "Elvarya", "credit_gb": 12.34});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
-                "<@2>, ton compte Jellynas est désactivé faute d'activité et va être supprimé. Ton crédit de 12,3 Go revient à l'Admin. <@1>, tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
+                "<@2>, ton compte Jellynas est désactivé et supprimé. Ton crédit de 12,3 Go revient à <@1>."
             ),
             found["content"]
         );
         assert_eq!(json!(["1", "2"]), found["allowed_mentions"]["users"]);
+    }
+
+    #[test]
+    fn a_flagged_friend_without_credit_tags_nobody_else() {
+        let asked =
+            json!({"kind": "removed", "account": "elvarya", "name": "Elvarya", "credit_gb": 0.0});
+        let found = message(&asked, &people()).unwrap();
+        assert_eq!(
+            json!("<@2>, ton compte Jellynas est désactivé et supprimé."),
+            found["content"]
+        );
+        assert_eq!(json!(["2"]), found["allowed_mentions"]["users"]);
     }
 
     #[test]
@@ -241,7 +265,7 @@ mod tests {
                 .unwrap()
                 .starts_with("Yann, ton compte")
         );
-        assert_eq!(json!([]), found["allowed_mentions"]["users"]);
+        assert_eq!(json!(["1"]), found["allowed_mentions"]["users"]);
     }
 
     #[test]

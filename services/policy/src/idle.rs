@@ -265,7 +265,7 @@ fn said(step: &Step) -> String {
         Step::Hand => "handed its Credit to the Admin".into(),
         Step::Tell => "told of the disabling".into(),
         Step::TellUnused => "never used, the Admin was asked to delete it".into(),
-        Step::TellFlagged => "flagged without activity, the Admin was asked to delete it".into(),
+        Step::TellFlagged => "flagged, told it is removed".into(),
         Step::Noted => "noted as disabled by the Admin".into(),
         Step::Warn(day) => format!("warned of the deletion on {day}"),
         Step::AskDelete => "idle for three months, the Admin was asked to delete it".into(),
