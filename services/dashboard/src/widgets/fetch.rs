@@ -15,8 +15,6 @@ const WEEKS: Duration = Duration::from_secs(600);
 const TITLES: usize = 500;
 const PENDING: &str = "/api/v1/request?take=8&filter=pending&sort=added";
 const SYSTEMS: Duration = Duration::from_secs(10);
-const HEALTH: Duration = Duration::from_secs(300);
-const RETRY: Duration = Duration::from_secs(30);
 
 pub struct Client {
     agent: ureq::Agent,
@@ -24,13 +22,11 @@ pub struct Client {
     slow: ureq::Agent,
     env: HashMap<String, String>,
     systems: Mutex<Option<(Instant, Value)>>,
-    health: Mutex<Option<(Instant, Records)>>,
     titles: Mutex<HashMap<String, Value>>,
     weeks: Mutex<Option<(Instant, HashMap<u64, f64>)>>,
 }
 
 type Headers = Vec<(&'static str, String)>;
-type Records = Result<(Value, Value), String>;
 
 fn deliver(
     mut request: ureq::RequestBuilder<ureq::typestate::WithBody>,
@@ -82,7 +78,6 @@ impl Client {
                 .into(),
             env,
             systems: Mutex::new(None),
-            health: Mutex::new(None),
             titles: Mutex::new(HashMap::new()),
             weeks: Mutex::new(None),
         }
@@ -697,44 +692,6 @@ impl Client {
             &headers,
         )?;
         Ok(parse::with_stats(systems, &stats))
-    }
-
-    fn history(&self) -> Records {
-        let id = parse::system_id(&self.systems()?, self.var("BESZEL_SYSTEM")?)?;
-        let headers = self.beszel_login()?;
-        let records = |window: &crate::health::Window| {
-            self.fetch(
-                "BESZEL",
-                &format!(
-                    "/api/collections/system_stats/records?page=1&perPage=100&sort=-created&filter=system%3D%27{id}%27%20%26%26%20type%3D%27{}%27",
-                    window.kind
-                ),
-                &headers,
-            )
-        };
-        Ok((
-            records(&crate::health::DAY)?,
-            records(&crate::health::WEEK)?,
-        ))
-    }
-
-    pub fn health(&self, now: u64) -> Result<crate::health::View, String> {
-        let mut cached = self
-            .health
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let fresh = cached.as_ref().is_some_and(|(read, found)| {
-            read.elapsed() < if found.is_ok() { HEALTH } else { RETRY }
-        });
-        if !fresh {
-            *cached = Some((Instant::now(), self.history()));
-        }
-        let (day, week) = match cached.as_ref() {
-            Some((_, Ok(found))) => found,
-            Some((_, Err(error))) => return Err(error.clone()),
-            None => return Err("Beszel gave no history".into()),
-        };
-        crate::health::view(day, week, now)
     }
 
     pub fn arr_tasks(&self, prefix: &str) -> Result<Value, String> {

@@ -3499,8 +3499,8 @@ service and its lines, the folded ones included: red when a line is failing,
 orange when one is paused by ratio, grey when one is off or unknown, green
 otherwise. A warning that only says
 every download client or every indexer is off counts as no trouble, since a
-switch turned them off. The Pull requests, the Farm, one section per tracker,
-the Health and Last night follow the table, all folded by default but those of
+switch turned them off. The Pull requests, the Farm, one section per tracker
+and Last night follow the table, all folded by default but those of
 the trackers and Last night.
 
 Last night lists the nightly tasks of [Scheduled tasks](#scheduled-tasks), from
