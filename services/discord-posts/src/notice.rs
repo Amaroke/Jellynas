@@ -103,18 +103,18 @@ pub fn message(
             )
         }
         "removed" => {
-            let admin = admin(people);
-            let to = admin
-                .as_ref()
-                .map(|id| format!("<@{id}>"))
-                .unwrap_or("Admin".into());
-            tagged.splice(0..0, admin);
             let handed = gigabytes(asked)
-                .map(|size| format!(" Ton crédit de {size} Go revient à l'Admin."))
+                .map(|size| {
+                    let admin = admin(people);
+                    let to = admin
+                        .as_ref()
+                        .map(|id| format!("<@{id}>"))
+                        .unwrap_or("l'Admin".into());
+                    tagged.splice(0..0, admin);
+                    format!(" Ton crédit de {size} Go revient à {to}.")
+                })
                 .unwrap_or_default();
-            format!(
-                "{who}, ton compte Jellynas est désactivé faute d'activité et va être supprimé.{handed} {to}, tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
-            )
+            format!("{who}, ton compte Jellynas est désactivé et supprimé.{handed}")
         }
         "delete" => {
             let admin = admin(people);
@@ -218,17 +218,29 @@ mod tests {
     }
 
     #[test]
-    fn a_friend_flagged_without_activity_is_told_and_the_admin_asked_to_delete() {
+    fn a_flagged_friend_is_told_its_account_is_removed_and_its_credit_goes_to_the_admin() {
         let asked =
             json!({"kind": "removed", "account": "elvarya", "name": "Elvarya", "credit_gb": 12.34});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
-                "<@2>, ton compte Jellynas est désactivé faute d'activité et va être supprimé. Ton crédit de 12,3 Go revient à l'Admin. <@1>, tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
+                "<@2>, ton compte Jellynas est désactivé et supprimé. Ton crédit de 12,3 Go revient à <@1>."
             ),
             found["content"]
         );
         assert_eq!(json!(["1", "2"]), found["allowed_mentions"]["users"]);
+    }
+
+    #[test]
+    fn a_flagged_friend_without_credit_tags_nobody_else() {
+        let asked =
+            json!({"kind": "removed", "account": "elvarya", "name": "Elvarya", "credit_gb": 0.0});
+        let found = message(&asked, &people()).unwrap();
+        assert_eq!(
+            json!("<@2>, ton compte Jellynas est désactivé et supprimé."),
+            found["content"]
+        );
+        assert_eq!(json!(["2"]), found["allowed_mentions"]["users"]);
     }
 
     #[test]
