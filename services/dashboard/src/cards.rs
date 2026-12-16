@@ -284,12 +284,12 @@ mod tests {
 
     #[test]
     fn a_listed_service_that_is_no_longer_switchable_is_not_shut_down() {
-        let mut fixed = container("tdarr", "Automation", "running", "Up 1 hour");
+        let mut fixed = container("lazylibrarian", "Automation", "running", "Up 1 hour");
         fixed["Labels"]
             .as_object_mut()
             .unwrap()
             .remove("dashboard.switchable");
-        let shutdown = BTreeSet::from(["tdarr".to_string()]);
+        let shutdown = BTreeSet::from(["lazylibrarian".to_string()]);
         let listed = services(&json!([fixed]), &shutdown);
         assert!(!listed[0].shutdown);
     }
