@@ -55,10 +55,7 @@ fn parse(text: &str) -> Report {
 }
 
 fn switchable(name: &str) -> bool {
-    (name.starts_with("hold:") || name == "clean_public")
-        && name
-            .chars()
-            .all(|letter| letter.is_ascii_alphanumeric() || ":_-.".contains(letter))
+    name == "clean_public"
 }
 
 fn offers(report: &Report) -> Vec<Offer> {
@@ -89,24 +86,13 @@ fn tracker_rows(trackers: &Value) -> Vec<Vec<String>> {
     list(trackers)
         .iter()
         .map(|tracker| {
-            let tiers: Vec<String> = list(&tracker["tiers"])
-                .iter()
-                .map(|tier| {
-                    format!(
-                        "{} {} ({} GB)",
-                        table::text(&tier["name"]),
-                        table::text(&tier["ratio"]),
-                        table::text(&tier["gap_gb"])
-                    )
-                })
-                .collect();
             vec![
                 table::text(&tracker["displayName"]),
                 table::known(&tracker["accountRatio"]),
                 table::known(&tracker["paused"]),
                 table::known(&tracker["seedCount"]),
                 goal(&tracker["seedingGoal"]),
-                tiers.join(", "),
+                table::known(&tracker["floor"]),
             ]
         })
         .collect()
@@ -155,7 +141,7 @@ fn show(report: &Report) {
     println!("Updated: {}", table::known(&report.facts()["updatedAt"]));
     table::print_known(
         "Trackers",
-        &["Tracker", "Ratio", "Paused", "Seeds", "Goal", "Tiers"],
+        &["Tracker", "Ratio", "Paused", "Seeds", "Goal", "Floor"],
         report.fact("trackers").map(tracker_rows),
     );
     println!("\n{}", disk_line(report));
@@ -187,13 +173,10 @@ mod tests {
     #[test]
     fn each_known_switch_is_offered() {
         let report = parse(&output(
-            json!({"switches": {"hold:alpha": false, "clean_public": true, "other": true, "hold:x'y": true}}),
+            json!({"switches": {"hold:alpha": false, "clean_public": true, "other": true}}),
         ));
         assert_eq!(
-            vec![
-                Offer::Flip("clean_public".into(), true),
-                Offer::Flip("hold:alpha".into(), false)
-            ],
+            vec![Offer::Flip("clean_public".into(), true)],
             offers(&report)
         );
         assert_eq!("Turn clean_public off", offers(&report)[0].label());
@@ -224,7 +207,7 @@ mod tests {
         let trackers = json!([{
             "displayName": "Alpha", "accountRatio": 1.5, "paused": false, "seedCount": 12,
             "seedingGoal": {"hours": 72, "ratio": null},
-            "tiers": [{"name": "floor", "ratio": 1.2, "gap_gb": 5.0}]
+            "floor": 2.0
         }]);
         assert_eq!(
             vec![vec![
@@ -233,7 +216,7 @@ mod tests {
                 "no".into(),
                 "12".into(),
                 "72 h".into(),
-                "floor 1.2 (5.0 GB)".into()
+                "2.0".into()
             ]],
             tracker_rows(&trackers)
         );
