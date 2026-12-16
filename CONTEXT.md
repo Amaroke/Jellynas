@@ -25,7 +25,7 @@ _Avoid_: profile
 An Account policy moved from `jellynas_users` to `jellynas_disabled` after a
 month without activity in any app. It signs in nowhere until the Admin puts it
 back, and the Admin deletes it by hand after three months, or at once when it
-was never used. Its positive Credit goes to the Admin until it comes back.
+was never used or the Admin flagged it. Its positive Credit goes to the Admin until it comes back.
 _Avoid_: suspended, banned, locked
 
 **Request**:

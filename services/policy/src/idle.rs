@@ -23,6 +23,7 @@ pub struct Entry {
     pub asked: bool,
     pub enabled: Option<Date>,
     pub handed: Option<f64>,
+    pub flagged: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -31,6 +32,7 @@ pub enum Step {
     Hand,
     Tell,
     TellUnused,
+    TellFlagged,
     Noted,
     Warn(Date),
     AskDelete,
@@ -45,6 +47,7 @@ pub fn steps(member: &Member, last: Option<Date>, entry: &Entry, today: Date) ->
         return vec![Step::Enabled];
     }
     let tell = match last {
+        _ if entry.flagged => Step::TellFlagged,
         Some(_) => Step::Tell,
         None => Step::TellUnused,
     };
@@ -59,6 +62,12 @@ pub fn steps(member: &Member, last: Option<Date>, entry: &Entry, today: Date) ->
         if entry.disabled.is_some() && !entry.told {
             steps.push(tell.clone());
         }
+    }
+    if entry.flagged {
+        if !member.disabled {
+            steps.extend([Step::Disable, Step::Hand, tell]);
+        }
+        return steps;
     }
     let Some(since) = last.or(member.created).max(entry.enabled) else {
         return steps;
@@ -163,11 +172,11 @@ fn apply(
             entry.handed = Some(credit(world, member, "/credit/disable")?);
             Ok(())
         }
-        Step::Tell | Step::TellUnused => {
-            let kind = if *step == Step::Tell {
-                "disabled"
-            } else {
-                "unused"
+        Step::Tell | Step::TellUnused | Step::TellFlagged => {
+            let kind = match step {
+                Step::Tell => "disabled",
+                Step::TellUnused => "unused",
+                _ => "removed",
             };
             tell(world, member, kind, json!({"credit_gb": entry.handed}))?;
             entry.told = true;
@@ -256,6 +265,7 @@ fn said(step: &Step) -> String {
         Step::Hand => "handed its Credit to the Admin".into(),
         Step::Tell => "told of the disabling".into(),
         Step::TellUnused => "never used, the Admin was asked to delete it".into(),
+        Step::TellFlagged => "flagged without activity, the Admin was asked to delete it".into(),
         Step::Noted => "noted as disabled by the Admin".into(),
         Step::Warn(day) => format!("warned of the deletion on {day}"),
         Step::AskDelete => "idle for three months, the Admin was asked to delete it".into(),
@@ -284,6 +294,7 @@ pub fn load(path: &Path) -> Result<State, String> {
                 asked: entry["asked"] == json!(true),
                 enabled: day(entry, "enabled"),
                 handed: entry["handed"].as_f64(),
+                flagged: entry["flagged"] == json!(true),
             };
             (id.clone(), entry)
         })
@@ -302,6 +313,7 @@ pub fn save(path: &Path, state: &State) -> Result<(), String> {
                 "asked": entry.asked,
                 "enabled": day(entry.enabled),
                 "handed": entry.handed,
+                "flagged": entry.flagged,
             });
             (id.clone(), entry)
         })
@@ -330,6 +342,7 @@ mod saved {
                     asked: false,
                     enabled: None,
                     handed: Some(12.5),
+                    flagged: true,
                 },
             ),
             (
@@ -453,6 +466,47 @@ mod world {
         assert_eq!(Some(date(2026, 12, 19)), state["yann"].disabled);
         assert_eq!(Some(12.5), state["yann"].handed);
         assert!(state["yann"].told);
+    }
+
+    #[test]
+    fn a_flagged_friend_is_told_it_goes_and_stays_flagged_across_passes() {
+        let ratio = ratio();
+        let (lldap, aurral, jellyfin, discord) = (
+            Lldap::default(),
+            aurral(),
+            jellyfin(),
+            Fake::new(BTreeMap::new()),
+        );
+        let world = World {
+            directory: &lldap,
+            aurral: Some(&aurral),
+            jellyfin: Some(&jellyfin),
+            discord: &discord,
+            ratio: &ratio,
+        };
+        let mut state = State::from([(
+            "yann".to_string(),
+            Entry {
+                flagged: true,
+                ..Entry::default()
+            },
+        )]);
+        assert_eq!(
+            Ok(1),
+            pass(
+                &world,
+                &[yann(false)],
+                &seen(),
+                &mut state,
+                date(2026, 12, 16)
+            )
+        );
+        assert_eq!(vec!["yann".to_string()], *lldap.disabled.borrow());
+        assert_eq!(
+            json!({"kind": "removed", "account": "yann", "name": "Yann", "credit_gb": 12.5}),
+            discord.body(0)
+        );
+        assert!(state["yann"].flagged);
     }
 
     #[test]
@@ -1125,6 +1179,46 @@ mod tests {
         assert_eq!(
             vec![Step::Hand],
             steps(&disabled(), last, &told, date(2026, 12, 20))
+        );
+    }
+
+    #[test]
+    fn a_friend_flagged_by_the_admin_is_disabled_and_told_at_once_whatever_its_activity() {
+        let flagged = Entry {
+            flagged: true,
+            ..Entry::default()
+        };
+        assert_eq!(
+            vec![Step::Disable, Step::Hand, Step::TellFlagged],
+            steps(
+                &friend(),
+                Some(date(2026, 12, 15)),
+                &flagged,
+                date(2026, 12, 16)
+            )
+        );
+        let told = Entry {
+            disabled: Some(date(2026, 12, 16)),
+            told: true,
+            handed: Some(0.0),
+            ..flagged.clone()
+        };
+        assert_eq!(
+            Vec::<Step>::new(),
+            steps(
+                &disabled(),
+                Some(date(2026, 12, 15)),
+                &told,
+                date(2027, 9, 1)
+            )
+        );
+        let untold = Entry {
+            told: false,
+            ..told
+        };
+        assert_eq!(
+            vec![Step::TellFlagged],
+            steps(&disabled(), None, &untold, date(2026, 12, 17))
         );
     }
 

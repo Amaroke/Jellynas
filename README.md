@@ -975,6 +975,12 @@ An Account that never did anything since lldap created it is disabled at 1
 month too, and its message tags the Admin to delete it at once, with no later
 step.
 
+To remove an Account at once, whatever its activity, the Admin flags it in
+`${APPDATA_ROOT}/policy/idle.json`, with `"flagged": true` in its entry, or a
+new entry `"<account>": {"flagged": true}`, and restarts policy. At its next
+pass, policy disables the Account, hands its Credit, and posts a message that
+tells the Friend the Account goes and tags the Admin to delete it.
+
 To disable an Account, policy moves it from `jellynas_users` to
 `jellynas_disabled`, which it creates if missing, gives it a long random
 password that nobody keeps, and sets its user of Aurral to `disabled`. Jellyfin
@@ -2676,10 +2682,10 @@ webhook, or `failed` with the reason.
 
 `POST /api/notice` posts one message in French in the news channel, for the
 [Idle Accounts](#idle-accounts) of policy. Its body names the `kind`,
-`disabled` or `unused` with the `credit_gb` handed to the Admin, `warning`
-with the `date` of the deletion, or `delete`, and the `account` and `name`
-of the Friend, whom it tags from `friends.toml`. An `unused` or a `delete`
-tags the Admin too.
+`disabled`, `unused` or `removed` with the `credit_gb` handed to the Admin,
+`warning` with the `date` of the deletion, or `delete`, and the `account`
+and `name` of the Friend, whom it tags from `friends.toml`. An `unused`, a
+`removed` or a `delete` tags the Admin too.
 
 ## PR radar
 
