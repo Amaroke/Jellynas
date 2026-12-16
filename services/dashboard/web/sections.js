@@ -551,7 +551,6 @@ function age(created) {
 
 function native(slug) {
   if (slug === "farm") return farmBlock(board.farm);
-  if (slug === "health") return healthBlock(board.health);
   if (slug === "night") return nightBlock(board.night);
   return null;
 }

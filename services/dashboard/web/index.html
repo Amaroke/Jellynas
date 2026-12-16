@@ -836,11 +836,6 @@
       .night-line[data-state="failed"] .why {
         color: var(--unhealthy);
       }
-      .healths {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-        gap: 14px 20px;
-      }
       .throughput .keys {
         display: flex;
         flex-wrap: wrap;
@@ -982,7 +977,7 @@
       const answers = new Map();
       const switching = new Map();
       const opened = new Set(["qbittorrent speeds"]);
-      const folded = new Set(["farm", "health", "night"]);
+      const folded = new Set(["farm", "night"]);
       const busy = new Set();
       const missing = new Set();
       const RAIL = [
@@ -1324,64 +1319,6 @@
             ),
           ),
           plot([[points, stroke]], floor),
-        );
-      }
-
-      const HEALTH_PERIODS = [
-        ["day", "24 h"],
-        ["week", "7 d"],
-      ];
-      let healthPeriod = "day";
-      try {
-        healthPeriod = localStorage.getItem("health-period") || "day";
-      } catch {}
-
-      function healthBlock(panel) {
-        if (
-          !panel ||
-          (!panel.reading && /BESZEL_\w+ is not set/.test(panel.error || ""))
-        )
-          return null;
-        const series = ((panel && panel.reading) || {}).series || [];
-        const tabs = element(
-          "div",
-          { class: "periods", role: "group", "aria-label": "Period" },
-          ...HEALTH_PERIODS.map(([key, label]) => {
-            const button = element(
-              "button",
-              { type: "button", "aria-pressed": String(key === healthPeriod) },
-              label,
-            );
-            button.onclick = () => {
-              healthPeriod = key;
-              try {
-                localStorage.setItem("health-period", key);
-              } catch {}
-              refresh();
-            };
-            return button;
-          }),
-        );
-        const charts = series.map((found) =>
-          speed(
-            found.label,
-            found[healthPeriod] || [],
-            found.unit === "°C" ? "var(--restarting)" : "var(--status)",
-            (value) =>
-              found.unit === "°C"
-                ? `${value.toFixed(0)} °C`
-                : `${value.toFixed(1)}%`,
-            100,
-          ),
-        );
-        return tag(
-          "div",
-          { class: "native health" },
-          note(panel),
-          tabs,
-          charts.length
-            ? element("div", { class: "healths" }, ...charts)
-            : element("p", { class: "empty" }, "No history yet"),
         );
       }
 
@@ -2265,10 +2202,7 @@
       function natives() {
         const shown = sections
           .filter((section) => NATIVE.has(section.slug))
-          .concat([
-            { slug: "health", title: "Health", accent: "status" },
-            { slug: "night", title: "Last night", accent: "status" },
-          ]);
+          .concat([{ slug: "night", title: "Last night", accent: "status" }]);
         return shown.flatMap((section) => {
           const extra = native(section.slug);
           if (!extra) return [];
