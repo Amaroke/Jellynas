@@ -3,7 +3,6 @@ mod cards;
 mod credit_post;
 mod docker;
 mod farm_post;
-mod health;
 mod icons;
 mod night;
 mod recyclarr;

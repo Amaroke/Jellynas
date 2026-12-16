@@ -375,10 +375,9 @@ impl App {
                 .join()
                 .unwrap_or_else(|_| Err("the reading crashed".to_string()))
         }
-        let (host, readings, usage, uptime, health, night) = thread::scope(|scope| {
+        let (host, readings, usage, uptime, night) = thread::scope(|scope| {
             let night = scope.spawn(|| self.night());
             let uptime = scope.spawn(|| self.client.uptime());
-            let health = scope.spawn(|| self.client.health(now));
             let usage = scope.spawn(|| self.measure(&services));
             let host = scope.spawn(|| self.client.host());
             let pending: Vec<_> = watched
@@ -397,7 +396,6 @@ impl App {
                 readings,
                 usage,
                 joined(uptime),
-                joined(health),
                 night.join().ok().flatten(),
             )
         });
@@ -426,10 +424,6 @@ impl App {
             eprintln!("Cannot read the Host: {error}");
         }
         let host = Some(widgets::settle(previous.host.as_ref(), host, now));
-        if let Err(error) = &health {
-            eprintln!("Cannot read the health history: {error}");
-        }
-        let health = Some(widgets::settle(previous.health.as_ref(), health, now));
         let night = match night {
             Some(view) => Some(widgets::settle(previous.night.as_ref(), Ok(view), now)),
             None => previous.night.clone(),
@@ -470,7 +464,6 @@ impl App {
                             .map(|tracker| tracker.display)
                             .collect::<Vec<_>>(),
                     ),
-                health,
                 night,
                 uptime,
             });
