@@ -114,16 +114,6 @@ fn amounts(credit: f64, earned: f64, spent: f64) -> String {
 
 fn content(credit: &Value, passed: u64, next: u64) -> String {
     let mut list = String::new();
-    let admin = &credit["admin"];
-    let held = admin["credit_gb"].as_f64().unwrap_or_default();
-    if held >= 0.05 {
-        let size = figure(Some(held), 1);
-        let line = format!(
-            "{} : **{size} Go** (crédit des comptes désactivés)\n",
-            name(admin)
-        );
-        list.push_str(&line);
-    }
     let mut hidden = 0;
     for account in credit["accounts"].as_array().into_iter().flatten() {
         let [left, earned, spent] = ["credit_gb", "earned_gb", "spent_gb"]
@@ -181,18 +171,11 @@ mod tests {
     }
 
     #[test]
-    fn the_admin_has_a_line_once_a_disabled_account_handed_it_credit() {
+    fn the_admin_has_no_line_even_with_the_credit_of_disabled_accounts() {
         let mut credit = at(5, 8);
         credit["admin"]["credit_gb"] = json!(30.4);
         let text = content(&credit, 1, 2);
-        let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(
-            vec![
-                "Amaroke : **30,4 Go** (crédit des comptes désactivés)",
-                "Otto : **1 042,5 Go** (+7,0)",
-            ],
-            lines[2..4]
-        );
+        assert!(!text.contains("Amaroke"));
     }
 
     #[test]
