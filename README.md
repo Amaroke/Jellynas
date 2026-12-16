@@ -3113,7 +3113,7 @@ A [Disabled Account](#idle-accounts) hands its Credit to the Admin: policy calls
 `POST /credit/disable` of ratio, which moves a positive Credit to the Admin
 and resets a negative one to zero, and `POST /credit/enable` when the Admin
 puts the Account back, which gives the positive part back. The Credit of the
-Admin opens the message on Discord once it holds anything.
+Admin stays off the message on Discord.
 
 The Farm section of the Dashboard shows each Credit and sets each Weight, from
 the next pass on. The defaults sit in `services/ratio/src/credit.rs`, which also leaves the `test` Account out. The
