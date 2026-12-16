@@ -338,23 +338,6 @@ impl Client {
                 )?;
                 Ok(found)
             }
-            "bazarr" => {
-                let auth = self.key("BAZARR", "X-API-KEY")?;
-                parse::bazarr(
-                    &self.fetch("BAZARR", "/api/movies/wanted?start=0&length=8", &auth)?,
-                    &self.fetch("BAZARR", "/api/episodes/wanted?start=0&length=8", &auth)?,
-                )
-            }
-            "tdarr" => {
-                let body = json!({"data": {"collection": "StatisticsJSONDB", "mode": "getById", "docID": "statistics"}});
-                let auth = self.key("TDARR", "x-api-key")?;
-                parse::tdarr(
-                    &self.post(&self.url("TDARR", "/api/v2/cruddb")?, &auth, &body)?,
-                    &self
-                        .fetch("TDARR", "/api/v2/get-nodes", &auth)
-                        .unwrap_or_else(|_| json!({})),
-                )
-            }
             "beszel" => parse::beszel(&self.systems()?, self.var("BESZEL_SYSTEM")?),
             "uptime-kuma" => {
                 let slug = self.var("UPTIME_KUMA_SLUG")?;
