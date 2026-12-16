@@ -22,7 +22,7 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use unblock::{Apps, PROWLARR_URL, Servarr};
 
 const STATE: &str = "/state/state.json";
@@ -31,6 +31,7 @@ const CYCLE: Duration = Duration::from_secs(60);
 const RADARR_URL: &str = "http://radarr:7878";
 const SONARR_URL: &str = "http://sonarr:8989";
 const FILING: f64 = 3600.0;
+const ANSWER_WITHIN: Duration = Duration::from_secs(25);
 
 fn now() -> f64 {
     SystemTime::now()
@@ -196,11 +197,78 @@ fn run_once(
     Ok(ledger::board_of(state, &settings, controls, &torrents, now))
 }
 
+enum Order {
+    Wake,
+    Credit {
+        account: String,
+        back: bool,
+        reply: Sender<f64>,
+    },
+}
+
 struct Shared {
     board: Mutex<Value>,
     controls: Mutex<Controls>,
     settings: Settings,
-    wake: Mutex<Sender<()>>,
+    wake: Mutex<Sender<Order>>,
+}
+
+fn obey(state: &mut State, order: Order) -> bool {
+    let Order::Credit {
+        account,
+        back,
+        reply,
+    } = order
+    else {
+        return true;
+    };
+    let moved = if back {
+        credit::take_back(&mut state.credit, &account)
+    } else {
+        credit::hand(&mut state.credit, &account)
+    };
+    let gb = ledger::gigabytes(moved);
+    let done = if back {
+        format!("{account} takes back {gb:.2} GB from the Admin")
+    } else {
+        format!("{account} is disabled, {gb:.2} GB go back to the Admin")
+    };
+    match state::write_json(Path::new(STATE), state) {
+        Ok(()) => println!("Credit: {done}"),
+        Err(error) => println!("Credit: {done}, but {error}"),
+    }
+    let _ = reply.send(gb);
+    false
+}
+
+fn credit_order(shared: &Shared, mut request: tiny_http::Request, back: bool) {
+    let mut body = String::new();
+    let _ = request.as_reader().read_to_string(&mut body);
+    let asked: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+    let account = asked["account"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+    if account.is_empty() {
+        answer(request, 400, &json!({"error": "no account"}));
+        return;
+    }
+    let (reply, replied) = mpsc::channel();
+    let order = Order::Credit {
+        account: account.clone(),
+        back,
+        reply,
+    };
+    let _ = shared.wake.lock().expect("wake lock").send(order);
+    match replied.recv_timeout(ANSWER_WITHIN) {
+        Ok(gb) => answer(request, 200, &json!({"account": account, "credit_gb": gb})),
+        Err(_) => answer(
+            request,
+            503,
+            &json!({"error": "the Credit is busy, try again"}),
+        ),
+    }
 }
 
 fn answer(request: tiny_http::Request, code: u16, value: &Value) {
@@ -248,9 +316,11 @@ fn handle(shared: &Shared, mut request: tiny_http::Request) {
             let snapshot = json!(snapshot);
             board["controls"] = snapshot.clone();
             drop(board);
-            let _ = shared.wake.lock().expect("wake lock").send(());
+            let _ = shared.wake.lock().expect("wake lock").send(Order::Wake);
             answer(request, 200, &snapshot);
         }
+        (tiny_http::Method::Post, "/credit/disable") => credit_order(shared, request, false),
+        (tiny_http::Method::Post, "/credit/enable") => credit_order(shared, request, true),
         _ => answer(request, 404, &json!({"error": "not found"})),
     }
 }
@@ -320,7 +390,7 @@ fn main() {
     });
     let controls = Controls::load(Path::new(CONTROLS), &settings);
     let snapshot = controls.snapshot(&settings);
-    let (wake, woken): (Sender<()>, Receiver<()>) = mpsc::channel();
+    let (wake, woken): (Sender<Order>, Receiver<Order>) = mpsc::channel();
     let shared = Arc::new(Shared {
         board: Mutex::new(ledger::waiting_board(
             &state,
@@ -387,8 +457,15 @@ fn main() {
         if let Err(error) = state::write_json(Path::new(STATE), &state) {
             println!("{error}");
         }
-        let _ = woken.recv_timeout(CYCLE);
-        while woken.try_recv().is_ok() {}
+        let until = Instant::now() + CYCLE;
+        while let Ok(order) = woken.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            if obey(&mut state, order) {
+                break;
+            }
+        }
+        while let Ok(order) = woken.try_recv() {
+            obey(&mut state, order);
+        }
     }
 }
 

@@ -45,6 +45,7 @@ const UPGRADES_STATE: &str = "/state/upgrades.json";
 const AURRAL_DATABASE: &str = "/sources/aurral/aurral.db";
 const AUTHELIA_DATABASE: &str = "/sources/authelia/db.sqlite3";
 const DISCORD_POSTS: &str = "http://discord-posts:8000/api";
+const RATIO: &str = "http://ratio:8000";
 
 enum App {
     Jellyfin(Http, Option<Watching>),
@@ -336,6 +337,10 @@ fn idle_accounts(directory: &Directory, apps: &[App], discord: &Http) -> Result<
             _ => None,
         }),
         discord,
+        ratio: &Http {
+            base: RATIO.into(),
+            header: None,
+        },
     };
     let today = ZonedDateTime::now().date();
     let outcome = idle::pass(&world, &members, &seen, &mut state, today);
