@@ -2684,9 +2684,8 @@ webhook, or `failed` with the reason.
 [Idle Accounts](#idle-accounts) of policy. Its body names the `kind`,
 `disabled`, `unused` or `removed` with the `credit_gb` handed to the Admin,
 `warning` with the `date` of the deletion, or `delete`, and the `account`
-and `name` of the Friend, whom it tags from `friends.toml`. An `unused` or a
-`delete` tags the Admin too, and a `removed` tags the Admin when it hands a
-Credit.
+and `name` of the Friend, whom it tags from `friends.toml`. Every kind tags the Admin too,
+except a `removed` that hands no Credit.
 
 ## PR radar
 
