@@ -1,47 +1,79 @@
 ---
 name: checkup
-description: Check every app of the NAS at once with the checkup tool and tell the Admin what to do. Use when asked for a checkup or to check the NAS apps.
+description: Check every app of the NAS at once with the checkup tool, let the Admin pick the actions by clicking, and run them. Use when asked for a checkup or to check the NAS apps.
 ---
 
 # Checkup
 
 `tools/checkup` reads each app on the NAS over SSH (Radarr, Sonarr,
-LazyLibrarian, Aurral, cross-seed, Seerr, the NAS and the Farm), prints its
-state as tables, its Problems, and the Actions that fit that state.
-
-Radarr and Sonarr list what is unmonitored: movies, series, and seasons of
-monitored series. Seerr lists each season of a partially available series with
-the verdict Sonarr gives it, and offers the resync: a Jellyfin rescan in Seerr
-for the seasons complete in Sonarr, a search of the seasons missing episodes,
-and to monitor and search the requested seasons Sonarr leaves unmonitored. If SSH fails, the
-access is set out in [nas-access.md](../../../docs/agents/nas-access.md).
+LazyLibrarian, Aurral, cross-seed, Seerr, the NAS, the Farm) and prints its
+tables, Problems and numbered Actions. If SSH fails, see
+[nas-access.md](../../../docs/agents/nas-access.md).
 
 ## 1. Read
 
-From the repo root, with an empty standard input so each menu quits once it is
-printed and nothing runs:
+From the repo root, with an empty standard input so no action runs:
 
 ```sh
 cargo run -q -p checkup -- all < /dev/null
 ```
 
-Done when every app has printed its Actions list, `Nothing to do.`, or the
-error that stopped it.
-
 ## 2. Report
 
-Give the Admin, app by app:
+One short block per app:
 
-- each Problem, with what it means and its fix, the `[high]` ones and the
-  `unknown` facts first,
-- the rows of the tables that bear on a problem,
-- the Unmonitored tables of Radarr and Sonarr in full,
-- the Actions the tool offers, worded as it prints them, and which ones the
-  problems call for.
+- its Problems, `[high]` first, each with its meaning and fix in one line,
+- the Unmonitored tables of Radarr and Sonarr,
+- `sound` when it has no Problem.
 
-End on the steps to take, in order, the most urgent first. For each step, say
-whether the Admin runs it with `cargo run -q -p checkup -- <app>` and the
-number of its action, or by hand, and how.
+Leave out the Problem of a secret in the logs: the Admin does not want it.
+Fixes the tool cannot run go in one line each, saying where to click.
 
-Done when every app read has a line in the report, even one that says it is
-sound.
+## 3. Ask
+
+Ask with AskUserQuestion, one question per app that offers Actions, at most
+four per call, `multiSelect: true`. Each option is one Action as the tool
+words it, with the problems it fixes as its description. The ones the
+problems call for come first, marked `(Recommended)`.
+
+## 4. Run
+
+For each app, run the picked actions in one call. A done action leaves the
+menu and the ones below it move up, so send the numbers from the highest
+down, each followed by `y` for a confirmation it may ask:
+
+```sh
+printf '3\ny\n1\ny\n' | cargo run -q -p checkup -- <app>
+```
+
+Sonarr's `Search one incomplete series` asks for the series Id and leaves the
+menu once used: run it once per series, as `2\n<id>\ny\n`. A search waits
+about a minute, so run them in the background.
+
+Give the Admin one line per action: done, cancelled, or the error.
+
+## 5. Paused downloads
+
+Last, list the downloads paused in qBittorrent, the `to approve` of the
+queues, grouped by movie or series with their size:
+
+```sh
+ssh jellynas sudo sh -s <<'NAS'
+docker exec cross-seed sh -c 'curl -s -b "" -o /dev/null --data-urlencode "username=$QBITTORRENT_USER" --data-urlencode "password=$QBITTORRENT_PASSWORD" http://gluetun:8080/api/v2/auth/login --next -s -b "" "http://gluetun:8080/api/v2/torrents/info?filter=stopped"' |
+  jq -r '.[] | select(.state=="stoppedDL" or .state=="pausedDL") | "\(.hash) \(.size/1e9|floor)GB \(.category) \(.name)"'
+NAS
+```
+
+Ask with AskUserQuestion, `multiSelect: true`, one option per movie or series:
+
+1. which to resume,
+2. among those, which go first.
+
+Resume the picked ones, and move the ones that go first to the top of the
+queue, with the hashes joined by `|`:
+
+```sh
+ssh jellynas sudo sh -s <<'NAS'
+docker exec cross-seed sh -c 'curl -s -b "" -o /dev/null --data-urlencode "username=$QBITTORRENT_USER" --data-urlencode "password=$QBITTORRENT_PASSWORD" http://gluetun:8080/api/v2/auth/login --next -s -b "" -d "hashes=<resumed>" http://gluetun:8080/api/v2/torrents/start --next -s -b "" -d "hashes=<first>" http://gluetun:8080/api/v2/torrents/topPrio'
+NAS
+```
