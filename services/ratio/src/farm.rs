@@ -445,7 +445,7 @@ pub mod fakes {
         pub holds: RefCell<Vec<(String, bool, Option<i64>)>>,
         pub ranks: RefCell<Vec<(String, i64)>>,
         pub refuse: bool,
-        pub paused_by_hand: bool,
+        pub already_paused: bool,
     }
 
     impl Indexers for FakeProwlarr {
@@ -465,7 +465,7 @@ pub mod fakes {
             self.holds
                 .borrow_mut()
                 .push((indexer.into(), paused, restore));
-            if self.paused_by_hand && (paused || restore.is_none()) {
+            if self.already_paused && paused {
                 return Ok(None);
             }
             Ok(Some(1))
@@ -647,10 +647,10 @@ mod tests {
     }
 
     #[test]
-    fn a_tracker_paused_by_hand_is_never_opened_again() {
+    fn a_tracker_already_paused_is_still_opened_again() {
         let site = &settings().sites[0];
         let prowlarr = FakeProwlarr {
-            paused_by_hand: true,
+            already_paused: true,
             ..FakeProwlarr::default()
         };
         let mut standing = Standing {
@@ -667,6 +667,7 @@ mod tests {
             ],
             *prowlarr.holds.borrow()
         );
+        assert_eq!(Some(false), standing.held);
     }
 
     #[test]
