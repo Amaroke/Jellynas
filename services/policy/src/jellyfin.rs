@@ -938,6 +938,50 @@ pub fn hidden_views(views: &Value, current: &Value) -> Map<String, Value> {
     rules(json!({"MyMediaExcludes": hidden}))
 }
 
+fn excluded(current: &Value, ids: &[String]) -> Value {
+    let mut list = current.as_array().cloned().unwrap_or_default();
+    for id in ids {
+        if !list.contains(&json!(id)) {
+            list.push(json!(id));
+        }
+    }
+    Value::Array(list)
+}
+
+pub fn tuck(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
+    let mut shelves = Shelves::read(&api.get("/Library/VirtualFolders")?);
+    shelves.keep_admins(accounts);
+    let mut changed = 0;
+    let users = api.get("/Users")?;
+    for user in users.as_array().ok_or("Jellyfin sent no list of users")? {
+        let name = user["Name"].as_str().unwrap_or_default().to_lowercase();
+        let own: Vec<String> = shelves
+            .private
+            .iter()
+            .filter(|(owner, _)| *owner == name)
+            .map(|(_, id)| id.clone())
+            .collect();
+        if own.is_empty() {
+            continue;
+        }
+        let id = user["Id"].as_str().ok_or("a user of Jellyfin has no Id")?;
+        let current = &user["Configuration"];
+        let wanted = rules(json!({
+            "MyMediaExcludes": excluded(&current["MyMediaExcludes"], &own),
+            "LatestItemsExcludes": excluded(&current["LatestItemsExcludes"], &own),
+        }));
+        let changes = settle(
+            api,
+            "POST",
+            &format!("/Users/Configuration?userId={id}"),
+            current,
+            &wanted,
+        )?;
+        changed += report("Jellyfin", &format!("{name} home"), &[&changes]);
+    }
+    Ok(changed)
+}
+
 pub fn wanted_policy(user: &Value, disabled: bool, shelves: &Shelves) -> Map<String, Value> {
     let mut wanted = policy();
     let name = user["Name"].as_str().unwrap_or_default();
@@ -1147,6 +1191,48 @@ mod tests {
             fake.paths()
         );
         assert_eq!(json!(["old", PLAYLISTS]), fake.body(0)["MyMediaExcludes"]);
+    }
+
+    #[test]
+    fn the_private_library_of_an_admin_leaves_their_home() {
+        let mut pages = in_line();
+        pages.insert(
+            "/Users".into(),
+            json!([
+                user("elea_t", true, json!({})),
+                user("theo", false, json!({}))
+            ]),
+        );
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), tuck(&fake, &admins()));
+        assert_eq!(
+            vec!["POST /Users/Configuration?userId=id-elea_t"],
+            fake.paths()
+        );
+        assert_eq!(json!([PLAYLISTS, ELEA]), fake.body(0)["MyMediaExcludes"]);
+        assert_eq!(json!([ELEA]), fake.body(0)["LatestItemsExcludes"]);
+        assert_eq!(json!("Smart"), fake.body(0)["SubtitleMode"]);
+    }
+
+    #[test]
+    fn a_private_library_already_out_of_the_home_is_left_alone() {
+        let mut pages = in_line();
+        let mut elea = user("elea_t", true, json!({}));
+        elea["Configuration"]["MyMediaExcludes"] = json!([ELEA, PLAYLISTS]);
+        elea["Configuration"]["LatestItemsExcludes"] = json!([ELEA]);
+        pages.insert("/Users".into(), json!([elea]));
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(0), tuck(&fake, &admins()));
+        assert!(fake.paths().is_empty());
+    }
+
+    #[test]
+    fn the_home_of_a_friend_is_left_alone_at_night() {
+        let mut pages = in_line();
+        pages.insert("/Users".into(), json!([user("elea_t", false, json!({}))]));
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(0), tuck(&fake, &[friend_account("elea_t", "Eléa")]));
+        assert!(fake.paths().is_empty());
     }
 
     #[test]

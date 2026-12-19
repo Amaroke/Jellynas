@@ -562,6 +562,10 @@ only the public libraries. A Private library renamed in the Dashboard gets the
 display name back at the next pass. policy never deletes a folder, a library or
 a root folder, even when an Account leaves lldap or `jellynas_admins`.
 
+Every night at midnight, policy takes the Private library out of the home page,
+the menu and the latest items of the Admin, so it stays out of sight on a shared
+screen. The Admin brings it back in Settings > Home until the next midnight.
+
 ### Metadata of the libraries
 
 Sonarr names every show after TheTVDB, so policy turns on the TheTVDB plugin as
