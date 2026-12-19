@@ -2942,8 +2942,10 @@ Every switch and setting below lives in the Farm sections of the Dashboard.
    off. Prowlarr pushes it to Radarr and Sonarr, whose sync level must stay
    Full Sync, so they stop downloading from that tracker. Every torrent keeps
    seeding. Once the Account ratio is back over the floor, ratio puts the
-   indexers back on their former profile. An indexer already on Paused when
-   ratio holds it, as when the Admin paused it, stays there. Each tracker
+   indexers back on their former profile, or on the first other profile when it
+   lost track of it, so an indexer never stays on Paused once its tracker is
+   over the floor. To keep a tracker out of Radarr and Sonarr by hand, turn its
+   indexer off in Prowlarr rather than putting it on Paused. Each tracker
    holds on its own.
 3. **Sets the priority of each tracker.** The "Indexer Priority" of each of
    its `INDEXER_IDS` in Prowlarr is 25 divided by its Account ratio, rounded,
