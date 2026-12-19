@@ -401,7 +401,7 @@ fn next_profile(
     if paused {
         return Some(held_id);
     }
-    let back = restore?;
+    let back = restore.unwrap_or(held_id);
     Some(
         Some(back)
             .filter(|id| others.contains(id))
@@ -649,8 +649,8 @@ mod tests {
     }
 
     #[test]
-    fn a_tracker_paused_by_the_admin_stays_paused() {
-        assert_eq!(None, next_profile(false, 2, 2, None, &[1, 3]));
+    fn a_paused_tracker_without_a_former_profile_opens_on_the_first_other() {
+        assert_eq!(Some(1), next_profile(false, 2, 2, None, &[1, 3]));
     }
 
     #[test]
