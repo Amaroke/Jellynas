@@ -33,6 +33,7 @@ use watching::Watching;
 
 const PASS_AT: Time = time(4, 45, 0, 0);
 const HOUSEKEEPING_AT: Time = time(1, 0, 0, 0);
+const TUCKING_AT: Time = time(0, 0, 0, 0);
 const STALE: Duration = Duration::from_secs(49 * 3600);
 const HEARTBEAT: &str = "/tmp/heartbeat";
 const RETRY: i64 = 30;
@@ -554,6 +555,7 @@ fn main() {
     let mut shelved: Option<Instant> = None;
     let mut upgraded: Option<Instant> = None;
     let mut housekept = housekept_at_start(&ZonedDateTime::now());
+    let mut tucked = Some(ZonedDateTime::now().date());
     let discord = Http {
         base: DISCORD_POSTS.into(),
         header: None,
@@ -641,6 +643,14 @@ fn main() {
                     trash::sync(&trash.world(channel.as_ref())),
                 ));
                 trashed = Some(Instant::now());
+            }
+            if let (Some(api), Some(accounts)) = (jellyfin, &accounts)
+                && due(tucked, &now, TUCKING_AT)
+            {
+                match jellyfin::tuck(api, accounts) {
+                    Ok(_) => tucked = Some(now.date()),
+                    Err(error) => eprintln!("Cannot hide the Private libraries: {error}"),
+                }
             }
             if due(housekept, &now, HOUSEKEEPING_AT) {
                 for app in &apps {
