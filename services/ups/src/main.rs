@@ -215,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn the_defaults_fit_the_ugreen_us3000_and_half_the_battery() {
+    fn the_defaults_are_the_known_vendor_and_half_the_battery() {
         let found = settings(&env(&[
             ("TRUENAS_API_KEY", "key"),
             ("DISCORD_ALERTS_WEBHOOK_ID", "1"),

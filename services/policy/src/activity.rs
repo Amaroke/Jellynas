@@ -132,13 +132,13 @@ mod tests {
         let pages = BTreeMap::from([(
             "/Users".to_string(),
             json!([
-                {"Name": "Theo", "LastActivityDate": "2026-12-09T06:21:26.1260815Z"},
-                {"Name": "nima"},
+                {"Name": "Renee", "LastActivityDate": "2026-12-09T06:21:26.1260815Z"},
+                {"Name": "nora"},
             ]),
         )]);
         assert_eq!(
             Ok(vec![(
-                "theo".to_string(),
+                "renee".to_string(),
                 at("2026-12-09T06:21:26.1260815Z")
             )]),
             jellyfin(&Fake::new(pages))
@@ -149,11 +149,11 @@ mod tests {
     fn kavita_gives_its_last_activity_in_utc_without_an_offset() {
         let pages = BTreeMap::from([(
             "/users".to_string(),
-            json!([{"username": "pascal", "lastActiveUtc": "2026-12-08T00:40:07.4568105"}]),
+            json!([{"username": "paul", "lastActiveUtc": "2026-12-08T00:40:07.4568105"}]),
         )]);
         assert_eq!(
             Ok(vec![(
-                "pascal".to_string(),
+                "paul".to_string(),
                 at("2026-12-08T00:40:07.4568105Z")
             )]),
             kavita(&Fake::new(pages))
@@ -167,7 +167,7 @@ mod tests {
                 "/user?take=1000".to_string(),
                 json!({"results": [
                     {"id": 1, "jellyfinUsername": "amaroke"},
-                    {"id": 7, "jellyfinUsername": "yann"},
+                    {"id": 7, "jellyfinUsername": "zack"},
                 ]}),
             ),
             (
@@ -200,18 +200,18 @@ mod tests {
             "create table users (id integer primary key, username text);
              create table sessions (user_id integer, last_used_at integer);
              create table play_events (user_id integer, played_at integer);
-             insert into users values (1, 'Moutondu'), (2, 'yann'), (3, 'nima');
+             insert into users values (1, 'Moss'), (2, 'zack'), (3, 'nora');
              insert into sessions values (1, 1796200000000), (2, null), (2, 1795600000000);
              insert into play_events values (1, 1796768924000);",
         );
         assert_eq!(
             Ok(vec![
                 (
-                    "moutondu".to_string(),
+                    "moss".to_string(),
                     Timestamp::from_millisecond(1796768924000).unwrap()
                 ),
                 (
-                    "yann".to_string(),
+                    "zack".to_string(),
                     Timestamp::from_millisecond(1795600000000).unwrap()
                 ),
             ]),
@@ -224,14 +224,14 @@ mod tests {
         let folder = database(
             "create table authentication_logs (time datetime, successful boolean, username text);
              insert into authentication_logs values
-               ('2026-11-21 17:24:20.668611208+01:00', 1, 'Moutondu'),
-               ('2026-12-01 09:00:00+01:00', 0, 'moutondu'),
-               ('2026-11-19 20:06:18.502343953+01:00', 1, 'yann');",
+               ('2026-11-21 17:24:20.668611208+01:00', 1, 'Moss'),
+               ('2026-12-01 09:00:00+01:00', 0, 'moss'),
+               ('2026-11-19 20:06:18.502343953+01:00', 1, 'zack');",
         );
         assert_eq!(
             Ok(vec![
-                ("moutondu".to_string(), at("2026-11-21T16:24:20.668611208Z")),
-                ("yann".to_string(), at("2026-11-19T19:06:18.502343953Z")),
+                ("moss".to_string(), at("2026-11-21T16:24:20.668611208Z")),
+                ("zack".to_string(), at("2026-11-19T19:06:18.502343953Z")),
             ]),
             authelia(&folder.path().join("app.db"))
         );

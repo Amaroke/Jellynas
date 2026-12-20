@@ -1439,8 +1439,8 @@ mod tests {
             ]},
             "accounts": [
                 {"id": "a", "name": "admin", "admin": true, "prefs": {"approved-m1": "Heat"}},
-                {"id": "e", "name": "Elea", "admin": false, "prefs": {"trash-m1": "Heat", "trash-s1": "Dark"}},
-                {"id": "t", "name": "Theo", "admin": false, "prefs": {"trash-s1": "Dark"}}
+                {"id": "e", "name": "Lena", "admin": false, "prefs": {"trash-m1": "Heat", "trash-s1": "Dark"}},
+                {"id": "t", "name": "Renee", "admin": false, "prefs": {"trash-s1": "Dark"}}
             ]
         });
         assert_eq!(
@@ -1457,7 +1457,7 @@ mod tests {
                     target: "s1".into(),
                     name: "Dark".into(),
                     title: "Dark".into(),
-                    detail: "Series \u{b7} deletion asked by Elea, Theo".into(),
+                    detail: "Series \u{b7} deletion asked by Lena, Renee".into(),
                     image: Some("https://jf/Items/s1/Images/Primary?maxHeight=160".into()),
                     approved: false,
                 },

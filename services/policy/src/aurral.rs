@@ -445,7 +445,7 @@ mod tests {
         let friend = |id: i64, username: &str, role: &str, status: &str| json!({"id": id, "username": username, "role": role, "status": status, "permissions": permissions()});
         let owned = |id: &str, source: Value, members: Value| {
             let mut owned = playlist(id, source);
-            owned["name"] = json!("Theo - Mix");
+            owned["name"] = json!("Renee - Mix");
             owned["ownerUserId"] = json!(3);
             owned["members"] = members;
             owned
@@ -456,8 +456,8 @@ mod tests {
             kept(),
             json!([
                 friend(1, "admin", "admin", "active"),
-                friend(3, "theo", "user", "active"),
-                friend(4, "vivien", "user", "active"),
+                friend(3, "renee", "user", "active"),
+                friend(4, "vera", "user", "active"),
                 friend(5, "gone", "user", "disabled"),
             ]),
         );
@@ -465,7 +465,7 @@ mod tests {
             "/playlists/status".to_string(),
             json!({"staticPlaylists": [
                 owned("a", imported(), Value::Null),
-                owned("b", Value::Null, json!([{"id": 4, "username": "vivien"}])),
+                owned("b", Value::Null, json!([{"id": 4, "username": "vera"}])),
                 owned("c", syncing, Value::Null),
             ]}),
         );
@@ -474,14 +474,14 @@ mod tests {
             vec!["POST /playlists/static-playlists/a/members"],
             fake.paths()
         );
-        assert_eq!(json!({"username": "vivien"}), fake.body(0));
+        assert_eq!(json!({"username": "vera"}), fake.body(0));
     }
 
     #[test]
     fn a_lowercase_owner_prefix_is_capitalized() {
         assert_eq!(
-            Some("Theo - Spotify".to_string()),
-            prefixed("theo", "theo - Spotify")
+            Some("Renee - Spotify".to_string()),
+            prefixed("renee", "renee - Spotify")
         );
     }
 }

@@ -688,9 +688,9 @@ mod tests {
     use std::collections::BTreeMap;
 
     const MOVIES: &str = "aa";
-    const ELEA: &str = "ee";
+    const LENA: &str = "ee";
     const PLAYLISTS: &str = "pl";
-    const VINCENT: &str = "vv";
+    const OSCAR: &str = "vv";
 
     fn library(id: &str, name: &str, path: &str) -> Value {
         json!({"ItemId": id, "Name": name, "Locations": [path], "CollectionType": "mixed", "LibraryOptions": {"TypeOptions": type_options(&Value::Null, "mixed")}})
@@ -699,8 +699,8 @@ mod tests {
     fn libraries() -> Value {
         json!([
             library(MOVIES, "Films", "/data/media/movies"),
-            library(ELEA, "Eléa", "/data/media/private/elea_t/videos"),
-            library(VINCENT, "Vincent", "/data/media/private/moutondu/videos/"),
+            library(LENA, "Léna", "/data/media/private/lena_t/videos"),
+            library(OSCAR, "Oscar", "/data/media/private/moss/videos/"),
         ])
     }
 
@@ -726,7 +726,7 @@ mod tests {
     }
 
     fn admins() -> Vec<Account> {
-        vec![account("elea_t", "Eléa"), account("moutondu", "Vincent")]
+        vec![account("lena_t", "Léna"), account("moss", "Oscar")]
     }
 
     fn friend_account(id: &str, name: &str) -> Account {
@@ -763,7 +763,7 @@ mod tests {
         );
         pages.insert("/Library/VirtualFolders".into(), libraries());
         pages.insert(BOXSETS.into(), json!({"Items": []}));
-        for name in ["theo", "elea_t", "amaroke", "nima"] {
+        for name in ["renee", "lena_t", "amaroke", "nora"] {
             pages.insert(
                 format!("/UserViews?userId=id-{name}"),
                 json!({"Items": [
@@ -779,8 +779,8 @@ mod tests {
         pages.insert(
             "/Users".into(),
             json!([
-                user("theo", false, json!({})),
-                user("elea_t", false, json!({})),
+                user("renee", false, json!({})),
+                user("lena_t", false, json!({})),
                 user("amaroke", true, json!({}))
             ]),
         );
@@ -790,13 +790,13 @@ mod tests {
     #[test]
     fn the_playlists_are_hidden_from_every_account() {
         let mut pages = in_line();
-        let mut theo = user("theo", false, json!({}));
-        theo["Configuration"]["MyMediaExcludes"] = json!(["old"]);
-        pages.insert("/Users".into(), json!([theo]));
+        let mut renee = user("renee", false, json!({}));
+        renee["Configuration"]["MyMediaExcludes"] = json!(["old"]);
+        pages.insert("/Users".into(), json!([renee]));
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(
-            vec!["POST /Users/Configuration?userId=id-theo"],
+            vec!["POST /Users/Configuration?userId=id-renee"],
             fake.paths()
         );
         assert_eq!(json!(["old", PLAYLISTS]), fake.body(0)["MyMediaExcludes"]);
@@ -808,28 +808,28 @@ mod tests {
         pages.insert(
             "/Users".into(),
             json!([
-                user("elea_t", true, json!({})),
-                user("theo", false, json!({}))
+                user("lena_t", true, json!({})),
+                user("renee", false, json!({}))
             ]),
         );
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), tuck(&fake, &admins()));
         assert_eq!(
-            vec!["POST /Users/Configuration?userId=id-elea_t"],
+            vec!["POST /Users/Configuration?userId=id-lena_t"],
             fake.paths()
         );
-        assert_eq!(json!([PLAYLISTS, ELEA]), fake.body(0)["MyMediaExcludes"]);
-        assert_eq!(json!([ELEA]), fake.body(0)["LatestItemsExcludes"]);
+        assert_eq!(json!([PLAYLISTS, LENA]), fake.body(0)["MyMediaExcludes"]);
+        assert_eq!(json!([LENA]), fake.body(0)["LatestItemsExcludes"]);
         assert_eq!(json!("Smart"), fake.body(0)["SubtitleMode"]);
     }
 
     #[test]
     fn a_private_library_already_out_of_the_home_is_left_alone() {
         let mut pages = in_line();
-        let mut elea = user("elea_t", true, json!({}));
-        elea["Configuration"]["MyMediaExcludes"] = json!([ELEA, PLAYLISTS]);
-        elea["Configuration"]["LatestItemsExcludes"] = json!([ELEA]);
-        pages.insert("/Users".into(), json!([elea]));
+        let mut lena = user("lena_t", true, json!({}));
+        lena["Configuration"]["MyMediaExcludes"] = json!([LENA, PLAYLISTS]);
+        lena["Configuration"]["LatestItemsExcludes"] = json!([LENA]);
+        pages.insert("/Users".into(), json!([lena]));
         let fake = Fake::new(pages);
         assert_eq!(Ok(0), tuck(&fake, &admins()));
         assert!(fake.paths().is_empty());
@@ -838,9 +838,9 @@ mod tests {
     #[test]
     fn the_home_of_a_friend_is_left_alone_at_night() {
         let mut pages = in_line();
-        pages.insert("/Users".into(), json!([user("elea_t", false, json!({}))]));
+        pages.insert("/Users".into(), json!([user("lena_t", false, json!({}))]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(0), tuck(&fake, &[friend_account("elea_t", "Eléa")]));
+        assert_eq!(Ok(0), tuck(&fake, &[friend_account("lena_t", "Léna")]));
         assert!(fake.paths().is_empty());
     }
 
@@ -898,19 +898,19 @@ mod tests {
     fn a_private_library_belongs_to_the_account_named_by_its_folder() {
         let shelves = Shelves::read(&libraries());
         assert_eq!(vec![MOVIES.to_string()], shelves.public);
-        assert_eq!(vec![MOVIES, ELEA], shelves.of("elea_t"));
-        assert_eq!(vec![MOVIES, VINCENT], shelves.of("Moutondu"));
-        assert_eq!(vec![MOVIES], shelves.of("theo"));
+        assert_eq!(vec![MOVIES, LENA], shelves.of("lena_t"));
+        assert_eq!(vec![MOVIES, OSCAR], shelves.of("Moss"));
+        assert_eq!(vec![MOVIES], shelves.of("renee"));
     }
 
     #[test]
     fn a_library_on_a_private_subfolder_belongs_to_the_account_of_that_folder() {
         let shelves = Shelves::read(&json!([
             library("aa", "Films", "/data/media/movies"),
-            library("bb", "Livres", "/data/media/private/elea_t/books/"),
+            library("bb", "Livres", "/data/media/private/lena_t/books/"),
         ]));
-        assert_eq!(vec!["aa", "bb"], shelves.of("elea_t"));
-        assert_eq!(vec!["aa"], shelves.of("theo"));
+        assert_eq!(vec!["aa", "bb"], shelves.of("lena_t"));
+        assert_eq!(vec!["aa"], shelves.of("renee"));
     }
 
     #[test]
@@ -918,12 +918,12 @@ mod tests {
         let mut pages = in_line();
         pages.insert(
             "/Library/VirtualFolders".into(),
-            json!([library("bb", "Livres", "/data/media/private/theo/books")]),
+            json!([library("bb", "Livres", "/data/media/private/renee/books")]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), shelve(&fake, &[account("theo", "Théo")]));
+        assert_eq!(Ok(1), shelve(&fake, &[account("renee", "Renée")]));
         assert_eq!(
-            json!("/data/media/private/theo/videos"),
+            json!("/data/media/private/renee/videos"),
             fake.body(0)["LibraryOptions"]["PathInfos"][0]["Path"]
         );
     }
@@ -933,13 +933,13 @@ mod tests {
         let mut pages = in_line();
         pages.insert(
             "/Library/VirtualFolders".into(),
-            json!([library("tt", "Théo", "/data/media/private/theo")]),
+            json!([library("tt", "Renée", "/data/media/private/renee")]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), shelve(&fake, &[account("theo", "Théo")]));
+        assert_eq!(Ok(1), shelve(&fake, &[account("renee", "Renée")]));
         assert_eq!(
             vec![
-                "POST /Library/VirtualFolders?name=Th%C3%A9o%20%28theo%29&collectionType=mixed&refreshLibrary=true"
+                "POST /Library/VirtualFolders?name=Ren%C3%A9e%20%28renee%29&collectionType=mixed&refreshLibrary=true"
             ],
             fake.paths()
         );
@@ -967,8 +967,8 @@ mod tests {
     #[test]
     fn a_friend_granted_another_private_library_loses_it() {
         let mut pages = in_line();
-        let theo = user("theo", false, json!({"EnabledFolders": [MOVIES, ELEA]}));
-        pages.insert("/Users".into(), json!([theo]));
+        let renee = user("renee", false, json!({"EnabledFolders": [MOVIES, LENA]}));
+        pages.insert("/Users".into(), json!([renee]));
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
@@ -977,9 +977,9 @@ mod tests {
     #[test]
     fn a_friend_loses_their_own_private_library() {
         let mut pages = in_line();
-        pages.insert("/Users".into(), json!([user("elea_t", false, json!({}))]));
+        pages.insert("/Users".into(), json!([user("lena_t", false, json!({}))]));
         let fake = Fake::new(pages);
-        let accounts = [friend_account("elea_t", "Eléa")];
+        let accounts = [friend_account("lena_t", "Léna")];
         assert_eq!(Ok(1), pass(&fake, &accounts));
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
@@ -987,8 +987,8 @@ mod tests {
     #[test]
     fn the_order_of_the_libraries_of_an_account_is_kept() {
         let mut pages = in_line();
-        let elea = user("elea_t", false, json!({"EnabledFolders": [ELEA, MOVIES]}));
-        pages.insert("/Users".into(), json!([elea]));
+        let lena = user("lena_t", false, json!({"EnabledFolders": [LENA, MOVIES]}));
+        pages.insert("/Users".into(), json!([lena]));
         let fake = Fake::new(pages);
         assert_eq!(Ok(0), pass(&fake, &admins()));
     }
@@ -998,7 +998,7 @@ mod tests {
         let mut pages = in_line();
         pages.insert(
             LDAP_PLUGIN.into(),
-            json!({"EnableAllFolders": true, "EnabledFolders": [ELEA], "LdapServer": "lldap"}),
+            json!({"EnableAllFolders": true, "EnabledFolders": [LENA], "LdapServer": "lldap"}),
         );
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), pass(&fake, &admins()));
@@ -1012,10 +1012,10 @@ mod tests {
     #[test]
     fn a_private_library_follows_the_display_name_of_its_account() {
         let fake = Fake::new(in_line());
-        assert_eq!(Ok(1), shelve(&fake, &[account("elea_t", "Eléa M")]));
+        assert_eq!(Ok(1), shelve(&fake, &[account("lena_t", "Léna M")]));
         assert_eq!(
             vec![
-                "POST /Library/VirtualFolders/Name?name=El%C3%A9a&newName=El%C3%A9a%20M&refreshLibrary=false"
+                "POST /Library/VirtualFolders/Name?name=L%C3%A9na&newName=L%C3%A9na%20M&refreshLibrary=false"
             ],
             fake.paths()
         );
@@ -1028,7 +1028,7 @@ mod tests {
             Ok(0),
             shelve(
                 &fake,
-                &[account("elea_t", "Eléa"), account("moutondu", "Vincent")]
+                &[account("lena_t", "Léna"), account("moss", "Oscar")]
             )
         );
     }
@@ -1036,28 +1036,28 @@ mod tests {
     #[test]
     fn an_admin_without_a_private_library_gets_one() {
         let accounts = [
-            account("elea_t", "Eléa"),
-            account("theo", "Théo B"),
-            account("niixe", "Films"),
+            account("lena_t", "Léna"),
+            account("renee", "Renée B"),
+            account("otto", "Films"),
         ];
         let fake = Fake::new(in_line());
         assert_eq!(Ok(2), pass(&fake, &accounts));
         assert_eq!(
             vec![
-                "POST /Library/VirtualFolders?name=Th%C3%A9o%20B&collectionType=mixed&refreshLibrary=true",
-                "POST /Library/VirtualFolders?name=Films%20%28niixe%29&collectionType=mixed&refreshLibrary=true",
+                "POST /Library/VirtualFolders?name=Ren%C3%A9e%20B&collectionType=mixed&refreshLibrary=true",
+                "POST /Library/VirtualFolders?name=Films%20%28otto%29&collectionType=mixed&refreshLibrary=true",
             ],
             fake.paths()
         );
         assert_eq!(
-            json!("/data/media/private/theo/videos"),
+            json!("/data/media/private/renee/videos"),
             fake.body(0)["LibraryOptions"]["PathInfos"][0]["Path"]
         );
     }
 
     #[test]
     fn a_friend_gets_no_private_library() {
-        let accounts = [account("elea_t", "Eléa"), friend_account("theo", "Théo")];
+        let accounts = [account("lena_t", "Léna"), friend_account("renee", "Renée")];
         let fake = Fake::new(in_line());
         assert_eq!(Ok(0), pass(&fake, &accounts));
         assert!(fake.paths().is_empty());
@@ -1066,15 +1066,15 @@ mod tests {
     #[test]
     fn a_friend_disabled_in_lldap_is_disabled_at_the_pass() {
         let mut pages = in_line();
-        pages.insert("/Users".into(), json!([user("theo", false, json!({}))]));
+        pages.insert("/Users".into(), json!([user("renee", false, json!({}))]));
         let fake = Fake::new(pages);
         let mut accounts = admins();
         accounts.push(Account {
             disabled: true,
-            ..friend_account("theo", "Theo")
+            ..friend_account("renee", "Renee")
         });
         assert_eq!(Ok(1), pass(&fake, &accounts));
-        assert_eq!(vec!["POST /Users/id-theo/Policy"], fake.paths());
+        assert_eq!(vec!["POST /Users/id-renee/Policy"], fake.paths());
         assert_eq!(json!(true), fake.body(0)["IsDisabled"]);
         assert_eq!(json!(false), fake.body(0)["EnableAllFolders"]);
     }
@@ -1082,7 +1082,7 @@ mod tests {
     #[test]
     fn a_server_in_line_needs_nothing() {
         let fake = Fake::new(in_line());
-        assert_eq!(Ok(0), pass(&fake, &[account("elea_t", "Eléa")]));
+        assert_eq!(Ok(0), pass(&fake, &[account("lena_t", "Léna")]));
         assert!(fake.paths().is_empty());
     }
 
@@ -1090,7 +1090,7 @@ mod tests {
     fn a_new_account_is_brought_in_line() {
         let mut pages = in_line();
         let mut fresh = user(
-            "nima",
+            "nora",
             false,
             json!({"EnableLiveTvAccess": true, "MaxActiveSessions": 0, "LoginAttemptsBeforeLockout": -1, "EnableContentDeletion": true, "EnableAllFolders": true}),
         );
@@ -1100,8 +1100,8 @@ mod tests {
         assert_eq!(Ok(1), pass(&fake, &admins()));
         assert_eq!(
             vec![
-                "POST /Users/id-nima/Policy",
-                "POST /Users/Configuration?userId=id-nima"
+                "POST /Users/id-nora/Policy",
+                "POST /Users/Configuration?userId=id-nora"
             ],
             fake.paths()
         );

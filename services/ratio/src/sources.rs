@@ -273,13 +273,13 @@ mod tests {
     fn the_members_of_lldap_tell_the_admin_apart() {
         let reply = json!({"data": {"users": [
             {"id": "amaroke", "displayName": "Amaroke", "groups": [{"displayName": "jellynas_admins"}]},
-            {"id": "theo", "displayName": " ", "groups": [{"displayName": "jellynas_users"}]},
+            {"id": "renee", "displayName": " ", "groups": [{"displayName": "jellynas_users"}]},
         ]}});
         let members = members_of(&reply).unwrap();
         assert!(members[0].admin);
         assert_eq!("Amaroke", members[0].name);
         assert!(!members[1].admin);
-        assert_eq!("theo", members[1].name);
+        assert_eq!("renee", members[1].name);
         assert!(members_of(&json!({"errors": []})).is_err());
     }
 
@@ -292,16 +292,16 @@ mod tests {
         };
         let first = first_requests(&[
             request(9, "movie", 2, "late"),
-            request(5, "movie", 5, "Theo"),
+            request(5, "movie", 5, "Renee"),
             request(2, "movie", 3, "declined"),
-            request(6, "tv", 2, "niixe"),
+            request(6, "tv", 2, "otto"),
         ]);
         let grab = |record: Value| grab_of(&json!({"records": [record]}), &first);
         let movie = grab(json!({"movie": {"tmdbId": 7}, "data": {"indexerFlags": "0"}}));
-        assert_eq!(Some("theo".to_string()), movie.requester);
+        assert_eq!(Some("renee".to_string()), movie.requester);
         assert!(!movie.free);
         let show = grab(json!({"series": {"tvdbId": 7, "tmdbId": 1}, "data": {}}));
-        assert_eq!(Some("niixe".to_string()), show.requester);
+        assert_eq!(Some("otto".to_string()), show.requester);
         assert_eq!(None, grab(json!({"movie": {"tmdbId": 8}})).requester);
         assert_eq!(Grab::default(), grab_of(&json!({"records": []}), &first));
     }

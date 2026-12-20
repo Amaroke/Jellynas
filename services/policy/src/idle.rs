@@ -335,7 +335,7 @@ mod saved {
         assert_eq!(Ok(State::new()), load(&path));
         let state = State::from([
             (
-                "yann".to_string(),
+                "zack".to_string(),
                 Entry {
                     disabled: Some(date(2026, 12, 19)),
                     told: true,
@@ -347,7 +347,7 @@ mod saved {
                 },
             ),
             (
-                "nima".to_string(),
+                "nora".to_string(),
                 Entry {
                     enabled: Some(date(2027, 1, 5)),
                     ..Entry::default()
@@ -394,29 +394,29 @@ mod world {
     fn aurral() -> Fake {
         Fake::new(BTreeMap::from([(
             "/users".to_string(),
-            json!([{"id": 4, "username": "Yann", "status": "active"}]),
+            json!([{"id": 4, "username": "Zack", "status": "active"}]),
         )]))
     }
 
     fn jellyfin() -> Fake {
         Fake::new(BTreeMap::from([(
             "/Users".to_string(),
-            json!([{"Id": "j-yann", "Name": "yann", "Policy": {"IsDisabled": true, "MaxActiveSessions": 3}}]),
+            json!([{"Id": "j-zack", "Name": "zack", "Policy": {"IsDisabled": true, "MaxActiveSessions": 3}}]),
         )]))
     }
 
     fn ratio() -> Fake {
-        let moved = json!({"account": "yann", "credit_gb": 12.5});
+        let moved = json!({"account": "zack", "credit_gb": 12.5});
         Fake::new(BTreeMap::from([
             ("/credit/disable".to_string(), moved.clone()),
             ("/credit/enable".to_string(), moved),
         ]))
     }
 
-    fn yann(disabled: bool) -> Member {
+    fn zack(disabled: bool) -> Member {
         Member {
-            id: "yann".into(),
-            name: "Yann".into(),
+            id: "zack".into(),
+            name: "Zack".into(),
             admin: false,
             disabled,
             created: Some(date(2026, 11, 19)),
@@ -424,7 +424,7 @@ mod world {
     }
 
     fn seen() -> HashMap<String, Date> {
-        HashMap::from([("yann".to_string(), date(2026, 11, 19))])
+        HashMap::from([("zack".to_string(), date(2026, 11, 19))])
     }
 
     #[test]
@@ -448,25 +448,25 @@ mod world {
             Ok(1),
             pass(
                 &world,
-                &[yann(false)],
+                &[zack(false)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 19)
             )
         );
-        assert_eq!(vec!["yann".to_string()], *lldap.disabled.borrow());
+        assert_eq!(vec!["zack".to_string()], *lldap.disabled.borrow());
         assert_eq!(vec!["PATCH /users/4"], aurral.paths());
         assert_eq!(json!({"status": "disabled"}), aurral.body(0));
         assert_eq!(vec!["POST /credit/disable"], ratio.paths());
-        assert_eq!(json!({"account": "yann"}), ratio.body(0));
+        assert_eq!(json!({"account": "zack"}), ratio.body(0));
         assert_eq!(vec!["POST /notice"], discord.paths());
         assert_eq!(
-            json!({"kind": "disabled", "account": "yann", "name": "Yann", "credit_gb": 12.5}),
+            json!({"kind": "disabled", "account": "zack", "name": "Zack", "credit_gb": 12.5}),
             discord.body(0)
         );
-        assert_eq!(Some(date(2026, 12, 19)), state["yann"].disabled);
-        assert_eq!(Some(12.5), state["yann"].handed);
-        assert!(state["yann"].told);
+        assert_eq!(Some(date(2026, 12, 19)), state["zack"].disabled);
+        assert_eq!(Some(12.5), state["zack"].handed);
+        assert!(state["zack"].told);
     }
 
     #[test]
@@ -486,7 +486,7 @@ mod world {
             ratio: &ratio,
         };
         let mut state = State::from([(
-            "yann".to_string(),
+            "zack".to_string(),
             Entry {
                 flagged: true,
                 ..Entry::default()
@@ -496,18 +496,18 @@ mod world {
             Ok(1),
             pass(
                 &world,
-                &[yann(false)],
+                &[zack(false)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 16)
             )
         );
-        assert_eq!(vec!["yann".to_string()], *lldap.disabled.borrow());
+        assert_eq!(vec!["zack".to_string()], *lldap.disabled.borrow());
         assert_eq!(
-            json!({"kind": "removed", "account": "yann", "name": "Yann", "credit_gb": 12.5}),
+            json!({"kind": "removed", "account": "zack", "name": "Zack", "credit_gb": 12.5}),
             discord.body(0)
         );
-        assert!(state["yann"].flagged);
+        assert!(state["zack"].flagged);
     }
 
     #[test]
@@ -532,19 +532,19 @@ mod world {
             Ok(1),
             pass(
                 &world,
-                &[yann(false)],
+                &[zack(false)],
                 &never,
                 &mut state,
                 date(2026, 12, 19)
             )
         );
         assert_eq!(
-            json!({"kind": "unused", "account": "yann", "name": "Yann", "credit_gb": 12.5}),
+            json!({"kind": "unused", "account": "zack", "name": "Zack", "credit_gb": 12.5}),
             discord.body(0)
         );
         assert_eq!(
             Ok(0),
-            pass(&world, &[yann(true)], &never, &mut state, date(2027, 9, 1))
+            pass(&world, &[zack(true)], &never, &mut state, date(2027, 9, 1))
         );
         assert_eq!(1, discord.paths().len());
     }
@@ -569,7 +569,7 @@ mod world {
         assert!(
             pass(
                 &world,
-                &[yann(false)],
+                &[zack(false)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 19)
@@ -577,8 +577,8 @@ mod world {
             .is_err()
         );
         assert!(discord.paths().is_empty());
-        assert_eq!(Some(date(2026, 12, 19)), state["yann"].disabled);
-        assert_eq!(None, state["yann"].handed);
+        assert_eq!(Some(date(2026, 12, 19)), state["zack"].disabled);
+        assert_eq!(None, state["zack"].handed);
         let ratio = self::ratio();
         let world = World {
             ratio: &ratio,
@@ -588,7 +588,7 @@ mod world {
             Ok(1),
             pass(
                 &world,
-                &[yann(true)],
+                &[zack(true)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 20)
@@ -633,15 +633,15 @@ mod world {
         assert!(
             pass(
                 &world,
-                &[yann(false)],
+                &[zack(false)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 19)
             )
             .is_err()
         );
-        assert_eq!(Some(date(2026, 12, 19)), state["yann"].disabled);
-        assert!(!state["yann"].told);
+        assert_eq!(Some(date(2026, 12, 19)), state["zack"].disabled);
+        assert!(!state["zack"].told);
         let discord = Fake::new(BTreeMap::new());
         let world = World {
             discord: &discord,
@@ -651,17 +651,17 @@ mod world {
             Ok(1),
             pass(
                 &world,
-                &[yann(true)],
+                &[zack(true)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 20)
             )
         );
         assert_eq!(
-            json!({"kind": "disabled", "account": "yann", "name": "Yann", "credit_gb": 12.5}),
+            json!({"kind": "disabled", "account": "zack", "name": "Zack", "credit_gb": 12.5}),
             discord.body(0)
         );
-        assert!(state["yann"].told);
+        assert!(state["zack"].told);
         assert_eq!(1, lldap.disabled.borrow().len());
         assert_eq!(1, ratio.paths().len());
     }
@@ -685,7 +685,7 @@ mod world {
         let mut state = State::new();
         pass(
             &world,
-            &[yann(true)],
+            &[zack(true)],
             &seen(),
             &mut state,
             date(2026, 12, 9),
@@ -694,14 +694,14 @@ mod world {
         assert!(discord.paths().is_empty());
         pass(
             &world,
-            &[yann(false)],
+            &[zack(false)],
             &seen(),
             &mut state,
             date(2026, 12, 10),
         )
         .unwrap();
-        assert_eq!(Some(date(2026, 12, 10)), state["yann"].enabled);
-        assert_eq!(vec!["POST /Users/j-yann/Policy"], jellyfin.paths());
+        assert_eq!(Some(date(2026, 12, 10)), state["zack"].enabled);
+        assert_eq!(vec!["POST /Users/j-zack/Policy"], jellyfin.paths());
         assert_eq!(
             vec!["POST /credit/disable", "POST /credit/enable"],
             ratio.paths()
@@ -727,7 +727,7 @@ mod world {
         assert!(
             pass(
                 &world,
-                &[yann(false)],
+                &[zack(false)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 19)
@@ -756,7 +756,7 @@ mod world {
             ratio: &ratio,
         };
         let mut state = State::from([(
-            "yann".to_string(),
+            "zack".to_string(),
             Entry {
                 disabled: Some(date(2026, 12, 19)),
                 told: true,
@@ -766,28 +766,28 @@ mod world {
         )]);
         assert_eq!(
             Ok(1),
-            pass(&world, &[yann(true)], &seen(), &mut state, date(2027, 2, 5))
+            pass(&world, &[zack(true)], &seen(), &mut state, date(2027, 2, 5))
         );
         assert_eq!(
-            json!({"kind": "warning", "account": "yann", "name": "Yann", "date": "2027-02-19"}),
+            json!({"kind": "warning", "account": "zack", "name": "Zack", "date": "2027-02-19"}),
             discord.body(0)
         );
-        assert!(state["yann"].warned);
+        assert!(state["zack"].warned);
         assert_eq!(
             Ok(1),
             pass(
                 &world,
-                &[yann(true)],
+                &[zack(true)],
                 &seen(),
                 &mut state,
                 date(2027, 2, 19)
             )
         );
         assert_eq!(
-            json!({"kind": "delete", "account": "yann", "name": "Yann"}),
+            json!({"kind": "delete", "account": "zack", "name": "Zack"}),
             discord.body(1)
         );
-        assert!(state["yann"].asked);
+        assert!(state["zack"].asked);
         assert!(lldap.disabled.borrow().is_empty());
     }
 
@@ -798,7 +798,7 @@ mod world {
             Lldap::default(),
             Fake::new(BTreeMap::from([(
                 "/users".to_string(),
-                json!([{"id": 4, "username": "yann", "status": "disabled"}]),
+                json!([{"id": 4, "username": "zack", "status": "disabled"}]),
             )])),
             jellyfin(),
             Fake::new(BTreeMap::new()),
@@ -811,7 +811,7 @@ mod world {
             ratio: &ratio,
         };
         let mut state = State::from([(
-            "yann".to_string(),
+            "zack".to_string(),
             Entry {
                 disabled: Some(date(2026, 12, 19)),
                 warned: true,
@@ -823,7 +823,7 @@ mod world {
             Ok(1),
             pass(
                 &world,
-                &[yann(false)],
+                &[zack(false)],
                 &seen(),
                 &mut state,
                 date(2027, 1, 5)
@@ -831,8 +831,8 @@ mod world {
         );
         assert_eq!(json!({"status": "active"}), aurral.body(0));
         assert_eq!(vec!["POST /credit/enable"], ratio.paths());
-        assert_eq!(json!({"account": "yann"}), ratio.body(0));
-        assert_eq!(vec!["POST /Users/j-yann/Policy"], jellyfin.paths());
+        assert_eq!(json!({"account": "zack"}), ratio.body(0));
+        assert_eq!(vec!["POST /Users/j-zack/Policy"], jellyfin.paths());
         assert_eq!(
             json!({"IsDisabled": false, "MaxActiveSessions": 3}),
             jellyfin.body(0)
@@ -843,7 +843,7 @@ mod world {
                 enabled: Some(date(2027, 1, 5)),
                 ..Entry::default()
             },
-            state["yann"]
+            state["zack"]
         );
     }
 
@@ -864,7 +864,7 @@ mod world {
             ratio: &ratio,
         };
         let mut state = State::from([(
-            "yann".to_string(),
+            "zack".to_string(),
             Entry {
                 disabled: Some(date(2026, 12, 19)),
                 handed: Some(12.5),
@@ -872,8 +872,8 @@ mod world {
             },
         )]);
         let today = date(2027, 1, 5);
-        assert!(pass(&world, &[yann(false)], &seen(), &mut state, today).is_err());
-        assert_eq!(Some(12.5), state["yann"].handed);
+        assert!(pass(&world, &[zack(false)], &seen(), &mut state, today).is_err());
+        assert_eq!(Some(12.5), state["zack"].handed);
         let ratio = self::ratio();
         let world = World {
             ratio: &ratio,
@@ -881,9 +881,9 @@ mod world {
         };
         assert_eq!(
             Ok(1),
-            pass(&world, &[yann(false)], &seen(), &mut state, today)
+            pass(&world, &[zack(false)], &seen(), &mut state, today)
         );
-        assert_eq!(None, state["yann"].handed);
+        assert_eq!(None, state["zack"].handed);
     }
 
     #[test]
@@ -903,7 +903,7 @@ mod world {
             ratio: &ratio,
         };
         let mut state = State::from([(
-            "yann".to_string(),
+            "zack".to_string(),
             Entry {
                 disabled: Some(date(2026, 12, 19)),
                 told: true,
@@ -915,7 +915,7 @@ mod world {
             Ok(0),
             pass(
                 &world,
-                &[yann(true)],
+                &[zack(true)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 20)
@@ -942,7 +942,7 @@ mod world {
             Ok(1),
             pass(
                 &world,
-                &[yann(false)],
+                &[zack(false)],
                 &seen(),
                 &mut state,
                 date(2026, 12, 19)
@@ -960,8 +960,8 @@ mod tests {
 
     fn friend() -> Member {
         Member {
-            id: "yann".into(),
-            name: "Yann".into(),
+            id: "zack".into(),
+            name: "Zack".into(),
             admin: false,
             disabled: false,
             created: Some(date(2026, 11, 19)),

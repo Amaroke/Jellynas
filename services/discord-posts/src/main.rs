@@ -794,10 +794,10 @@ mod tests {
             .insert("DISCORD_NEWS_WEBHOOK_TOKEN".into(), "n".into());
         fs::write(
             folder.path().join("friends.toml"),
-            "[admin]\namaroke = \"1\"\n\n[friends]\nElvarya = \"2\"\n",
+            "[admin]\namaroke = \"1\"\n\n[friends]\nErin = \"2\"\n",
         )
         .unwrap();
-        let reply = app.notice(r#"{"kind": "disabled", "account": "elvarya", "name": "Elvarya"}"#);
+        let reply = app.notice(r#"{"kind": "disabled", "account": "erin", "name": "Erin"}"#);
         assert_eq!(200, reply.status);
         assert_eq!(
             json!("<@2>"),
@@ -809,7 +809,7 @@ mod tests {
     fn a_notice_without_the_news_webhook_fails() {
         let folder = TempDir::new().unwrap();
         let (app, _wake) = app(&folder);
-        let reply = app.notice(r#"{"kind": "disabled", "account": "elvarya"}"#);
+        let reply = app.notice(r#"{"kind": "disabled", "account": "erin"}"#);
         assert_eq!(503, reply.status);
         assert!(
             body(&reply)["error"]

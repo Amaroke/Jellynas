@@ -358,7 +358,7 @@ mod tests {
     use tempfile::TempDir;
 
     const HOOK: &str = "https://discord/1/a";
-    const NIIXE: &str = "222222222222222222";
+    const OTTO: &str = "222222222222222222";
 
     #[derive(Default)]
     struct Fake {
@@ -467,7 +467,7 @@ mod tests {
             let folder = TempDir::new().unwrap();
             fs::write(
                 folder.path().join("friends.toml"),
-                format!("[admin]\namaroke = \"1\"\n\n[friends]\nNiixe = \"{NIIXE}\"\n"),
+                format!("[admin]\namaroke = \"1\"\n\n[friends]\nOtto = \"{OTTO}\"\n"),
             )
             .unwrap();
             Setup {
@@ -518,16 +518,13 @@ mod tests {
 
     #[test]
     fn reads_the_name_of_the_friend_from_the_body() {
-        assert_eq!(Some("Niixe".to_string()), asker("Asked by Niixe.\n\nMore"));
-        assert_eq!(
-            Some("moutondu".to_string()),
-            asker("Intro\nAsked by moutondu")
-        );
+        assert_eq!(Some("Otto".to_string()), asker("Asked by Otto.\n\nMore"));
+        assert_eq!(Some("moss".to_string()), asker("Intro\nAsked by moss"));
         assert_eq!(None, asker("Asked by the Admin. Post the issues."));
         assert_eq!(None, asker("Asked by a Friend. Show the history."));
         assert_eq!(
-            Some("Niixe".to_string()),
-            asker("Asked by Niixe. Show the history.")
+            Some("Otto".to_string()),
+            asker("Asked by Otto. Show the history.")
         );
         assert_eq!(None, asker("Proposed by #422, kept by the Admin."));
     }
@@ -535,27 +532,27 @@ mod tests {
     #[test]
     fn reads_the_table_of_people() {
         let found = people(
-            "# ids\n[admin]\namaroke = \"1\"\n\n[friends]\nNiixe = \"2\"\n\"mou ton\" = \"3\"\n",
+            "# ids\n[admin]\namaroke = \"1\"\n\n[friends]\nOtto = \"2\"\n\"mo ss\" = \"3\"\n",
         );
         assert_eq!(Some(&"1".to_string()), found["admin"].get("amaroke"));
-        assert_eq!(Some(&"2".to_string()), found["friends"].get("Niixe"));
-        assert_eq!(Some(&"3".to_string()), found["friends"].get("mou ton"));
+        assert_eq!(Some(&"2".to_string()), found["friends"].get("Otto"));
+        assert_eq!(Some(&"3".to_string()), found["friends"].get("mo ss"));
     }
 
     #[test]
     fn the_list_splits_admin_and_friends_and_tags_known_friends() {
-        let friends = HashMap::from([("niixe".to_string(), NIIXE.to_string())]);
+        let friends = HashMap::from([("otto".to_string(), OTTO.to_string())]);
         let body = list_body(
             &[
                 issue(1, None),
-                issue(2, Some("Niixe")),
+                issue(2, Some("Otto")),
                 issue(3, Some("Inconnu")),
             ],
             &friends,
         );
         assert_eq!(
             format!(
-                "**Admin**\n- [#1 Issue 1](https://github.com/i/1)\n\n**Friends**\n- [#2 Issue 2](https://github.com/i/2) · <@{NIIXE}>\n- [#3 Issue 3](https://github.com/i/3) · Inconnu"
+                "**Admin**\n- [#1 Issue 1](https://github.com/i/1)\n\n**Friends**\n- [#2 Issue 2](https://github.com/i/2) · <@{OTTO}>\n- [#3 Issue 3](https://github.com/i/3) · Inconnu"
             ),
             body["embeds"][0]["description"]
         );
@@ -587,12 +584,12 @@ mod tests {
     fn the_first_run_tells_each_friend_without_the_list() {
         let setup = Setup::new();
         setup.fake.open(1, ADMIN_LABEL, "Asked by the Admin.");
-        setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
+        setup.fake.open(2, FRIEND_LABEL, "Asked by Otto.");
         setup.fake.open(3, FRIEND_LABEL, "Asked by Inconnu.");
         assert_eq!(
             vec![
                 format!(
-                    "POST <@{NIIXE}>, ta demande est notée 📝 : [#2 Issue 2](<https://github.com/i/2>)"
+                    "POST <@{OTTO}>, ta demande est notée 📝 : [#2 Issue 2](<https://github.com/i/2>)"
                 ),
                 "POST Inconnu, ta demande est notée 📝 : [#3 Issue 3](<https://github.com/i/3>)"
                     .to_string(),
@@ -609,14 +606,14 @@ mod tests {
             .filter(|body| body["content"] != "")
             .map(|body| body["allowed_mentions"].clone())
             .collect();
-        assert_eq!(json!({"parse": [], "users": [NIIXE]}), notes[0]);
+        assert_eq!(json!({"parse": [], "users": [OTTO]}), notes[0]);
         assert_eq!(json!({"parse": [], "users": []}), notes[1]);
     }
 
     #[test]
     fn a_run_without_change_sends_nothing() {
         let setup = Setup::new();
-        setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
+        setup.fake.open(2, FRIEND_LABEL, "Asked by Otto.");
         setup.run();
         assert_eq!(Vec::<String>::new(), setup.run());
     }
@@ -624,11 +621,11 @@ mod tests {
     #[test]
     fn a_new_issue_tells_only_its_friend() {
         let setup = Setup::new();
-        setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
+        setup.fake.open(2, FRIEND_LABEL, "Asked by Otto.");
         setup.run();
         setup.fake.open(4, ADMIN_LABEL, "Asked by the Admin.");
         assert_eq!(Vec::<String>::new(), setup.run());
-        setup.fake.open(5, FRIEND_LABEL, "Asked by Niixe.");
+        setup.fake.open(5, FRIEND_LABEL, "Asked by Otto.");
         let posts = setup.run();
         assert_eq!(1, posts.len());
         assert!(posts[0].contains("#5"));
@@ -638,7 +635,7 @@ mod tests {
     fn a_closed_issue_tells_the_friend_whether_it_is_done() {
         let setup = Setup::new();
         for number in [2, 3, 4] {
-            setup.fake.open(number, FRIEND_LABEL, "Asked by Niixe.");
+            setup.fake.open(number, FRIEND_LABEL, "Asked by Otto.");
         }
         setup.fake.open(5, ADMIN_LABEL, "Asked by the Admin.");
         setup.run();
@@ -657,7 +654,7 @@ mod tests {
     #[test]
     fn an_issue_that_loses_its_label_leaves_without_a_message() {
         let setup = Setup::new();
-        setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
+        setup.fake.open(2, FRIEND_LABEL, "Asked by Otto.");
         setup.run();
         setup.fake.open.lock().unwrap().clear();
         assert_eq!(Vec::<String>::new(), setup.run());
@@ -741,7 +738,7 @@ mod tests {
     #[test]
     fn the_summary_keeps_the_issues_seen() {
         let setup = Setup::new();
-        setup.fake.open(2, FRIEND_LABEL, "Asked by Niixe.");
+        setup.fake.open(2, FRIEND_LABEL, "Asked by Otto.");
         setup.run();
         setup.summary("2026-12-10");
         assert_eq!(Vec::<String>::new(), setup.run());

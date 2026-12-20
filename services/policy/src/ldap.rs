@@ -161,13 +161,13 @@ mod tests {
             &address,
             "uid=policy,ou=people,dc=x",
             "secret",
-            "uid=yann,ou=people,dc=x",
+            "uid=zack,ou=people,dc=x",
             "new",
         );
         assert_eq!(Ok(()), found);
         let received = handle.join().unwrap();
         assert_eq!(bind(1, "uid=policy,ou=people,dc=x", "secret"), received[0]);
-        assert_eq!(modify(2, "uid=yann,ou=people,dc=x", "new"), received[1]);
+        assert_eq!(modify(2, "uid=zack,ou=people,dc=x", "new"), received[1]);
     }
 
     #[test]
@@ -177,7 +177,7 @@ mod tests {
             &address,
             "uid=policy,ou=people,dc=x",
             "bad",
-            "uid=yann,ou=people,dc=x",
+            "uid=zack,ou=people,dc=x",
             "new",
         );
         assert!(found.unwrap_err().contains("49"));

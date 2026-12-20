@@ -315,8 +315,8 @@ mod tests {
         json!([
             library(1, "Livres", "/data/media/books"),
             library(2, "Mangas", "/data/media/manga/"),
-            library(3, "Eléa", "/data/media/private/elea_t/books"),
-            library(4, "Théo", "/data/media/private/theo/books"),
+            library(3, "Léna", "/data/media/private/lena_t/books"),
+            library(4, "Renée", "/data/media/private/renee/books"),
         ])
     }
 
@@ -346,15 +346,15 @@ mod tests {
             "/users".into(),
             json!([
                 user("admin", &[1, 2, 3, 4]),
-                user("elea_t", &[1, 2, 3]),
-                user("theo", &[2, 1, 4]),
+                user("lena_t", &[1, 2, 3]),
+                user("renee", &[2, 1, 4]),
             ]),
         );
         pages
     }
 
     fn accounts() -> Vec<Account> {
-        vec![account("elea_t", "Eléa"), account("theo", "Théo")]
+        vec![account("lena_t", "Léna"), account("renee", "Renée")]
     }
 
     #[test]
@@ -387,22 +387,22 @@ mod tests {
     fn an_admin_without_a_private_library_gets_one_on_its_books_folder() {
         let fake = Fake::new(in_line());
         let found = [
-            account("elea_t", "Eléa"),
-            account("nima", "Nima"),
-            account("niixe", "Livres"),
+            account("lena_t", "Léna"),
+            account("nora", "Nora"),
+            account("otto", "Livres"),
         ];
         assert_eq!(Ok(2), shelve(&fake, &found));
-        let nima = fake.body(0);
-        assert_eq!(json!("Nima"), nima["name"]);
-        assert_eq!(json!(["/data/media/private/nima/books"]), nima["folders"]);
-        assert_eq!(json!([ARCHIVE, EPUB, PDF]), nima["fileGroupTypes"]);
-        assert_eq!(json!("Livres (niixe)"), fake.body(1)["name"]);
+        let nora = fake.body(0);
+        assert_eq!(json!("Nora"), nora["name"]);
+        assert_eq!(json!(["/data/media/private/nora/books"]), nora["folders"]);
+        assert_eq!(json!([ARCHIVE, EPUB, PDF]), nora["fileGroupTypes"]);
+        assert_eq!(json!("Livres (otto)"), fake.body(1)["name"]);
     }
 
     #[test]
     fn a_friend_gets_no_private_library() {
         let fake = Fake::new(in_line());
-        let found = [account("elea_t", "Eléa"), friend_account("nima", "Nima")];
+        let found = [account("lena_t", "Léna"), friend_account("nora", "Nora")];
         assert_eq!(Ok(0), shelve(&fake, &found));
         assert!(fake.paths().is_empty());
     }
@@ -411,16 +411,16 @@ mod tests {
     fn a_private_library_belongs_to_the_account_named_by_its_folder() {
         let shelves = Shelves::read(&libraries());
         assert_eq!(vec![1, 2], shelves.public);
-        assert_eq!(vec![1, 2, 3], shelves.of("Elea_T"));
-        assert_eq!(vec![1, 2], shelves.of("nima"));
+        assert_eq!(vec![1, 2, 3], shelves.of("Lena_T"));
+        assert_eq!(vec![1, 2], shelves.of("nora"));
     }
 
     #[test]
     fn a_friend_loses_their_own_private_library() {
         let mut pages = in_line();
-        pages.insert("/users".into(), json!([user("elea_t", &[1, 2, 3])]));
+        pages.insert("/users".into(), json!([user("lena_t", &[1, 2, 3])]));
         let fake = Fake::new(pages);
-        let found = [friend_account("elea_t", "Eléa"), account("theo", "Théo")];
+        let found = [friend_account("lena_t", "Léna"), account("renee", "Renée")];
         assert_eq!(Ok(1), enforce(&fake, &found, AUTHORITY));
         assert_eq!(json!([1, 2]), fake.body(0)["libraries"]);
     }
@@ -428,14 +428,14 @@ mod tests {
     #[test]
     fn an_account_granted_another_private_library_loses_it() {
         let mut pages = in_line();
-        pages.insert("/users".into(), json!([user("theo", &[1, 2, 3, 4])]));
+        pages.insert("/users".into(), json!([user("renee", &[1, 2, 3, 4])]));
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
         assert_eq!(vec!["POST /account/update"], fake.paths());
         let sent = fake.body(0);
         assert_eq!(json!(9), sent["userId"]);
-        assert_eq!(json!("theo"), sent["username"]);
-        assert_eq!(json!("theo@jellynas.invalid"), sent["email"]);
+        assert_eq!(json!("renee"), sent["username"]);
+        assert_eq!(json!("renee@jellynas.invalid"), sent["email"]);
         assert_eq!(json!(["Login"]), sent["roles"]);
         assert_eq!(json!([1, 2, 4]), sent["libraries"]);
         assert_eq!(json!(1), sent["identityProvider"]);
@@ -444,7 +444,7 @@ mod tests {
     #[test]
     fn a_new_account_gets_its_libraries() {
         let mut pages = in_line();
-        pages.insert("/users".into(), json!([user("elea_t", &[])]));
+        pages.insert("/users".into(), json!([user("lena_t", &[])]));
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
         assert_eq!(json!([1, 2, 3]), fake.body(0)["libraries"]);
@@ -453,9 +453,9 @@ mod tests {
     #[test]
     fn an_account_hidden_behind_an_age_rating_sees_everything_again() {
         let mut pages = in_line();
-        let mut elea = user("elea_t", &[1, 2, 3]);
-        elea["ageRestriction"] = json!({"ageRating": 0, "includeUnknowns": false});
-        pages.insert("/users".into(), json!([elea]));
+        let mut lena = user("lena_t", &[1, 2, 3]);
+        lena["ageRestriction"] = json!({"ageRating": 0, "includeUnknowns": false});
+        pages.insert("/users".into(), json!([lena]));
         let fake = Fake::new(pages);
         assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
         let sent = fake.body(0);

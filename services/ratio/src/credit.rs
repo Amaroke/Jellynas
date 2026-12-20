@@ -11,19 +11,7 @@ use std::collections::BTreeMap;
 pub const PERIOD: f64 = 8.0 * 3600.0;
 const KEPT: f64 = 2.0 * DAY;
 const LEFT_OUT: &str = "test";
-const DEFAULT_WEIGHTS: [(&str, f64); 11] = [
-    ("theo", 2.0),
-    ("niixe", 1.5),
-    ("elea_t", 1.5),
-    ("chris5457", 1.5),
-    ("dom", 0.5),
-    ("pascal", 0.5),
-    ("elvarya", 0.25),
-    ("margaux", 0.25),
-    ("moutondu", 0.25),
-    ("nima", 0.25),
-    ("yann", 0.25),
-];
+const DEFAULT_WEIGHT: f64 = 1.0;
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
@@ -59,12 +47,11 @@ pub struct Sources<'a> {
 }
 
 pub fn weight(controls: &Snapshot, account: &str) -> f64 {
-    controls.weights.get(account).copied().unwrap_or_else(|| {
-        DEFAULT_WEIGHTS
-            .iter()
-            .find(|(known, _)| *known == account)
-            .map_or(1.0, |(_, weight)| *weight)
-    })
+    controls
+        .weights
+        .get(account)
+        .copied()
+        .unwrap_or(DEFAULT_WEIGHT)
 }
 
 fn admin_share(ratio: f64, floor: f64) -> f64 {
@@ -467,12 +454,14 @@ mod tests {
 
     #[test]
     fn each_pass_shares_the_growth_by_the_weights_every_8_hours() {
-        let mut nas = Nas::new(&["boss", "niixe", "theo", "a", "test"]);
+        let mut nas = Nas::new(&["boss", "otto", "renee", "a", "test"]);
+        nas.controls.change("weight:otto", &json!(1.5)).unwrap();
+        nas.controls.change("weight:renee", &json!(2)).unwrap();
         nas.run(0.0, Some((0.0, 100.0)));
         assert_eq!(0.0, held(&nas.run(7.9, Some((200.0, 100.0))), "a"));
         let board = nas.run(8.1, Some((290.0, 100.0)));
-        assert_eq!(48.33, held(&board, "niixe"));
-        assert_eq!(64.44, held(&board, "theo"));
+        assert_eq!(48.33, held(&board, "otto"));
+        assert_eq!(64.44, held(&board, "renee"));
         assert_eq!(32.22, held(&board, "a"));
         assert_eq!(3, board["accounts"].as_array().unwrap().len());
         assert_eq!(145.0, board["shared_day_gb"]);
@@ -481,7 +470,13 @@ mod tests {
         assert_eq!("BOSS", board["admin"]["name"]);
         assert_eq!(timestamp_text(START + 8.0 * 3600.0), board["passed_at"]);
         assert_eq!(timestamp_text(START + 16.0 * 3600.0), board["next_at"]);
-        assert_eq!("theo", board["accounts"][0]["account"]);
+        assert_eq!("renee", board["accounts"][0]["account"]);
+    }
+
+    #[test]
+    fn every_account_weighs_one_until_a_weight_is_chosen() {
+        let controls = Nas::new(&[]).controls.snapshot(&settings());
+        assert_eq!(1.0, weight(&controls, "renee"));
     }
 
     #[test]

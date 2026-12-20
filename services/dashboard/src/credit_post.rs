@@ -144,8 +144,8 @@ mod tests {
             "next_at": "2026-12-05T16:00:00+00:00",
             "admin": {"name": "Amaroke", "earned_gb": 12.34},
             "accounts": [
-                {"account": "niixe", "name": "Niixe", "weight": 2.0, "part": 0.571, "credit_gb": 1042.5, "earned_gb": 7.05, "spent_gb": 0.0},
-                {"account": "theo", "name": "Théo", "weight": 1.5, "part": 0.429, "credit_gb": -3.2, "earned_gb": 5.29, "spent_gb": 8.5},
+                {"account": "otto", "name": "Otto", "weight": 2.0, "part": 0.571, "credit_gb": 1042.5, "earned_gb": 7.05, "spent_gb": 0.0},
+                {"account": "renee", "name": "Renée", "weight": 1.5, "part": 0.429, "credit_gb": -3.2, "earned_gb": 5.29, "spent_gb": 8.5},
             ],
         })
     }
@@ -157,13 +157,13 @@ mod tests {
     #[test]
     fn each_account_has_its_line_without_the_admin() {
         let mut credit = at(5, 8);
-        credit["accounts"][0]["name"] = json!("Elea_t");
+        credit["accounts"][0]["name"] = json!("Lena_t");
         let text = content(&credit, 1, 2);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             vec![
-                "Elea\\_t : **1 042,5 Go** (+7,0)",
-                "Théo : **-3,2 Go** (+5,3 / -8,5)",
+                "Lena\\_t : **1 042,5 Go** (+7,0)",
+                "Renée : **-3,2 Go** (+5,3 / -8,5)",
             ],
             lines[2..4]
         );

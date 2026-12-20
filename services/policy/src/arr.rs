@@ -1071,9 +1071,9 @@ mod tests {
             let mut pages = in_line(&arr);
             let mut roots: Vec<Value> =
                 arr.roots.iter().map(|path| json!({"path": path})).collect();
-            roots.push(json!({"path": "/data/media/private/elea_t/videos"}));
+            roots.push(json!({"path": "/data/media/private/lena_t/videos"}));
             pages.insert("/rootfolder".into(), json!(roots));
-            let accounts = [account("elea_t", true), account("amaroke", true)];
+            let accounts = [account("lena_t", true), account("amaroke", true)];
             let fake = Fake::new(pages);
             enforce(&arr, &fake, &accounts).unwrap();
             assert_eq!(vec!["POST /rootfolder"], fake.paths()[..1].to_vec());
@@ -1088,7 +1088,7 @@ mod tests {
     fn a_friend_gets_no_root_folder() {
         for arr in [radarr(), sonarr()] {
             let fake = Fake::new(in_line(&arr));
-            assert_eq!(Ok(0), enforce(&arr, &fake, &[account("theo", false)]));
+            assert_eq!(Ok(0), enforce(&arr, &fake, &[account("renee", false)]));
             assert!(fake.paths().is_empty());
         }
     }
@@ -1098,12 +1098,12 @@ mod tests {
         let mut pages = in_line(&radarr());
         pages.insert(
             "/rootfolder".into(),
-            json!([{"path": "/data/media/movies"}, {"path": "/data/media/private/elea_t"}]),
+            json!([{"path": "/data/media/movies"}, {"path": "/data/media/private/lena_t"}]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), enforce(&radarr(), &fake, &[account("elea_t", true)]));
+        assert_eq!(Ok(1), enforce(&radarr(), &fake, &[account("lena_t", true)]));
         assert_eq!(
-            json!({"path": "/data/media/private/elea_t/videos"}),
+            json!({"path": "/data/media/private/lena_t/videos"}),
             fake.body(0)
         );
     }

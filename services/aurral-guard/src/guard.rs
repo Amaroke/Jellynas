@@ -248,8 +248,8 @@ mod tests {
                     return Ok(Reply::new(200, "application/json", error.to_string()));
                 }
                 let list = json!({"subsonic-response": {"playlists": {"playlist": [
-                    {"id": "shared:mine", "owner": "theo"},
-                    {"id": "shared:other", "owner": "vivien"},
+                    {"id": "shared:mine", "owner": "renee"},
+                    {"id": "shared:other", "owner": "vera"},
                 ]}}});
                 return Ok(Reply::new(200, "application/json", list.to_string()));
             }
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn an_app_changes_only_the_playlists_of_its_user() {
-        let login = "u=Theo&t=a&s=b&v=1.16.1&c=app";
+        let login = "u=Renee&t=a&s=b&v=1.16.1&c=app";
         for (id, allowed) in [
             ("shared%3Amine", true),
             ("shared%253Amine", true),
@@ -369,7 +369,7 @@ mod tests {
         let mut edit = call(
             "POST",
             "/rest/updatePlaylist",
-            &format!("u=theo&playlistId={id}"),
+            &format!("u=renee&playlistId={id}"),
         );
         edit.headers = vec![("Content-Type".into(), kind.into())];
         edit
@@ -382,7 +382,7 @@ mod tests {
         assert_eq!(400, reply.status);
         assert!(!changed(
             "GET",
-            "/rest/updatePlaylist?u=theo#&playlistId=mine",
+            "/rest/updatePlaylist?u=renee#&playlistId=mine",
             ""
         ));
         assert!(!changed(
@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn a_wrong_password_is_told_as_such() {
-        let url = "/rest/updatePlaylist?u=theo&t=wrong&s=b&playlistId=mine";
+        let url = "/rest/updatePlaylist?u=renee&t=wrong&s=b&playlistId=mine";
         let reply = answer(&fake(), &call("GET", url, "")).unwrap();
         assert!(
             String::from_utf8(reply.body)
@@ -415,13 +415,13 @@ mod tests {
 
     #[test]
     fn an_app_creates_a_playlist() {
-        assert!(changed("GET", "/rest/createPlaylist?u=theo&name=New", ""));
+        assert!(changed("GET", "/rest/createPlaylist?u=renee&name=New", ""));
     }
 
     #[test]
     fn an_app_reads_the_refusal_in_its_own_format() {
         for (format, start) in [("json", "{"), ("xml", "<?xml")] {
-            let url = format!("/rest/updatePlaylist?u=theo&playlistId=other&f={format}");
+            let url = format!("/rest/updatePlaylist?u=renee&playlistId=other&f={format}");
             let reply = answer(&fake(), &call("GET", &url, "")).unwrap();
             let body = String::from_utf8(reply.body).unwrap();
             assert!(body.starts_with(start) && body.contains(OWNER_ONLY));

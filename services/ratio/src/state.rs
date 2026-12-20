@@ -573,16 +573,16 @@ mod tests {
         let path = folder.path().join("controls.json");
         let mut controls = Controls::load(&path, &settings());
         for refused in [json!(-0.1), json!("2"), json!(true), Value::Null] {
-            assert!(controls.change("weight:theo", &refused).is_err());
+            assert!(controls.change("weight:renee", &refused).is_err());
         }
         assert!(controls.change("weight:", &json!(1)).is_err());
-        controls.change("weight:theo", &json!(0)).unwrap();
-        controls.change("weight:niixe", &json!(2.5)).unwrap();
+        controls.change("weight:renee", &json!(0)).unwrap();
+        controls.change("weight:otto", &json!(2.5)).unwrap();
         let weights = Controls::load(&path, &settings())
             .snapshot(&settings())
             .weights;
-        assert_eq!(0.0, weights["theo"]);
-        assert_eq!(2.5, weights["niixe"]);
+        assert_eq!(0.0, weights["renee"]);
+        assert_eq!(2.5, weights["otto"]);
     }
 
     #[test]

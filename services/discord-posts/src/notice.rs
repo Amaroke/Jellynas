@@ -159,14 +159,14 @@ mod tests {
             ),
             (
                 "friends".to_string(),
-                HashMap::from([("Elvarya".to_string(), "2".to_string())]),
+                HashMap::from([("Erin".to_string(), "2".to_string())]),
             ),
         ])
     }
 
     #[test]
     fn a_disabled_friend_is_tagged_and_told_to_ask_the_admin() {
-        let asked = json!({"kind": "disabled", "account": "elvarya", "name": "Elvarya"});
+        let asked = json!({"kind": "disabled", "account": "erin", "name": "Erin"});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
@@ -182,7 +182,8 @@ mod tests {
 
     #[test]
     fn a_warning_gives_the_day_of_the_deletion_in_french() {
-        let asked = json!({"kind": "warning", "account": "elvarya", "name": "Elvarya", "date": "2027-05-19"});
+        let asked =
+            json!({"kind": "warning", "account": "erin", "name": "Erin", "date": "2027-05-19"});
         assert_eq!(
             json!(
                 "<@2>, ton compte Jellynas sera supprimé le 19 mai 2027 faute de connexion. Demande à <@1> si tu veux le garder."
@@ -193,7 +194,7 @@ mod tests {
 
     #[test]
     fn the_deletion_tags_the_admin_and_the_friend() {
-        let asked = json!({"kind": "delete", "account": "elvarya", "name": "Elvarya"});
+        let asked = json!({"kind": "delete", "account": "erin", "name": "Erin"});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
@@ -206,7 +207,8 @@ mod tests {
 
     #[test]
     fn a_disabled_friend_learns_how_much_credit_went_back_to_the_admin() {
-        let asked = json!({"kind": "disabled", "account": "elvarya", "name": "Elvarya", "credit_gb": 12.34});
+        let asked =
+            json!({"kind": "disabled", "account": "erin", "name": "Erin", "credit_gb": 12.34});
         assert_eq!(
             json!(
                 "<@2>, ton compte Jellynas est désactivé après un mois sans connexion. Ton crédit de 12,3 Go revient à <@1>, tu le retrouves si tu reviens. Demande à <@1> si tu veux revenir."
@@ -217,8 +219,7 @@ mod tests {
 
     #[test]
     fn an_account_never_used_tags_the_admin_to_delete_it_now() {
-        let asked =
-            json!({"kind": "unused", "account": "elvarya", "name": "Elvarya", "credit_gb": 0.0});
+        let asked = json!({"kind": "unused", "account": "erin", "name": "Erin", "credit_gb": 0.0});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
@@ -232,7 +233,7 @@ mod tests {
     #[test]
     fn a_flagged_friend_is_told_its_account_is_removed_and_its_credit_goes_to_the_admin() {
         let asked =
-            json!({"kind": "removed", "account": "elvarya", "name": "Elvarya", "credit_gb": 12.34});
+            json!({"kind": "removed", "account": "erin", "name": "Erin", "credit_gb": 12.34});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
@@ -245,8 +246,7 @@ mod tests {
 
     #[test]
     fn a_flagged_friend_without_credit_tags_nobody_else() {
-        let asked =
-            json!({"kind": "removed", "account": "elvarya", "name": "Elvarya", "credit_gb": 0.0});
+        let asked = json!({"kind": "removed", "account": "erin", "name": "Erin", "credit_gb": 0.0});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!("<@2>, ton compte Jellynas est désactivé et supprimé."),
@@ -257,20 +257,20 @@ mod tests {
 
     #[test]
     fn a_friend_missing_from_the_table_is_named_without_a_tag() {
-        let asked = json!({"kind": "disabled", "account": "yann", "name": "Yann"});
+        let asked = json!({"kind": "disabled", "account": "zack", "name": "Zack"});
         let found = message(&asked, &people()).unwrap();
         assert!(
             found["content"]
                 .as_str()
                 .unwrap()
-                .starts_with("Yann, ton compte")
+                .starts_with("Zack, ton compte")
         );
         assert_eq!(json!(["1"]), found["allowed_mentions"]["users"]);
     }
 
     #[test]
     fn a_warning_without_a_day_is_refused() {
-        let asked = json!({"kind": "warning", "account": "elvarya"});
+        let asked = json!({"kind": "warning", "account": "erin"});
         assert!(message(&asked, &people()).is_err());
     }
 }

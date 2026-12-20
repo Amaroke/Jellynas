@@ -168,8 +168,8 @@ mod tests {
     use crate::api::fake::Fake;
     use std::collections::BTreeMap;
 
-    const THEO: &str = "1d1c0e1a2b3c4d5e6f708192a3b4c5d6";
-    const NIMA: &str = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+    const RENEE: &str = "1d1c0e1a2b3c4d5e6f708192a3b4c5d6";
+    const NORA: &str = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
 
     fn watching() -> Watching {
         Watching::new("123", "secret", "https://jellyfin.example.org:443")
@@ -177,18 +177,18 @@ mod tests {
 
     fn users() -> Value {
         json!([
-            {"Id": THEO, "Name": "theo", "Policy": {"IsAdministrator": false}},
+            {"Id": RENEE, "Name": "renee", "Policy": {"IsAdministrator": false}},
             {"Id": "ffffffffffffffffffffffffffffffff", "Name": "amaroke", "Policy": {"IsAdministrator": true}},
-            {"Id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "Name": "Elea_t", "Policy": {"IsAdministrator": false}},
-            {"Id": NIMA, "Name": "nima", "Policy": {"IsAdministrator": false}},
+            {"Id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "Name": "Lena_t", "Policy": {"IsAdministrator": false}},
+            {"Id": NORA, "Name": "nora", "Policy": {"IsAdministrator": false}},
             {"Id": "dddddddddddddddddddddddddddddddd", "Name": "Test", "Policy": {"IsAdministrator": false}},
         ])
     }
 
     fn admins() -> Vec<Account> {
         vec![Account {
-            id: "elea_t".into(),
-            name: "Eléa".into(),
+            id: "lena_t".into(),
+            name: "Léna".into(),
             admin: true,
             ..Default::default()
         }]
@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn only_the_friends_are_followed() {
-        assert_eq!(vec![NIMA, THEO], friends(&users(), &admins()));
+        assert_eq!(vec![NORA, RENEE], friends(&users(), &admins()));
     }
 
     #[test]
@@ -302,7 +302,7 @@ mod tests {
             json!("https://discord.com/api/webhooks/123/secret"),
             discord["WebhookUri"]
         );
-        assert_eq!(json!([NIMA, THEO]), discord["UserFilter"]);
+        assert_eq!(json!([NORA, RENEE]), discord["UserFilter"]);
         assert_eq!(json!(true), discord["EnableWebhook"]);
         assert_eq!(json!(true), discord["EnableMovies"]);
         assert_eq!(json!(true), discord["EnableEpisodes"]);
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(1, options.len());
         assert_eq!(json!(["PlaybackStart"]), options[0]["NotificationTypes"]);
         assert_eq!(json!(""), options[0]["Username"]);
-        assert_eq!(json!([NIMA, THEO]), options[0]["UserFilter"]);
+        assert_eq!(json!([NORA, RENEE]), options[0]["UserFilter"]);
         assert_eq!(json!("#00a4dc"), options[0]["EmbedColor"]);
         assert_eq!(json!([{"WebhookName": "kept"}]), saved["GenericOptions"]);
     }
@@ -344,7 +344,7 @@ mod tests {
     fn the_order_of_the_friends_is_kept() {
         let mut pages = in_line();
         pages.get_mut(PLUGIN).unwrap()["DiscordOptions"][0]["UserFilter"] =
-            json!([THEO.to_uppercase(), "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"]);
+            json!([RENEE.to_uppercase(), "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"]);
         let fake = Fake::new(pages);
         assert_eq!(Ok(0), enforce(&fake, &admins(), &watching()));
     }

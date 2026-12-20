@@ -436,12 +436,12 @@ running healthy
 @@ seeding
 120
 @@ trackers
-[{\"tracker\":\"C411\",\"sources\":10,\"searched\":8,\"seeded\":4,\"crossSeeds\":2,\"state\":\"ok\",\"lastSearch\":\"2026-12-06 09:29:00\"}]
+[{\"tracker\":\"ALPHA\",\"sources\":10,\"searched\":8,\"seeded\":4,\"crossSeeds\":2,\"state\":\"ok\",\"lastSearch\":\"2026-12-06 09:29:00\"}]
 @@ waiting
-      2 C411
+      2 ALPHA
 @@ injection
-C411 | Heat 1995 | 0a1b2c3d | has no matches
-C411 | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
+ALPHA | Heat 1995 | 0a1b2c3d | has no matches
+ALPHA | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
 @@ search
 2026-12-06 09:29:36 info: [search] Found 2 cross seeds from 199 original torrents
 @@ now
@@ -482,12 +482,12 @@ C411 | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
             state
                 .waiting
                 .as_ref()
-                .and_then(|waiting| waiting.get("C411"))
+                .and_then(|waiting| waiting.get("ALPHA"))
         );
         let injections = state.injections.unwrap_or_default();
         assert_eq!(
             Injection {
-                tracker: "C411".into(),
+                tracker: "ALPHA".into(),
                 title: "Heat 1995".into(),
                 hash: "0a1b2c3d".into(),
                 reason: "has no matches".into(),
@@ -563,12 +563,12 @@ C411 | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
     fn a_title_may_hold_the_separator() {
         assert_eq!(
             Some(Injection {
-                tracker: "C411".into(),
+                tracker: "ALPHA".into(),
                 title: "Show | Part 2".into(),
                 hash: "0a1b".into(),
                 reason: "has no matches".into(),
             }),
-            injection("C411 | Show | Part 2 | 0a1b | has no matches")
+            injection("ALPHA | Show | Part 2 | 0a1b | has no matches")
         );
     }
 
@@ -589,7 +589,7 @@ C411 | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
     fn a_garbled_injection_is_unknown_and_offers_no_dead_end() {
         for text in [
             without("injection"),
-            replaced("injection", "C411 | Heat | not-a-hash | has no matches"),
+            replaced("injection", "ALPHA | Heat | not-a-hash | has no matches"),
             replaced("injection", "unreadable"),
         ] {
             let state = parse(&text);
@@ -655,11 +655,11 @@ C411 | Dune 2021 | 4e5f6a7b | - TORRENT_NOT_COMPLETE
         assert!(found.contains(&"[high] cross-seed: the container is exited".to_string()));
         let state = parse(&replaced(
             "trackers",
-            "[{\"tracker\":\"C411\",\"sources\":1,\"searched\":1,\"state\":\"RATE_LIMITED until 2026-12-06 11:00:00\"}]",
+            "[{\"tracker\":\"ALPHA\",\"sources\":1,\"searched\":1,\"state\":\"RATE_LIMITED until 2026-12-06 11:00:00\"}]",
         ));
         assert!(
             problems(&state)
-                .contains(&"[low] C411: RATE_LIMITED until 2026-12-06 11:00:00".to_string())
+                .contains(&"[low] ALPHA: RATE_LIMITED until 2026-12-06 11:00:00".to_string())
         );
     }
 

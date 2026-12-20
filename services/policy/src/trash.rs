@@ -589,8 +589,8 @@ mod tests {
     const MOVIE: &str = "0123456789abcdef0123456789abcdef";
     const SHOW: &str = "fedcba9876543210fedcba9876543210";
     const ADMIN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    const ELEA: &str = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
-    const THEO: &str = "dddddddddddddddddddddddddddddddd";
+    const LENA: &str = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    const RENEE: &str = "dddddddddddddddddddddddddddddddd";
     const SHARED: &str = "shared";
 
     fn movie_entry(entry: &str) -> Value {
@@ -722,18 +722,18 @@ mod tests {
 
     #[test]
     fn a_proposal_is_told_once_with_who_proposed_it() {
-        let mut elea = person(ELEA, "Elea", false);
-        elea.prefs.push((key(PROPOSED, MOVIE), "Heat"));
-        let mut theo = person(THEO, "Theo", false);
-        theo.prefs.push((key(PROPOSED, MOVIE), "Heat"));
+        let mut lena = person(LENA, "Lena", false);
+        lena.prefs.push((key(PROPOSED, MOVIE), "Heat"));
+        let mut renee = person(RENEE, "Renee", false);
+        renee.prefs.push((key(PROPOSED, MOVIE), "Heat"));
         let apps = apps(
-            vec![person(ADMIN, "admin", true), elea, theo],
+            vec![person(ADMIN, "admin", true), lena, renee],
             vec![movie_entry("e1")],
             vec![],
         );
         assert_eq!(Ok(1), sync(&apps.world()));
         assert_eq!(
-            vec!["Elea, Theo demande la suppression de Heat."],
+            vec!["Lena, Renee demande la suppression de Heat."],
             apps.told()
         );
         let kept = apps.prefs_of(ADMIN).unwrap();
@@ -747,7 +747,7 @@ mod tests {
         let mut admin = person(ADMIN, "admin", true);
         admin.prefs.push((key(ANNOUNCED, MOVIE), "Heat"));
         let apps = apps(
-            vec![admin, person(ELEA, "Elea", false)],
+            vec![admin, person(LENA, "Lena", false)],
             vec![movie_entry("e1")],
             vec![],
         );
@@ -759,7 +759,7 @@ mod tests {
     #[test]
     fn an_episode_proposes_its_whole_show_without_a_name() {
         let apps = apps(
-            vec![person(ADMIN, "admin", true), person(ELEA, "Elea", false)],
+            vec![person(ADMIN, "admin", true), person(LENA, "Lena", false)],
             vec![episode_entry("e1", "1111"), episode_entry("e2", "2222")],
             vec![],
         );
@@ -772,9 +772,9 @@ mod tests {
         let mut admin = person(ADMIN, "admin", true);
         admin.prefs.push((key(ANNOUNCED, MOVIE), "Heat"));
         admin.prefs.push((key(APPROVED, MOVIE), "Heat"));
-        let mut elea = person(ELEA, "Elea", false);
-        elea.prefs.push((key(PROPOSED, MOVIE), "Heat"));
-        let apps = apps(vec![admin, elea], vec![movie_entry("e1")], vec![]);
+        let mut lena = person(LENA, "Lena", false);
+        lena.prefs.push((key(PROPOSED, MOVIE), "Heat"));
+        let apps = apps(vec![admin, lena], vec![movie_entry("e1")], vec![]);
         assert_eq!(Ok(1), sync(&apps.world()));
         assert_eq!(
             vec!["DELETE /movie/31?deleteFiles=true&addImportExclusion=false"],
@@ -796,7 +796,7 @@ mod tests {
         assert!(kept.get(key(ANNOUNCED, MOVIE)).is_none());
         assert!(kept.get(key(APPROVED, MOVIE)).is_none());
         assert!(
-            apps.prefs_of(ELEA)
+            apps.prefs_of(LENA)
                 .unwrap()
                 .get(key(PROPOSED, MOVIE))
                 .is_none()
@@ -807,9 +807,9 @@ mod tests {
     fn a_declined_title_forgets_its_marks() {
         let mut admin = person(ADMIN, "admin", true);
         admin.prefs.push((key(ANNOUNCED, MOVIE), "Heat"));
-        let mut elea = person(ELEA, "Elea", false);
-        elea.prefs.push((key(PROPOSED, MOVIE), "Heat"));
-        let apps = apps(vec![admin, elea], vec![], vec![]);
+        let mut lena = person(LENA, "Lena", false);
+        lena.prefs.push((key(PROPOSED, MOVIE), "Heat"));
+        let apps = apps(vec![admin, lena], vec![], vec![]);
         assert_eq!(Ok(0), sync(&apps.world()));
         assert!(apps.told().is_empty());
         assert!(apps.radarr.paths().is_empty());
@@ -820,7 +820,7 @@ mod tests {
                 .is_none()
         );
         assert!(
-            apps.prefs_of(ELEA)
+            apps.prefs_of(LENA)
                 .unwrap()
                 .get(key(PROPOSED, MOVIE))
                 .is_none()
@@ -831,10 +831,10 @@ mod tests {
     fn a_new_account_gets_the_trash_made_again_with_its_titles() {
         let mut admin = person(ADMIN, "admin", true);
         admin.prefs.push((key(ANNOUNCED, MOVIE), "Heat"));
-        let mut theo = person(THEO, "Theo", false);
-        theo.lists = vec![];
+        let mut renee = person(RENEE, "Renee", false);
+        renee.lists = vec![];
         let apps = apps(
-            vec![admin, person(ELEA, "Elea", false), theo],
+            vec![admin, person(LENA, "Lena", false), renee],
             vec![movie_entry("e1")],
             vec![(
                 playlist_items("made", ADMIN),
@@ -846,7 +846,7 @@ mod tests {
         let made = apps.jellyfin.body(0);
         assert_eq!(json!([MOVIE]), made["Ids"]);
         assert_eq!(
-            json!([{"UserId": ELEA, "CanEdit": true}, {"UserId": THEO, "CanEdit": true}]),
+            json!([{"UserId": LENA, "CanEdit": true}, {"UserId": RENEE, "CanEdit": true}]),
             made["Users"]
         );
         assert_eq!(json!(ADMIN), made["UserId"]);
@@ -857,13 +857,13 @@ mod tests {
     fn the_old_trash_of_a_friend_moves_into_the_shared_one() {
         let mut admin = person(ADMIN, "admin", true);
         admin.lists.push(("proposals", OLD_PROPOSALS));
-        let mut elea = person(ELEA, "Elea", false);
-        elea.lists.push(("old", BIN));
+        let mut lena = person(LENA, "Lena", false);
+        lena.lists.push(("old", BIN));
         let apps = apps(
-            vec![admin, elea],
+            vec![admin, lena],
             vec![],
             vec![(
-                playlist_items("old", ELEA),
+                playlist_items("old", LENA),
                 json!({"Items": [episode_entry("o1", "1111"), episode_entry("o2", "2222")]}),
             )],
         );
@@ -873,7 +873,7 @@ mod tests {
         assert_eq!(format!("POST {}", added(SHARED, &[SHOW], ADMIN)), paths[1]);
         assert_eq!(
             json!("Dark"),
-            apps.prefs_of(ELEA).unwrap()[key(PROPOSED, SHOW)]
+            apps.prefs_of(LENA).unwrap()[key(PROPOSED, SHOW)]
         );
         assert!(paths.contains(&"DELETE /Items/old".to_string()));
     }

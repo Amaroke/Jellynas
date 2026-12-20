@@ -235,10 +235,10 @@ mod tests {
     use crate::api::fake::Fake;
     use std::collections::BTreeMap;
 
-    fn eléa() -> Account {
+    fn léna() -> Account {
         Account {
-            id: "elea_t".into(),
-            name: "Eléa".into(),
+            id: "lena_t".into(),
+            name: "Léna".into(),
             admin: true,
             ..Default::default()
         }
@@ -260,8 +260,8 @@ mod tests {
         pages.insert(
             "/api/graphql".into(),
             json!({"data": {"users": [
-                {"id": "moutondu", "displayName": "Vincent"},
-                {"id": "elea_t", "displayName": "Eléa"},
+                {"id": "moss", "displayName": "Oscar"},
+                {"id": "lena_t", "displayName": "Léna"},
             ]}}),
         );
         let fake = Fake::new(pages);
@@ -273,12 +273,12 @@ mod tests {
                 .contains("jellynas_users")
         );
         assert_eq!(
-            vec!["elea_t", "moutondu"],
+            vec!["lena_t", "moss"],
             accounts.iter().map(|a| a.id.as_str()).collect::<Vec<_>>()
         );
-        assert_eq!("/data/media/private/elea_t", accounts[0].folder());
-        assert_eq!("/data/media/private/elea_t/videos", accounts[0].videos());
-        assert_eq!("/data/media/private/elea_t/books", accounts[0].books());
+        assert_eq!("/data/media/private/lena_t", accounts[0].folder());
+        assert_eq!("/data/media/private/lena_t/videos", accounts[0].videos());
+        assert_eq!("/data/media/private/lena_t/books", accounts[0].books());
     }
 
     #[test]
@@ -291,14 +291,14 @@ mod tests {
                     {"displayName": "jellynas_users"},
                     {"displayName": "jellynas_admins"},
                 ]},
-                {"id": "elea_t", "displayName": "Eléa", "groups": [{"displayName": "jellynas_users"}]},
-                {"id": "theo", "displayName": "Théo"},
+                {"id": "lena_t", "displayName": "Léna", "groups": [{"displayName": "jellynas_users"}]},
+                {"id": "renee", "displayName": "Renée"},
             ]}}),
         );
         let fake = Fake::new(pages);
         let accounts = members(&fake).unwrap();
         assert_eq!(
-            vec![("amaroke", true), ("elea_t", false), ("theo", false)],
+            vec![("amaroke", true), ("lena_t", false), ("renee", false)],
             accounts
                 .iter()
                 .map(|a| (a.id.as_str(), a.admin))
@@ -312,8 +312,8 @@ mod tests {
         pages.insert(
             "/api/graphql".into(),
             json!({"data": {"users": [
-                {"id": "yann", "displayName": "Yann", "creationDate": "2026-11-19T19:00:00.123456+00:00", "groups": [{"displayName": "jellynas_disabled"}]},
-                {"id": "theo", "displayName": "Theo", "creationDate": "2026-11-19T19:00:00+00:00", "groups": [{"displayName": "jellynas_users"}]},
+                {"id": "zack", "displayName": "Zack", "creationDate": "2026-11-19T19:00:00.123456+00:00", "groups": [{"displayName": "jellynas_disabled"}]},
+                {"id": "renee", "displayName": "Renee", "creationDate": "2026-11-19T19:00:00+00:00", "groups": [{"displayName": "jellynas_users"}]},
             ]}}),
         );
         let fake = Fake::new(pages);
@@ -325,7 +325,7 @@ mod tests {
                 .contains("jellynas_disabled")
         );
         assert_eq!(
-            vec![("theo", false), ("yann", true)],
+            vec![("renee", false), ("zack", true)],
             accounts
                 .iter()
                 .map(|a| (a.id.as_str(), a.disabled))
@@ -353,7 +353,7 @@ mod tests {
             }}),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(()), move_to_disabled(&fake, "yann"));
+        assert_eq!(Ok(()), move_to_disabled(&fake, "zack"));
         let sent: Vec<Value> = (0..3).map(|index| fake.body(index)).collect();
         assert!(
             sent[1]["query"]
@@ -361,14 +361,14 @@ mod tests {
                 .unwrap()
                 .contains("addUserToGroup")
         );
-        assert_eq!(json!({"user": "yann", "group": 5}), sent[1]["variables"]);
+        assert_eq!(json!({"user": "zack", "group": 5}), sent[1]["variables"]);
         assert!(
             sent[2]["query"]
                 .as_str()
                 .unwrap()
                 .contains("removeUserFromGroup")
         );
-        assert_eq!(json!({"user": "yann", "group": 3}), sent[2]["variables"]);
+        assert_eq!(json!({"user": "zack", "group": 3}), sent[2]["variables"]);
     }
 
     #[test]
@@ -385,8 +385,8 @@ mod tests {
             }}),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(()), move_to_disabled(&fake, "yann"));
-        assert_eq!(json!({"user": "yann"}), fake.body(0)["variables"]);
+        assert_eq!(Ok(()), move_to_disabled(&fake, "zack"));
+        assert_eq!(json!({"user": "zack"}), fake.body(0)["variables"]);
         assert_eq!(1, fake.paths().len());
     }
 
@@ -403,7 +403,7 @@ mod tests {
             }}),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(()), move_to_disabled(&fake, "yann"));
+        assert_eq!(Ok(()), move_to_disabled(&fake, "zack"));
         assert!(
             fake.body(1)["query"]
                 .as_str()
@@ -411,7 +411,7 @@ mod tests {
                 .contains("createGroup")
         );
         assert_eq!(
-            json!({"user": "yann", "group": 8}),
+            json!({"user": "zack", "group": 8}),
             fake.body(2)["variables"]
         );
     }
@@ -425,7 +425,7 @@ mod tests {
         );
         let fake = Fake::new(pages);
         assert!(
-            move_to_disabled(&fake, "yann")
+            move_to_disabled(&fake, "zack")
                 .unwrap_err()
                 .contains("denied")
         );
@@ -436,12 +436,12 @@ mod tests {
     fn an_account_without_display_name_is_named_after_its_id() {
         assert_eq!(
             Some(Account {
-                id: "theo".into(),
-                name: "theo".into(),
+                id: "renee".into(),
+                name: "renee".into(),
                 admin: false,
                 ..Default::default()
             }),
-            account(&json!({"id": "theo", "displayName": " "}))
+            account(&json!({"id": "renee", "displayName": " "}))
         );
     }
 
@@ -461,10 +461,10 @@ mod tests {
     #[test]
     fn a_missing_folder_is_created_once_with_videos_and_books() {
         let root = scratch("shelve");
-        assert_eq!(Ok(3), shelve(&root, &[eléa()]));
-        assert!(root.join("elea_t/videos").is_dir());
-        assert!(root.join("elea_t/books").is_dir());
-        assert_eq!(Ok(0), shelve(&root, &[eléa()]));
+        assert_eq!(Ok(3), shelve(&root, &[léna()]));
+        assert!(root.join("lena_t/videos").is_dir());
+        assert!(root.join("lena_t/books").is_dir());
+        assert_eq!(Ok(0), shelve(&root, &[léna()]));
         fs::remove_dir_all(&root).unwrap();
     }
 
@@ -473,19 +473,19 @@ mod tests {
         let root = scratch("friend");
         let friend = Account {
             admin: false,
-            ..eléa()
+            ..léna()
         };
         assert_eq!(Ok(0), shelve(&root, &[friend]));
-        assert!(!root.join("elea_t").exists());
+        assert!(!root.join("lena_t").exists());
         fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
     fn an_existing_folder_gets_its_missing_videos_and_books() {
         let root = scratch("split");
-        fs::create_dir_all(root.join("elea_t/videos")).unwrap();
-        assert_eq!(Ok(1), shelve(&root, &[eléa()]));
-        assert!(root.join("elea_t/books").is_dir());
+        fs::create_dir_all(root.join("lena_t/videos")).unwrap();
+        assert_eq!(Ok(1), shelve(&root, &[léna()]));
+        assert!(root.join("lena_t/books").is_dir());
         fs::remove_dir_all(&root).unwrap();
     }
 }

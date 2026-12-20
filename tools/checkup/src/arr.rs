@@ -657,7 +657,7 @@ mod tests {
   ]}
 }}
 @@ queue
-{"records": [{"movieId": 9, "downloadClient": "qBittorrent C411", "status": "paused"}]}
+{"records": [{"movieId": 9, "downloadClient": "qBittorrent ALPHA", "status": "paused"}]}
 "#;
 
     const SONARR: &str = r#"@@ report
@@ -692,13 +692,13 @@ mod tests {
     #[test]
     fn a_stopped_grab_of_a_private_tracker_waits_for_approval() {
         assert!(approve(
-            &json!({"downloadClient": "qBittorrent C411", "status": "paused"})
+            &json!({"downloadClient": "qBittorrent ALPHA", "status": "paused"})
         ));
         assert!(!approve(
             &json!({"downloadClient": "qBittorrent", "status": "paused"})
         ));
         assert!(!approve(
-            &json!({"downloadClient": "qBittorrent C411", "status": "downloading"})
+            &json!({"downloadClient": "qBittorrent ALPHA", "status": "downloading"})
         ));
     }
 

@@ -247,7 +247,7 @@ mod tests {
             "%24Title%7B%20%28%23%24PadNum%29%7D",
             encode("$Title{ (#$PadNum)}")
         );
-        assert_eq!("Th%C3%A9o", encode("Théo"));
+        assert_eq!("Ren%C3%A9e", encode("Renée"));
     }
 
     #[test]

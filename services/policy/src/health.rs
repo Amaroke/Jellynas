@@ -175,7 +175,7 @@ mod tests {
         let health = json!([
             {"source": "UpdateCheck", "type": "notice", "message": "n"},
             {"source": "Ok", "type": "ok", "message": "o"},
-            indexers("V3X"),
+            indexers("ALPHA"),
             {"source": "ApplicationStatusCheck", "type": "error", "message": "e"},
         ]);
         let found = parse(&health);
@@ -192,19 +192,19 @@ mod tests {
         for minute in 0..HOURS_2 {
             assert!(
                 watch
-                    .step(vec![issue("V3X")], start + MINUTE * minute)
+                    .step(vec![issue("ALPHA")], start + MINUTE * minute)
                     .is_empty()
             );
         }
-        let news = watch.step(vec![issue("V3X")], start + MINUTE * HOURS_2);
+        let news = watch.step(vec![issue("ALPHA")], start + MINUTE * HOURS_2);
         assert_eq!(
-            vec!["lasting Indexers unavailable due to failures: V3X"],
+            vec!["lasting Indexers unavailable due to failures: ALPHA"],
             told(&news)
         );
         for minute in HOURS_2 + 1..HOURS_2 * 2 {
             assert!(
                 watch
-                    .step(vec![issue("V3X")], start + MINUTE * minute)
+                    .step(vec![issue("ALPHA")], start + MINUTE * minute)
                     .is_empty()
             );
         }
@@ -217,7 +217,7 @@ mod tests {
         for minute in 0..HOURS_2 - 1 {
             assert!(
                 watch
-                    .step(vec![issue("YGGREBORN")], start + MINUTE * minute)
+                    .step(vec![issue("BETA")], start + MINUTE * minute)
                     .is_empty()
             );
         }
@@ -233,14 +233,14 @@ mod tests {
         let mut all = vec![];
         for minute in 0..HOURS_2 * 2 {
             let issues = if minute % 2 == 0 {
-                vec![issue("V3X")]
+                vec![issue("ALPHA")]
             } else {
                 vec![]
             };
             all.extend(watch.step(issues, start + MINUTE * minute));
         }
         assert_eq!(
-            vec!["lasting Indexers unavailable due to failures: V3X"],
+            vec!["lasting Indexers unavailable due to failures: ALPHA"],
             told(&all)
         );
     }
@@ -250,14 +250,14 @@ mod tests {
         let start = Instant::now();
         let mut watch = Watch::new("Prowlarr");
         for minute in 0..=HOURS_2 {
-            watch.step(vec![issue("V3X")], start + MINUTE * minute);
+            watch.step(vec![issue("ALPHA")], start + MINUTE * minute);
         }
         for minute in HOURS_2 + 1..HOURS_2 + 10 {
             assert!(watch.step(vec![], start + MINUTE * minute).is_empty());
         }
         let news = watch.step(vec![], start + MINUTE * (HOURS_2 + 10));
         assert_eq!(
-            vec!["gone Indexers unavailable due to failures: V3X"],
+            vec!["gone Indexers unavailable due to failures: ALPHA"],
             told(&news)
         );
         assert!(
@@ -272,11 +272,11 @@ mod tests {
         let start = Instant::now();
         let mut watch = Watch::new("Prowlarr");
         for minute in 0..HOURS_2 {
-            watch.step(vec![issue("V3X")], start + MINUTE * minute);
+            watch.step(vec![issue("ALPHA")], start + MINUTE * minute);
         }
-        let news = watch.step(vec![issue("V3X, YGG")], start + MINUTE * HOURS_2);
+        let news = watch.step(vec![issue("ALPHA, BETA")], start + MINUTE * HOURS_2);
         assert_eq!(
-            vec!["lasting Indexers unavailable due to failures: V3X, YGG"],
+            vec!["lasting Indexers unavailable due to failures: ALPHA, BETA"],
             told(&news)
         );
     }
@@ -286,7 +286,7 @@ mod tests {
         let start = Instant::now();
         let sonarr = Fake::new(BTreeMap::from([(
             "/health".into(),
-            json!([indexers("YGGREBORN (Prowlarr)")]),
+            json!([indexers("BETA (Prowlarr)")]),
         )]));
         let discord = Fake::new(BTreeMap::new());
         let mut watch = Watch::new("Sonarr");
@@ -299,7 +299,7 @@ mod tests {
         let embed = &posted["embeds"][0];
         assert_eq!(json!("IndexerStatusCheck for 2 hours"), embed["title"]);
         assert_eq!(
-            json!("Indexers unavailable due to failures: YGGREBORN (Prowlarr)"),
+            json!("Indexers unavailable due to failures: BETA (Prowlarr)"),
             embed["description"]
         );
         assert_eq!(json!(ORANGE), embed["color"]);
@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn a_resolved_issue_is_green() {
-        let posted = message("Prowlarr", &News::Gone(issue("V3X")));
+        let posted = message("Prowlarr", &News::Gone(issue("ALPHA")));
         assert_eq!(
             json!("IndexerStatusCheck resolved"),
             posted["embeds"][0]["title"]
