@@ -2,6 +2,7 @@ mod github;
 mod page;
 mod pulls;
 
+use common::http;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use pulls::Pulls;
@@ -132,40 +133,25 @@ fn token(env: &HashMap<String, String>) -> Result<String, String> {
     }
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .http_status_as_error(false)
-        .build()
-        .into()
-}
-
 fn graphql(
     agent: &ureq::Agent,
     token: &str,
     query: &str,
     variables: Value,
 ) -> Result<Value, String> {
-    let request = ureq::http::Request::builder()
-        .method("POST")
-        .uri(GITHUB)
-        .header("Content-Type", "application/json")
-        .header("User-Agent", USER_AGENT)
-        .header("Authorization", format!("Bearer {token}"))
-        .body(json!({"query": query, "variables": variables}).to_string())
-        .map_err(|error| error.to_string())?;
-    let mut response = agent
-        .run(request)
+    let headers = [
+        ("User-Agent", USER_AGENT.to_string()),
+        ("Authorization", format!("Bearer {token}")),
+    ];
+    let body = json!({"query": query, "variables": variables}).to_string();
+    let body = Some((http::JSON, body.into_bytes()));
+    let reply = http::call(agent, "POST", GITHUB, &headers, body)
         .map_err(|error| format!("GitHub is unreachable: {error}"))?;
-    let status = response.status().as_u16();
-    if !(200..300).contains(&status) {
-        return Err(format!("HTTP {status} from GitHub"));
+    if !reply.ok() {
+        return Err(format!("HTTP {} from GitHub", reply.status));
     }
-    let text = response
-        .body_mut()
-        .read_to_string()
-        .map_err(|error| error.to_string())?;
-    let reply = serde_json::from_str(&text).map_err(|error| format!("GitHub answered {error}"))?;
+    let reply =
+        serde_json::from_slice(&reply.body).map_err(|error| format!("GitHub answered {error}"))?;
     github::answer(reply)
 }
 
@@ -194,7 +180,7 @@ fn main() {
         eprintln!("Cannot listen on port {PORT}: {error}");
         process::exit(1);
     }
-    let agent = agent();
+    let agent = http::agent(30);
     loop {
         let found = radar.run_once(|| {
             github::fetch(

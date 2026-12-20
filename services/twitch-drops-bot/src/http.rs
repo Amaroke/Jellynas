@@ -1,5 +1,5 @@
+use common::http;
 use serde_json::Value;
-use std::time::Duration;
 
 pub struct Reply {
     pub status: u16,
@@ -8,11 +8,7 @@ pub struct Reply {
 }
 
 pub fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .http_status_as_error(false)
-        .build()
-        .into()
+    http::agent(30)
 }
 
 pub fn send(
@@ -22,33 +18,15 @@ pub fn send(
     headers: &[(&str, &str)],
     body: Option<&Value>,
 ) -> Result<Reply, String> {
-    let mut request = ureq::http::Request::builder().method(method).uri(url);
-    for (name, value) in headers {
-        request = request.header(*name, *value);
-    }
-    let sent = match body {
-        Some(body) => agent.run(
-            request
-                .header("Content-Type", "application/json")
-                .body(body.to_string())
-                .map_err(|error| error.to_string())?,
-        ),
-        None => agent.run(request.body(()).map_err(|error| error.to_string())?),
-    };
-    let mut response = sent.map_err(|error| error.to_string())?;
-    let cookie = response
-        .headers()
-        .get("set-cookie")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .map(str::to_string);
-    let text = response
-        .body_mut()
-        .read_to_string()
-        .map_err(|error| error.to_string())?;
+    let headers: Vec<(&str, String)> = headers
+        .iter()
+        .map(|(name, value)| (*name, value.to_string()))
+        .collect();
+    let body = body.map(|body| (http::JSON, body.to_string().into_bytes()));
+    let reply = http::call(agent, method, url, &headers, body)?;
     Ok(Reply {
-        status: response.status().as_u16(),
-        cookie,
-        body: serde_json::from_str(&text).unwrap_or(Value::String(text)),
+        status: reply.status,
+        cookie: reply.cookie(|_| true),
+        body: reply.json_or_text(),
     })
 }
