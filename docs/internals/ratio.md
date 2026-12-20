@@ -46,7 +46,8 @@ the answer, so a torrent keeps its tracker when qBittorrent stops naming one.
 
 A torrent is public when it has an announce URL, no private flag, and none of
 your trackers. A private torrent of a tracker missing from `.env` is therefore
-never removed.
+never removed. A torrent of Nyaa is public even with the private flag, which some
+release groups set on their public torrents.
 
 ### Whether the Library still holds a file
 
