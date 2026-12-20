@@ -22,38 +22,40 @@ it stays in the issue.
 
 ## Before every push
 
-1. Commit, then read the whole diff and the commit messages:
-
-   ```bash
-   git fetch origin
-   git log -p --format=%B origin/main..HEAD
-   ```
-
-2. Search them for the words of the Admin. The Admin keeps them outside the
-   repo, in `~/.jellynas-private-words`, one per line. If the file is missing or
-   empty, stop and ask the Admin to fill it in.
-
-   ```bash
-   words=~/.jellynas-private-words
-   test -s "$words" || echo "STOP: no list of words"
-   git log -p --format=%B origin/main..HEAD |
-     grep -n -i -F -f <(tr -d '\r' < "$words" | grep .)
-   ```
-
-   Printing nothing at all means no word was found.
-
-3. Search them for secrets:
-
-   ```bash
-   gitleaks git --redact --log-opts="origin/main..HEAD"
-   ```
-
-4. Open every new image in full size and read everything it shows. Then look at
-   its metadata, and remove it:
+1. Before committing a new image, open it in full size and read everything it
+   shows. Then look at its metadata, and remove it:
 
    ```bash
    exiftool -a -G1 <image>
    exiftool -all= -overwrite_original <image>
+   ```
+
+2. Commit, then read the whole diff and the commit messages. `--cc` shows what a
+   merge commit changed by hand. If the output says it was truncated, read the
+   rest too.
+
+   ```bash
+   git fetch origin
+   git log -p --cc --format=%B origin/main..HEAD
+   ```
+
+3. Search them for the words of the Admin. The Admin keeps them outside the
+   repo, in `~/.jellynas-private-words`, one per line. If the list is missing or
+   empty, stop and ask the Admin to fill it in.
+
+   ```bash
+   words=~/.jellynas-private-words
+   grep -q '[^[:space:]]' "$words" || echo "STOP: no list of words"
+   git log -p --cc --format=%B origin/main..HEAD |
+     grep -n -i -F -f <(tr -d '\r' < "$words" | grep '[^[:space:]]')
+   ```
+
+   Printing nothing at all means no word was found.
+
+4. Search them for secrets:
+
+   ```bash
+   gitleaks git --redact --log-opts="-m origin/main..HEAD"
    ```
 
 5. Read the title and the text of the pull request the same way.
