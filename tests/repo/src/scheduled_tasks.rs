@@ -61,7 +61,7 @@ fn the_table_gives_the_hour_doco_cd_skips() {
 
 #[test]
 fn the_table_gives_the_time_of_the_pass_of_policy() {
-    let text = read(&root().join("services/policy/src/main.rs"));
+    let text = read(&root().join("services/policy/src/agenda.rs"));
     let time = clock(&text, r"const PASS_AT: Time = time\((\d+), (\d+),");
     assert_eq!(vec![time], times_of("Pass of [policy](#policy)"));
 }
@@ -104,7 +104,7 @@ fn every(source: &str, name: &str) -> String {
 
 #[test]
 fn the_table_gives_the_sync_of_the_trash_proposals() {
-    let text = read(&root().join("services/policy/src/main.rs"));
+    let text = read(&root().join("services/policy/src/agenda.rs"));
     assert_eq!(
         vec![every(&text, "TRASH_EVERY")],
         times_of("[Trash proposals](#trash-proposals)")
@@ -113,7 +113,7 @@ fn the_table_gives_the_sync_of_the_trash_proposals() {
 
 #[test]
 fn the_table_gives_the_loop_of_the_anime_upgrades() {
-    let text = read(&root().join("services/policy/src/main.rs"));
+    let text = read(&root().join("services/policy/src/agenda.rs"));
     assert_eq!(
         vec![every(&text, "UPGRADE_EVERY")],
         times_of("[Nyaa](#public-tracker)")
