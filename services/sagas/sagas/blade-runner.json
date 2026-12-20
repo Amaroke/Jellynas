@@ -121,38 +121,6 @@
       ]
     },
     {
-      "id": "blade-runner-black-lotus-1",
-      "type": "tv",
-      "tmdb": 84553,
-      "title": "Blade Runner: Black Lotus",
-      "released": "2021-11-14",
-      "branch": "series",
-      "group": "Black Lotus",
-      "season": 1,
-      "introduces": [
-        {
-          "name": "Elle",
-          "actor": "Jessica Henwick"
-        },
-        {
-          "name": "Joseph",
-          "actor": "Will Yun Lee"
-        },
-        {
-          "name": "Niander Wallace Jr.",
-          "actor": "Wes Bentley"
-        },
-        {
-          "name": "Officer Alani Davis",
-          "actor": "Samira Wiley"
-        },
-        {
-          "name": "Marlowe",
-          "actor": "Josh Duhamel"
-        }
-      ]
-    },
-    {
       "id": "blade-runner-2099-1",
       "type": "tv",
       "tmdb": 171802,
@@ -184,7 +152,6 @@
   "story": [
     "blade-runner",
     "blade-runner-black-out-2022",
-    "blade-runner-black-lotus-1",
     "2036-nexus-dawn",
     "2048-nowhere-to-run",
     "blade-runner-2049",
