@@ -182,7 +182,8 @@ mod tests {
 
     #[test]
     fn a_warning_gives_the_day_of_the_deletion_in_french() {
-        let asked = json!({"kind": "warning", "account": "erin", "name": "Erin", "date": "2027-05-19"});
+        let asked =
+            json!({"kind": "warning", "account": "erin", "name": "Erin", "date": "2027-05-19"});
         assert_eq!(
             json!(
                 "<@2>, ton compte Jellynas sera supprimé le 19 mai 2027 faute de connexion. Demande à <@1> si tu veux le garder."
@@ -206,7 +207,8 @@ mod tests {
 
     #[test]
     fn a_disabled_friend_learns_how_much_credit_went_back_to_the_admin() {
-        let asked = json!({"kind": "disabled", "account": "erin", "name": "Erin", "credit_gb": 12.34});
+        let asked =
+            json!({"kind": "disabled", "account": "erin", "name": "Erin", "credit_gb": 12.34});
         assert_eq!(
             json!(
                 "<@2>, ton compte Jellynas est désactivé après un mois sans connexion. Ton crédit de 12,3 Go revient à <@1>, tu le retrouves si tu reviens. Demande à <@1> si tu veux revenir."
@@ -217,8 +219,7 @@ mod tests {
 
     #[test]
     fn an_account_never_used_tags_the_admin_to_delete_it_now() {
-        let asked =
-            json!({"kind": "unused", "account": "erin", "name": "Erin", "credit_gb": 0.0});
+        let asked = json!({"kind": "unused", "account": "erin", "name": "Erin", "credit_gb": 0.0});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!(
@@ -245,8 +246,7 @@ mod tests {
 
     #[test]
     fn a_flagged_friend_without_credit_tags_nobody_else() {
-        let asked =
-            json!({"kind": "removed", "account": "erin", "name": "Erin", "credit_gb": 0.0});
+        let asked = json!({"kind": "removed", "account": "erin", "name": "Erin", "credit_gb": 0.0});
         let found = message(&asked, &people()).unwrap();
         assert_eq!(
             json!("<@2>, ton compte Jellynas est désactivé et supprimé."),

@@ -11,19 +11,7 @@ use std::collections::BTreeMap;
 pub const PERIOD: f64 = 8.0 * 3600.0;
 const KEPT: f64 = 2.0 * DAY;
 const LEFT_OUT: &str = "test";
-const DEFAULT_WEIGHTS: [(&str, f64); 11] = [
-    ("renee", 2.0),
-    ("otto", 1.5),
-    ("lena_t", 1.5),
-    ("quinn", 1.5),
-    ("dora", 0.5),
-    ("paul", 0.5),
-    ("erin", 0.25),
-    ("mona", 0.25),
-    ("moss", 0.25),
-    ("nora", 0.25),
-    ("zack", 0.25),
-];
+const DEFAULT_WEIGHT: f64 = 1.0;
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
@@ -59,12 +47,11 @@ pub struct Sources<'a> {
 }
 
 pub fn weight(controls: &Snapshot, account: &str) -> f64 {
-    controls.weights.get(account).copied().unwrap_or_else(|| {
-        DEFAULT_WEIGHTS
-            .iter()
-            .find(|(known, _)| *known == account)
-            .map_or(1.0, |(_, weight)| *weight)
-    })
+    controls
+        .weights
+        .get(account)
+        .copied()
+        .unwrap_or(DEFAULT_WEIGHT)
 }
 
 fn admin_share(ratio: f64, floor: f64) -> f64 {
@@ -468,6 +455,8 @@ mod tests {
     #[test]
     fn each_pass_shares_the_growth_by_the_weights_every_8_hours() {
         let mut nas = Nas::new(&["boss", "otto", "renee", "a", "test"]);
+        nas.controls.change("weight:otto", &json!(1.5)).unwrap();
+        nas.controls.change("weight:renee", &json!(2)).unwrap();
         nas.run(0.0, Some((0.0, 100.0)));
         assert_eq!(0.0, held(&nas.run(7.9, Some((200.0, 100.0))), "a"));
         let board = nas.run(8.1, Some((290.0, 100.0)));
@@ -482,6 +471,12 @@ mod tests {
         assert_eq!(timestamp_text(START + 8.0 * 3600.0), board["passed_at"]);
         assert_eq!(timestamp_text(START + 16.0 * 3600.0), board["next_at"]);
         assert_eq!("renee", board["accounts"][0]["account"]);
+    }
+
+    #[test]
+    fn every_account_weighs_one_until_a_weight_is_chosen() {
+        let controls = Nas::new(&[]).controls.snapshot(&settings());
+        assert_eq!(1.0, weight(&controls, "renee"));
     }
 
     #[test]

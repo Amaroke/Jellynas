@@ -519,10 +519,7 @@ mod tests {
     #[test]
     fn reads_the_name_of_the_friend_from_the_body() {
         assert_eq!(Some("Otto".to_string()), asker("Asked by Otto.\n\nMore"));
-        assert_eq!(
-            Some("moss".to_string()),
-            asker("Intro\nAsked by moss")
-        );
+        assert_eq!(Some("moss".to_string()), asker("Intro\nAsked by moss"));
         assert_eq!(None, asker("Asked by the Admin. Post the issues."));
         assert_eq!(None, asker("Asked by a Friend. Show the history."));
         assert_eq!(
