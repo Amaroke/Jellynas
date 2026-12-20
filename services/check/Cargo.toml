@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+common.workspace = true
 claxon = "0.4"
 gix = { version = "0.91", default-features = false, features = [
   "sha1",

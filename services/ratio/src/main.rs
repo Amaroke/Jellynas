@@ -1,7 +1,6 @@
 mod clients;
 mod credit;
 mod farm;
-mod http;
 mod ledger;
 mod links;
 mod priority;
