@@ -98,9 +98,7 @@ pub fn save(path: &Path, pulls: &Pulls) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(fail)?;
     }
     let text = serde_json::to_string_pretty(pulls).map_err(|error| error.to_string())? + "\n";
-    let temporary = path.with_extension("tmp");
-    fs::write(&temporary, text).map_err(fail)?;
-    fs::rename(&temporary, path).map_err(fail)
+    common::files::replace(path, text).map_err(fail)
 }
 
 #[cfg(test)]

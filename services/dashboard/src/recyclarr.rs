@@ -159,7 +159,7 @@ impl Poster {
     }
 
     fn keep(&mut self, at: u64) -> Result<(), String> {
-        fs::write(&self.state, at.to_string()).map_err(|error| error.to_string())?;
+        common::files::replace(&self.state, at.to_string()).map_err(|error| error.to_string())?;
         self.last = Some(at);
         Ok(())
     }

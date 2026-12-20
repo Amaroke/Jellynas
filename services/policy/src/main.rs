@@ -409,7 +409,8 @@ fn load_ledger(path: &Path) -> Map<String, Value> {
 fn save_ledger(path: &Path, ledger: &mut Map<String, Value>, now: &str) -> Result<(), String> {
     ledger.insert("updated".into(), json!(now));
     let text = serde_json::to_string_pretty(ledger).map_err(|error| error.to_string())?;
-    fs::write(path, text + "\n").map_err(|error| format!("{}: {error}", path.display()))
+    common::files::replace(path, text + "\n")
+        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 fn news(
