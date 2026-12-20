@@ -30,6 +30,8 @@ are in French.
 ## Before you start
 
 - **Twitch may close an account that automates its views.** Use this at your own risk.
+- Do not watch Twitch with the same account while it runs. The two views disturb the
+  progress of the drops.
 - The miner holds the session of your Twitch account in
   `${APPDATA_ROOT}/twitch-drops-miner`.
 - Twitch sees the address of your home, since the miner does not use the VPN. Keep `TZ`
@@ -45,7 +47,7 @@ are in French.
 3. Sign in to Twitch in the browser of the page, then click "Finish sign in". If Twitch
    refuses it, take "Use desktop helper".
 4. On the [drops page of Twitch](https://www.twitch.tv/drops/campaigns), link the
-   account of each game. A drop without a linked account is lost.
+   account of each game. The miner skips a campaign whose account is not linked.
 5. In Settings > Games, add your games and keep the option that mines only that list.
 
 This is enough. The rest is for the bot.
