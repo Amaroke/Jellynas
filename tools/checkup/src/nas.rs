@@ -6,6 +6,7 @@ use std::thread;
 
 const HOST: &str = "jellynas";
 pub const CLONE: &str = "/mnt/tank/jellynas";
+const LOCK: &str = "/run/jellynas-clone.lock";
 const MARK: &str = "@@ ";
 
 pub fn run(script: &str) -> Result<String, String> {
@@ -45,13 +46,22 @@ pub fn list(value: &Value) -> &[Value] {
     value.as_array().map_or(&[], Vec::as_slice)
 }
 
+fn update(clone: &str, lock: &str) -> String {
+    format!(
+        "cd {clone}
+flock -o -w 60 -E 75 {lock} git -c safe.directory={clone} pull --ff-only -q || {{
+  code=$?
+  [ $code != 75 ] || echo 'Another checkup is still updating the Clone' >&2
+  exit $code
+}}
+"
+    )
+}
+
 pub fn check(app: &str) -> String {
     format!(
-        "set -e
-cd {CLONE}
-git -c safe.directory={CLONE} pull --ff-only -q
-{}sh scripts/check.sh {app} < /dev/null
-",
+        "set -e\n{}{}sh scripts/check.sh {app} < /dev/null\n",
+        update(CLONE, LOCK),
         mark("report")
     )
 }
@@ -131,6 +141,49 @@ mod tests {
             found.get("queue")
         );
         assert_eq!(None, found.get("noise"));
+    }
+
+    #[test]
+    fn a_check_updates_the_clone_under_a_lock_before_the_report() {
+        let script = check("radarr");
+        let at = |text: &str| script.find(text).unwrap_or_else(|| panic!("no {text}"));
+        assert!(at("flock -o -w 60 -E 75 /run/jellynas-clone.lock git ") < at("pull --ff-only"));
+        assert!(at("pull --ff-only") < at("scripts/check.sh radarr"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn checks_started_together_all_update_the_clone() {
+        let sh = |script: &str| {
+            Command::new("sh")
+                .args(["-ec", script])
+                .output()
+                .expect("sh starts")
+        };
+        let root = std::env::temp_dir().join(format!("checkup-clone-{}", std::process::id()));
+        let root = root.to_str().expect("a readable path");
+        let commit = format!(
+            "git -C {root}/origin -c user.name=a -c user.email=a@example.com commit -q --allow-empty -m a"
+        );
+        let made = sh(&format!(
+            "rm -rf {root}; git init -q -b main {root}/origin; {commit}; git clone -q {root}/origin {root}/clone"
+        ));
+        assert!(made.status.success(), "{made:?}");
+        let script = format!(
+            "set -e\n{}",
+            update(&format!("{root}/clone"), &format!("{root}/lock"))
+        );
+        for _ in 0..5 {
+            assert!(sh(&commit).status.success());
+            thread::scope(|scope| {
+                let pulls: Vec<_> = (0..8).map(|_| scope.spawn(|| sh(&script))).collect();
+                for pull in pulls {
+                    let out = pull.join().expect("the pull ends");
+                    assert!(out.status.success(), "{out:?}");
+                }
+            });
+        }
+        assert!(sh(&format!("rm -rf {root}")).status.success());
     }
 
     #[test]

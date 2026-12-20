@@ -86,6 +86,26 @@ fn leftover_rows(leftovers: &Value) -> Vec<Vec<String>> {
         .collect()
 }
 
+fn problems(report: &Report) -> Vec<String> {
+    let mut found: Vec<String> = report
+        .fact("health")
+        .map(list)
+        .unwrap_or_default()
+        .iter()
+        .filter(|row| row["status"] != "ok")
+        .map(|row| {
+            format!(
+                "[{}] {}: {}",
+                table::known(&row["status"]),
+                table::text(&row["item"]),
+                table::text(&row["detail"])
+            )
+        })
+        .collect();
+    found.extend(report.problems());
+    found
+}
+
 fn show(report: &Report) {
     report.header("NAS");
     let rows = report.fact("health").map(|health| {
@@ -106,7 +126,7 @@ fn show(report: &Report) {
         &["Kind", "MB", "Items"],
         report.fact("leftovers").map(leftover_rows),
     );
-    report::show_problems(&report.problems());
+    report::show_problems(&problems(report));
 }
 
 fn act(offer: &Offer) -> Result<Done, String> {
@@ -148,6 +168,25 @@ mod tests {
                 "Delete the 1 temporary leftovers (100 MB)"
             ],
             offers(&report).iter().map(Offer::label).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn the_rows_of_health_that_are_not_ok_are_problems() {
+        let report = parse(
+            r#"@@ report
+{"facts": {"leftovers": [], "health": [
+  {"item": "snapshot tank/data", "status": "problem", "detail": "41 h ago"},
+  {"item": "UPS", "status": "unknown", "detail": "the battery cannot be read"},
+  {"item": "VPN", "status": "ok", "detail": "Gluetun hides the home address"}
+]}}"#,
+        );
+        assert_eq!(
+            vec![
+                "[problem] snapshot tank/data: 41 h ago",
+                "[unknown] UPS: the battery cannot be read"
+            ],
+            problems(&report)
         );
     }
 
