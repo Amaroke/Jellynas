@@ -774,7 +774,7 @@ Either way, the change reaches every device within a minute. Jellyfin for
 Android TV and Swiftfin have no such button: hide from the phone or the
 browser, and the TV follows.
 
-How it works: the `HIDE` script writes the hidden items in a display
+How it works: the `hide.js` script writes the hidden items in a display
 preference of the Account, `jellynas-hidden`, which an Account may write for
 itself only. Every minute, policy reads it for each Account and keeps the tag
 `hidden-<id of the Account>` on exactly those movies and shows, and keeps that
@@ -793,7 +793,7 @@ list holds the last 200 items marked as played, so an item stopped halfway
 shows in "Reprendre" instead, and one marked as played by hand shows too, on
 the day it was marked. Jellyfin for Android TV and Swiftfin have no such entry.
 
-How it works: the `HISTORY` script asks Jellyfin for the played items of the
+How it works: the `history.js` script asks Jellyfin for the played items of the
 Account signed in, sorted by the date Jellyfin keeps for each Account, so each
 one sees only their own. It needs no plugin besides the JavaScript Injector
 that policy already keeps, and nothing is stored apart from what Jellyfin
