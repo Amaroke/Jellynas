@@ -7,7 +7,7 @@ argument-hint: "[patch]"
 # Write Discord
 
 The Discord messages of the Friends are the files of `discord-posts/`, one
-folder per channel, as the Discord messages section of the README sets out.
+folder per channel, as [discord.md](../../../docs/modules/discord.md) sets out.
 This skill changes those files through a pull request. Publishing is the
 `publish-discord` skill, once the pull request is merged and deployed.
 

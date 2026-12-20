@@ -6,8 +6,7 @@ This repo has a single context.
 
 - **`CONTEXT.md`** at the repo root, the glossary.
 - **The page of `docs/`** for the area you are about to work in, which says why
-  each pick was made. While it has no page there, read its section of
-  `README.md`.
+  each pick was made.
 
 ## Use the glossary's vocabulary
 

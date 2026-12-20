@@ -149,7 +149,7 @@ labels:
   docker-volume-backup.stop-during-backup: "true"
 ```
 
-One that may run during the copy goes in `KEEP_RUNNING` of
+One that may run during the copy goes in the list at the top of
 [`backup.rs`](../../tests/repo/src/backup.rs) instead. The tests fail when a service with
 an `appdata` folder does neither. What to leave out of the archive is
 `BACKUP_EXCLUDE_REGEXP`, in the [compose file](../../services/backup/compose.yaml).

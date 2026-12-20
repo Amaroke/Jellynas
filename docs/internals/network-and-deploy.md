@@ -7,6 +7,22 @@ NAS. To install it, read [Domain](../install/3-domain.md) and
 The tests of [`tests/repo`](../../tests/repo/src) check most of this page. They
 read the compose files, so they fail when a change breaks a rule below.
 
+## The whole picture
+
+Five views show the apps and the links between them. The socket proxies and the Twitch
+services are left out. Click to open it full size.
+
+[![Five views: reaching the apps and signing in, from a Request to the Library, watching over the NAS, the Farm, and deploying, backing up and posting](../architecture.png)](../architecture.png)
+
+[`draw.js`](../../tools/architecture/draw.js) draws it. After a change to the services,
+edit its nodes and links, then run it. It needs Edge, Chrome or Chromium, and reads the
+path from `BROWSER` if it does not find one:
+
+```bash
+npm ci
+npm run architecture
+```
+
 ## The network zones
 
 Five apps face the internet: Jellyfin, Seerr, Aurral, Kavita and Authelia. If one
@@ -24,7 +40,7 @@ in its own Docker network, with the few services it needs:
 
 A service that needs a public app from another zone calls it at its public name.
 Caddy has those five names as aliases inside Docker, so the call never leaves the
-NAS. This is why a compose file says `https://jellyfin.${DOMAIN}` and never
+NAS. This is why a compose file uses the public name of Jellyfin and never
 `jellyfin:8096`.
 
 lldap is the exception. Jellyfin and Authelia speak LDAP to it, which Caddy does

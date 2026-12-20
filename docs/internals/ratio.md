@@ -119,7 +119,7 @@ On port 8000, for the Docker network only. It has no password.
 | `weight:<id>`   | 0 or more                                    |
 
 policy calls the two `/credit` ones for
-[Idle Accounts](../../README.md#idle-accounts). Calling one twice changes
+[idle Accounts](../install/5-accounts.md#the-idle-accounts). Calling one twice changes
 nothing more. A debt is reset to zero, and does not come back.
 
 ## cross-seed
