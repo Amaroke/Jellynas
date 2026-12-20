@@ -88,8 +88,9 @@ text.
 
 ### 3. Publish now
 
-In the Dashboard, the quick action "Messages Discord" publishes without waiting for the
-night. From the Clone, you can also see what would change first:
+Open `https://actions.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/actions` and click "Messages
+Discord" to publish without waiting for the night. From the Clone, you can also see
+what would change first:
 
 ```bash
 sudo sh scripts/check.sh api discord-posts GET /api/posts

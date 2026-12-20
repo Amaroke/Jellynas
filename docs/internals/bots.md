@@ -81,7 +81,7 @@ On port 8000, for the Docker network only. It has no password.
 | `GET /api/posts`                    | What the next run would do, channel by channel         |
 | `POST /api/publish?channel=&force=` | Publishes now, one channel or all                      |
 | `POST /api/notice`                  | One message in the news channel, for the Idle Accounts |
-| `GET /actions`, `GET /actions.json` | The quick action of the Dashboard                      |
+| `GET /actions`, `GET /actions.json` | The page with the button, at `actions.lan`             |
 | `POST /actions/discord`             | Runs it                                                |
 
 A new channel is a new folder, a `DISCORD_<CHANNEL>_WEBHOOK_ID` and `_TOKEN` pair in its
