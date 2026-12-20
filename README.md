@@ -3329,13 +3329,13 @@ Prowlarr, and removes the `Discord alerts` connection of Prowlarr.
 Requires [Observation](#observation).
 
 Beszel shows the processor, the memory, the disks, the network and the
-temperatures of the Host and of every container, over time. Its agent runs in
-the network of the Host to see its interfaces, and opens no port: the hub
-reaches it through a socket that both containers share. The agent reads Docker
-through `socket-proxy`, on the loopback of the Host. Container details are off
-in Beszel, since they show the environment of each container, secrets included.
-Dozzle shows the logs instead. Netdata, or Prometheus with Grafana, can replace
-it, with far more to set up.
+temperatures of the Host and of every container, over time. Its agent,
+`beszel-agent`, runs in the network of the Host to see its interfaces, and opens
+no port: the hub reaches it through a socket that both containers share. The
+agent reads Docker through `socket-proxy`, on the loopback of the Host.
+Container details are off in Beszel, since they show the environment of each
+container, secrets included. Dozzle shows the logs instead. Netdata, or
+Prometheus with Grafana, can replace it, with far more to set up.
 
 ### Login and key
 

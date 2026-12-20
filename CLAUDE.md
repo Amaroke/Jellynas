@@ -17,6 +17,11 @@ Key ADRs referenced here:
 When you need a choice or an approval from the Admin, offer buttons
 (AskUserQuestion) rather than a question in text.
 
+## Privacy
+
+The repo is public. Before every push, pass the checklist of
+`docs/agents/privacy.md`.
+
 ## Agent skills
 
 ### Issue tracker

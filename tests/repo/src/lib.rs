@@ -9,6 +9,7 @@ mod compose;
 mod dashboard;
 mod deploy;
 mod doco_cd;
+mod docs;
 mod freeze;
 mod memory;
 mod network_zones;
