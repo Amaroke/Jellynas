@@ -319,7 +319,8 @@ pub fn save(path: &Path, state: &State) -> Result<(), String> {
         })
         .collect();
     let text = serde_json::to_string_pretty(&saved).map_err(|error| error.to_string())?;
-    std::fs::write(path, text + "\n").map_err(|error| format!("{}: {error}", path.display()))
+    common::files::replace(path, text + "\n")
+        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 #[cfg(test)]
