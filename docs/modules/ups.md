@@ -19,15 +19,15 @@ Discord, then shuts TrueNAS down cleanly before the battery is empty.
 - It also gives the Dashboard the result of the last snapshots and scrubs, since it
   already holds a key of TrueNAS.
 
-I wrote it because the UPS service of TrueNAS misread mine: it saw it on battery while
-the power was on, and would have shut the NAS down. If yours is read well by TrueNAS,
-you can use that service and skip this page. Never run both.
+TrueNAS has its own UPS service, but it misreads some models: it sees them on battery
+while the power is on, and shuts the NAS down. That is why this one exists. If TrueNAS
+reads yours well, use its service and skip this page. Never run both.
 
 ## Before you start
 
 - The API key lets `ups` shut the NAS down. Keep it in `.env` only.
-- `ups` only knows the UPS of vendor `2b89`, unless you set another one. It reads the
-  two reports mine sends, laid out as mine does. Another brand may need a change in
+- `ups` was written for the UPS of vendor `2b89`. Another brand may order its answers
+  differently and need a change in
   [`device.rs`](../../services/ups/src/device.rs), so test it as below before you
   trust it.
 - Nothing turns the NAS back on when the power returns. That is a setting of the BIOS
