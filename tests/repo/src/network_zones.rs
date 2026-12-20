@@ -54,7 +54,7 @@ const OUTSIDE_INTERNAL_ZONE: [&str; 7] = [
     "aurral-guard",
     "kavita",
 ];
-const PROXY_TEMPLATE_IMAGE: &str = "lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109";
+const PROXY_TEMPLATE_IMAGE: &str = "lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110";
 const DIRECT_ADDRESSES: [&str; 5] = [
     "jellyfin:8096",
     "seerr:5055",
