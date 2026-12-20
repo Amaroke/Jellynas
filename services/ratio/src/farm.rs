@@ -77,7 +77,11 @@ pub fn on_site(state: &State, settings: &Settings, t: &Torrent) -> bool {
 }
 
 fn is_public(state: &State, settings: &Settings, t: &Torrent) -> bool {
-    !t.tracker.is_empty() && t.private != Some(true) && !on_site(state, settings, t)
+    let from_nyaa = state
+        .origins
+        .get(&t.hash)
+        .is_some_and(|(_, tracker)| tracker == NYAA);
+    !t.tracker.is_empty() && (from_nyaa || t.private != Some(true)) && !on_site(state, settings, t)
 }
 
 fn is_owned(t: &Torrent) -> bool {
@@ -600,6 +604,30 @@ mod tests {
         let mut torrents = by_hash(vec![fresh]);
         clean_public(&qbt, &settings(), &state, &mut torrents).unwrap();
         assert!(qbt.calls().is_empty());
+    }
+
+    #[test]
+    fn a_nyaa_torrent_leaves_despite_its_private_flag() {
+        let qbt = FakeQbt::default();
+        let mut flagged = torrent("flagged", "shows");
+        flagged.private = Some(true);
+        flagged.seeding_time = 7 * 86400;
+        let mut ours = torrent("ours", "movies");
+        ours.private = Some(true);
+        ours.tracker = ANNOUNCE.into();
+        ours.seeding_time = 30 * 86400;
+        let nyaa = |origin: &str| (origin.to_string(), NYAA.to_string());
+        let state = State {
+            origins: [
+                ("flagged".to_string(), nyaa("sonarr")),
+                ("ours".to_string(), nyaa("radarr")),
+            ]
+            .into(),
+            ..State::default()
+        };
+        let mut torrents = by_hash(vec![flagged, ours]);
+        clean_public(&qbt, &settings(), &state, &mut torrents).unwrap();
+        assert_eq!(vec!["delete flagged true"], qbt.calls());
     }
 
     #[test]
