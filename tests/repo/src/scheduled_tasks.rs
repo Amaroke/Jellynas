@@ -2,15 +2,7 @@ use crate::backup::backup_hour;
 use crate::compose::{re, read, root};
 
 fn table() -> Vec<Vec<String>> {
-    let text = read(&root().join("README.md"));
-    let start = text
-        .find("\n## Scheduled tasks\n")
-        .expect("a Scheduled tasks section in the README");
-    let section = &text[start + 1..];
-    let end = section[3..]
-        .find("\n## ")
-        .map_or(section.len(), |at| at + 3);
-    section[..end]
+    read(&root().join("docs/operate/scheduled-tasks.md"))
         .lines()
         .filter(|line| line.starts_with('|') && !line.starts_with("| --"))
         .map(|line| {
@@ -46,7 +38,7 @@ fn the_table_gives_the_time_of_the_backup() {
         .unwrap();
     assert_eq!(
         vec![format!("{}:{:0>2}", &found[2], &found[1])],
-        times_of("[Backup](#backup)")
+        times_of("[Backup](backup.md)")
     );
 }
 
@@ -55,7 +47,7 @@ fn the_table_gives_the_hour_doco_cd_skips() {
     let hour = backup_hour();
     assert_eq!(
         vec![format!("Every minute, but {hour}:00 to {}:00", hour + 1)],
-        times_of("[doco-cd](#doco-cd)")
+        times_of("[doco-cd](../install/4-deploy.md)")
     );
 }
 
@@ -63,7 +55,10 @@ fn the_table_gives_the_hour_doco_cd_skips() {
 fn the_table_gives_the_time_of_the_pass_of_policy() {
     let text = read(&root().join("services/policy/src/agenda.rs"));
     let time = clock(&text, r"const PASS_AT: Time = time\((\d+), (\d+),");
-    assert_eq!(vec![time], times_of("Pass of [policy](#policy)"));
+    assert_eq!(
+        vec![time],
+        times_of("Pass of [policy](../internals/policy.md)")
+    );
 }
 
 #[test]
@@ -72,7 +67,7 @@ fn the_table_gives_the_time_of_the_discord_messages() {
     let time = clock(&text, r"PUBLISH_AT: Time = Time::constant\((\d+), (\d+),");
     assert_eq!(
         vec![time],
-        times_of("[Discord messages](#discord-messages)")
+        times_of("[Discord messages](../modules/discord.md)")
     );
 }
 
@@ -82,7 +77,7 @@ fn the_table_gives_the_time_of_the_list_of_issues() {
     let time = clock(&text, r"SUMMARY_AT: Time = Time::constant\((\d+), (\d+),");
     assert_eq!(
         vec!["Every hour".to_string(), time],
-        times_of("[Issues on Discord](#issues-on-discord)")
+        times_of("[Issues on Discord](../modules/discord.md)")
     );
 }
 
@@ -107,17 +102,14 @@ fn the_table_gives_the_sync_of_the_trash_proposals() {
     let text = read(&root().join("services/policy/src/agenda.rs"));
     assert_eq!(
         vec![every(&text, "TRASH_EVERY")],
-        times_of("[Trash proposals](#trash-proposals)")
+        times_of("[Deletions](../install/6-jellyfin.md)")
     );
 }
 
 #[test]
 fn the_table_gives_the_loop_of_the_anime_upgrades() {
     let text = read(&root().join("services/policy/src/agenda.rs"));
-    assert_eq!(
-        vec![every(&text, "UPGRADE_EVERY")],
-        times_of("[Nyaa](#public-tracker)")
-    );
+    assert_eq!(vec![every(&text, "UPGRADE_EVERY")], times_of("Nyaa tags"));
 }
 
 #[test]
@@ -128,6 +120,6 @@ fn the_table_gives_the_time_of_the_sync_of_recyclarr() {
         .unwrap();
     assert_eq!(
         vec![format!("{}:{:0>2}", &found[2], &found[1])],
-        times_of("Sync of [Recyclarr](#recyclarr)")
+        times_of("Sync of [Recyclarr](../install/8-movies-and-shows.md)")
     );
 }
