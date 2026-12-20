@@ -73,7 +73,7 @@ services:
       - ${APPDATA_ROOT}/autokuma:/data
 
   uptime-kuma-socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
     container_name: uptime-kuma-socket-proxy
     restart: unless-stopped
     networks:
