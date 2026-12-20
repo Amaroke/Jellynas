@@ -5,8 +5,8 @@ description: Add the new movies and seasons of the Sagas, add a Saga, or change 
 
 # Update the Sagas
 
-Each Saga is one file of `services/sagas/sagas/`, laid out in the Sagas
-section of the README. The `sagas` service already reads from Seerr, once a
+Each Saga is one file of `services/sagas/sagas/`, laid out in
+[sagas.md](../../../docs/internals/sagas.md). The `sagas` service already reads from Seerr, once a
 day, the title, poster, release date and cast of every step of the files: a
 date that moves or a poster that comes out needs no change. What stays by hand
 is a **new step**: a movie newly announced, a new season of a show, a show or
@@ -65,7 +65,7 @@ remake, a reboot, another continuity. The first branch is always the main
 line.
 
 A new Saga is a new file plus its name in `FILES` of
-`services/sagas/src/saga.rs` and in the list of Sagas of the README.
+`services/sagas/src/saga.rs`.
 
 Done when this passes:
 
