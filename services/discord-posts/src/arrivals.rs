@@ -281,7 +281,7 @@ impl Arrivals<'_> {
             "shows": state.shows,
         }))
         .map_err(|error| error.to_string())?;
-        fs::write(&self.state, text + "\n").map_err(|error| error.to_string())
+        common::files::replace(&self.state, text + "\n").map_err(|error| error.to_string())
     }
 
     fn fetch(&self, key: &str) -> Result<Vec<Item>, String> {

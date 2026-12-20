@@ -433,6 +433,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "common"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -675,6 +682,7 @@ name = "dashboard"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "common",
  "futures-util",
  "jiff",
  "minijinja",
@@ -878,6 +886,7 @@ dependencies = [
 name = "discord-posts"
 version = "0.1.0"
 dependencies = [
+ "common",
  "jiff",
  "regex",
  "serde_json",
@@ -3779,6 +3788,7 @@ dependencies = [
 name = "policy"
 version = "0.1.0"
 dependencies = [
+ "common",
  "jiff",
  "roxmltree",
  "rusqlite",
@@ -3863,6 +3873,7 @@ dependencies = [
 name = "pr-radar"
 version = "0.1.0"
 dependencies = [
+ "common",
  "jiff",
  "serde",
  "serde_json",
@@ -4105,6 +4116,7 @@ dependencies = [
 name = "ratio"
 version = "0.1.0"
 dependencies = [
+ "common",
  "jiff",
  "serde",
  "serde_json",
@@ -5805,6 +5817,7 @@ dependencies = [
 name = "twitch-drops-bot"
 version = "0.1.0"
 dependencies = [
+ "common",
  "jiff",
  "serde",
  "serde_json",
