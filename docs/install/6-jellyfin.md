@@ -14,6 +14,11 @@ On top of it, this repo adds:
 - a watch history, and the [Sagas](../modules/sagas.md),
 - a message on Discord when a Friend starts something.
 
+![The home page of Jellyfin, with three films to resume and the ones added last](../images/jellyfin.png)
+
+The films of this picture are by the [Blender Studio](https://studio.blender.org/films/),
+under a Creative Commons license. The posters are mine.
+
 ## How it works
 
 Jellyfin reads the media tree and cannot write to it, so it never deletes a file.
