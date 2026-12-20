@@ -6,6 +6,7 @@ ARG MAKE_VERSION=4.4.1-r4
 RUN apk add --no-cache cmake="${CMAKE_VERSION}" make="${MAKE_VERSION}"
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
+COPY crates/common/Cargo.toml crates/common/
 COPY services/aurral-guard/Cargo.toml services/aurral-guard/
 COPY services/check/Cargo.toml services/check/
 COPY services/dashboard/Cargo.toml services/dashboard/
@@ -19,15 +20,16 @@ COPY services/twitch-drops-bot/Cargo.toml services/twitch-drops-bot/
 COPY services/ups/Cargo.toml services/ups/
 COPY tests/repo/Cargo.toml tests/repo/
 COPY tools/checkup/Cargo.toml tools/checkup/
-RUN mkdir -p tests/repo/src && \
-    touch tests/repo/src/lib.rs && \
+RUN mkdir -p crates/common/src tests/repo/src && \
+    touch crates/common/src/lib.rs tests/repo/src/lib.rs && \
     for manifest in services/*/Cargo.toml tools/*/Cargo.toml; do \
         mkdir -p "${manifest%/Cargo.toml}/src" && \
         echo 'fn main() {}' > "${manifest%/Cargo.toml}/src/main.rs"; \
     done && \
     cargo build --release --locked --workspace
+COPY crates crates
 COPY services services
-RUN touch services/*/src/main.rs && \
+RUN touch crates/*/src/lib.rs services/*/src/main.rs && \
     cargo build --release --locked --workspace
 
 FROM scratch AS aurral-guard

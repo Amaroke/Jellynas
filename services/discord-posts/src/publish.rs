@@ -237,7 +237,7 @@ impl Publisher<'_> {
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let text = serde_json::to_string_pretty(saved).map_err(|error| error.to_string())?;
-        fs::write(&self.state, text + "\n").map_err(|error| error.to_string())
+        common::files::replace(&self.state, text + "\n").map_err(|error| error.to_string())
     }
 
     fn set(&self, key: &str, id: Option<&str>) -> Result<(), String> {

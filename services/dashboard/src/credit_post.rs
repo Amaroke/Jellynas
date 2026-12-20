@@ -80,7 +80,7 @@ impl Poster {
     }
 
     fn keep(&mut self, last: Last, done: &str) -> String {
-        let kept = match fs::write(&self.state, json!(last).to_string()) {
+        let kept = match common::files::replace(&self.state, json!(last).to_string()) {
             Ok(()) => String::new(),
             Err(error) => format!(", but cannot save {}: {error}", self.state.display()),
         };

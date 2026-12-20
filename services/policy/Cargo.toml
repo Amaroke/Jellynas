@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+common.workspace = true
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 roxmltree = "0.21"
 rusqlite = { version = "0.44", features = ["bundled"] }

@@ -114,11 +114,8 @@ impl Speeds {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        let written = path.with_extension("tmp");
         let bytes = serde_json::to_vec(self).map_err(|error| error.to_string())?;
-        fs::write(&written, bytes)
-            .and_then(|()| fs::rename(&written, path))
-            .map_err(|error| error.to_string())
+        common::files::replace(path, bytes).map_err(|error| error.to_string())
     }
 
     pub fn record(&mut self, now: u64, download: f64, uploads: &[(String, f64)]) -> bool {

@@ -37,11 +37,8 @@ impl Shutdown {
     }
 
     fn save(&mut self, services: BTreeSet<String>) -> Result<(), String> {
-        let written = self.path.with_extension("tmp");
         let bytes = serde_json::to_vec(&services).map_err(|error| error.to_string())?;
-        fs::write(&written, bytes)
-            .and_then(|()| fs::rename(&written, &self.path))
-            .map_err(|error| error.to_string())?;
+        common::files::replace(&self.path, bytes).map_err(|error| error.to_string())?;
         self.services = services;
         Ok(())
     }

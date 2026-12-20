@@ -132,10 +132,8 @@ pub fn load_state(path: &Path, first: Option<&str>) -> Result<State, String> {
 }
 
 pub fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
-    let temporary = path.with_extension("json.tmp");
     let bytes = serde_json::to_vec(value).map_err(|error| error.to_string())?;
-    fs::write(&temporary, bytes)
-        .and_then(|_| fs::rename(&temporary, path))
+    common::files::replace(path, bytes)
         .map_err(|error| format!("Cannot save {}: {error}", path.display()))
 }
 
