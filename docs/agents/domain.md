@@ -5,8 +5,8 @@ This repo has a single context.
 ## Before exploring, read these
 
 - **`CONTEXT.md`** at the repo root, the glossary.
-- **`README.md`**: the section of the area you are about to work in, which says
-  why each pick was made.
+- **The page of `docs/`** for the area you are about to work in, which says why
+  each pick was made.
 
 ## Use the glossary's vocabulary
 
@@ -20,6 +20,6 @@ language the project doesn't use (reconsider) or there's a real gap (note it for
 
 ## Flag conflicts with a stated choice
 
-If your output goes against a choice the README explains, say so explicitly
+If your output goes against a choice the docs explain, say so explicitly
 rather than silently overriding it. Every pick can change, as long as the change
 is deliberate.

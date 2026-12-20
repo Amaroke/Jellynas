@@ -29,7 +29,7 @@ An issue an agent proposes and the Admin keeps opens with `Proposed by <issue>,
 kept by the Admin.` and carries `from:admin`. The `discord-posts` service lists
 the open issues with one of these labels in the issues channel of Discord, and
 tags each Friend from the table `${APPDATA_ROOT}/discord-posts/friends.toml` on
-the NAS, as the Issues on Discord section of the README sets out. An issue
+the NAS, as [Discord](../modules/discord.md#2-tell-it-who-is-who) sets out. An issue
 without either label stays off Discord.
 
 ## When a skill says "publish to the issue tracker"

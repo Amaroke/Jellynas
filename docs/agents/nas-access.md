@@ -94,7 +94,7 @@ state of ratio, and the Prowlarr definition of each Tracker, which holds its
 Seeding goal.
 
 `check.sh verify` checks the promises of the whole stack and prints one `PASS`
-or `FAIL` line per promise, as [Verify the NAS](../../README.md#verify-the-nas)
+or `FAIL` line per promise, as [Verify the NAS](../operate/verify.md#verify-the-nas)
 describes. It cuts the VPN for a few seconds, so run it only when the Admin asks.
 
 ## Calling an API
@@ -166,7 +166,7 @@ fields you need. Secrets stay on the NAS:
 Besides the settings below:
 
 - `sudo docker logs -t --since 24h <container>` for logs.
-- `services/<app>/compose.yaml` and the README of this repo for how each
+- `services/<app>/compose.yaml` and its page of `docs/` for how each
   service is meant to be set up.
 
 ### Reading a setting

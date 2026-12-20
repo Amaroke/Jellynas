@@ -31,7 +31,7 @@ belongs to a request or is plain chat with nothing to do.
 
 ## 3. Check each request against the repo
 
-For each request, search the code, the README and the issues, open and closed:
+For each request, search the code, `docs/` and the issues, open and closed:
 
 ```sh
 gh issue list --state all --limit 200 --search "<words of the request>" \
