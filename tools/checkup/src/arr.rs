@@ -4,13 +4,14 @@ use crate::report::Report;
 use crate::table;
 use jiff::Timestamp;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::thread;
 use std::time::Duration;
 
 const LIMIT: usize = 10;
-const QUEUE: &str = "/api/v3/queue?page=1&pageSize=200";
-const WANTED: &str = "/api/v3/wanted/missing?page=1&pageSize=200&monitored=true&includeSeries=true";
+const PAGE_SIZE: u64 = 200;
+const QUEUE: &str = "/api/v3/queue?pageSize=200";
+const WANTED: &str = "/api/v3/wanted/missing?pageSize=200&monitored=true&includeSeries=true";
 const RADARR_FACTS: [(&str, &str); 5] = [
     ("containers", "containers"),
     ("library", "library"),
@@ -44,6 +45,13 @@ impl Kind {
         match self {
             Kind::Radarr => "Radarr",
             Kind::Sonarr => "Sonarr",
+        }
+    }
+
+    fn lists(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Kind::Radarr => &[("queue", QUEUE)],
+            Kind::Sonarr => &[("queue", QUEUE), ("wanted", WANTED)],
         }
     }
 
@@ -86,7 +94,12 @@ impl Offer {
 
 pub fn run(kind: Kind) -> Result<(), String> {
     println!("Reading {} on the NAS…", kind.title());
-    let snapshot = parse(kind, &nas::run(&script(kind))?);
+    let mut text = nas::run(&script(kind))?;
+    let rest = rest(kind, &text);
+    if !rest.is_empty() {
+        text += &nas::run(&rest)?;
+    }
+    let snapshot = parse(kind, &text);
     show(kind, &snapshot);
     menu::serve(offers(kind, &snapshot), Offer::label, |offer, offers| {
         match offer {
@@ -101,38 +114,99 @@ pub fn run(kind: Kind) -> Result<(), String> {
 }
 
 fn script(kind: Kind) -> String {
-    let app = kind.app();
-    let mut script = format!(
-        "{}{}{}",
-        nas::check(app),
-        nas::mark("queue"),
-        nas::going_on(&nas::api_call(app, "GET", QUEUE, None)),
-    );
-    if kind == Kind::Sonarr {
-        script += &nas::mark("wanted");
-        script += &nas::going_on(&nas::api_call(app, "GET", WANTED, None));
+    let mut script = nas::check(kind.app());
+    for (name, path) in kind.lists() {
+        script += &read_page(kind, name, path, 1);
     }
     script
+}
+
+fn section(name: &str, page: u64) -> String {
+    if page == 1 {
+        name.to_string()
+    } else {
+        format!("{name} {page}")
+    }
+}
+
+fn read_page(kind: Kind, name: &str, path: &str, page: u64) -> String {
+    let path = format!("{path}&page={page}");
+    format!(
+        "{}{}",
+        nas::mark(&section(name, page)),
+        nas::going_on(&nas::api_call(kind.app(), "GET", &path, None))
+    )
+}
+
+fn total(page: &Value) -> u64 {
+    page["totalRecords"].as_u64().unwrap_or(0)
+}
+
+fn pages(first: &Value) -> u64 {
+    total(first).div_ceil(PAGE_SIZE).max(1)
+}
+
+fn rest(kind: Kind, text: &str) -> String {
+    let sections = nas::sections(text);
+    let mut script = String::new();
+    for (name, path) in kind.lists() {
+        let Ok(first) = nas::json(&sections, name) else {
+            continue;
+        };
+        for page in 2..=pages(&first) {
+            script += &read_page(kind, name, path, page);
+        }
+    }
+    script
+}
+
+fn whole(sections: &BTreeMap<String, String>, name: &str) -> Result<Value, String> {
+    let read = |page: u64| {
+        let found = nas::json(sections, &section(name, page))?;
+        if found["records"].is_array() {
+            Ok(found)
+        } else {
+            Err("the NAS sent no records".to_string())
+        }
+    };
+    let first = read(1)?;
+    let last = pages(&first);
+    if last == 1 {
+        return Ok(first);
+    }
+    let mut seen = BTreeSet::new();
+    let mut all = vec![];
+    let mut expected = 0;
+    for number in 1..=last {
+        let page = read(number)?;
+        expected = total(&page);
+        all.extend(
+            records(&page)
+                .iter()
+                .filter(|record| seen.insert(record["id"].as_u64()))
+                .cloned(),
+        );
+    }
+    if (all.len() as u64) < expected {
+        return Err(format!("read {} of {expected} records", all.len()));
+    }
+    Ok(json!({"records": all}))
 }
 
 pub fn parse(kind: Kind, text: &str) -> Snapshot {
     let sections = nas::sections(text);
     let mut report = Report::read(&sections, kind.facts());
-    let mut page = |name: &str| match nas::json(&sections, name) {
-        Ok(page) if page["records"].is_array() => Some(page),
-        Ok(_) => {
-            report.unknown(format!("{name}: the NAS sent no records"));
-            None
-        }
+    let mut read = |name: &str| match whole(&sections, name) {
+        Ok(list) => Some(list),
         Err(error) => {
             report.unknown(format!("{name}: {error}"));
             None
         }
     };
-    let queue = page("queue");
+    let queue = read("queue");
     let wanted = match kind {
         Kind::Radarr => None,
-        Kind::Sonarr => page("wanted"),
+        Kind::Sonarr => read("wanted"),
     };
     Snapshot {
         report,
@@ -719,6 +793,106 @@ mod tests {
             ],
             episode_targets(&parse(Kind::Sonarr, SONARR))
         );
+    }
+
+    fn paged(section: &str, page: u64, total: u64, records: &[Value]) -> String {
+        let name = if page == 1 {
+            section.to_string()
+        } else {
+            format!("{section} {page}")
+        };
+        format!(
+            "@@ {name}\n{}\n",
+            json!({"page": page, "totalRecords": total, "records": records})
+        )
+    }
+
+    fn sonarr(queue: &str, wanted: &str) -> String {
+        let report = SONARR.split("@@ queue").next().unwrap_or_default();
+        format!("{report}{queue}{wanted}")
+    }
+
+    fn grabs(ids: std::ops::RangeInclusive<u64>) -> Vec<Value> {
+        ids.map(|id| json!({"id": id, "episodeId": id})).collect()
+    }
+
+    fn episodes(ids: std::ops::RangeInclusive<u64>) -> Vec<Value> {
+        ids.map(|id| {
+            json!({"id": id, "seasonNumber": 7, "episodeNumber": id, "series": {"title": "Heat"}})
+        })
+        .collect()
+    }
+
+    #[test]
+    fn the_pages_after_the_first_are_asked_for() {
+        let text = sonarr(
+            &paged("queue", 1, 401, &grabs(1..=200)),
+            &paged("wanted", 1, 200, &episodes(1..=200)),
+        );
+        let script = rest(Kind::Sonarr, &text);
+        let asked: Vec<&str> = script
+            .lines()
+            .filter_map(|line| line.split('\'').nth(1))
+            .collect();
+        assert_eq!(
+            vec![
+                "@@ queue 2",
+                "/api/v3/queue?pageSize=200&page=2",
+                "@@ queue 3",
+                "/api/v3/queue?pageSize=200&page=3",
+            ],
+            asked
+        );
+    }
+
+    #[test]
+    fn an_episode_on_the_second_page_of_the_queue_is_not_searched() {
+        let text = sonarr(
+            &(paged("queue", 1, 250, &grabs(1..=200)) + &paged("queue", 2, 250, &grabs(201..=250))),
+            &paged("wanted", 1, 2, &episodes(250..=251)),
+        );
+        assert_eq!(
+            vec![(251, "Heat S07E251".to_string())],
+            episode_targets(&parse(Kind::Sonarr, &text))
+        );
+    }
+
+    #[test]
+    fn an_episode_on_the_second_page_of_wanted_is_searched() {
+        let text = sonarr(
+            &paged("queue", 1, 200, &grabs(1..=200)),
+            &(paged("wanted", 1, 201, &episodes(1..=200))
+                + &paged("wanted", 2, 201, &episodes(201..=201))),
+        );
+        assert_eq!(
+            vec![(201, "Heat S07E201".to_string())],
+            episode_targets(&parse(Kind::Sonarr, &text))
+        );
+    }
+
+    #[test]
+    fn a_queue_read_in_part_is_unknown_and_stops_the_targeted_search() {
+        let first = paged("queue", 1, 250, &grabs(1..=200));
+        for second in [
+            String::new(),
+            "@@ queue 2\nError\n".to_string(),
+            paged("queue", 2, 250, &grabs(151..=200)),
+        ] {
+            let text = sonarr(
+                &format!("{first}{second}"),
+                &paged("wanted", 1, 1, &episodes(250..=250)),
+            );
+            let snapshot = parse(Kind::Sonarr, &text);
+            assert!(snapshot.queue.is_none());
+            assert!(
+                snapshot
+                    .report
+                    .problems()
+                    .iter()
+                    .any(|problem| problem.starts_with("[unknown] queue: "))
+            );
+            assert!(episode_targets(&snapshot).is_empty());
+        }
     }
 
     #[test]
