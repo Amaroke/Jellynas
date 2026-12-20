@@ -2,7 +2,7 @@
 
 ## Architecture Decisions
 
-See `docs/adr/README.md` for the Architecture Decision Records index.
+The Architecture Decision Records live in `docs/adr/`.
 
 Key ADRs referenced here:
 
