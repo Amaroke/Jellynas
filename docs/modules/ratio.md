@@ -95,9 +95,9 @@ past download.
 
 - **Read the rules of each tracker.** Some forbid automated downloads or
   cross-seeding, or limit how many torrents you download at once.
-- **Set the seeding goals** of each tracker in Prowlarr before the first
-  download. Removing a torrent too early is a Hit and run, and it gets accounts
-  banned.
+- **Set no seeding goal in Prowlarr.** It would stop the torrent once reached,
+  and Radarr or Sonarr would then remove it. Without one, a private torrent seeds
+  forever, so it never becomes a Hit and run, which gets accounts banned.
 - **Never use a tool that fakes upload.** Trackers detect them and ban the
   account.
 - **`ratio` takes over a part of qBittorrent.** It turns off the torrent queue
@@ -108,12 +108,16 @@ past download.
 
 ### 1. Add the tracker to Prowlarr
 
-1. In Prowlarr, Indexers, click "Add Indexer" and pick your tracker.
-2. Click "Show Advanced", then set its seeding goals and its "Query Limit", per
-   "Hour". Take a quarter of what the tracker allows: Prowlarr, Radarr, Sonarr
-   and `ratio` share the same allowance.
-3. Click "Test", then "Save".
-4. Edit it again and note its id, the number in its Torznab URL:
+1. In Prowlarr, Indexers, click "Add Indexer", pick your tracker and fill in what
+   it asks for.
+2. Add the `vpn` tag, so its searches and torrent files go through the
+   [VPN](../../README.md#vpn-of-the-indexers). Without it, the tracker sees your
+   home address.
+3. Click "Show Advanced". Leave "Seed Ratio" and "Seed Time" empty. Set "Query
+   Limit", per "Hour", to a quarter of what the tracker allows: Prowlarr, Radarr,
+   Sonarr and `ratio` share the same allowance.
+4. Click "Test", then "Save".
+5. Edit it again and note its id, the number in its Torznab URL:
    `http://prowlarr:9696/<id>/api`.
 
 Leave its "Indexer Priority" alone, since `ratio` sets it. In Settings > Apps,
