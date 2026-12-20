@@ -11,6 +11,10 @@ Friend sees what they watched, what comes next, and how long until the next film
 It opens from a Sagas tab on the home page of Jellyfin, in the browser only. The
 apps for TV and phones that do not use the web page have no such tab.
 
+![Three Sagas, with how much of each is watched](../images/sagas.png)
+
+![One Saga: the next film to watch, then the road of its posters](../images/saga.png)
+
 ## How it works
 
 - `sagas` serves its page on the name of Jellyfin, under `/sagas/`. So it uses the

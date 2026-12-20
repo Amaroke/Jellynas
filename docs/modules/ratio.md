@@ -2,9 +2,8 @@
 
 Optional. Skip this page if you use no private tracker.
 
-It requires [qBittorrent](../../README.md#qbittorrent),
-[Prowlarr](../../README.md#prowlarr), [Radarr](../../README.md#radarr) and
-[Sonarr](../../README.md#sonarr).
+It requires [qBittorrent and Prowlarr](../install/7-downloads.md), and
+[Radarr and Sonarr](../install/8-movies-and-shows.md).
 
 ## What it does
 
@@ -51,7 +50,7 @@ Over the floor, the tracker with the best ratio is asked first. `ratio` sets the
 | under the floor | 50       |
 
 Priority 1 stays free for a public tracker, which costs no ratio. See
-[Public tracker](../../README.md#public-tracker).
+[Add the indexers](../install/7-downloads.md#5-add-the-indexers).
 
 ### The Farm
 
@@ -111,7 +110,7 @@ past download.
 1. In Prowlarr, Indexers, click "Add Indexer", pick your tracker and fill in what
    it asks for.
 2. Add the `vpn` tag, so its searches and torrent files go through the
-   [VPN](../../README.md#vpn-of-the-indexers). Without it, the tracker sees your
+   [VPN](../install/7-downloads.md#5-add-the-indexers). Without it, the tracker sees your
    home address.
 3. Click "Show Advanced". Leave "Seed Ratio" and "Seed Time" empty. Set "Query
    Limit", per "Hour", to a quarter of what the tracker allows: Prowlarr, Radarr,
@@ -197,7 +196,7 @@ tracker stays paused. Enter them again when they drift from the site.
 
 ### 5. Turn on the Credit (optional)
 
-Create the `ratio` user of [lldap](../../README.md#lldap), then set
+Create the `ratio` user of [lldap](../install/5-accounts.md#3-create-the-groups-and-the-services), then set
 `LLDAP_RATIO_PASSWORD` and `SEERR_API_KEY` in `.env`. Without both, the Credit
 stays off. Weights are in the Farm section of the Dashboard, and a new one
 applies from the next pass. A Weight of 0 leaves an Account out.
@@ -215,6 +214,8 @@ never posted.
 For each one, create a webhook in the settings of its channel, Integrations >
 Webhooks, and copy its URL, `https://discord.com/api/webhooks/<id>/<token>`.
 Restart doco-cd after any change of `.env`.
+
+![The message on Discord: for each tracker, its ratio, thirty days of upload and download, and the totals](../images/farm-discord.png)
 
 ## Check that it works
 

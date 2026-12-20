@@ -11,6 +11,8 @@ what ran last night.
 
 Open it at `https://dashboard.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`.
 
+![The top of the Dashboard, with made-up data](../images/dashboard.png)
+
 ## Before you start
 
 **The Dashboard has no login.** Anyone on your local network can read it, approve a
@@ -74,6 +76,8 @@ Last night shows one of these words:
 | Later   | Its time has not come                                                       |
 | Not due | A scrub that TrueNAS skipped, with the day of the last one                  |
 | Unknown | The answer is lost, often because the container was created after that time |
+
+![The Farm section: the settings, the Credit of each Account, the disk and what each origin earned](../images/dashboard-farm.png)
 
 ## Check that it works
 
