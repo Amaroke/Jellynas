@@ -1,4 +1,4 @@
-use crate::http::{self, Reply};
+use common::http::{self, Reply};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::cell::Cell;
@@ -110,7 +110,7 @@ impl QBittorrent {
             url: url.trim_end_matches('/').into(),
             username: username.into(),
             password: password.into(),
-            agent: http::agent(None, 30)?,
+            agent: http::agent(30),
             cookie: std::cell::RefCell::new(None),
         })
     }
@@ -125,10 +125,10 @@ impl QBittorrent {
             "POST",
             &format!("{}/api/v2/auth/login", self.url),
             &[],
-            Some(("application/x-www-form-urlencoded", body)),
+            Some((http::FORM, body)),
         )?;
         let accepted = reply.status == 204 || (reply.ok() && reply.text().trim() == "Ok.");
-        match (accepted, reply.cookie) {
+        match (accepted, reply.qbittorrent_session()) {
             (true, Some(cookie)) => {
                 *self.cookie.borrow_mut() = Some(cookie);
                 Ok(())
@@ -174,10 +174,7 @@ impl QBittorrent {
     }
 
     fn post(&self, path: &str, fields: &[(&str, String)]) -> Result<Vec<u8>, String> {
-        self.send(
-            path,
-            Some(("application/x-www-form-urlencoded", http::form(fields))),
-        )
+        self.send(path, Some((http::FORM, http::form(fields))))
     }
 
     fn json<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<T, String> {
@@ -334,8 +331,8 @@ impl Prowlarr {
             key: key.into(),
             spacing: Duration::from_secs(2),
             last: Cell::new(None),
-            inside: http::agent(None, 60)?,
-            outside: http::agent(proxy, 60)?,
+            inside: http::agent(60),
+            outside: http::agent_through(proxy, 60)?,
         })
     }
 
@@ -372,7 +369,7 @@ impl Prowlarr {
         let reply = sent?;
         if reply.status == 429 {
             return Err(Fail::Throttled {
-                wait: wait_of(reply.retry_after.as_deref()),
+                wait: wait_of(reply.header("retry-after")),
                 disabled: reply.text().contains("disabled"),
             });
         }
@@ -495,7 +492,7 @@ impl Profile {
             last: Cell::new(None),
             calls_left: Cell::new(None),
             path: Cell::new(None),
-            agent: http::agent(proxy, 30)?,
+            agent: http::agent_through(proxy, 30)?,
         })
     }
 

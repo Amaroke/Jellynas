@@ -1,9 +1,7 @@
 use crate::logs::mask;
 use crate::report::Report;
+use common::http;
 use serde_json::Value;
-use std::time::Duration;
-
-const BODY_LIMIT: u64 = 64 * 1024 * 1024;
 
 pub trait Api {
     fn call(&self, method: &str, path: &str, body: Option<&str>) -> Result<(u16, String), String>;
@@ -43,11 +41,7 @@ pub struct Http {
 }
 
 pub fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .http_status_as_error(false)
-        .build()
-        .into()
+    http::agent(30)
 }
 
 pub fn clean(error: impl ToString) -> String {
@@ -56,64 +50,49 @@ pub fn clean(error: impl ToString) -> String {
 
 impl Api for Http {
     fn call(&self, method: &str, path: &str, body: Option<&str>) -> Result<(u16, String), String> {
-        let uri = match &self.key {
+        let url = match &self.key {
             Key::Header(_) | Key::Bearer(_) | Key::None => format!("{}{path}", self.base),
             Key::Query(key) => format!("{}/api?apikey={key}&{path}", self.base),
         };
-        let mut builder = ureq::http::Request::builder().method(method).uri(uri);
-        match &self.key {
-            Key::Header(key) => builder = builder.header("X-Api-Key", key),
-            Key::Bearer(key) => builder = builder.header("Authorization", format!("Bearer {key}")),
-            Key::Query(_) | Key::None => {}
-        }
-        let sent = match body {
-            Some(body) => builder
-                .header("content-type", "application/json")
-                .body(body.to_string())
-                .map(|request| agent().run(request)),
-            None => builder.body(()).map(|request| agent().run(request)),
+        let headers = match &self.key {
+            Key::Header(key) => vec![("X-Api-Key", key.clone())],
+            Key::Bearer(key) => vec![("Authorization", format!("Bearer {key}"))],
+            Key::Query(_) | Key::None => vec![],
         };
-        let mut response = sent.map_err(clean)?.map_err(clean)?;
-        let status = response.status().as_u16();
-        let text = response
-            .body_mut()
-            .with_config()
-            .limit(BODY_LIMIT)
-            .read_to_string()
-            .map_err(clean)?;
-        Ok((status, text))
+        let body = body.map(|body| (http::JSON, body.as_bytes().to_vec()));
+        let reply = http::call(&agent(), method, &url, &headers, body).map_err(clean)?;
+        Ok((reply.status, reply.text()))
     }
 }
 
 pub fn torrents(base: &str, user: &str, password: &str) -> Result<Value, String> {
     let agent = agent();
-    let login = agent
-        .post(format!("{base}/api/v2/auth/login"))
-        .send_form([("username", user), ("password", password)])
-        .map_err(clean)?;
-    let cookie = login
-        .headers()
-        .get("set-cookie")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .unwrap_or_default();
-    let mut response = agent
-        .get(format!("{base}/api/v2/torrents/info"))
-        .header("cookie", cookie)
-        .call()
-        .map_err(clean)?;
-    let status = response.status().as_u16();
-    if status != 200 {
+    let login = http::form(&[("username", user.into()), ("password", password.into())]);
+    let session = http::call(
+        &agent,
+        "POST",
+        &format!("{base}/api/v2/auth/login"),
+        &[],
+        Some((http::FORM, login)),
+    )
+    .map_err(clean)?
+    .qbittorrent_session()
+    .unwrap_or_default();
+    let reply = http::call(
+        &agent,
+        "GET",
+        &format!("{base}/api/v2/torrents/info"),
+        &[("cookie", session)],
+        None,
+    )
+    .map_err(clean)?;
+    if reply.status != 200 {
         return Err(format!(
-            "HTTP {status}, check QBITTORRENT_USER and QBITTORRENT_PASSWORD in .env"
+            "HTTP {}, check QBITTORRENT_USER and QBITTORRENT_PASSWORD in .env",
+            reply.status
         ));
     }
-    response
-        .body_mut()
-        .with_config()
-        .limit(BODY_LIMIT)
-        .read_json()
-        .map_err(clean)
+    serde_json::from_slice(&reply.body).map_err(clean)
 }
 
 pub fn reach(url: &str) -> Result<u16, String> {
