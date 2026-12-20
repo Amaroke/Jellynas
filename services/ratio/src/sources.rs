@@ -1,4 +1,4 @@
-use crate::http;
+use common::http;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -43,7 +43,7 @@ impl Api {
             name,
             url: url.trim_end_matches('/').into(),
             header,
-            agent: http::agent(None, 60)?,
+            agent: http::agent(60),
         })
     }
 

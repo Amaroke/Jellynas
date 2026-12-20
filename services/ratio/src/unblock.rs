@@ -1,6 +1,6 @@
 use crate::clients::Fail;
-use crate::http;
 use crate::trackers::Site;
+use common::http;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -28,7 +28,7 @@ impl Servarr {
             url: url.trim_end_matches('/').into(),
             key: key.into(),
             prowlarr: url.trim_end_matches('/') == PROWLARR_URL,
-            agent: http::agent(None, 120)?,
+            agent: http::agent(120),
         })
     }
 

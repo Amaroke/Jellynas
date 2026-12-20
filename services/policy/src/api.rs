@@ -1,5 +1,6 @@
+pub use common::http::encode;
+use common::http::{self, Reply};
 use serde_json::{Map, Value};
-use std::time::Duration;
 
 pub trait Api {
     fn get(&self, path: &str) -> Result<Value, String>;
@@ -15,44 +16,25 @@ pub struct Http {
 }
 
 impl Http {
-    fn agent() -> ureq::Agent {
-        ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(30)))
-            .build()
-            .into()
-    }
-
-    fn request(
-        &self,
-        method: &str,
-        path: &str,
-        body: Option<&Value>,
-    ) -> Result<ureq::http::Response<ureq::Body>, String> {
-        let mut builder = ureq::http::Request::builder()
-            .method(method)
-            .uri(format!("{}{path}", self.base));
-        if let Some((name, value)) = &self.header {
-            builder = builder.header(*name, value);
+    fn request(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Reply, String> {
+        let headers: Vec<(&str, String)> = self.header.iter().cloned().collect();
+        let body = body.map(|body| (http::JSON, body.to_string().into_bytes()));
+        let url = format!("{}{path}", self.base);
+        let reply = http::call(&http::agent(30), method, &url, &headers, body)?;
+        match reply.status {
+            400.. => Err(format!("http status: {}", reply.status)),
+            _ => Ok(reply),
         }
-        let sent = match body {
-            Some(body) => builder
-                .header("content-type", "application/json")
-                .body(body.to_string())
-                .map(|request| Self::agent().run(request)),
-            None => builder.body(()).map(|request| Self::agent().run(request)),
-        };
-        let response = sent.map_err(|error| error.to_string())?;
-        response.map_err(|error| error.to_string())
     }
+}
+
+fn json(reply: &Reply) -> Result<Value, String> {
+    serde_json::from_slice(&reply.body).map_err(|error| error.to_string())
 }
 
 impl Api for Http {
     fn get(&self, path: &str) -> Result<Value, String> {
-        let mut response = self.request("GET", path, None)?;
-        response
-            .body_mut()
-            .read_json()
-            .map_err(|error| error.to_string())
+        json(&self.request("GET", path, None)?)
     }
 
     fn send(&self, method: &str, path: &str, body: &Value) -> Result<(), String> {
@@ -60,31 +42,12 @@ impl Api for Http {
     }
 
     fn text(&self, path: &str) -> Result<String, String> {
-        let mut response = self.request("GET", path, None)?;
-        response
-            .body_mut()
-            .read_to_string()
-            .map_err(|error| error.to_string())
+        Ok(self.request("GET", path, None)?.text())
     }
 
     fn post(&self, path: &str, body: &Value) -> Result<Value, String> {
-        let mut response = self.request("POST", path, Some(body))?;
-        response
-            .body_mut()
-            .read_json()
-            .map_err(|error| error.to_string())
+        json(&self.request("POST", path, Some(body))?)
     }
-}
-
-pub fn encode(text: &str) -> String {
-    text.bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                char::from(byte).to_string()
-            }
-            _ => format!("%{byte:02X}"),
-        })
-        .collect()
 }
 
 pub fn rules(value: Value) -> Map<String, Value> {
@@ -216,16 +179,6 @@ mod tests {
     fn a_merge_keeps_every_other_field() {
         let whole = merged(&json!({"a": 1, "kept": true}), &rules(json!({"a": 2})));
         assert_eq!(json!({"a": 2, "kept": true}), whole);
-    }
-
-    #[test]
-    fn encode_escapes_everything_but_the_unreserved_characters() {
-        assert_eq!("a-b_c.d~e", encode("a-b_c.d~e"));
-        assert_eq!(
-            "%24Title%7B%20%28%23%24PadNum%29%7D",
-            encode("$Title{ (#$PadNum)}")
-        );
-        assert_eq!("Ren%C3%A9e", encode("Renée"));
     }
 
     #[test]

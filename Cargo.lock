@@ -363,6 +363,7 @@ name = "check"
 version = "0.1.0"
 dependencies = [
  "claxon",
+ "common",
  "gix",
  "jiff",
  "rusqlite",
@@ -436,7 +437,10 @@ dependencies = [
 name = "common"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "tempfile",
+ "tiny_http",
+ "ureq",
 ]
 
 [[package]]
@@ -3794,7 +3798,6 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "tempfile",
- "ureq",
  "zip",
 ]
 
