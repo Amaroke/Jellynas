@@ -85,7 +85,7 @@ impl Poster {
         };
         *last = Some((day.clone(), id.clone()));
         let state = json!({"day": day, "message_id": id});
-        let kept = match fs::write(&self.state, state.to_string()) {
+        let kept = match common::files::replace(&self.state, state.to_string()) {
             Ok(()) => String::new(),
             Err(error) => format!(", but cannot save {}: {error}", self.state.display()),
         };

@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 axum = "0.8"
+common.workspace = true
 futures-util = { version = "0.3", default-features = false }
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 minijinja = { version = "3.1", features = ["json", "serde"] }

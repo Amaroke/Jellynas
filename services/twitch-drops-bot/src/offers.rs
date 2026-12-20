@@ -79,9 +79,7 @@ impl Offers {
     fn save(&self) -> Result<(), String> {
         let fail = |error: io::Error| format!("Cannot write {}: {error}", self.path.display());
         let text = serde_json::to_string_pretty(&self.state).map_err(|error| error.to_string())?;
-        let temporary = self.path.with_extension("tmp");
-        fs::write(&temporary, text).map_err(fail)?;
-        fs::rename(&temporary, &self.path).map_err(fail)
+        common::files::replace(&self.path, text).map_err(fail)
     }
 
     fn follow(&mut self, listed: &BTreeSet<String>) {
