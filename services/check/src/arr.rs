@@ -3,10 +3,11 @@ use crate::report::{Report, Severity, trimmed};
 use crate::upstream::{disabled_till, flag_health};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const LOW_SPACE_GB: f64 = 100.0;
 const GB: f64 = 1_000_000_000.0;
+const PAGE_SIZE: u64 = 200;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -25,6 +26,39 @@ impl Kind {
 
 fn records(value: &Value) -> Vec<Value> {
     value["records"].as_array().cloned().unwrap_or_default()
+}
+
+fn every_page(report: &mut Report, api: &impl Api, path: &str, query: &str) -> Option<Value> {
+    let mut seen = BTreeSet::new();
+    let mut all = vec![];
+    let mut number = 1;
+    let total = loop {
+        let page = fetch(
+            report,
+            api,
+            &format!("{path}?page={number}&pageSize={PAGE_SIZE}&{query}"),
+        )?;
+        if !page["records"].is_array() {
+            report.failed(path, &format!("page {number} holds no records"));
+            return None;
+        }
+        all.extend(
+            records(&page)
+                .into_iter()
+                .filter(|record| record["id"].as_u64().is_none_or(|id| seen.insert(id))),
+        );
+        let total = page["totalRecords"].clone();
+        if number >= total.as_u64().unwrap_or(0).div_ceil(PAGE_SIZE) {
+            break total;
+        }
+        number += 1;
+    };
+    let expected = total.as_u64().unwrap_or(0);
+    if (all.len() as u64) < expected {
+        report.failed(path, &format!("read {} of {expected} records", all.len()));
+        return None;
+    }
+    Some(json!({"totalRecords": total, "records": all}))
 }
 
 fn gigabytes(value: &Value) -> Value {
@@ -124,13 +158,11 @@ fn library(report: &mut Report, api: &impl Api, kind: Kind) {
 }
 
 fn missing(report: &mut Report, api: &impl Api, kind: Kind) {
-    let path = match kind {
-        Kind::Radarr => "/api/v3/wanted/missing?page=1&pageSize=200&monitored=true",
-        Kind::Sonarr => {
-            "/api/v3/wanted/missing?page=1&pageSize=200&monitored=true&includeSeries=true"
-        }
+    let query = match kind {
+        Kind::Radarr => "monitored=true",
+        Kind::Sonarr => "monitored=true&includeSeries=true",
     };
-    let Some(page) = fetch(report, api, path) else {
+    let Some(page) = every_page(report, api, "/api/v3/wanted/missing", query) else {
         return;
     };
     let items: Value = match kind {
@@ -171,12 +203,11 @@ fn total(report: &mut Report, api: &impl Api, key: &str, path: &str) {
 }
 
 fn queue(report: &mut Report, api: &impl Api, kind: Kind) {
-    let unknown = match kind {
-        Kind::Radarr => "includeUnknownMovieItems",
-        Kind::Sonarr => "includeUnknownSeriesItems",
+    let query = match kind {
+        Kind::Radarr => "includeUnknownMovieItems=true",
+        Kind::Sonarr => "includeUnknownSeriesItems=true",
     };
-    let path = format!("/api/v3/queue?page=1&pageSize=200&{unknown}=true");
-    let Some(page) = fetch(report, api, &path) else {
+    let Some(page) = every_page(report, api, "/api/v3/queue", query) else {
         return;
     };
     let mut items = vec![];
@@ -482,6 +513,86 @@ mod tests {
         let mut report = Report::default();
         check(&mut report, &api, Kind::Sonarr, now(), &[]);
         assert!(report.flagged(Severity::Medium, "No files found are eligible for import"));
+    }
+
+    const QUEUE: &str = "&pageSize=200&includeUnknownSeriesItems=true";
+    const MISSING: &str = "&pageSize=200&monitored=true&includeSeries=true";
+
+    fn paged(total: u64, ids: std::ops::RangeInclusive<u64>) -> Value {
+        let records: Vec<Value> = ids
+            .map(|id| {
+                json!({
+                    "id": id,
+                    "title": format!("Show {id}"),
+                    "series": {"title": "Show"},
+                    "trackedDownloadState": if id == 201 { "importBlocked" } else { "downloading" },
+                })
+            })
+            .collect();
+        json!({"totalRecords": total, "records": records})
+    }
+
+    fn with_pages(path: &str, query: &str, pages: &[Value]) -> Report {
+        let paths: Vec<String> = (1..=pages.len())
+            .map(|page| format!("{path}?page={page}{query}"))
+            .collect();
+        let extra: Vec<(&str, Value)> = paths
+            .iter()
+            .map(String::as_str)
+            .zip(pages.iter().cloned())
+            .collect();
+        let mut report = Report::default();
+        check(&mut report, &sonarr(&extra), Kind::Sonarr, now(), &[]);
+        report
+    }
+
+    #[test]
+    fn a_blocked_import_on_the_second_page_of_the_queue_is_flagged() {
+        let report = with_pages(
+            "/api/v3/queue",
+            QUEUE,
+            &[paged(250, 1..=200), paged(250, 201..=250)],
+        );
+        assert!(report.flagged(Severity::Medium, "Queue item Show 201"));
+        assert_eq!(report.facts["queue"]["count"], 250);
+        assert!(report.errors.is_empty());
+    }
+
+    #[test]
+    fn every_page_of_the_missing_episodes_is_counted_once() {
+        let report = with_pages(
+            "/api/v3/wanted/missing",
+            MISSING,
+            &[
+                paged(401, 1..=200),
+                paged(401, 200..=399),
+                paged(401, 400..=401),
+            ],
+        );
+        assert_eq!(
+            report.facts["missing"],
+            json!({"total": 401, "items": {"Show": 401}})
+        );
+        assert!(report.errors.is_empty());
+    }
+
+    #[test]
+    fn a_list_read_in_part_is_an_error_and_no_fact() {
+        for pages in [
+            vec![paged(250, 1..=200)],
+            vec![paged(250, 1..=200), paged(250, 151..=200)],
+            vec![paged(250, 1..=200), json!({"message": "busy"})],
+        ] {
+            for (path, query, fact) in [
+                ("/api/v3/queue", QUEUE, "queue"),
+                ("/api/v3/wanted/missing", MISSING, "missing"),
+            ] {
+                let report = with_pages(path, query, &pages);
+                assert_eq!(report.errors.len(), 1);
+                assert!(report.errors[0].starts_with(path));
+                assert!(!report.facts.contains_key(fact));
+            }
+        }
     }
 
     #[test]
