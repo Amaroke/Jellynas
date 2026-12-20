@@ -75,7 +75,7 @@ services:
       start_period: 30s
 
   dashboard-socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
     container_name: dashboard-socket-proxy
     restart: unless-stopped
     networks:
