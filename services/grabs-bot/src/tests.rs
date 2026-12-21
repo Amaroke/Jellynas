@@ -1,0 +1,502 @@
+use crate::grabs::{App, Button, Grabs, Posts, Sources};
+use serde_json::{Value, json};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+use tempfile::TempDir;
+
+const NOW: i64 = 1_800_000_000;
+const HOUR: i64 = 3600;
+
+#[derive(Default)]
+struct World {
+    queues: BTreeMap<&'static str, Vec<Value>>,
+    files: BTreeMap<i64, Value>,
+    broken: bool,
+    history: BTreeMap<String, Vec<Value>>,
+    torrents: BTreeMap<String, String>,
+    calls: Vec<String>,
+    messages: Vec<Value>,
+    edits: Vec<(String, Value)>,
+}
+
+#[derive(Clone, Default)]
+struct Fake(Rc<RefCell<World>>);
+
+fn name(app: App) -> &'static str {
+    match app {
+        App::Radarr => "radarr",
+        App::Sonarr => "sonarr",
+    }
+}
+
+impl Sources for Fake {
+    fn queue(&self, app: App) -> Result<Vec<Value>, String> {
+        Ok(self
+            .0
+            .borrow()
+            .queues
+            .get(name(app))
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn file(&self, _: App, record: &Value) -> Result<Option<Value>, String> {
+        let id = record["movie"]["id"]
+            .as_i64()
+            .or(record["episode"]["episodeFileId"].as_i64())
+            .unwrap_or_default();
+        if self.0.borrow().broken {
+            return Err("Radarr answered HTTP 404".into());
+        }
+        Ok(self.0.borrow().files.get(&id).cloned())
+    }
+
+    fn history(&self, _: App, hash: &str) -> Result<Vec<Value>, String> {
+        Ok(self
+            .0
+            .borrow()
+            .history
+            .get(hash)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn remove(&self, app: App, id: i64) -> Result<(), String> {
+        let mut world = self.0.borrow_mut();
+        world.calls.push(format!("remove {} {id}", name(app)));
+        if let Some(queue) = world.queues.get_mut(name(app)) {
+            queue.retain(|record| record["id"] != json!(id));
+        }
+        Ok(())
+    }
+
+    fn states(&self, hashes: &[String]) -> Result<BTreeMap<String, String>, String> {
+        let world = self.0.borrow();
+        Ok(hashes
+            .iter()
+            .filter_map(|hash| Some((hash.clone(), world.torrents.get(hash)?.clone())))
+            .collect())
+    }
+
+    fn start(&self, hash: &str) -> Result<(), String> {
+        let mut world = self.0.borrow_mut();
+        world.calls.push(format!("start {hash}"));
+        world.torrents.insert(hash.into(), "downloading".into());
+        Ok(())
+    }
+
+    fn stop(&self, hash: &str) -> Result<(), String> {
+        let mut world = self.0.borrow_mut();
+        world.calls.push(format!("stop {hash}"));
+        world.torrents.insert(hash.into(), "stoppedDL".into());
+        Ok(())
+    }
+
+    fn ratios(&self) -> Vec<(String, f64)> {
+        vec![("Alpha".into(), 2.35)]
+    }
+}
+
+impl Posts for Fake {
+    fn post(&self, body: &Value) -> Result<String, String> {
+        let mut world = self.0.borrow_mut();
+        world.messages.push(body.clone());
+        Ok(world.messages.len().to_string())
+    }
+
+    fn edit(&self, message: &str, body: &Value) -> Result<(), String> {
+        let mut world = self.0.borrow_mut();
+        let index: usize = message.parse().unwrap();
+        world.messages[index - 1] = body.clone();
+        world.edits.push((message.into(), body.clone()));
+        Ok(())
+    }
+}
+
+fn release() -> Value {
+    json!({
+        "quality": {"quality": {"name": "Bluray-1080p"}},
+        "customFormatScore": 5400,
+        "languages": [{"name": "French"}, {"name": "English"}],
+        "size": 9_800_000_000_u64,
+        "indexer": "Alpha (Prowlarr)",
+        "title": "Dune.2021.MULTi.1080p.BluRay.x265-GRP",
+    })
+}
+
+fn movie(id: i64, hash: &str, has_file: bool) -> Value {
+    let mut record = release();
+    record["id"] = json!(id);
+    record["downloadId"] = json!(hash.to_uppercase());
+    record["movie"] = json!({"id": 7, "title": "Dune", "year": 2021, "hasFile": has_file});
+    record
+}
+
+fn episode(id: i64, hash: &str, number: i64, file: i64) -> Value {
+    let mut record = release();
+    record["id"] = json!(id);
+    record["downloadId"] = json!(hash.to_uppercase());
+    record["indexer"] = json!("Nyaa.si (Prowlarr)");
+    record["series"] = json!({"title": "Frieren"});
+    record["episode"] = json!({
+        "seasonNumber": 1, "episodeNumber": number,
+        "hasFile": file > 0, "episodeFileId": file,
+    });
+    record
+}
+
+fn current() -> Value {
+    json!({
+        "quality": {"quality": {"name": "WEBDL-1080p"}},
+        "customFormatScore": 1200,
+        "languages": [{"name": "French"}],
+        "size": 4_200_000_000_u64,
+    })
+}
+
+struct Scene {
+    world: Fake,
+    grabs: Grabs<Fake, Fake>,
+    _folder: TempDir,
+}
+
+impl Scene {
+    fn new() -> Scene {
+        let folder = TempDir::new().unwrap();
+        let world = Fake::default();
+        let path = folder.path().join("state.json");
+        let grabs = Grabs::open(world.clone(), world.clone(), path).unwrap();
+        Scene {
+            world,
+            grabs,
+            _folder: folder,
+        }
+    }
+
+    fn queue(&self, app: &'static str, records: Vec<Value>) {
+        let mut world = self.world.0.borrow_mut();
+        for record in &records {
+            let hash = record["downloadId"].as_str().unwrap().to_lowercase();
+            world.torrents.entry(hash).or_insert("stoppedDL".into());
+        }
+        world.queues.insert(app, records);
+    }
+
+    fn refresh(&mut self, now: i64) {
+        self.grabs.refresh(now).unwrap();
+    }
+
+    fn calls(&self) -> Vec<String> {
+        self.world.0.borrow().calls.clone()
+    }
+
+    fn message(&self, index: usize) -> Value {
+        self.world.0.borrow().messages[index].clone()
+    }
+
+    fn count(&self) -> usize {
+        self.world.0.borrow().messages.len()
+    }
+
+    fn edits(&self) -> usize {
+        self.world.0.borrow().edits.len()
+    }
+
+    fn buttons(&self, index: usize) -> Vec<String> {
+        self.message(index)["components"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|row| row["components"].as_array().cloned().unwrap_or_default())
+            .map(|button| button["custom_id"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    fn text(&self, index: usize) -> String {
+        self.message(index).to_string()
+    }
+}
+
+#[test]
+fn a_first_grab_starts_at_once_with_a_pause_button() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start aa"], scene.calls());
+    assert_eq!(1, scene.count());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    assert!(scene.text(0).contains("Lancé"));
+}
+
+#[test]
+fn an_upgrade_waits_stopped_for_the_admin() {
+    let mut scene = Scene::new();
+    scene.world.0.borrow_mut().files.insert(7, current());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    assert!(scene.calls().is_empty());
+    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
+    let text = scene.text(0);
+    for part in [
+        "En attente",
+        "WEBDL-1080p",
+        "1200",
+        "Bluray-1080p",
+        "5400",
+        "Français, Anglais",
+        "9.8 Go",
+        "Alpha (Prowlarr)",
+        "2.35",
+        "Dune (2021)",
+    ] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+}
+
+#[test]
+fn a_nyaa_upgrade_starts_without_the_admin() {
+    let mut scene = Scene::new();
+    scene.queue("sonarr", vec![episode(1, "bb", 3, 30)]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start bb"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+}
+
+#[test]
+fn a_running_torrent_is_not_started_again() {
+    let mut scene = Scene::new();
+    scene
+        .world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("aa".into(), "downloading".into());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    assert!(scene.calls().is_empty());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+}
+
+#[test]
+fn a_season_pack_is_one_message() {
+    let mut scene = Scene::new();
+    scene.queue(
+        "sonarr",
+        vec![episode(1, "bb", 1, 0), episode(2, "bb", 2, 0)],
+    );
+    scene.refresh(NOW);
+    scene.refresh(NOW + 30);
+    assert_eq!(1, scene.count());
+    assert_eq!(vec!["start bb"], scene.calls());
+    assert!(scene.text(0).contains("Frieren S01 (2 épisodes)"));
+}
+
+#[test]
+fn launch_starts_the_torrent_and_offers_a_pause() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Launch).unwrap();
+    assert_eq!(vec!["start aa"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+}
+
+#[test]
+fn refuse_removes_every_record_with_a_blocklist() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Refuse).unwrap();
+    assert_eq!(vec!["remove radarr 1"], scene.calls());
+    assert!(scene.buttons(0).is_empty());
+    assert!(scene.text(0).contains("Refusé"));
+    scene.refresh(NOW + 30);
+    assert!(scene.text(0).contains("Refusé"));
+}
+
+#[test]
+fn pause_stops_and_resume_starts_again() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Pause).unwrap();
+    assert_eq!(vec!["resume"], scene.buttons(0));
+    assert!(scene.text(0).contains("En pause"));
+    scene.grabs.press("1", Button::Resume).unwrap();
+    assert_eq!(vec!["start aa", "stop aa", "start aa"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+}
+
+#[test]
+fn an_imported_grab_is_edited_once() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    scene.queue("radarr", vec![]);
+    scene.world.0.borrow_mut().history.insert(
+        "aa".into(),
+        vec![json!({"eventType": "downloadFolderImported"})],
+    );
+    scene.refresh(NOW + 30);
+    scene.refresh(NOW + 60);
+    assert_eq!(1, scene.edits());
+    assert!(scene.text(0).contains("Importé"));
+    assert!(scene.buttons(0).is_empty());
+}
+
+#[test]
+fn a_failed_download_says_why() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    scene.queue("radarr", vec![]);
+    scene.world.0.borrow_mut().history.insert(
+        "aa".into(),
+        vec![json!({"eventType": "downloadFailed", "data": {"message": "No seeders"}})],
+    );
+    scene.refresh(NOW + 30);
+    assert!(scene.text(0).contains("Échec"));
+    assert!(scene.text(0).contains("No seeders"));
+}
+
+#[test]
+fn a_blocked_import_shows_while_it_stays_in_the_queue() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    let mut blocked = movie(1, "aa", false);
+    blocked["trackedDownloadState"] = json!("importBlocked");
+    blocked["statusMessages"] = json!([{"messages": ["Not an upgrade"]}]);
+    scene.queue("radarr", vec![blocked]);
+    scene.refresh(NOW + 30);
+    assert!(scene.text(0).contains("Not an upgrade"));
+    assert!(scene.buttons(0).is_empty());
+}
+
+#[test]
+fn a_grab_gone_without_a_trace_is_closed_after_an_hour() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    scene.queue("radarr", vec![]);
+    scene.refresh(NOW + 30);
+    assert_eq!(0, scene.edits());
+    scene.refresh(NOW + HOUR + 60);
+    assert!(scene.text(0).contains("Retiré"));
+}
+
+#[test]
+fn the_messages_survive_a_restart() {
+    let folder = TempDir::new().unwrap();
+    let world = Fake::default();
+    let path = folder.path().join("state.json");
+    world
+        .0
+        .borrow_mut()
+        .queues
+        .insert("radarr", vec![movie(1, "aa", true)]);
+    world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("aa".into(), "stoppedDL".into());
+    let mut grabs = Grabs::open(world.clone(), world.clone(), path.clone()).unwrap();
+    grabs.refresh(NOW).unwrap();
+    let mut again = Grabs::open(world.clone(), world.clone(), path).unwrap();
+    again.refresh(NOW + 30).unwrap();
+    assert_eq!(1, world.0.borrow().messages.len());
+    assert!(world.0.borrow().calls.is_empty());
+    again.press("1", Button::Launch).unwrap();
+    assert_eq!(vec!["start aa"], world.0.borrow().calls);
+}
+
+#[test]
+fn a_press_on_an_unknown_message_fails() {
+    let mut scene = Scene::new();
+    assert!(scene.grabs.press("9", Button::Launch).is_err());
+}
+
+#[test]
+fn every_button_has_its_id() {
+    for button in [
+        Button::Launch,
+        Button::Refuse,
+        Button::Pause,
+        Button::Resume,
+    ] {
+        assert_eq!(Some(button), Button::from_id(button.id()));
+    }
+    assert_eq!(None, Button::from_id("other"));
+}
+
+#[test]
+fn one_broken_grab_lets_the_others_start() {
+    let mut scene = Scene::new();
+    scene.world.0.borrow_mut().broken = true;
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.queue("sonarr", vec![episode(2, "bb", 1, 0)]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start bb"], scene.calls());
+    scene.world.0.borrow_mut().broken = false;
+    scene.refresh(NOW + 30);
+    assert_eq!(2, scene.count());
+}
+
+#[test]
+fn a_season_pack_with_new_episodes_starts_at_once() {
+    let mut scene = Scene::new();
+    let mut known = episode(1, "bb", 1, 10);
+    let mut new = episode(2, "bb", 2, 0);
+    for record in [&mut known, &mut new] {
+        record["indexer"] = json!("Alpha (Prowlarr)");
+    }
+    scene.queue("sonarr", vec![known, new]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start bb"], scene.calls());
+    assert!(scene.text(0).contains("Nouveau"));
+}
+
+#[test]
+fn a_finished_torrent_asks_for_nothing() {
+    let mut scene = Scene::new();
+    scene
+        .world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("aa".into(), "stoppedUP".into());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    assert!(scene.calls().is_empty());
+    assert!(!scene.buttons(0).contains(&"refuse".to_string()));
+}
+
+#[test]
+fn the_message_follows_what_qbittorrent_does() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    let set = |state: &str| {
+        scene
+            .world
+            .0
+            .borrow_mut()
+            .torrents
+            .insert("aa".into(), state.into());
+    };
+    set("downloading");
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    let set = |state: &str| {
+        scene
+            .world
+            .0
+            .borrow_mut()
+            .torrents
+            .insert("aa".into(), state.into());
+    };
+    set("stoppedDL");
+    scene.refresh(NOW + 60);
+    assert_eq!(vec!["resume"], scene.buttons(0));
+}

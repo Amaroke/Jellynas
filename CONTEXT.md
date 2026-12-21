@@ -126,6 +126,18 @@ them since the previous one, and records the last merged pull request it
 covers.
 _Avoid_: changelog, release notes
 
+**Upgrade**:
+A better release of a movie or episode the Library already holds, searched one at a
+time and grabbed by Radarr or Sonarr. One from a private tracker waits stopped until the
+Admin approves it on Discord, one from Nyaa starts at once.
+_Avoid_: replacement, better version
+
+**Grab message**:
+The message the grabs bot keeps on Discord for one torrent grabbed by Radarr or Sonarr,
+edited at each change of its stage and never deleted, with the buttons the Admin drives
+it with.
+_Avoid_: notification, grab alert
+
 **Arrival**:
 A movie, or episodes of a show, that a Friend can play in the Library for the
 first time, announced once to the Friends on Discord. A replaced or re-encoded

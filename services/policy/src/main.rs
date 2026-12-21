@@ -22,6 +22,7 @@ mod watching;
 use accounts::{Account, Directory, PRIVATE_ROOT};
 use agenda::{Agenda, Daily, Often};
 use api::{Api, Http};
+use arr::Waiting;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
@@ -120,7 +121,19 @@ impl App {
         }
     }
 
-    fn upgrade(&self, ledger: &mut Map<String, Value>, now: &str) -> Result<(), String> {
+    fn waiting(&self) -> Result<Waiting, String> {
+        match self {
+            App::Arr(_, api, _) => arr::waiting(api),
+            _ => Ok(Waiting(0)),
+        }
+    }
+
+    fn upgrade(
+        &self,
+        ledger: &mut Map<String, Value>,
+        now: &str,
+        waiting: Waiting,
+    ) -> Result<(), String> {
         let App::Arr(arr, api, _) = self else {
             return Ok(());
         };
@@ -129,7 +142,7 @@ impl App {
             *book = json!({});
         }
         let book = book.as_object_mut().expect("an object");
-        arr::search_upgrade(arr, api, book, now, roll())
+        arr::search_upgrade(arr, api, book, now, roll(), waiting)
     }
 
     fn housekeep(&self) -> Result<(), String> {
@@ -556,16 +569,41 @@ impl Keeper<'_> {
     }
 }
 
+fn total(counts: Vec<(&str, Result<Waiting, String>)>) -> Option<Waiting> {
+    let mut sum = 0;
+    for (name, count) in counts {
+        match count {
+            Ok(Waiting(more)) => sum += more,
+            Err(error) => {
+                eprintln!("Cannot read the queue of {name}: {error}");
+                return None;
+            }
+        }
+    }
+    Some(Waiting(sum))
+}
+
 fn upgrade(apps: &[App]) {
     let path = Path::new(UPGRADES_STATE);
     let mut ledger = load_ledger(path);
     let now = Timestamp::now().to_string();
-    for app in apps {
-        if let Err(error) = app.reserve() {
-            eprintln!("Cannot keep the anime of {} to Nyaa: {error}", app.name());
-            continue;
-        }
-        if let Err(error) = app.upgrade(&mut ledger, &now) {
+    let reserved: Vec<&App> = apps
+        .iter()
+        .filter(|app| match app.reserve() {
+            Ok(_) => true,
+            Err(error) => {
+                eprintln!("Cannot keep the anime of {} to Nyaa: {error}", app.name());
+                false
+            }
+        })
+        .collect();
+    let counts: Vec<(&str, Result<Waiting, String>)> =
+        apps.iter().map(|app| (app.name(), app.waiting())).collect();
+    let Some(waiting) = total(counts) else {
+        return;
+    };
+    for app in reserved {
+        if let Err(error) = app.upgrade(&mut ledger, &now, waiting) {
             eprintln!("Cannot search an upgrade of {}: {error}", app.name());
         }
     }
@@ -849,6 +887,13 @@ mod tests {
         assert!(!healthy(None, now));
         assert!(healthy(Some(now - Duration::from_secs(48 * 3600)), now));
         assert!(!healthy(Some(now - STALE), now));
+    }
+
+    #[test]
+    fn the_upgrades_wait_for_every_queue_to_answer() {
+        let read = |first, second| total(vec![("Radarr", first), ("Sonarr", second)]);
+        assert_eq!(Some(Waiting(5)), read(Ok(Waiting(2)), Ok(Waiting(3))));
+        assert_eq!(None, read(Ok(Waiting(2)), Err("refused".into())));
     }
 
     #[test]

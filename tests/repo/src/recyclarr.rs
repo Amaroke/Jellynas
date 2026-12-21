@@ -22,10 +22,14 @@ fn multi_profile(app: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_multi_profiles_refuse_any_unwanted_release_without_upgrades() {
+fn the_multi_profiles_refuse_any_unwanted_release_and_upgrade_up_to_1080p() {
     for app in ["radarr", "sonarr"] {
         let profile = multi_profile(app);
-        for line in ["min_format_score: 0", "allowed: false"] {
+        for line in [
+            "min_format_score: 0",
+            "allowed: true",
+            "until_quality: 1080p",
+        ] {
             assert!(profile.iter().any(|found| found == line), "{app}: {line}");
         }
     }

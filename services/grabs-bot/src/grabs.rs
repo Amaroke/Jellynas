@@ -1,0 +1,369 @@
+use crate::message::{self, Info, LAUNCH, PAUSE, REFUSE, RESUME, Release, Stage};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+
+const GONE_AFTER: i64 = 3600;
+const KEPT: i64 = 30 * 86_400;
+const NYAA: &str = "Nyaa";
+const BLOCKED: [&str; 3] = ["importBlocked", "importFailed", "failedPending"];
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum App {
+    Radarr,
+    Sonarr,
+}
+
+pub trait Sources {
+    fn queue(&self, app: App) -> Result<Vec<Value>, String>;
+    fn file(&self, app: App, record: &Value) -> Result<Option<Value>, String>;
+    fn history(&self, app: App, hash: &str) -> Result<Vec<Value>, String>;
+    fn remove(&self, app: App, id: i64) -> Result<(), String>;
+    fn states(&self, hashes: &[String]) -> Result<BTreeMap<String, String>, String>;
+    fn start(&self, hash: &str) -> Result<(), String>;
+    fn stop(&self, hash: &str) -> Result<(), String>;
+    fn ratios(&self) -> Vec<(String, f64)>;
+}
+
+pub trait Posts {
+    fn post(&self, body: &Value) -> Result<String, String>;
+    fn edit(&self, message: &str, body: &Value) -> Result<(), String>;
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Button {
+    Launch,
+    Refuse,
+    Pause,
+    Resume,
+}
+
+impl Button {
+    pub fn id(self) -> &'static str {
+        match self {
+            Button::Launch => LAUNCH,
+            Button::Refuse => REFUSE,
+            Button::Pause => PAUSE,
+            Button::Resume => RESUME,
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Button> {
+        [
+            Button::Launch,
+            Button::Refuse,
+            Button::Pause,
+            Button::Resume,
+        ]
+        .into_iter()
+        .find(|button| button.id() == id)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Entry {
+    message: String,
+    app: App,
+    ids: Vec<i64>,
+    info: Info,
+    stage: Stage,
+    seen: i64,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct State {
+    grabs: BTreeMap<String, Entry>,
+}
+
+pub struct Grabs<S, P> {
+    sources: S,
+    posts: P,
+    path: PathBuf,
+    state: State,
+}
+
+fn stopped(state: &str) -> bool {
+    (state.starts_with("stopped") || state.starts_with("paused")) && !state.ends_with("UP")
+}
+
+fn hash_of(record: &Value) -> Option<String> {
+    record["downloadId"]
+        .as_str()
+        .filter(|hash| !hash.is_empty())
+        .map(str::to_lowercase)
+}
+
+fn ids(records: &[Value]) -> Vec<i64> {
+    records
+        .iter()
+        .filter_map(|record| record["id"].as_i64())
+        .collect()
+}
+
+fn has_file(record: &Value) -> bool {
+    record["movie"]["hasFile"].as_bool().unwrap_or(false)
+        || record["episode"]["hasFile"].as_bool().unwrap_or(false)
+}
+
+fn title(app: App, records: &[Value]) -> String {
+    let first = &records[0];
+    if app == App::Radarr {
+        let movie = &first["movie"];
+        return format!(
+            "{} ({})",
+            movie["title"].as_str().unwrap_or("?"),
+            movie["year"]
+        );
+    }
+    let series = first["series"]["title"].as_str().unwrap_or("?");
+    let season = first["episode"]["seasonNumber"]
+        .as_i64()
+        .unwrap_or_default();
+    if records.len() > 1 {
+        return format!("{series} S{season:02} ({} épisodes)", records.len());
+    }
+    let number = first["episode"]["episodeNumber"]
+        .as_i64()
+        .unwrap_or_default();
+    format!("{series} S{season:02}E{number:02}")
+}
+
+fn blocked(records: &[Value]) -> Option<String> {
+    let record = records.iter().find(|record| {
+        record["trackedDownloadState"]
+            .as_str()
+            .is_some_and(|state| BLOCKED.contains(&state))
+    })?;
+    let messages: Vec<&str> = record["statusMessages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|status| status["messages"].as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let state = record["trackedDownloadState"].as_str().unwrap_or_default();
+    Some(if messages.is_empty() {
+        state.to_string()
+    } else {
+        messages.join(" · ")
+    })
+}
+
+fn closing(events: &[Value]) -> Option<Stage> {
+    events
+        .iter()
+        .find_map(|event| match event["eventType"].as_str()? {
+            "downloadFolderImported" | "movieFileImported" => Some(Stage::Imported),
+            "downloadFailed" => Some(Stage::Failed(
+                event["data"]["message"]
+                    .as_str()
+                    .unwrap_or("téléchargement échoué")
+                    .to_string(),
+            )),
+            "downloadIgnored" => Some(Stage::Gone),
+            _ => None,
+        })
+}
+
+impl<S: Sources, P: Posts> Grabs<S, P> {
+    pub fn open(sources: S, posts: P, path: PathBuf) -> Result<Grabs<S, P>, String> {
+        let state = match fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|error| format!("{} is broken: {error}", path.display()))?,
+            Err(_) => State::default(),
+        };
+        Ok(Grabs {
+            sources,
+            posts,
+            path,
+            state,
+        })
+    }
+
+    fn save(&self) -> Result<(), String> {
+        let text = serde_json::to_vec_pretty(&self.state).map_err(|error| error.to_string())?;
+        common::files::replace(&self.path, text)
+            .map_err(|error| format!("Cannot write {}: {error}", self.path.display()))
+    }
+
+    fn info(&self, app: App, records: &[Value], ratios: &[(String, f64)]) -> Result<Info, String> {
+        let first = &records[0];
+        let upgrade = records.iter().all(has_file);
+        let current = match records.iter().find(|record| has_file(record)) {
+            Some(record) => self
+                .sources
+                .file(app, record)?
+                .map(|file| Release::of(&file)),
+            None => None,
+        };
+        let indexer = first["indexer"].as_str().unwrap_or("?").to_string();
+        let lowered = indexer.to_lowercase();
+        let ratio = ratios
+            .iter()
+            .find(|(name, _)| !name.is_empty() && lowered.contains(&name.to_lowercase()))
+            .map(|(_, ratio)| *ratio);
+        let size = records
+            .iter()
+            .map(|record| record["size"].as_f64().unwrap_or_default())
+            .fold(0.0, f64::max);
+        let mut proposed = Release::of(first);
+        proposed.size = size as u64;
+        Ok(Info {
+            title: title(app, records),
+            upgrade,
+            release: first["title"].as_str().unwrap_or_default().to_string(),
+            proposed,
+            current,
+            indexer,
+            ratio,
+        })
+    }
+
+    fn arrive(
+        &mut self,
+        hash: &str,
+        app: App,
+        records: &[Value],
+        running: bool,
+        ratios: &[(String, f64)],
+        now: i64,
+    ) -> Result<(), String> {
+        let info = self.info(app, records, ratios)?;
+        let validation = info.upgrade && !info.indexer.starts_with(NYAA);
+        let stage = if running {
+            Stage::Running
+        } else if validation {
+            Stage::Waiting
+        } else {
+            self.sources.start(hash)?;
+            Stage::Running
+        };
+        let message = self.posts.post(&message::body(&info, &stage))?;
+        println!("Posted {} ({stage:?})", info.title);
+        self.state.grabs.insert(
+            hash.to_string(),
+            Entry {
+                message,
+                app,
+                ids: ids(records),
+                info,
+                stage,
+                seen: now,
+            },
+        );
+        self.save()
+    }
+
+    fn change(&mut self, hash: &str, stage: Stage) -> Result<(), String> {
+        let Some(entry) = self.state.grabs.get_mut(hash) else {
+            return Ok(());
+        };
+        if entry.stage == stage {
+            return Ok(());
+        }
+        entry.stage = stage;
+        self.posts
+            .edit(&entry.message, &message::body(&entry.info, &entry.stage))?;
+        println!("{} is now {:?}", entry.info.title, entry.stage);
+        Ok(())
+    }
+
+    pub fn refresh(&mut self, now: i64) -> Result<usize, String> {
+        let mut grouped: BTreeMap<String, (App, Vec<Value>)> = BTreeMap::new();
+        for app in [App::Radarr, App::Sonarr] {
+            for record in self.sources.queue(app)? {
+                if let Some(hash) = hash_of(&record) {
+                    grouped.entry(hash).or_insert((app, vec![])).1.push(record);
+                }
+            }
+        }
+        let hashes: Vec<String> = grouped.keys().cloned().collect();
+        let states = self.sources.states(&hashes)?;
+        let ratios = self.sources.ratios();
+        for (hash, (app, records)) in &grouped {
+            let running = states.get(hash).map(|state| !stopped(state));
+            let Some(entry) = self.state.grabs.get_mut(hash) else {
+                let arrived = self.arrive(hash, *app, records, running == Some(true), &ratios, now);
+                if let Err(error) = arrived {
+                    println!("Cannot take the grab {hash}: {error}");
+                }
+                continue;
+            };
+            entry.seen = now;
+            entry.ids = ids(records);
+            if !entry.stage.open() {
+                continue;
+            }
+            let next = match (blocked(records), running, &entry.stage) {
+                (Some(reason), _, _) => Stage::Blocked(reason),
+                (None, Some(true), _) => Stage::Running,
+                (None, Some(false), Stage::Waiting) => Stage::Waiting,
+                (None, Some(false), _) => Stage::Paused,
+                (None, None, Stage::Blocked(_)) => Stage::Paused,
+                (None, None, stage) => stage.clone(),
+            };
+            if let Err(error) = self.change(hash, next) {
+                println!("Cannot edit the grab {hash}: {error}");
+            }
+        }
+        let left: Vec<(String, App, i64)> = self
+            .state
+            .grabs
+            .iter()
+            .filter(|(hash, entry)| entry.stage.open() && !grouped.contains_key(*hash))
+            .map(|(hash, entry)| (hash.clone(), entry.app, entry.seen))
+            .collect();
+        for (hash, app, seen) in left {
+            let closed = self.sources.history(app, &hash).and_then(|events| {
+                let next = closing(&events).or((now - seen > GONE_AFTER).then_some(Stage::Gone));
+                next.map_or(Ok(()), |next| self.change(&hash, next))
+            });
+            if let Err(error) = closed {
+                println!("Cannot close the grab {hash}: {error}");
+            }
+        }
+        self.state
+            .grabs
+            .retain(|_, entry| entry.stage.open() || now - entry.seen < KEPT);
+        self.save()?;
+        Ok(self
+            .state
+            .grabs
+            .values()
+            .filter(|entry| entry.stage.open())
+            .count())
+    }
+
+    pub fn press(&mut self, message: &str, button: Button) -> Result<(), String> {
+        let (hash, entry) = self
+            .state
+            .grabs
+            .iter()
+            .find(|(_, entry)| entry.message == message)
+            .ok_or(format!("No grab has the message {message}"))?;
+        let hash = hash.clone();
+        let next = match (button, &entry.stage) {
+            (Button::Launch, Stage::Waiting) | (Button::Resume, Stage::Paused) => {
+                self.sources.start(&hash)?;
+                Stage::Running
+            }
+            (Button::Pause, Stage::Running) => {
+                self.sources.stop(&hash)?;
+                Stage::Paused
+            }
+            (Button::Refuse, Stage::Waiting) => {
+                for id in &entry.ids {
+                    self.sources.remove(entry.app, *id)?;
+                }
+                Stage::Refused
+            }
+            _ => return Ok(()),
+        };
+        self.change(&hash, next)?;
+        self.save()
+    }
+}

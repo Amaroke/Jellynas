@@ -1,6 +1,5 @@
 use crate::accounts::Account;
 use crate::api::{Api, report, rules, settle};
-use crate::nyaa::PRIVATE;
 use serde_json::{Map, Value, json};
 
 pub struct Arr {
@@ -22,6 +21,7 @@ pub enum Anime {
 }
 
 const ANIME_TAG: &str = "anime";
+const STOPPED: u8 = 2;
 
 pub fn radarr() -> Arr {
     Arr {
@@ -96,7 +96,12 @@ impl Arr {
 
     fn client_fields(&self) -> Map<String, Value> {
         let (field, category) = self.category;
-        rules(json!({"host": "gluetun", "port": 8080, field: category}))
+        rules(json!({
+            "host": "gluetun",
+            "port": 8080,
+            field: category,
+            "initialState": STOPPED,
+        }))
     }
 }
 
@@ -372,20 +377,46 @@ fn below_cutoff(file: &Value, score: i64) -> bool {
             .is_some_and(|found| found < score)
 }
 
+pub const UPGRADES_WAITING: usize = 5;
+const QUEUE_PAGE: usize = 200;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Waiting(pub usize);
+
+fn untouched(record: &Value) -> bool {
+    record["status"] == json!("paused")
+        && record["size"].as_f64().is_some_and(|size| size > 0.0)
+        && record["size"] == record["sizeleft"]
+}
+
+pub fn waiting(api: &impl Api) -> Result<Waiting, String> {
+    let mut count = 0;
+    let mut read = 0;
+    for page in 1.. {
+        let found = api.get(&format!("/queue?page={page}&pageSize={QUEUE_PAGE}"))?;
+        let records = found["records"].as_array().cloned().unwrap_or_default();
+        read += records.len();
+        count += records.iter().filter(|record| untouched(record)).count();
+        let total = found["totalRecords"].as_u64().unwrap_or_default() as usize;
+        if records.is_empty() || read >= total {
+            break;
+        }
+    }
+    Ok(Waiting(count))
+}
+
 struct Upgrade {
     order: (i64, i64, i64),
     key: String,
     name: String,
     search: Value,
-    waits: bool,
 }
 
-fn upgrades_of(
-    api: &impl Api,
-    item: &Value,
-    score: i64,
-    waits: bool,
-) -> Result<Vec<Upgrade>, String> {
+fn monitored(value: &Value) -> bool {
+    value["monitored"] == json!(true)
+}
+
+fn episodes_below(api: &impl Api, item: &Value, score: i64) -> Result<Vec<Upgrade>, String> {
     let title = item["title"].as_str().unwrap_or_default();
     let id = item["id"].as_i64().unwrap_or_default();
     let files = api.get(&format!("/episodefile?seriesId={id}"))?;
@@ -404,7 +435,7 @@ fn upgrades_of(
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|episode| below.contains(&&episode["episodeFileId"]))
+        .filter(|episode| monitored(episode) && below.contains(&&episode["episodeFileId"]))
         .map(|episode| {
             let season = episode["seasonNumber"].as_i64().unwrap_or_default();
             let number = episode["episodeNumber"].as_i64().unwrap_or_default();
@@ -413,18 +444,26 @@ fn upgrades_of(
                 key: format!("episode {}", episode["id"]),
                 name: format!("{title} S{season:02}E{number:02}"),
                 search: json!({"name": "EpisodeSearch", "episodeIds": [episode["id"]]}),
-                waits,
             }
         })
         .collect())
 }
 
+fn movie_below(item: &Value, score: i64) -> Vec<Upgrade> {
+    if item["hasFile"] != json!(true) || !below_cutoff(&item["movieFile"], score) {
+        return vec![];
+    }
+    let title = item["title"].as_str().unwrap_or_default();
+    let id = item["id"].as_i64().unwrap_or_default();
+    vec![Upgrade {
+        order: (id, 0, 0),
+        key: format!("movie {id}"),
+        name: format!("{title} ({})", item["year"]),
+        search: json!({"name": "MoviesSearch", "movieIds": [id]}),
+    }]
+}
+
 fn below_the_cutoff(arr: &Arr, api: &impl Api) -> Result<Vec<Upgrade>, String> {
-    let tags = api.get("/tag")?;
-    let Some(tag) = labelled(&tags) else {
-        return Ok(vec![]);
-    };
-    let private = tag_id(&tags, PRIVATE);
     let profiles = api.get("/qualityprofile")?;
     let cutoff = |id: &Value| {
         profiles
@@ -437,11 +476,14 @@ fn below_the_cutoff(arr: &Arr, api: &impl Api) -> Result<Vec<Upgrade>, String> {
     let (list, _, _) = arr.rename;
     let mut below = vec![];
     for item in api.get(list)?.as_array().into_iter().flatten() {
-        let Some(score) = cutoff(&item["qualityProfileId"]).filter(|_| has(item, &tag)) else {
+        let Some(score) = cutoff(&item["qualityProfileId"]).filter(|_| monitored(item)) else {
             continue;
         };
-        let waits = private.as_ref().is_some_and(|private| has(item, private));
-        below.extend(upgrades_of(api, item, score, waits)?);
+        if list == "/movie" {
+            below.extend(movie_below(item, score));
+        } else {
+            below.extend(episodes_below(api, item, score)?);
+        }
     }
     below.sort_by_key(|upgrade| upgrade.order);
     Ok(below)
@@ -488,17 +530,15 @@ fn choose(
         todo.insert(upgrade.key.clone(), json!(upgrade.name));
     }
     let tries = |upgrade: &&Upgrade| failed[&upgrade.key]["tries"].as_u64().unwrap_or(0);
-    let ready: Vec<usize> = (0..below.len())
-        .filter(|index| !below[*index].waits)
-        .collect();
-    let mut candidates: Vec<usize> = ready
+    let every: Vec<usize> = (0..below.len()).collect();
+    let mut candidates: Vec<usize> = every
         .iter()
         .copied()
         .filter(|index| todo.contains_key(&below[*index].key))
         .collect();
     if candidates.is_empty() {
-        let fewest = ready.iter().map(|index| tries(&&below[*index])).min()?;
-        candidates = ready
+        let fewest = every.iter().map(|index| tries(&&below[*index])).min()?;
+        candidates = every
             .into_iter()
             .filter(|index| tries(&&below[*index]) == fewest)
             .collect();
@@ -523,8 +563,13 @@ pub fn search_upgrade(
     book: &mut Map<String, Value>,
     now: &str,
     roll: usize,
+    waiting: Waiting,
 ) -> Result<(), String> {
-    if !matches!(arr.anime, Anime::SeriesType) {
+    if waiting.0 >= UPGRADES_WAITING {
+        println!(
+            "{} upgrade: {} upgrades wait for the Admin, no search",
+            arr.name, waiting.0
+        );
         return Ok(());
     }
     let below = below_the_cutoff(arr, api)?;
@@ -816,7 +861,7 @@ mod tests {
         let mut pages = upgradable();
         let list: Vec<Value> = ids
             .iter()
-            .map(|id| json!({"id": id, "title": format!("Anime {id}"), "qualityProfileId": 2, "tags": [4]}))
+            .map(|id| json!({"id": id, "title": format!("Anime {id}"), "qualityProfileId": 2, "monitored": true, "tags": [4]}))
             .collect();
         pages.insert("/series".into(), json!(list));
         for id in ids {
@@ -827,8 +872,8 @@ mod tests {
             pages.insert(
                 format!("/episode?seriesId={id}"),
                 json!([
-                    {"id": id * 100 + 2, "seasonNumber": 1, "episodeNumber": 2, "episodeFileId": 0},
-                    {"id": id * 100 + 1, "seasonNumber": 1, "episodeNumber": 1, "episodeFileId": id * 10},
+                    {"id": id * 100 + 2, "seasonNumber": 1, "episodeNumber": 2, "episodeFileId": 0, "monitored": true},
+                    {"id": id * 100 + 1, "seasonNumber": 1, "episodeNumber": 1, "episodeFileId": id * 10, "monitored": true},
                 ]),
             );
         }
@@ -849,7 +894,10 @@ mod tests {
         roll: usize,
     ) -> Vec<Value> {
         let fake = Fake::new(pages.clone());
-        assert_eq!(Ok(()), search_upgrade(&sonarr(), &fake, book, NOW, roll));
+        assert_eq!(
+            Ok(()),
+            search_upgrade(&sonarr(), &fake, book, NOW, roll, Waiting(0))
+        );
         searched(&fake)
     }
 
@@ -857,7 +905,10 @@ mod tests {
     fn one_anime_episode_below_the_cutoff_is_searched_each_turn() {
         let fake = Fake::new(series(&[5, 1, 3]));
         let mut book = Map::new();
-        assert_eq!(Ok(()), search_upgrade(&sonarr(), &fake, &mut book, NOW, 0));
+        assert_eq!(
+            Ok(()),
+            search_upgrade(&sonarr(), &fake, &mut book, NOW, 0, Waiting(0))
+        );
         assert_eq!(vec!["POST /command"], fake.paths());
         assert_eq!(
             json!({"name": "EpisodeSearch", "episodeIds": [101]}),
@@ -895,20 +946,73 @@ mod tests {
     }
 
     #[test]
-    fn an_anime_open_to_the_private_trackers_waits_without_counting_as_upgraded() {
-        let mut pages = series(&[1, 2]);
-        let mut book = Map::new();
-        turn(&pages, &mut book, 1);
+    fn a_show_open_to_the_private_trackers_is_searched_too() {
+        let mut pages = series(&[1]);
         pages.insert(
             "/tag".into(),
             json!([{"id": 4, "label": "anime"}, {"id": 8, "label": "private"}]),
         );
-        pages.get_mut("/series").unwrap()[0]["tags"] = json!([4, 8]);
-        assert_eq!(vec![json!(201)], turn(&pages, &mut book, 0));
-        assert!(book["upgraded"].as_object().unwrap().is_empty());
-        assert!(book["todo"].get("episode 101").is_some());
-        pages.get_mut("/series").unwrap()[1]["tags"] = json!([4, 8]);
-        assert!(turn(&pages, &mut book, 0).is_empty());
+        pages.get_mut("/series").unwrap()[0]["tags"] = json!([8]);
+        assert_eq!(vec![json!(101)], turn(&pages, &mut Map::new(), 0));
+    }
+
+    #[test]
+    fn an_unmonitored_show_or_episode_is_left_alone() {
+        let mut pages = series(&[1, 2]);
+        pages.get_mut("/series").unwrap()[0]["monitored"] = json!(false);
+        pages.get_mut("/episode?seriesId=2").unwrap()[1]["monitored"] = json!(false);
+        assert!(turn(&pages, &mut Map::new(), 0).is_empty());
+    }
+
+    #[test]
+    fn no_search_while_enough_upgrades_wait_for_the_admin() {
+        let fake = Fake::new(series(&[1]));
+        let mut book = Map::new();
+        let full = Waiting(UPGRADES_WAITING);
+        assert_eq!(
+            Ok(()),
+            search_upgrade(&sonarr(), &fake, &mut book, NOW, 0, full)
+        );
+        assert!(fake.paths().is_empty());
+        let open = Waiting(UPGRADES_WAITING - 1);
+        assert_eq!(
+            Ok(()),
+            search_upgrade(&sonarr(), &fake, &mut book, NOW, 0, open)
+        );
+        assert_eq!(vec!["POST /command"], fake.paths());
+    }
+
+    fn record(status: &str, size: f64, left: f64) -> Value {
+        json!({"status": status, "size": size, "sizeleft": left})
+    }
+
+    #[test]
+    fn a_stopped_torrent_with_nothing_downloaded_waits() {
+        let mut pages = BTreeMap::new();
+        pages.insert(
+            "/queue?page=1&pageSize=200".into(),
+            json!({"totalRecords": 3, "records": [
+                record("paused", 10.0, 10.0),
+                record("paused", 10.0, 4.0),
+                record("downloading", 10.0, 10.0),
+            ]}),
+        );
+        assert_eq!(Ok(Waiting(1)), waiting(&Fake::new(pages)));
+    }
+
+    #[test]
+    fn every_page_of_the_queue_is_read() {
+        let mut pages = BTreeMap::new();
+        let full: Vec<Value> = (0..200).map(|_| record("paused", 1.0, 1.0)).collect();
+        pages.insert(
+            "/queue?page=1&pageSize=200".into(),
+            json!({"totalRecords": 201, "records": full}),
+        );
+        pages.insert(
+            "/queue?page=2&pageSize=200".into(),
+            json!({"totalRecords": 201, "records": [record("paused", 1.0, 1.0)]}),
+        );
+        assert_eq!(Ok(Waiting(201)), waiting(&Fake::new(pages)));
     }
 
     #[test]
@@ -941,8 +1045,8 @@ mod tests {
         pages.insert(
             "/episode?seriesId=1".into(),
             json!([
-                {"id": 7, "seasonNumber": 2, "episodeNumber": 1, "episodeFileId": 11},
-                {"id": 9, "seasonNumber": 1, "episodeNumber": 3, "episodeFileId": 10},
+                {"id": 7, "seasonNumber": 2, "episodeNumber": 1, "episodeFileId": 11, "monitored": true},
+                {"id": 9, "seasonNumber": 1, "episodeNumber": 3, "episodeFileId": 10, "monitored": true},
             ]),
         );
         let mut book = Map::new();
@@ -961,33 +1065,54 @@ mod tests {
     }
 
     #[test]
-    fn a_show_without_the_anime_tag_or_upgrades_is_left_alone() {
+    fn a_show_whose_profile_allows_no_upgrade_is_left_alone() {
         let mut pages = series(&[1, 2]);
         pages.insert(
             "/series".into(),
             json!([
-                {"id": 1, "title": "Dark", "qualityProfileId": 2, "tags": []},
-                {"id": 2, "title": "Naruto", "qualityProfileId": 1, "tags": [4]},
+                {"id": 1, "title": "Dark", "qualityProfileId": 1, "monitored": true, "tags": []},
+                {"id": 2, "title": "Naruto", "qualityProfileId": 1, "monitored": true, "tags": [4]},
             ]),
         );
         assert!(turn(&pages, &mut Map::new(), 0).is_empty());
     }
 
-    #[test]
-    fn radarr_searches_no_upgrade() {
+    fn movies() -> BTreeMap<String, Value> {
         let mut pages = upgradable();
         pages.insert(
             "/movie".into(),
             json!([
-                {"id": 7, "title": "Suzume", "qualityProfileId": 2, "tags": [4],
+                {"id": 7, "title": "Suzume", "year": 2022, "qualityProfileId": 2,
+                 "monitored": true, "tags": [4], "hasFile": true,
+                 "movieFile": {"qualityCutoffNotMet": true, "customFormatScore": 0}},
+                {"id": 8, "title": "Dune", "year": 2021, "qualityProfileId": 2,
+                 "monitored": true, "tags": [], "hasFile": false},
+                {"id": 9, "title": "Heat", "year": 1995, "qualityProfileId": 2,
+                 "monitored": false, "tags": [], "hasFile": true,
                  "movieFile": {"qualityCutoffNotMet": true, "customFormatScore": 0}},
             ]),
         );
-        let fake = Fake::new(pages);
+        pages
+    }
+
+    #[test]
+    fn radarr_searches_one_monitored_movie_below_the_cutoff() {
+        let fake = Fake::new(movies());
         let mut book = Map::new();
-        assert_eq!(Ok(()), search_upgrade(&radarr(), &fake, &mut book, NOW, 3));
-        assert!(fake.paths().is_empty());
-        assert!(book.is_empty());
+        let open = Waiting(0);
+        assert_eq!(
+            Ok(()),
+            search_upgrade(&radarr(), &fake, &mut book, NOW, 3, open)
+        );
+        assert_eq!(vec!["POST /command"], fake.paths());
+        assert_eq!(
+            json!({"name": "MoviesSearch", "movieIds": [7]}),
+            fake.body(0)
+        );
+        assert_eq!(
+            json!({"movie 7": {"name": "Suzume (2022)", "at": NOW, "tries": 1}}),
+            book["failed"]
+        );
     }
 
     #[test]
@@ -1018,6 +1143,21 @@ mod tests {
         let fake = Fake::new(in_line(&radarr()));
         assert_eq!(Ok(0), enforce(&radarr(), &fake, &[]));
         assert!(fake.paths().is_empty());
+    }
+
+    #[test]
+    fn the_qbittorrent_client_adds_every_torrent_stopped() {
+        let mut pages = in_line(&radarr());
+        let mut started = client("movies", true);
+        started["fields"][4] = json!({"name": "initialState", "value": 0});
+        pages.insert("/downloadclient".into(), json!([started]));
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), enforce(&radarr(), &fake, &[]));
+        assert_eq!(vec!["PUT /downloadclient/1?forceSave=true"], fake.paths());
+        assert_eq!(
+            json!({"name": "initialState", "value": 2}),
+            fake.body(0)["fields"][4]
+        );
     }
 
     #[test]

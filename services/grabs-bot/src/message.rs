@@ -1,0 +1,196 @@
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+pub const LAUNCH: &str = "launch";
+pub const REFUSE: &str = "refuse";
+pub const PAUSE: &str = "pause";
+pub const RESUME: &str = "resume";
+
+const PRIMARY: u8 = 1;
+const SECONDARY: u8 = 2;
+const DANGER: u8 = 4;
+const GIGABYTE: f64 = 1e9;
+const TEXT: usize = 1000;
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct Release {
+    pub quality: String,
+    pub score: Option<i64>,
+    pub languages: Vec<String>,
+    pub size: u64,
+}
+
+impl Release {
+    pub fn of(value: &Value) -> Release {
+        Release {
+            quality: value["quality"]["quality"]["name"]
+                .as_str()
+                .unwrap_or("?")
+                .to_string(),
+            score: value["customFormatScore"].as_i64(),
+            languages: value["languages"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|language| language["name"].as_str())
+                .map(french)
+                .collect(),
+            size: value["size"].as_f64().unwrap_or_default() as u64,
+        }
+    }
+
+    fn line(&self) -> String {
+        let mut parts = vec![self.quality.clone()];
+        if let Some(score) = self.score {
+            parts.push(format!("score {score}"));
+        }
+        if !self.languages.is_empty() {
+            parts.push(self.languages.join(", "));
+        }
+        if self.size > 0 {
+            parts.push(format!("{:.1} Go", self.size as f64 / GIGABYTE));
+        }
+        parts.join(" · ")
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct Info {
+    pub title: String,
+    pub upgrade: bool,
+    pub release: String,
+    pub proposed: Release,
+    pub current: Option<Release>,
+    pub indexer: String,
+    pub ratio: Option<f64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(tag = "stage", content = "reason", rename_all = "snake_case")]
+pub enum Stage {
+    Waiting,
+    Running,
+    Paused,
+    Blocked(String),
+    Imported,
+    Refused,
+    Failed(String),
+    Gone,
+}
+
+impl Stage {
+    pub fn open(&self) -> bool {
+        matches!(
+            self,
+            Stage::Waiting | Stage::Running | Stage::Paused | Stage::Blocked(_)
+        )
+    }
+
+    fn text(&self) -> String {
+        match self {
+            Stage::Waiting => "⏳ En attente de ta validation".into(),
+            Stage::Running => "⬇️ Lancé".into(),
+            Stage::Paused => "⏸️ En pause".into(),
+            Stage::Blocked(reason) => format!("⚠️ Bloqué : {}", cut(reason)),
+            Stage::Imported => "✅ Importé".into(),
+            Stage::Refused => "🚫 Refusé".into(),
+            Stage::Failed(reason) => format!("❌ Échec : {}", cut(reason)),
+            Stage::Gone => "❔ Retiré de la file".into(),
+        }
+    }
+
+    fn buttons(&self) -> Vec<Value> {
+        match self {
+            Stage::Waiting => vec![
+                button(LAUNCH, "Lancer", PRIMARY),
+                button(REFUSE, "Refuser", DANGER),
+            ],
+            Stage::Running => vec![button(PAUSE, "Pause", SECONDARY)],
+            Stage::Paused => vec![button(RESUME, "Reprendre", PRIMARY)],
+            _ => vec![],
+        }
+    }
+}
+
+fn french(language: &str) -> String {
+    match language {
+        "French" => "Français",
+        "English" => "Anglais",
+        "Japanese" => "Japonais",
+        "German" => "Allemand",
+        "Spanish" => "Espagnol",
+        "Italian" => "Italien",
+        "Korean" => "Coréen",
+        "Chinese" => "Chinois",
+        "Unknown" => "Inconnue",
+        other => other,
+    }
+    .to_string()
+}
+
+fn cut(text: &str) -> String {
+    if text.chars().count() <= TEXT {
+        return text.into();
+    }
+    let kept: String = text.chars().take(TEXT - 1).collect();
+    format!("{kept}…")
+}
+
+fn button(id: &str, label: &str, style: u8) -> Value {
+    json!({"type": 2, "custom_id": id, "label": label, "style": style})
+}
+
+pub fn body(info: &Info, stage: &Stage) -> Value {
+    let mut lines = vec![];
+    if let Some(current) = &info.current {
+        lines.push(format!("**Actuel** : {}", current.line()));
+    }
+    let label = if info.upgrade { "Proposé" } else { "Release" };
+    lines.push(format!("**{label}** : {}", info.proposed.line()));
+    let mut source = format!("**Source** : {}", info.indexer);
+    if let Some(ratio) = info.ratio {
+        source.push_str(&format!(" · ratio {ratio:.2}"));
+    }
+    lines.push(source);
+    let kind = if info.upgrade {
+        "⬆️ Upgrade"
+    } else {
+        "🆕 Nouveau"
+    };
+    let buttons = stage.buttons();
+    let components = if buttons.is_empty() {
+        json!([])
+    } else {
+        json!([{"type": 1, "components": buttons}])
+    };
+    json!({
+        "content": stage.text(),
+        "embeds": [{
+            "title": cut(&format!("{kind} · {}", info.title)),
+            "description": lines.join("\n"),
+            "footer": {"text": cut(&info.release)},
+        }],
+        "components": components,
+        "allowed_mentions": {"parse": []},
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_release_without_a_score_or_size_keeps_its_quality() {
+        let release = Release::of(&json!({"quality": {"quality": {"name": "HDTV-720p"}}}));
+        assert_eq!("HDTV-720p", release.line());
+    }
+
+    #[test]
+    fn only_a_stage_left_open_keeps_buttons() {
+        for stage in [Stage::Imported, Stage::Refused, Stage::Gone] {
+            assert!(!stage.open());
+            assert!(stage.buttons().is_empty());
+        }
+        assert!(Stage::Blocked("x".into()).open());
+    }
+}
