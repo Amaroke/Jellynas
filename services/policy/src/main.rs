@@ -569,29 +569,40 @@ impl Keeper<'_> {
     }
 }
 
+fn total(counts: Vec<(&str, Result<Waiting, String>)>) -> Option<Waiting> {
+    let mut sum = 0;
+    for (name, count) in counts {
+        match count {
+            Ok(Waiting(more)) => sum += more,
+            Err(error) => {
+                eprintln!("Cannot read the queue of {name}: {error}");
+                return None;
+            }
+        }
+    }
+    Some(Waiting(sum))
+}
+
 fn upgrade(apps: &[App]) {
     let path = Path::new(UPGRADES_STATE);
     let mut ledger = load_ledger(path);
     let now = Timestamp::now().to_string();
-    let mut waiting = Some(Waiting(0));
-    for app in apps {
-        match (app.waiting(), waiting) {
-            (Ok(more), Some(sum)) => waiting = Some(Waiting(sum.0 + more.0)),
-            (Err(error), _) => {
-                eprintln!("Cannot read the queue of {}: {error}", app.name());
-                waiting = None;
+    let reserved: Vec<&App> = apps
+        .iter()
+        .filter(|app| match app.reserve() {
+            Ok(_) => true,
+            Err(error) => {
+                eprintln!("Cannot keep the anime of {} to Nyaa: {error}", app.name());
+                false
             }
-            _ => {}
-        }
-    }
-    let Some(waiting) = waiting else {
+        })
+        .collect();
+    let counts: Vec<(&str, Result<Waiting, String>)> =
+        apps.iter().map(|app| (app.name(), app.waiting())).collect();
+    let Some(waiting) = total(counts) else {
         return;
     };
-    for app in apps {
-        if let Err(error) = app.reserve() {
-            eprintln!("Cannot keep the anime of {} to Nyaa: {error}", app.name());
-            continue;
-        }
+    for app in reserved {
         if let Err(error) = app.upgrade(&mut ledger, &now, waiting) {
             eprintln!("Cannot search an upgrade of {}: {error}", app.name());
         }
@@ -876,6 +887,13 @@ mod tests {
         assert!(!healthy(None, now));
         assert!(healthy(Some(now - Duration::from_secs(48 * 3600)), now));
         assert!(!healthy(Some(now - STALE), now));
+    }
+
+    #[test]
+    fn the_upgrades_wait_for_every_queue_to_answer() {
+        let read = |first, second| total(vec![("Radarr", first), ("Sonarr", second)]);
+        assert_eq!(Some(Waiting(5)), read(Ok(Waiting(2)), Ok(Waiting(3))));
+        assert_eq!(None, read(Ok(Waiting(2)), Err("refused".into())));
     }
 
     #[test]

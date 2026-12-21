@@ -12,6 +12,7 @@ const HOUR: i64 = 3600;
 struct World {
     queues: BTreeMap<&'static str, Vec<Value>>,
     files: BTreeMap<i64, Value>,
+    broken: bool,
     history: BTreeMap<String, Vec<Value>>,
     torrents: BTreeMap<String, String>,
     calls: Vec<String>,
@@ -45,6 +46,9 @@ impl Sources for Fake {
             .as_i64()
             .or(record["episode"]["episodeFileId"].as_i64())
             .unwrap_or_default();
+        if self.0.borrow().broken {
+            return Err("Radarr answered HTTP 404".into());
+        }
         Ok(self.0.borrow().files.get(&id).cloned())
     }
 
@@ -424,4 +428,75 @@ fn every_button_has_its_id() {
         assert_eq!(Some(button), Button::from_id(button.id()));
     }
     assert_eq!(None, Button::from_id("other"));
+}
+
+#[test]
+fn one_broken_grab_lets_the_others_start() {
+    let mut scene = Scene::new();
+    scene.world.0.borrow_mut().broken = true;
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.queue("sonarr", vec![episode(2, "bb", 1, 0)]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start bb"], scene.calls());
+    scene.world.0.borrow_mut().broken = false;
+    scene.refresh(NOW + 30);
+    assert_eq!(2, scene.count());
+}
+
+#[test]
+fn a_season_pack_with_new_episodes_starts_at_once() {
+    let mut scene = Scene::new();
+    let mut known = episode(1, "bb", 1, 10);
+    let mut new = episode(2, "bb", 2, 0);
+    for record in [&mut known, &mut new] {
+        record["indexer"] = json!("Alpha (Prowlarr)");
+    }
+    scene.queue("sonarr", vec![known, new]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start bb"], scene.calls());
+    assert!(scene.text(0).contains("Nouveau"));
+}
+
+#[test]
+fn a_finished_torrent_asks_for_nothing() {
+    let mut scene = Scene::new();
+    scene
+        .world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("aa".into(), "stoppedUP".into());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    assert!(scene.calls().is_empty());
+    assert!(!scene.buttons(0).contains(&"refuse".to_string()));
+}
+
+#[test]
+fn the_message_follows_what_qbittorrent_does() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    let set = |state: &str| {
+        scene
+            .world
+            .0
+            .borrow_mut()
+            .torrents
+            .insert("aa".into(), state.into());
+    };
+    set("downloading");
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    let set = |state: &str| {
+        scene
+            .world
+            .0
+            .borrow_mut()
+            .torrents
+            .insert("aa".into(), state.into());
+    };
+    set("stoppedDL");
+    scene.refresh(NOW + 60);
+    assert_eq!(vec!["resume"], scene.buttons(0));
 }

@@ -115,10 +115,14 @@ records of a season pack share one hash, so they share one message.
 
 A torrent it has never seen gets its message:
 
-1. Already running in qBittorrent: it stays running. That covers the first start.
-2. An Upgrade, from an indexer whose name does not start with "Nyaa": it waits stopped
+1. Running or finished in qBittorrent: it stays as it is. That covers the first start.
+2. An Upgrade, every episode of it holding a file already, from an indexer whose name
+   does not start with "Nyaa": it waits stopped
    for "Lancer" or "Refuser".
 3. Anything else: the bot starts it.
+
+Then the message follows qBittorrent: a torrent started or stopped there shows it. A
+grab that fails on its own leaves the others alone, and comes back at the next refresh.
 
 A torrent that left the queue is looked up in the history of its app, by its hash. An
 import or a failure there closes the message. With nothing there for an hour, the

@@ -86,7 +86,7 @@ pub struct Grabs<S, P> {
 }
 
 fn stopped(state: &str) -> bool {
-    state.starts_with("stopped") || state.starts_with("paused")
+    (state.starts_with("stopped") || state.starts_with("paused")) && !state.ends_with("UP")
 }
 
 fn hash_of(record: &Value) -> Option<String> {
@@ -192,7 +192,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
 
     fn info(&self, app: App, records: &[Value], ratios: &[(String, f64)]) -> Result<Info, String> {
         let first = &records[0];
-        let upgrade = records.iter().any(has_file);
+        let upgrade = records.iter().all(has_file);
         let current = match records.iter().find(|record| has_file(record)) {
             Some(record) => self
                 .sources
@@ -285,9 +285,12 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         let states = self.sources.states(&hashes)?;
         let ratios = self.sources.ratios();
         for (hash, (app, records)) in &grouped {
-            let running = states.get(hash).is_some_and(|state| !stopped(state));
+            let running = states.get(hash).map(|state| !stopped(state));
             let Some(entry) = self.state.grabs.get_mut(hash) else {
-                self.arrive(hash, *app, records, running, &ratios, now)?;
+                let arrived = self.arrive(hash, *app, records, running == Some(true), &ratios, now);
+                if let Err(error) = arrived {
+                    println!("Cannot take the grab {hash}: {error}");
+                }
                 continue;
             };
             entry.seen = now;
@@ -295,13 +298,17 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             if !entry.stage.open() {
                 continue;
             }
-            let next = match (blocked(records), &entry.stage) {
-                (Some(reason), _) => Stage::Blocked(reason),
-                (None, Stage::Blocked(_)) if running => Stage::Running,
-                (None, Stage::Blocked(_)) => Stage::Paused,
-                (None, stage) => stage.clone(),
+            let next = match (blocked(records), running, &entry.stage) {
+                (Some(reason), _, _) => Stage::Blocked(reason),
+                (None, Some(true), _) => Stage::Running,
+                (None, Some(false), Stage::Waiting) => Stage::Waiting,
+                (None, Some(false), _) => Stage::Paused,
+                (None, None, Stage::Blocked(_)) => Stage::Paused,
+                (None, None, stage) => stage.clone(),
             };
-            self.change(hash, next)?;
+            if let Err(error) = self.change(hash, next) {
+                println!("Cannot edit the grab {hash}: {error}");
+            }
         }
         let left: Vec<(String, App, i64)> = self
             .state
@@ -311,10 +318,12 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .map(|(hash, entry)| (hash.clone(), entry.app, entry.seen))
             .collect();
         for (hash, app, seen) in left {
-            let events = self.sources.history(app, &hash)?;
-            let next = closing(&events).or((now - seen > GONE_AFTER).then_some(Stage::Gone));
-            if let Some(next) = next {
-                self.change(&hash, next)?;
+            let closed = self.sources.history(app, &hash).and_then(|events| {
+                let next = closing(&events).or((now - seen > GONE_AFTER).then_some(Stage::Gone));
+                next.map_or(Ok(()), |next| self.change(&hash, next))
+            });
+            if let Err(error) = closed {
+                println!("Cannot close the grab {hash}: {error}");
             }
         }
         self.state
