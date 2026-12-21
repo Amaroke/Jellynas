@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 pub const GITHUB: &str = "https://api.github.com/repos/Amaroke/Jellynas/issues";
 pub const ADMIN_LABEL: &str = "from:admin";
 pub const FRIEND_LABEL: &str = "from:friend";
+const SILENT: u64 = 4096;
 const TITLE: &str = "📋 Issues ouvertes";
 const COLOR: u32 = 0x3FB950;
 const DESCRIPTION_LIMIT: usize = 4000;
@@ -348,6 +349,7 @@ pub fn list_body(issues: &[Issue], friends: &HashMap<String, String>) -> Value {
         "content": "",
         "embeds": [{"title": TITLE, "description": fit(lines), "color": COLOR}],
         "allowed_mentions": {"parse": []},
+        "flags": SILENT,
     })
 }
 
@@ -557,7 +559,7 @@ mod tests {
             body["embeds"][0]["description"]
         );
         assert_eq!(json!({"parse": []}), body["allowed_mentions"]);
-        assert!(body.get("flags").is_none());
+        assert_eq!(json!(4096), body["flags"]);
     }
 
     #[test]
@@ -715,7 +717,7 @@ mod tests {
     }
 
     #[test]
-    fn the_summary_notifies() {
+    fn the_summary_is_silent() {
         let setup = Setup::new();
         setup.summary("2026-12-10");
         let calls = setup.fake.calls.lock().unwrap();
@@ -723,7 +725,7 @@ mod tests {
             .iter()
             .find(|(method, _, _)| method == "POST")
             .unwrap();
-        assert!(body.as_ref().unwrap().get("flags").is_none());
+        assert_eq!(json!(4096), body.as_ref().unwrap()["flags"]);
     }
 
     #[test]
