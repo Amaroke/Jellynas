@@ -2,6 +2,7 @@ use serde_json::Value;
 use std::time::Duration;
 
 const API: &str = "https://discord.com/api/v10/webhooks";
+pub const SILENT: u64 = 4096;
 const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
 
 pub type Send<'a> = dyn Fn(&str, &str, Vec<u8>, &str) -> Result<(u16, Value), String> + 'a;

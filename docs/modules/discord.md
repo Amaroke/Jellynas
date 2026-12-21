@@ -21,7 +21,7 @@ This module is the most personal one. Read this before you fill in a webhook:
 | `TUTOS`       | How to use each app, with my videos                          | If you run the same apps                            |
 | `PATCH`       | What I changed, for my Friends                               | No                                                  |
 | `SUGGESTIONS` | An invitation to post ideas                                  | If you read them                                    |
-| `ISSUES`      | The open issues of this repo                                 | No, they are requests of my Friends                 |
+| `ISSUES`      | The open issues of this repo, each day without a ping        | No, they are requests of my Friends                 |
 | `ARRIVALS`    | Each movie and episode that arrives in your Library          | Yes                                                 |
 
 Every text is in French, and written by me in
@@ -147,13 +147,13 @@ Without a token, it cannot start. Shut it down in the
 
 They belong to other pages:
 
-| Variables                               | What arrives there         | Page                                   |
-| --------------------------------------- | -------------------------- | -------------------------------------- |
-| `DISCORD_ALERTS_WEBHOOK_ID`, `_TOKEN`   | Everything that breaks     | [Monitoring](../operate/monitoring.md) |
-| `DISCORD_PLAYBACK_WEBHOOK_ID`, `_TOKEN` | Who watches what           | [Jellyfin](../install/6-jellyfin.md)   |
-| `DISCORD_FARM_WEBHOOK_ID`, `_TOKEN`     | The board of the trackers  | [Private tracker ratio](ratio.md)      |
-| `DISCORD_CREDIT_WEBHOOK_ID`, `_TOKEN`   | The Credit of each Account | [Private tracker ratio](ratio.md)      |
-| `DISCORD_MUSIC_WEBHOOK_ID`, `_TOKEN`    | The panel of the music bot | [Music bot](music-bot.md)              |
+| Variables                               | What arrives there                         | Page                                   |
+| --------------------------------------- | ------------------------------------------ | -------------------------------------- |
+| `DISCORD_ALERTS_WEBHOOK_ID`, `_TOKEN`   | Everything that breaks                     | [Monitoring](../operate/monitoring.md) |
+| `DISCORD_PLAYBACK_WEBHOOK_ID`, `_TOKEN` | Who watches what                           | [Jellyfin](../install/6-jellyfin.md)   |
+| `DISCORD_FARM_WEBHOOK_ID`, `_TOKEN`     | The board of the trackers, without a ping  | [Private tracker ratio](ratio.md)      |
+| `DISCORD_CREDIT_WEBHOOK_ID`, `_TOKEN`   | The Credit of each Account, without a ping | [Private tracker ratio](ratio.md)      |
+| `DISCORD_MUSIC_WEBHOOK_ID`, `_TOKEN`    | The panel of the music bot                 | [Music bot](music-bot.md)              |
 
 ## Check that it works
 
