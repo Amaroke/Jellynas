@@ -26,9 +26,14 @@ The anime stay on Nyaa, as before. The rules of what is better are the scores of
 
 ## Set it up
 
+The grabs bot can share the Discord bot of the [Twitch drops bot](twitch.md): leave
+`GRABS_BOT_TOKEN` and `GRABS_BOT_ADMIN_ID` empty and it takes `TWITCH_DROPS_BOT_TOKEN`
+and `TWITCH_DROPS_BOT_ADMIN_ID`. Each one leaves the buttons of the other alone. Then
+only steps 3, 5 and 6 below are needed, the bot of the Twitch drops added to the new
+channel.
+
 1. On the [Discord developer portal](https://discord.com/developers/applications),
-   create an application, another one than the [music bot](music-bot.md) and the
-   [Twitch drops bot](twitch.md).
+   create an application, another one than the [music bot](music-bot.md).
 2. In Bot, turn "Public Bot" off, click "Reset Token" and copy it to `GRABS_BOT_TOKEN`.
    If Discord refuses, set "Install Link" to "None" in Installation first.
 3. Create a channel only you can see.

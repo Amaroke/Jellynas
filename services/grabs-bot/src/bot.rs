@@ -15,25 +15,43 @@ pub struct Handler {
     pub grabs: Arc<Live>,
 }
 
+#[derive(Debug, PartialEq)]
+enum Reply<T> {
+    Ignore,
+    Refuse,
+    Act(T),
+}
+
+fn decide(id: &str, user: UserId, admin: UserId) -> Reply<Button> {
+    match Button::from_id(id) {
+        None => Reply::Ignore,
+        Some(_) if user != admin => Reply::Refuse,
+        Some(button) => Reply::Act(button),
+    }
+}
+
 impl Handler {
     async fn answer(
         &self,
         context: &Context,
         press: &ComponentInteraction,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        if press.user.id != self.admin {
-            let refusal = CreateInteractionResponseMessage::new()
-                .content(REFUSED)
-                .ephemeral(true);
-            press
-                .create_response(context, CreateInteractionResponse::Message(refusal))
-                .await?;
-            return Ok(());
-        }
+        let button = match decide(&press.data.custom_id, press.user.id, self.admin) {
+            Reply::Ignore => return Ok(()),
+            Reply::Refuse => {
+                let refusal = CreateInteractionResponseMessage::new()
+                    .content(REFUSED)
+                    .ephemeral(true);
+                press
+                    .create_response(context, CreateInteractionResponse::Message(refusal))
+                    .await?;
+                return Ok(());
+            }
+            Reply::Act(button) => button,
+        };
         press
             .create_response(context, CreateInteractionResponse::Acknowledge)
             .await?;
-        let button = Button::from_id(&press.data.custom_id).ok_or("unknown button")?;
         let message = press.message.id.to_string();
         let grabs = Arc::clone(&self.grabs);
         let done = tokio::task::spawn_blocking(move || {
@@ -65,5 +83,25 @@ impl EventHandler for Handler {
         {
             println!("Cannot answer a button: {error}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ADMIN: UserId = UserId::new(1);
+    const FRIEND: UserId = UserId::new(2);
+
+    #[test]
+    fn a_button_of_another_bot_is_left_to_it() {
+        assert_eq!(Reply::Ignore, decide("mine", ADMIN, ADMIN));
+        assert_eq!(Reply::Ignore, decide("mask", FRIEND, ADMIN));
+    }
+
+    #[test]
+    fn only_the_admin_drives_the_grabs() {
+        assert_eq!(Reply::Refuse, decide("launch", FRIEND, ADMIN));
+        assert_eq!(Reply::Act(Button::Launch), decide("launch", ADMIN, ADMIN));
     }
 }
