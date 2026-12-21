@@ -65,7 +65,7 @@ radarr:
         min_format_score: 0
         min_upgrade_format_score: 1
         upgrade:
-          allowed: false
+          allowed: true
           until_quality: 1080p
           until_score: 100000
         qualities:
@@ -283,7 +283,7 @@ sonarr:
         min_format_score: 0
         min_upgrade_format_score: 1
         upgrade:
-          allowed: false
+          allowed: true
           until_quality: 1080p
           until_score: 100000
         qualities:

@@ -1,0 +1,68 @@
+# Upgrades
+
+Radarr and Sonarr replace the files of the Library with better releases, little by
+little, and you approve each one on Discord before it downloads.
+
+What it does:
+
+- `policy` searches one movie or episode below the cutoff of its profile every 5
+  minutes, picked at random among those never searched. It stops while 5 Upgrades wait
+  for you.
+- Radarr and Sonarr pick the release themselves, as usual. qBittorrent adds every torrent
+  stopped.
+- `grabs-bot`, homemade, posts one Grab message per torrent in its own channel:
+  - an Upgrade from a private tracker waits for "Lancer" or "Refuser", with the
+    current file next to the release, and the Account ratio of the Tracker;
+  - an Upgrade from Nyaa, and the first grab of a movie or episode, start at once;
+  - every running torrent offers "Pause", every paused one "Reprendre".
+- The message is edited, never deleted, as the grab goes: launched, paused, imported,
+  refused, failed, or gone from the queue.
+
+"Refuser" removes the release from the queue and blocklists it, so Radarr or Sonarr
+takes the next one. Only your Discord account can press the buttons.
+
+The anime stay on Nyaa, as before. The rules of what is better are the scores of
+[Recyclarr](../../services/recyclarr/recyclarr.yml), up to 1080p.
+
+## Set it up
+
+1. On the [Discord developer portal](https://discord.com/developers/applications),
+   create an application, another one than the [music bot](music-bot.md) and the
+   [Twitch drops bot](twitch.md).
+2. In Bot, turn "Public Bot" off, click "Reset Token" and copy it to `GRABS_BOT_TOKEN`.
+   If Discord refuses, set "Install Link" to "None" in Installation first.
+3. Create a channel only you can see.
+4. In OAuth2 > URL Generator, tick the scope `bot`, then View Channels, Send Messages,
+   Embed Links and Read Message History. Open the URL and add the bot to your server,
+   then give it access to the channel.
+5. With the Developer Mode of Discord on, copy the id of the channel to
+   `GRABS_BOT_CHANNEL_ID`, and your own to `GRABS_BOT_ADMIN_ID`.
+6. Restart doco-cd:
+
+   ```bash
+   docker restart doco-cd
+   ```
+
+`policy` sets the qBittorrent client of Radarr and Sonarr to add the torrents stopped.
+While `grabs-bot` is down, every torrent stays stopped: the Requests too.
+
+## Check that it works
+
+1. Ask for a movie in Seerr. Its message shows "Lancé" within a minute, and the torrent
+   downloads.
+2. Within the next hour, an Upgrade message shows "En attente de ta validation". Press
+   "Lancer": the torrent starts.
+
+## Troubleshooting
+
+**Nothing downloads any more.** `grabs-bot` is down or cannot sign in to qBittorrent.
+Its logs say why.
+
+**No Upgrade is searched.** Five Upgrades already wait for you, or a torrent stopped
+before it downloaded anything counts as one. The logs of `policy` say "upgrades wait for
+the Admin".
+
+**The ratio is missing from a message.** The name of the indexer does not hold the name
+of any Tracker of ratio.
+
+How it is written: [Inside the bots](../internals/bots.md#grabs-bot).

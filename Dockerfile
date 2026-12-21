@@ -11,6 +11,7 @@ COPY services/aurral-guard/Cargo.toml services/aurral-guard/
 COPY services/check/Cargo.toml services/check/
 COPY services/dashboard/Cargo.toml services/dashboard/
 COPY services/discord-posts/Cargo.toml services/discord-posts/
+COPY services/grabs-bot/Cargo.toml services/grabs-bot/
 COPY services/music-bot/Cargo.toml services/music-bot/
 COPY services/policy/Cargo.toml services/policy/
 COPY services/pr-radar/Cargo.toml services/pr-radar/
@@ -47,6 +48,10 @@ ENTRYPOINT ["/dashboard"]
 FROM scratch AS discord-posts
 COPY --from=builder /src/target/release/discord-posts /discord-posts
 ENTRYPOINT ["/discord-posts"]
+
+FROM scratch AS grabs-bot
+COPY --from=builder /src/target/release/grabs-bot /grabs-bot
+ENTRYPOINT ["/grabs-bot"]
 
 FROM node:26.15.1-alpine3.24 AS music-bot
 # renovate: datasource=github-releases depName=yt-dlp/yt-dlp versioning=loose

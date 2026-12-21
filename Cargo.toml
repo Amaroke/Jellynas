@@ -6,6 +6,7 @@ members = [
   "services/check",
   "services/dashboard",
   "services/discord-posts",
+  "services/grabs-bot",
   "services/music-bot",
   "services/policy",
   "services/pr-radar",

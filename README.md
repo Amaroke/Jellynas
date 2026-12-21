@@ -103,6 +103,7 @@ Pick the ones you want, in any order.
 | [Music bot](docs/modules/music-bot.md)         | Plays your music in a Discord voice channel        |
 | [Private tracker ratio](docs/modules/ratio.md) | Keeps your torrents seeding and your ratio up      |
 | [Twitch drops](docs/modules/twitch.md)         | Collects the drops of your games                   |
+| [Upgrades](docs/modules/upgrades.md)           | Better files, one at a time, approved on Discord   |
 | [UPS](docs/modules/ups.md)                     | Shuts the NAS down cleanly when the power fails    |
 
 ## Run it
