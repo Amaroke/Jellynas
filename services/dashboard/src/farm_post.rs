@@ -62,7 +62,8 @@ impl Poster {
     ) -> Result<String, String> {
         let trackers = shown_trackers(board);
         let image = png_of(&svg_of(&trackers))?;
-        let (body, kind) = multipart(&payload(&trackers, now), &image);
+        let mut sent = payload(&trackers, now);
+        let (body, kind) = multipart(&sent, &image);
         let day = now.date().to_string();
         let mut last = self
             .last
@@ -78,6 +79,8 @@ impl Poster {
                 _ => return Err(format!("Discord answered {status}: {answer}")),
             }
         }
+        sent["flags"] = json!(webhook::SILENT);
+        let (body, kind) = multipart(&sent, &image);
         let (status, answer) = send("POST", "?wait=true", body, &kind)?;
         let id = match (status, answer["id"].as_str()) {
             (200..=299, Some(id)) => id.to_string(),
@@ -641,7 +644,9 @@ mod tests {
         let calls = RefCell::new(vec![]);
         let send = |method: &str, path: &str, body: Vec<u8>, kind: &str| {
             assert!(kind.starts_with("multipart/form-data; boundary="));
-            assert!(String::from_utf8_lossy(&body).contains("attachment://farm.png"));
+            let text = String::from_utf8_lossy(&body);
+            assert!(text.contains("attachment://farm.png"));
+            assert_eq!(method == "POST", text.contains("\"flags\":4096"));
             calls.borrow_mut().push(format!("{method} {path}"));
             Ok(match method {
                 "POST" => (200, json!({"id": "m1"})),

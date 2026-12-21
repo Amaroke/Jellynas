@@ -48,12 +48,11 @@ impl Poster {
         if self.last.as_ref().is_some_and(|last| last.passed == passed) {
             return Ok(None);
         }
-        let body = json!({
+        let mut sent = json!({
             "content": content(credit, passed, next),
             "allowed_mentions": {"parse": []},
-        })
-        .to_string()
-        .into_bytes();
+        });
+        let body = sent.to_string().into_bytes();
         let kind = "application/json";
         if let Some(last) = self.last.clone()
             && passed < last.posted + RENEWED
@@ -66,7 +65,8 @@ impl Poster {
                 _ => return Err(format!("Discord answered {status}: {answer}")),
             }
         }
-        let (status, answer) = send("POST", "?wait=true", body, kind)?;
+        sent["flags"] = json!(webhook::SILENT);
+        let (status, answer) = send("POST", "?wait=true", sent.to_string().into_bytes(), kind)?;
         let message_id = match (status, answer["id"].as_str()) {
             (200..=299, Some(id)) => id.to_string(),
             _ => return Err(format!("Discord answered {status}: {answer}")),
@@ -194,7 +194,10 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("credit-discord.json");
         let calls = RefCell::new(vec![]);
-        let send = |method: &str, path: &str, _: Vec<u8>, _: &str| {
+        let send = |method: &str, path: &str, body: Vec<u8>, _: &str| {
+            let sent: Value = serde_json::from_slice(&body).unwrap();
+            let silent = sent["flags"] == json!(4096);
+            assert_eq!(method == "POST", silent);
             calls.borrow_mut().push(format!("{method} {path}"));
             Ok((200, json!({"id": format!("m{}", calls.borrow().len())})))
         };
