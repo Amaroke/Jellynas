@@ -62,15 +62,15 @@ there, and no Account gets its rules.
 
 Every minute, it wakes up and does what is due:
 
-| What                                                                         | When             |
-| ---------------------------------------------------------------------------- | ---------------- |
-| [`hiding.rs`](../../services/policy/src/hiding.rs): the items people hide    | Every minute     |
-| [`health.rs`](../../services/policy/src/health.rs): the warnings of the apps | Every minute     |
-| [`trash.rs`](../../services/policy/src/trash.rs): the deletions people ask   | Every minute     |
-| [`nyaa.rs`](../../services/policy/src/nyaa.rs): the tags, then one upgrade   | Every 5 minutes  |
-| [`shelver.rs`](../../services/policy/src/shelver.rs): the books and manga    | Every 15 minutes |
-| The Private libraries, hidden from the home page                             | At 0:00          |
-| The daily tasks of Radarr, Sonarr and Prowlarr                               | At 1:00          |
+| What                                                                              | When             |
+| --------------------------------------------------------------------------------- | ---------------- |
+| [`hiding.rs`](../../services/policy/src/hiding.rs): the items people hide         | Every minute     |
+| [`health.rs`](../../services/policy/src/health.rs): the warnings of the apps      | Every minute     |
+| [`trash.rs`](../../services/policy/src/trash.rs): the deletions people ask        | Every minute     |
+| [`nyaa.rs`](../../services/policy/src/nyaa.rs): the tags, then one Upgrade search | Every 5 minutes  |
+| [`shelver.rs`](../../services/policy/src/shelver.rs): the books and manga         | Every 15 minutes |
+| The Private libraries, hidden from the home page                                  | At 0:00          |
+| The daily tasks of Radarr, Sonarr and Prowlarr                                    | At 1:00          |
 
 Every time is in [`agenda.rs`](../../services/policy/src/agenda.rs).
 

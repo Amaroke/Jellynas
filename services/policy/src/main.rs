@@ -22,6 +22,7 @@ mod watching;
 use accounts::{Account, Directory, PRIVATE_ROOT};
 use agenda::{Agenda, Daily, Often};
 use api::{Api, Http};
+use arr::Waiting;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
@@ -120,7 +121,19 @@ impl App {
         }
     }
 
-    fn upgrade(&self, ledger: &mut Map<String, Value>, now: &str) -> Result<(), String> {
+    fn waiting(&self) -> Result<Waiting, String> {
+        match self {
+            App::Arr(_, api, _) => arr::waiting(api),
+            _ => Ok(Waiting(0)),
+        }
+    }
+
+    fn upgrade(
+        &self,
+        ledger: &mut Map<String, Value>,
+        now: &str,
+        waiting: Waiting,
+    ) -> Result<(), String> {
         let App::Arr(arr, api, _) = self else {
             return Ok(());
         };
@@ -129,7 +142,7 @@ impl App {
             *book = json!({});
         }
         let book = book.as_object_mut().expect("an object");
-        arr::search_upgrade(arr, api, book, now, roll())
+        arr::search_upgrade(arr, api, book, now, roll(), waiting)
     }
 
     fn housekeep(&self) -> Result<(), String> {
@@ -560,12 +573,26 @@ fn upgrade(apps: &[App]) {
     let path = Path::new(UPGRADES_STATE);
     let mut ledger = load_ledger(path);
     let now = Timestamp::now().to_string();
+    let mut waiting = Some(Waiting(0));
+    for app in apps {
+        match (app.waiting(), waiting) {
+            (Ok(more), Some(sum)) => waiting = Some(Waiting(sum.0 + more.0)),
+            (Err(error), _) => {
+                eprintln!("Cannot read the queue of {}: {error}", app.name());
+                waiting = None;
+            }
+            _ => {}
+        }
+    }
+    let Some(waiting) = waiting else {
+        return;
+    };
     for app in apps {
         if let Err(error) = app.reserve() {
             eprintln!("Cannot keep the anime of {} to Nyaa: {error}", app.name());
             continue;
         }
-        if let Err(error) = app.upgrade(&mut ledger, &now) {
+        if let Err(error) = app.upgrade(&mut ledger, &now, waiting) {
             eprintln!("Cannot search an upgrade of {}: {error}", app.name());
         }
     }

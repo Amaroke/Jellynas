@@ -1,5 +1,5 @@
 group "default" {
-  targets = ["aurral-guard", "caddy", "check", "dashboard", "discord-posts", "music-bot", "policy", "pr-radar", "ratio", "sagas", "twitch-drops-bot", "ups"]
+  targets = ["aurral-guard", "caddy", "check", "dashboard", "discord-posts", "grabs-bot", "music-bot", "policy", "pr-radar", "ratio", "sagas", "twitch-drops-bot", "ups"]
 }
 
 target "_image" {
@@ -36,6 +36,12 @@ target "discord-posts" {
   inherits = ["_image"]
   target   = "discord-posts"
   tags     = ["ghcr.io/amaroke/jellynas-discord-posts:main"]
+}
+
+target "grabs-bot" {
+  inherits = ["_image"]
+  target   = "grabs-bot"
+  tags     = ["ghcr.io/amaroke/jellynas-grabs-bot:main"]
 }
 
 target "music-bot" {

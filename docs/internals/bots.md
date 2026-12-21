@@ -1,14 +1,16 @@
 # Inside the bots
 
-How the four homemade services that talk to Discord or GitHub work, for whoever
+How the five homemade services that talk to Discord or GitHub work, for whoever
 changes them. To install them, read [Music bot](../modules/music-bot.md),
-[Discord](../modules/discord.md) and [Twitch drops](../modules/twitch.md).
+[Discord](../modules/discord.md), [Twitch drops](../modules/twitch.md) and
+[Upgrades](../modules/upgrades.md).
 
 | Service                                               | Speaks to Discord as          | State on disk                                |
 | ----------------------------------------------------- | ----------------------------- | -------------------------------------------- |
 | [`music-bot`](../../services/music-bot)               | A bot, connected all the time | None                                         |
 | [`discord-posts`](../../services/discord-posts)       | One webhook per channel       | `state.json`, `issues.json`, `arrivals.json` |
 | [`twitch-drops-bot`](../../services/twitch-drops-bot) | A bot, for its buttons        | `state.json`                                 |
+| [`grabs-bot`](../../services/grabs-bot)               | A bot, for its buttons        | `state.json`                                 |
 | [`pr-radar`](../../services/pr-radar)                 | Nothing, it reads GitHub      | `state.json`                                 |
 
 A webhook can only post. Buttons and commands need a bot, with its own token. That is
@@ -105,6 +107,31 @@ from the miner.
 `/health` fails 15 minutes after the last refresh that reached both the miner and
 Discord.
 
+## grabs-bot
+
+[`grabs.rs`](../../services/grabs-bot/src/grabs.rs) reads the queues of Radarr and
+Sonarr every 30 seconds and keeps one Grab message per torrent, known by its hash. The
+records of a season pack share one hash, so they share one message.
+
+A torrent it has never seen gets its message:
+
+1. Already running in qBittorrent: it stays running. That covers the first start.
+2. An Upgrade, from an indexer whose name does not start with "Nyaa": it waits stopped
+   for "Lancer" or "Refuser".
+3. Anything else: the bot starts it.
+
+A torrent that left the queue is looked up in the history of its app, by its hash. An
+import or a failure there closes the message. With nothing there for an hour, the
+message says it is gone. A closed message is forgotten after 30 days, but stays on
+Discord.
+
+[`message.rs`](../../services/grabs-bot/src/message.rs) draws each stage and its
+buttons. The Account ratio comes from the board of `ratio`: a Tracker counts when the
+name of the indexer holds its name.
+
+`/health` fails 5 minutes after the last refresh that reached Radarr, Sonarr and
+qBittorrent.
+
 ## pr-radar
 
 [`github.rs`](../../services/pr-radar/src/github.rs) asks the GraphQL API every 3
@@ -118,8 +145,9 @@ Dashboard, and `/health` fails after three missed reads.
 ## Try a change
 
 ```bash
-cargo test -p music-bot -p discord-posts -p twitch-drops-bot -p pr-radar
+cargo test -p music-bot -p discord-posts -p twitch-drops-bot -p grabs-bot -p pr-radar
 ```
 
-The tests use fake versions of Discord, Aurral, GitHub and the miner. Nothing is
+The tests use fake versions of Discord, Aurral, GitHub, the miner, Radarr, Sonarr and
+qBittorrent. Nothing is
 posted.
