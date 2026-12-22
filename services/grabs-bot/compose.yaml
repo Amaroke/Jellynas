@@ -19,9 +19,9 @@ services:
       SONARR_API_KEY: ${SONARR_API_KEY}
       QBITTORRENT_USER: ${QBITTORRENT_USER}
       QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD}
-      GRABS_BOT_TOKEN: ${GRABS_BOT_TOKEN}
+      GRABS_BOT_TOKEN: ${GRABS_BOT_TOKEN:-${TWITCH_DROPS_BOT_TOKEN:-}}
       GRABS_BOT_CHANNEL_ID: ${GRABS_BOT_CHANNEL_ID}
-      GRABS_BOT_ADMIN_ID: ${GRABS_BOT_ADMIN_ID}
+      GRABS_BOT_ADMIN_ID: ${GRABS_BOT_ADMIN_ID:-${TWITCH_DROPS_BOT_ADMIN_ID:-}}
     labels:
       kuma.grabs-bot.http.name: Grabs bot
       kuma.grabs-bot.http.url: http://grabs-bot:8000/health

@@ -24,25 +24,43 @@ fn choice(id: &str) -> Option<Choice> {
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum Reply<T> {
+    Ignore,
+    Refuse,
+    Act(T),
+}
+
+fn decide(id: &str, user: UserId, admin: UserId) -> Reply<Choice> {
+    match choice(id) {
+        None => Reply::Ignore,
+        Some(_) if user != admin => Reply::Refuse,
+        Some(choice) => Reply::Act(choice),
+    }
+}
+
 impl Handler {
     async fn answer(
         &self,
         context: &Context,
         press: &ComponentInteraction,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        if press.user.id != self.admin {
-            let refusal = CreateInteractionResponseMessage::new()
-                .content(REFUSED)
-                .ephemeral(true);
-            press
-                .create_response(context, CreateInteractionResponse::Message(refusal))
-                .await?;
-            return Ok(());
-        }
+        let choice = match decide(&press.data.custom_id, press.user.id, self.admin) {
+            Reply::Ignore => return Ok(()),
+            Reply::Refuse => {
+                let refusal = CreateInteractionResponseMessage::new()
+                    .content(REFUSED)
+                    .ephemeral(true);
+                press
+                    .create_response(context, CreateInteractionResponse::Message(refusal))
+                    .await?;
+                return Ok(());
+            }
+            Reply::Act(choice) => choice,
+        };
         press
             .create_response(context, CreateInteractionResponse::Acknowledge)
             .await?;
-        let choice = choice(&press.data.custom_id).ok_or("unknown button")?;
         let message = press.message.id.to_string();
         let offers = Arc::clone(&self.offers);
         let done = tokio::task::spawn_blocking(move || {
@@ -81,6 +99,21 @@ impl EventHandler for Handler {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ADMIN: UserId = UserId::new(1);
+    const FRIEND: UserId = UserId::new(2);
+
+    #[test]
+    fn a_button_of_another_bot_is_left_to_it() {
+        assert_eq!(Reply::Ignore, decide("launch", ADMIN, ADMIN));
+        assert_eq!(Reply::Ignore, decide("pause", FRIEND, ADMIN));
+    }
+
+    #[test]
+    fn only_the_admin_chooses_the_games() {
+        assert_eq!(Reply::Refuse, decide("mine", FRIEND, ADMIN));
+        assert_eq!(Reply::Act(Choice::Mined), decide("mine", ADMIN, ADMIN));
+    }
 
     #[test]
     fn each_button_makes_its_choice() {
