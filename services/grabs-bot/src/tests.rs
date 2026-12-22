@@ -870,3 +870,18 @@ fn a_finished_torrent_outside_the_queues_that_shows_in_a_queue_gets_a_new_messag
     assert_eq!(2, scene.count());
     assert!(scene.text(1).contains("Dune (2021)"));
 }
+
+#[test]
+fn the_score_of_an_upgrade_is_the_one_of_its_grab() {
+    let mut scene = Scene::new();
+    with_cutoff(&scene);
+    scene.world.0.borrow_mut().history.insert(
+        "aa".into(),
+        vec![json!({"eventType": "grabbed", "customFormatScore": 3100})],
+    );
+    scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
+    scene.refresh(NOW);
+    assert!(scene.calls().is_empty());
+    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
+    assert!(scene.text(0).contains("3100"), "{}", scene.text(0));
+}

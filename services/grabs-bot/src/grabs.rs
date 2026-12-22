@@ -208,7 +208,13 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .map_err(|error| format!("Cannot write {}: {error}", self.path.display()))
     }
 
-    fn info(&self, app: App, records: &[Value], ratios: &[(String, f64)]) -> Result<Info, String> {
+    fn info(
+        &self,
+        hash: &str,
+        app: App,
+        records: &[Value],
+        ratios: &[(String, f64)],
+    ) -> Result<Info, String> {
         let first = &records[0];
         let upgrade = records.iter().all(has_file);
         let mut current: Option<Release> = None;
@@ -234,6 +240,18 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .fold(0.0, f64::max);
         let mut proposed = Release::of(first);
         proposed.size = size as u64;
+        if upgrade {
+            let grabbed = self
+                .sources
+                .history(app, hash)?
+                .into_iter()
+                .find_map(|event| {
+                    (event["eventType"].as_str() == Some("grabbed"))
+                        .then(|| event["customFormatScore"].as_i64())
+                        .flatten()
+                });
+            proposed.score = grabbed.or(proposed.score);
+        }
         Ok(Info {
             title: title(app, records),
             upgrade,
@@ -270,7 +288,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         ratios: &[(String, f64)],
         now: i64,
     ) -> Result<(), String> {
-        let info = self.info(app, records, ratios)?;
+        let info = self.info(hash, app, records, ratios)?;
         if !running && info.upgrade && self.short(app, records, &info)? {
             for id in ids(records) {
                 self.sources.remove(app, id)?;
