@@ -6,14 +6,13 @@ use std::collections::{BTreeSet, HashMap};
 #[serde(rename_all = "kebab-case")]
 pub enum Section {
     Status,
-    PullRequests,
     Watch,
     Downloads,
     Automation,
-    Farm,
     Discord,
     Observation,
     Hosting,
+    Farm,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -28,25 +27,25 @@ pub struct Card {
     pub description: Option<String>,
     pub widget: Option<String>,
     pub monitor: Option<String>,
+    pub parent: Option<String>,
+    pub order: Option<u32>,
 }
 
 impl Section {
-    pub const ALL: [Section; 9] = [
+    pub const ALL: [Section; 8] = [
         Section::Status,
-        Section::PullRequests,
         Section::Watch,
         Section::Downloads,
         Section::Automation,
-        Section::Farm,
         Section::Discord,
         Section::Observation,
         Section::Hosting,
+        Section::Farm,
     ];
 
     pub fn title(self) -> &'static str {
         match self {
             Section::Status => "Status",
-            Section::PullRequests => "Pull requests",
             Section::Watch => "Watch",
             Section::Downloads => "Downloads",
             Section::Farm => "Farm",
@@ -95,6 +94,8 @@ pub fn card(labels: &HashMap<String, String>) -> Option<Card> {
         description: label("dashboard.description"),
         widget: label("dashboard.widget"),
         monitor: label("dashboard.monitor"),
+        parent: label("dashboard.parent"),
+        order: label("dashboard.order").and_then(|order| order.parse().ok()),
         service,
     })
 }
@@ -153,7 +154,11 @@ pub fn services(containers: &Value, shutdown: &BTreeSet<String>) -> Vec<Service>
         let order = Section::ALL
             .iter()
             .position(|section| *section == service.card.section);
-        (order, service.card.name.to_lowercase())
+        (
+            order,
+            service.card.order.unwrap_or(u32::MAX),
+            service.card.name.to_lowercase(),
+        )
     });
     found
 }
@@ -183,8 +188,12 @@ mod tests {
             ("dashboard.description", "Streams the Library"),
             ("dashboard.widget", "jellyfin"),
             ("dashboard.monitor", "https://jellyfin.example.org/health"),
+            ("dashboard.parent", "media"),
+            ("dashboard.order", "3"),
         ]));
         let expected = Card {
+            parent: Some("media".into()),
+            order: Some(3),
             service: "jellyfin".into(),
             name: "Jellyfin".into(),
             section: Section::Watch,
@@ -280,6 +289,57 @@ mod tests {
             ("caddy", "id-caddy", State::Running, false),
         ];
         assert_eq!(expected, found);
+    }
+
+    #[test]
+    fn an_order_that_is_not_a_number_is_dropped() {
+        let found = card(&labels(&[
+            ("com.docker.compose.service", "jellyfin"),
+            ("dashboard.section", "Watch"),
+            ("dashboard.order", "first"),
+        ]));
+        assert_eq!(None, found.unwrap().order);
+    }
+
+    #[test]
+    fn the_sections_end_with_the_farm_and_leave_out_the_pull_requests() {
+        let titles: Vec<&str> = Section::ALL.iter().map(|section| section.title()).collect();
+        assert_eq!(
+            vec![
+                "Status",
+                "Watch",
+                "Downloads",
+                "Automation",
+                "Discord",
+                "Observation",
+                "Hosting",
+                "Farm",
+            ],
+            titles
+        );
+        assert_eq!(None, Section::parse("Pull requests"));
+    }
+
+    #[test]
+    fn within_a_section_the_order_comes_first_then_the_name() {
+        let ordered = |service: &str, order: Option<&str>| {
+            let mut found = container(service, "Watch", "running", "Up 1 hour");
+            if let Some(order) = order {
+                found["Labels"]["dashboard.order"] = json!(order);
+            }
+            found
+        };
+        let containers = json!([
+            ordered("aurral", None),
+            ordered("seerr", Some("2")),
+            ordered("kavita", None),
+            ordered("jellyfin", Some("1")),
+        ]);
+        let found: Vec<String> = services(&containers, &BTreeSet::new())
+            .into_iter()
+            .map(|service| service.card.service)
+            .collect();
+        assert_eq!(vec!["jellyfin", "seerr", "aurral", "kavita"], found);
     }
 
     #[test]

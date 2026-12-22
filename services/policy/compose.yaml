@@ -52,6 +52,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Policy
       dashboard.section: Hosting
+      dashboard.order: "3"
       dashboard.icon: rust.svg
       dashboard.icon-dark: rust-light.svg
       dashboard.switchable: "true"

@@ -217,7 +217,6 @@ Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
 | Kavita           | `kavita/appsettings.json`, then tables `ServerSetting` and `Library` of `kavita/kavita.db`. `ServerSetting.Key` is a number                       |
 | LazyLibrarian    | `lazylibrarian/config.ini`, then `lazylibrarian/lazylibrarian.db`. `check.sh api lazylibrarian` with `cmd=readCFG` also reads them                |
 | LLDAP            | `services/lldap/compose.yaml`. Tables `groups` and `memberships` of `lldap/users.db` for the groups. `lldap_config.toml` holds secrets only       |
-| PR Radar         | `pr-radar/state.json`, its state                                                                                                                  |
 | Prowlarr         | `prowlarr/config.xml`, then `prowlarr/prowlarr.db`. `prowlarr/Definitions/` holds the indexer definitions                                         |
 | qBittorrent      | `qbittorrent/qBittorrent/qBittorrent.conf` and `categories.json`                                                                                  |
 | Radarr           | `radarr/config.xml`, then `radarr/radarr.db`                                                                                                      |

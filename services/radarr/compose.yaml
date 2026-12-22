@@ -27,6 +27,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Radarr
       dashboard.section: Automation
+      dashboard.order: "1"
       dashboard.description: Movies
       dashboard.widget: radarr
       dashboard.icon: radarr.svg

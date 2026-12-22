@@ -463,15 +463,6 @@ pub fn timestamp_text(now: f64) -> String {
         .to_string()
 }
 
-fn origins_board(state: &State) -> Vec<Value> {
-    let mut figures = figures_by_origin(state);
-    figures.sort_by(|a, b| {
-        let up = |f: &Value| f["uploaded_gb"].as_f64().unwrap_or_default();
-        up(&b.1).total_cmp(&up(&a.1))
-    });
-    figures.iter().map(|(key, f)| with_origin(key, f)).collect()
-}
-
 pub fn seeded_on(state: &State, settings: &Settings, torrents: &Torrents, site: &Site) -> usize {
     torrents
         .values()
@@ -541,7 +532,6 @@ pub fn board_of(
         "updated_at": timestamp_text(now),
         "trackers": trackers,
         "controls": controls,
-        "origins": origins_board(state),
         "credit": credit::board(&state.credit, controls),
     })
 }
@@ -557,7 +547,6 @@ pub fn waiting_board(state: &State, settings: &Settings, controls: &Snapshot) ->
         "updated_at": null,
         "trackers": trackers,
         "controls": controls,
-        "origins": [],
         "credit": credit::board(&state.credit, controls),
     })
 }
@@ -601,10 +590,6 @@ mod tests {
             state.origins["f"]
         );
         assert_eq!((3600, 0), state.zen["f"]);
-        let board = origins_board(&state);
-        assert_eq!("farm", board[0]["origin"]);
-        assert_eq!(Value::Null, board[0]["tracker"]);
-        assert_eq!("alpha", board[1]["tracker"]);
     }
 
     #[test]
@@ -726,6 +711,12 @@ mod tests {
         };
         let board = board_of(&state, &settings(), &snapshot, &torrents, 0.0);
         assert!(board.get("farm").is_none());
+        assert!(board.get("origins").is_none());
+        assert!(
+            waiting_board(&state, &settings(), &snapshot)
+                .get("origins")
+                .is_none()
+        );
         assert_eq!("1970-01-01T00:00:00+00:00", board["updated_at"]);
         let alpha = &board["trackers"][0];
         assert_eq!("alpha", alpha["name"]);

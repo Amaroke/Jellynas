@@ -22,6 +22,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: qBittorrent
       dashboard.section: Downloads
+      dashboard.order: "1"
       dashboard.description: Torrents, through the VPN only
       dashboard.widget: qbittorrent
       dashboard.icon: qbittorrent.svg

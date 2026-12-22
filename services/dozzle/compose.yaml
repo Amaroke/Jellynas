@@ -20,6 +20,7 @@ services:
       kuma.dozzle.http.url: http://dozzle:8080/healthcheck
       dashboard.name: Dozzle
       dashboard.section: Observation
+      dashboard.order: "2"
       dashboard.description: Logs of every container
       dashboard.monitor: http://dozzle:8080/healthcheck
       dashboard.icon: dozzle.svg
@@ -57,6 +58,7 @@ services:
       kuma.dozzle-socket-proxy.docker.name: Dozzle socket proxy
       dashboard.name: Dozzle socket proxy
       dashboard.section: Observation
+      dashboard.parent: dozzle
       dashboard.icon: docker.svg
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

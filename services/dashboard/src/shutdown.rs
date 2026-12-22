@@ -173,6 +173,8 @@ mod tests {
                 description: None,
                 widget: None,
                 monitor: None,
+                parent: None,
+                order: None,
             },
             id: format!("id-{name}"),
             state,

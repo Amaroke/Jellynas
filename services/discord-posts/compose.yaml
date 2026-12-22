@@ -37,6 +37,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Discord posts
       dashboard.section: Discord
+      dashboard.order: "3"
       dashboard.description:
         Republishes the Discord messages every day at 00:30, the open issues
         every hour, and announces each Arrival of the Library

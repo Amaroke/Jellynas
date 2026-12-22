@@ -20,6 +20,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Twitch Drops Miner
       dashboard.section: Automation
+      dashboard.order: "5"
       dashboard.description: Earns the timed drops of Twitch
       dashboard.monitor: http://twitch-drops-miner:8080/healthz
       dashboard.icon: twitch.svg

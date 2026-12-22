@@ -11,7 +11,6 @@ changes them. To install them, read [Music bot](../modules/music-bot.md),
 | [`discord-posts`](../../services/discord-posts)       | One webhook per channel       | `state.json`, `issues.json`, `arrivals.json` |
 | [`twitch-drops-bot`](../../services/twitch-drops-bot) | A bot, for its buttons        | `state.json`                                 |
 | [`grabs-bot`](../../services/grabs-bot)               | A bot, for its buttons        | `state.json`                                 |
-| [`pr-radar`](../../services/pr-radar)                 | Nothing, it reads GitHub      | `state.json`                                 |
 
 A webhook can only post. Buttons and commands need a bot, with its own token. That is
 the whole reason for the difference.
@@ -161,20 +160,10 @@ name of the indexer holds its name.
 `/health` fails 5 minutes after the last refresh that reached Radarr, Sonarr and
 qBittorrent.
 
-## pr-radar
-
-[`github.rs`](../../services/pr-radar/src/github.rs) asks the GraphQL API every 3
-minutes for the pull requests of your repos, the ones you opened elsewhere, and those
-closed in the last 48 hours. [`page.rs`](../../services/pr-radar/src/page.rs) sorts
-them: ready, waiting, to fix, drafts.
-
-On port 8000: `/pulls` is the page, in French, `/pulls.json` and `/status` are for the
-Dashboard, and `/health` fails after three missed reads.
-
 ## Try a change
 
 ```bash
-cargo test -p music-bot -p discord-posts -p twitch-drops-bot -p grabs-bot -p pr-radar
+cargo test -p music-bot -p discord-posts -p twitch-drops-bot -p grabs-bot
 ```
 
 The tests use fake versions of Discord, Aurral, GitHub, the miner, Radarr, Sonarr and

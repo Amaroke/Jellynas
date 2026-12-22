@@ -33,10 +33,11 @@ What it does:
 "Refuser" removes the release from the queue and blocklists it, so Radarr or Sonarr
 takes the next one. Only your Discord account can press the buttons.
 
-"Force upgrade", a small switch on the right of the Farm in the Dashboard, starts every
-Upgrade at once while it is on, as if you pressed "Lancer": no Upgrade waits for you,
-and those already waiting start within a minute. An Upgrade below the cutoff is still
-refused. While `ratio` does not answer, `grabs-bot` asks you again.
+"Force upgrade", a small switch on the right of the Downloads section of the
+Dashboard, starts every Upgrade at once while it is on, as if you pressed "Lancer": no
+Upgrade waits for you, and those already waiting start within a minute. An Upgrade
+below the cutoff is still refused. While `ratio` does not answer, `grabs-bot` asks you
+again.
 
 The anime stay on Nyaa, as before. The rules of what is better are the scores of
 [Recyclarr](../../services/recyclarr/recyclarr.yml), up to 1080p. A release must score at

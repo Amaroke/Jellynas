@@ -27,6 +27,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Jellyfin
       dashboard.section: Watch
+      dashboard.order: "1"
       dashboard.description: Streams the Library
       dashboard.widget: jellyfin
       dashboard.icon: jellyfin.svg

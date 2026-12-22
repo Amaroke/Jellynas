@@ -299,6 +299,42 @@
         display: grid;
         min-width: 0;
       }
+      .service .who .title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .service .kids {
+        flex: none;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+        padding: 2px 6px;
+        color: var(--muted);
+        background: var(--raised);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .service .kids[aria-expanded="true"] {
+        color: var(--text);
+      }
+      .service .kids.down {
+        color: var(--unhealthy);
+        border-color: var(--unhealthy);
+      }
+      .service.child {
+        background: color-mix(in srgb, var(--raised) 40%, transparent);
+      }
+      .service.child .who {
+        padding-left: 10px;
+        border-left: 2px solid var(--line);
+      }
+      .table h3 .switches {
+        margin-left: auto;
+      }
       .service .who a,
       .service .who .name {
         color: inherit;
@@ -777,7 +813,7 @@
         height: 35px;
       }
       .night-summary {
-        margin: 0 0 6px;
+        margin: 0;
         font-size: 13px;
         display: flex;
         flex-wrap: wrap;
@@ -786,14 +822,19 @@
       .night-summary span {
         color: var(--muted);
       }
+      .night-lines {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        column-gap: 28px;
+      }
       .night-line {
         display: grid;
-        grid-template-columns: 8px 3.2em minmax(0, 1fr) auto;
+        grid-template-columns: 8px 2.8em minmax(0, 1fr) auto;
         align-items: center;
-        gap: 4px 10px;
-        padding: 6px 0;
+        gap: 2px 8px;
+        padding: 4px 0;
         border-top: 1px solid var(--line);
-        font-size: 13px;
+        font-size: 12px;
       }
       .night-line .dot {
         width: 8px;
@@ -977,7 +1018,9 @@
       const answers = new Map();
       const switching = new Map();
       const opened = new Set(["qbittorrent speeds"]);
-      const folded = new Set(["farm", "night"]);
+      const folded = new Set();
+      const UNFOLDED = "dashboard.unfolded";
+      const unfolded = new Set(remembered());
       const busy = new Set();
       const missing = new Set();
       const RAIL = [
@@ -1019,6 +1062,21 @@
         path.setAttribute("d", "M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0");
         svg.append(path);
         return svg;
+      }
+
+      function remembered() {
+        try {
+          const found = JSON.parse(localStorage.getItem(UNFOLDED) || "[]");
+          return Array.isArray(found) ? found : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function remember() {
+        try {
+          localStorage.setItem(UNFOLDED, JSON.stringify([...unfolded]));
+        } catch {}
       }
 
       function element(tag, attributes = {}, ...children) {
@@ -1352,37 +1410,44 @@
             (state) => `${counts[state]} ${NIGHT_STATES[state].toLowerCase()}`,
           )
           .join(" · ");
+        const loud = new Set(["failed", "missed"]);
         return tag(
           "div",
           { class: "native night" },
           note(panel),
           element(
-            "p",
-            { class: "night-summary" },
-            view.night ? `Night of ${view.night}` : "",
-            summary ? element("span", {}, summary) : "",
-          ),
-          element(
             "div",
-            { class: "night-lines" },
-            ...view.lines.map((line) =>
-              element(
-                "div",
-                { class: "night-line", "data-state": line.state },
-                element("span", { class: "dot" }),
-                element("span", { class: "at" }, line.time),
-                element("span", { class: "what" }, line.task),
-                element(
-                  "span",
-                  { class: "says" },
-                  line.state === "ok"
-                    ? lasted(line.seconds) || NIGHT_STATES.ok
-                    : NIGHT_STATES[line.state] || line.state,
-                ),
-                line.detail
-                  ? element("span", { class: "why" }, line.detail)
-                  : "",
-              ),
+            { class: "panel" },
+            element(
+              "p",
+              { class: "night-summary" },
+              view.night ? `Night of ${view.night}` : "",
+              summary ? element("span", {}, summary) : "",
+            ),
+            element(
+              "div",
+              { class: "night-lines" },
+              ...view.lines.map((line) => {
+                const node = element(
+                  "div",
+                  { class: "night-line", "data-state": line.state },
+                  element("span", { class: "dot" }),
+                  element("span", { class: "at" }, line.time),
+                  element("span", { class: "what" }, line.task),
+                  element(
+                    "span",
+                    { class: "says" },
+                    line.state === "ok"
+                      ? lasted(line.seconds) || NIGHT_STATES.ok
+                      : NIGHT_STATES[line.state] || line.state,
+                  ),
+                  line.detail && loud.has(line.state)
+                    ? element("span", { class: "why" }, line.detail)
+                    : "",
+                );
+                if (line.detail) node.title = line.detail;
+                return node;
+              }),
             ),
           ),
         );
@@ -1999,15 +2064,49 @@
         return node;
       }
 
-      function row(service) {
+      function badge(service, children) {
+        if (!children.length) return "";
+        const down = children.filter(
+          (child) => !child.shutdown && child.state !== "running",
+        );
+        const open = unfolded.has(service.service);
+        const node = element(
+          "button",
+          {
+            type: "button",
+            class: `kids${down.length ? " down" : ""}`,
+            "data-focus": `${service.service} kids`,
+            "aria-expanded": String(open),
+            title: children
+              .map((child) => `${child.name}: ${stateOf(child)}`)
+              .join("\n"),
+          },
+          `+${children.length}`,
+        );
+        node.onclick = () => {
+          if (unfolded.has(service.service)) unfolded.delete(service.service);
+          else unfolded.add(service.service);
+          remember();
+          refresh();
+        };
+        return node;
+      }
+
+      function row(service, children = []) {
         const series = history(service.service);
-        const name = service.href
+        const link = service.href
           ? element(
               "a",
               { href: service.href, "data-focus": `${service.service} link` },
               service.name,
             )
           : element("span", { class: "name" }, service.name);
+        const name = element(
+          "span",
+          { class: "title" },
+          link,
+          badge(service, children),
+        );
         const state = stateOf(service);
         const said = service.shutdown
           ? "shut down"
@@ -2047,7 +2146,7 @@
         const node = element(
           "div",
           {
-            class: "service",
+            class: service.parent ? "service child" : "service",
             "data-state": stateOf(service),
             "data-service": service.service,
           },
@@ -2067,18 +2166,38 @@
 
       function table(services) {
         const node = element("div", { class: "table" });
+        const listed = new Set(services.map((service) => service.service));
+        const childrenOf = (service) =>
+          services.filter((child) => child.parent === service.service);
         for (const section of sections) {
           const own = services.filter(
-            (service) => service.section === section.slug,
+            (service) =>
+              service.section === section.slug &&
+              !(service.parent && listed.has(service.parent)),
           );
           if (!own.length) continue;
           const summary = element("small", {}, String(own.length));
+          const extra = headerExtra(section.slug);
           node.append(
             element(
               "div",
               { class: "group", style: `--accent: var(--${section.slug})` },
-              element("h3", {}, section.title, summary),
-              ...own.map(row),
+              element(
+                "h3",
+                {},
+                section.title,
+                summary,
+                ...(extra ? [extra] : []),
+              ),
+              ...own.flatMap((service) => {
+                const children = childrenOf(service);
+                return [
+                  row(service, children),
+                  ...(unfolded.has(service.service)
+                    ? children.map((child) => row(child))
+                    : []),
+                ];
+              }),
             ),
           );
         }
@@ -2200,9 +2319,9 @@
       }
 
       function natives() {
-        const shown = sections
-          .filter((section) => NATIVE.has(section.slug))
-          .concat([{ slug: "night", title: "Last night", accent: "status" }]);
+        const shown = [
+          { slug: "night", title: "Last night", accent: "status" },
+        ].concat(sections.filter((section) => NATIVE.has(section.slug)));
         return shown.flatMap((section) => {
           const extra = native(section.slug);
           if (!extra) return [];

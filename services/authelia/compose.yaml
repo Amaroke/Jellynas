@@ -31,6 +31,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Authelia
       dashboard.section: Hosting
+      dashboard.order: "4"
       dashboard.description: Sign-in of Aurral and Kavita with the Account
       dashboard.monitor: https://auth.${DOMAIN}:${CADDY_HTTPS_PORT:-443}/api/health
       dashboard.icon: authelia.svg

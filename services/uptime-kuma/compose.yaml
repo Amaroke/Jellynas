@@ -17,6 +17,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Uptime Kuma
       dashboard.section: Observation
+      dashboard.order: "1"
       dashboard.description: Checks of every service
       dashboard.widget: uptime-kuma
       dashboard.icon: uptime-kuma.svg
@@ -66,6 +67,7 @@ services:
       kuma.autokuma.docker.name: AutoKuma
       dashboard.name: AutoKuma
       dashboard.section: Observation
+      dashboard.parent: uptime-kuma
       dashboard.icon: uptime-kuma.svg
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"
@@ -94,6 +96,7 @@ services:
       kuma.uptime-kuma-socket-proxy.docker.name: Uptime Kuma socket proxy
       dashboard.name: Uptime Kuma socket proxy
       dashboard.section: Observation
+      dashboard.parent: uptime-kuma
       dashboard.icon: docker.svg
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

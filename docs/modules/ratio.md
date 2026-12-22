@@ -67,7 +67,8 @@ A torrent of your trackers never leaves the Farm by itself.
 
 Public torrents are different. They leave after a week of seeding, or sooner once
 they uploaded their own size, but never in their first hour. "Clean Public
-torrents", a small switch on the right of the Farm in the Dashboard, turns that off.
+torrents", a small switch on the right of the Downloads section of the Dashboard,
+turns that off.
 
 ### The Credit
 

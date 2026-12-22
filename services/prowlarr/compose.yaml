@@ -23,6 +23,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Prowlarr
       dashboard.section: Automation
+      dashboard.order: "3"
       dashboard.description: Indexers
       dashboard.widget: prowlarr
       dashboard.icon: prowlarr.svg

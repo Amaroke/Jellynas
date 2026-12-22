@@ -36,13 +36,10 @@ const WIDGETS: [&str; 13] = [
     "ups",
 ];
 const DOCKER_WIDGETS: [&str; 2] = ["doco-cd", "backup"];
-const SECTIONS: [&str; 9] = [
-    "Status",
-    "Pull requests",
+const SECTIONS: [&str; 6] = [
     "Watch",
     "Downloads",
     "Automation",
-    "Farm",
     "Discord",
     "Observation",
     "Hosting",
@@ -182,11 +179,140 @@ fn the_dashboard_knows_where_every_widget_lives() {
 fn the_dashboard_knows_where_the_native_sections_come_from() {
     let dashboard = all_services().remove("dashboard").unwrap();
     let environment = section(&dashboard, "environment");
-    for line in [
-        "RATIO_URL: http://ratio:8000",
-        "PR_RADAR_URL: http://pr-radar:8000",
-    ] {
-        assert!(has(&environment, &format!("      {line}")), "{line}");
+    assert!(has(&environment, "      RATIO_URL: http://ratio:8000"));
+}
+
+#[test]
+fn pr_radar_is_gone() {
+    assert!(!root().join("services/pr-radar").exists());
+    assert!(!services().contains_key("pr-radar"));
+    assert!(!read(&root().join(".env.example")).contains("PR_RADAR"));
+    assert!(!caddyfile().contains("pr-radar"));
+    assert!(!read(&root().join("docker-bake.hcl")).contains("pr-radar"));
+}
+
+#[test]
+fn every_child_card_sits_under_a_card_of_its_own_section() {
+    let all: BTreeMap<String, BTreeMap<String, String>> = services()
+        .into_iter()
+        .map(|(service, lines)| (service, labels(&lines)))
+        .filter(|(_, found)| found.contains_key("dashboard.section"))
+        .collect();
+    for (service, found) in &all {
+        let Some(parent) = found.get("dashboard.parent") else {
+            continue;
+        };
+        let above = all.get(parent);
+        assert!(above.is_some(), "{service}: {parent}");
+        let above = above.unwrap();
+        assert_eq!(
+            found.get("dashboard.section"),
+            above.get("dashboard.section"),
+            "{service}"
+        );
+        assert!(!above.contains_key("dashboard.parent"), "{service}");
+    }
+}
+
+#[test]
+fn the_sidecars_fold_under_their_app() {
+    let children = |parent: &str| {
+        services_where(|labels| labels.get("dashboard.parent").map(String::as_str) == Some(parent))
+    };
+    assert_eq!(set(["sagas"]), children("jellyfin"));
+    assert_eq!(set(["aurral-guard"]), children("aurral"));
+    assert_eq!(set(["dozzle-socket-proxy"]), children("dozzle"));
+    assert_eq!(set(["beszel-agent"]), children("beszel"));
+    assert_eq!(set(["dashboard-socket-proxy"]), children("dashboard"));
+    assert_eq!(
+        set([
+            "autokuma",
+            "uptime-kuma-socket-proxy",
+            "socket-proxy",
+            "check-socket-proxy",
+        ]),
+        children("uptime-kuma")
+    );
+}
+
+#[test]
+fn every_order_is_a_positive_number() {
+    for (service, lines) in services() {
+        if let Some(order) = labels(&lines).get("dashboard.order") {
+            assert!(
+                order.parse::<u32>().is_ok_and(|order| order > 0),
+                "{service}: {order}"
+            );
+        }
+    }
+}
+
+#[test]
+fn each_section_lists_its_cards_by_how_often_they_are_opened() {
+    let expected: [(&str, &[&str]); 6] = [
+        ("Watch", &["jellyfin", "seerr", "kavita", "aurral"]),
+        (
+            "Downloads",
+            &["qbittorrent", "slskd", "cross-seed", "ratio", "gluetun"],
+        ),
+        (
+            "Automation",
+            &[
+                "radarr",
+                "sonarr",
+                "prowlarr",
+                "lazylibrarian",
+                "twitch-drops-miner",
+                "recyclarr",
+                "flaresolverr",
+            ],
+        ),
+        (
+            "Discord",
+            &[
+                "grabs-bot",
+                "music-bot",
+                "discord-posts",
+                "twitch-drops-bot",
+            ],
+        ),
+        ("Observation", &["uptime-kuma", "dozzle", "beszel"]),
+        (
+            "Hosting",
+            &[
+                "backup",
+                "ups",
+                "policy",
+                "authelia",
+                "lldap",
+                "caddy",
+                "doco-cd",
+                "dashboard",
+            ],
+        ),
+    ];
+    let all: Vec<(String, BTreeMap<String, String>)> = services()
+        .into_iter()
+        .map(|(service, lines)| (service, labels(&lines)))
+        .collect();
+    for (section, names) in expected {
+        let mut found: Vec<(u32, &str)> = all
+            .iter()
+            .filter(|(_, labels)| {
+                labels.get("dashboard.section").map(String::as_str) == Some(section)
+                    && !labels.contains_key("dashboard.parent")
+            })
+            .map(|(service, labels)| {
+                let order = labels
+                    .get("dashboard.order")
+                    .and_then(|order| order.parse().ok())
+                    .unwrap_or(u32::MAX);
+                (order, service.as_str())
+            })
+            .collect();
+        found.sort();
+        let found: Vec<&str> = found.into_iter().map(|(_, service)| service).collect();
+        assert_eq!(names.to_vec(), found, "{section}");
     }
 }
 

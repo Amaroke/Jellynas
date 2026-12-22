@@ -23,6 +23,7 @@ services:
       kuma.sagas.docker.name: Sagas
       dashboard.name: Sagas
       dashboard.section: Watch
+      dashboard.parent: jellyfin
       dashboard.description: Draws each Saga with its watch orders, in the Sagas tab of Jellyfin
       dashboard.icon: rust.svg
       dashboard.icon-dark: rust-light.svg

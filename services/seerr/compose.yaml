@@ -23,6 +23,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Seerr
       dashboard.section: Watch
+      dashboard.order: "2"
       dashboard.description: Requests of the Friends
       dashboard.widget: seerr
       dashboard.icon: seerr.svg

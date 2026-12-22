@@ -18,6 +18,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Beszel
       dashboard.section: Observation
+      dashboard.order: "3"
       dashboard.description: Resources of the Host and the containers
       dashboard.widget: beszel
       dashboard.icon: beszel.svg
@@ -54,6 +55,7 @@ services:
       kuma.beszel-agent.docker.name: Beszel agent
       dashboard.name: Beszel agent
       dashboard.section: Observation
+      dashboard.parent: beszel
       dashboard.icon: beszel.svg
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"

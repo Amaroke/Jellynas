@@ -27,6 +27,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Sonarr
       dashboard.section: Automation
+      dashboard.order: "2"
       dashboard.description: Shows and anime
       dashboard.widget: sonarr
       dashboard.icon: sonarr.svg

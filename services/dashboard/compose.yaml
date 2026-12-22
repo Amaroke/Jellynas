@@ -52,13 +52,13 @@ services:
       DISCORD_FARM_WEBHOOK_TOKEN: ${DISCORD_FARM_WEBHOOK_TOKEN:-}
       DISCORD_CREDIT_WEBHOOK_ID: ${DISCORD_CREDIT_WEBHOOK_ID:-}
       DISCORD_CREDIT_WEBHOOK_TOKEN: ${DISCORD_CREDIT_WEBHOOK_TOKEN:-}
-      PR_RADAR_URL: http://pr-radar:8000
       UPS_URL: http://ups:8000
       RECYCLARR_URL: http://recyclarr:7982
     labels:
       kuma.dashboard.docker.name: Dashboard
       dashboard.name: Dashboard
       dashboard.section: Hosting
+      dashboard.order: "8"
       dashboard.description: Watches and drives every service
       dashboard.icon: homepage.svg
       dashboard.href: https://dashboard.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
@@ -100,6 +100,7 @@ services:
       kuma.dashboard-socket-proxy.docker.name: Dashboard socket proxy
       dashboard.name: Dashboard socket proxy
       dashboard.section: Hosting
+      dashboard.parent: dashboard
       dashboard.icon: docker.svg
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

@@ -16,7 +16,8 @@ services:
     labels:
       kuma.aurral-guard.docker.name: Aurral guard
       dashboard.name: Aurral guard
-      dashboard.section: Hosting
+      dashboard.section: Watch
+      dashboard.parent: aurral
       dashboard.description: Keeps the playlists of Aurral to their owners
       dashboard.icon: rust.svg
       dashboard.icon-dark: rust-light.svg

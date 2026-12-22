@@ -55,6 +55,7 @@ services:
       kuma.caddy.docker.name: Caddy
       dashboard.name: Caddy
       dashboard.section: Hosting
+      dashboard.order: "6"
       dashboard.description: HTTPS proxy, the only published port
       dashboard.icon: caddy.svg
     volumes:

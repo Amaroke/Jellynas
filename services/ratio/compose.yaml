@@ -32,7 +32,8 @@ services:
       kuma.ratio.docker.name: Ratio
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Ratio
-      dashboard.section: Farm
+      dashboard.section: Downloads
+      dashboard.order: "4"
       dashboard.icon: speedtest-tracker.svg
       dashboard.icon-dark: speedtest-tracker-light.svg
       dashboard.switchable: "true"
