@@ -41,6 +41,8 @@ services:
     volumes:
       - ${APPDATA_ROOT}/policy:/state
       - ${APPDATA_ROOT}/aurral:/sources/aurral:ro
+      - ${APPDATA_ROOT}/sonarr:/sources/sonarr
+      - ${APPDATA_ROOT}/radarr:/sources/radarr
       - ${APPDATA_ROOT}/authelia/db.sqlite3:/sources/authelia/db.sqlite3:ro
       - ${DATA_ROOT}/media/private:/data/media/private
       - ${DATA_ROOT}/media/books:/data/media/books

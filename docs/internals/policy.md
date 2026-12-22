@@ -102,6 +102,20 @@ In `${APPDATA_ROOT}/policy`:
 
 It also reads the databases of Aurral and Authelia, read-only, for the last sign-ins.
 
+It writes one column of the databases of Sonarr and Radarr: the `SceneName` of a file,
+the name the scores of Recyclarr are read from. Before each search of an Upgrade, it adds
+to that name what the file holds and the name does not say, read from the streams
+ffprobe found in it: `x265` for HEVC video, `MULTi` for French and original audio,
+`VOSTFR` for French subtitles that are not forced, with original audio. Commentary
+tracks do not count. The words of the name are read whole, as the custom formats read
+them, so `Multi-Subs` is no MULTi. The tags go before the `-GROUP` at the end. A name
+without `SceneName` starts from the downloaded file, then from the file of the Library,
+the order Sonarr and Radarr read them in. The file itself is never touched, so it keeps
+seeding. The API of Sonarr and Radarr does not change that column.
+
+Each pass reads only the files added since the last one: `named` in `upgrades.json`
+keeps the last `Id` seen in each table. Without it, the next pass reads them all.
+
 Its health check fails when no pass has fully succeeded for 49 hours: two nights, and one
 hour of margin.
 
