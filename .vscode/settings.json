@@ -3,6 +3,8 @@
   "files.eol": "\n",
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true,
+  "git.branchProtection": ["main"],
+  "git.branchProtectionPrompt": "alwaysPrompt",
   "markdown.extension.tableFormatter.enabled": false,
   "prettier.requireConfig": true,
   "prettier.useEditorConfig": true,
