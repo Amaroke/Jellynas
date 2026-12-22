@@ -13,6 +13,7 @@ struct World {
     queues: BTreeMap<&'static str, Vec<Value>>,
     files: BTreeMap<i64, Value>,
     broken: bool,
+    loose: Vec<Value>,
     history: BTreeMap<String, Vec<Value>>,
     torrents: BTreeMap<String, String>,
     calls: Vec<String>,
@@ -27,6 +28,7 @@ fn name(app: App) -> &'static str {
     match app {
         App::Radarr => "radarr",
         App::Sonarr => "sonarr",
+        App::Qbittorrent => "qbittorrent",
     }
 }
 
@@ -91,6 +93,21 @@ impl Sources for Fake {
         world.calls.push(format!("stop {hash}"));
         world.torrents.insert(hash.into(), "stoppedDL".into());
         Ok(())
+    }
+
+    fn loose(&self) -> Result<Vec<Value>, String> {
+        let world = self.0.borrow();
+        Ok(world
+            .loose
+            .iter()
+            .filter(|torrent| {
+                world
+                    .torrents
+                    .get(torrent["hash"].as_str().unwrap())
+                    .is_some_and(|state| state.starts_with("stopped"))
+            })
+            .cloned()
+            .collect())
     }
 
     fn ratios(&self) -> Vec<(String, f64)> {
@@ -555,4 +572,66 @@ fn the_current_files_of_a_season_pack_add_up() {
     let text = scene.text(0);
     assert!(text.contains("8.4 Go"), "{text}");
     assert!(text.contains("9.8 Go"), "{text}");
+}
+
+fn loose(scene: &Scene, hash: &str, state: &str) {
+    let mut world = scene.world.0.borrow_mut();
+    world.torrents.insert(hash.into(), state.into());
+    world.loose.push(json!({
+        "hash": hash, "name": "Some.Book.2024.EPUB", "category": "manual",
+        "size": 300_000_000_u64, "state": state, "progress": 0.4,
+    }));
+}
+
+#[test]
+fn a_stopped_torrent_outside_the_queues_offers_resume() {
+    let mut scene = Scene::new();
+    loose(&scene, "cc", "stoppedDL");
+    scene.refresh(NOW);
+    scene.refresh(NOW + 30);
+    assert_eq!(1, scene.count());
+    assert!(scene.calls().is_empty());
+    assert_eq!(vec!["resume"], scene.buttons(0));
+    let text = scene.text(0);
+    assert!(text.contains("Some.Book.2024.EPUB"), "{text}");
+    assert!(text.contains("manual"), "{text}");
+}
+
+#[test]
+fn a_resumed_torrent_outside_the_queues_closes_once_finished() {
+    let mut scene = Scene::new();
+    loose(&scene, "cc", "stoppedDL");
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Resume).unwrap();
+    assert_eq!(vec!["start cc"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    scene
+        .world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("cc".into(), "stalledUP".into());
+    scene.refresh(NOW + 30);
+    assert!(scene.text(0).contains("Terminé"));
+    assert!(scene.buttons(0).is_empty());
+}
+
+#[test]
+fn a_torrent_outside_the_queues_gone_from_qbittorrent_is_gone() {
+    let mut scene = Scene::new();
+    loose(&scene, "cc", "stoppedDL");
+    scene.refresh(NOW);
+    scene.world.0.borrow_mut().torrents.remove("cc");
+    scene.refresh(NOW + 30);
+    assert!(scene.text(0).contains("Retiré"));
+}
+
+#[test]
+fn a_stopped_torrent_of_the_queues_has_one_message() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    loose(&scene, "aa", "stoppedDL");
+    scene.refresh(NOW);
+    assert_eq!(1, scene.count());
+    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
 }

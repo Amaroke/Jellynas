@@ -16,7 +16,9 @@ What it does:
   - an Upgrade from Nyaa, and the first grab of a movie or episode, start at once;
   - every running torrent offers "Pause", every paused one "Reprendre";
   - at its very first start, it starts nothing: a torrent already stopped in the
-    queues stays stopped and offers "Reprendre".
+    queues stays stopped and offers "Reprendre";
+  - any other torrent stopped in qBittorrent before the end of its download gets a
+    message with "Reprendre" too.
 - The message is edited, never deleted, as the grab goes: launched, paused, imported,
   refused, failed, or gone from the queue.
 

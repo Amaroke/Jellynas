@@ -123,6 +123,11 @@ A torrent it has never seen gets its message:
 Then the message follows qBittorrent: a torrent started or stopped there shows it. A
 grab that fails on its own leaves the others alone, and comes back at the next refresh.
 
+A torrent stopped in qBittorrent before the end of its download, and in neither queue,
+gets a message too, with "Reprendre": a manual add, a book, a torrent of the Farm. Its
+message follows qBittorrent, and closes once the download ends or the torrent leaves.
+A finished torrent that is stopped gets none, since ratio decides when it seeds.
+
 A torrent that left the queue is looked up in the history of its app, by its hash. An
 import or a failure there closes the message. With nothing there for an hour, the
 message says it is gone. A closed message is forgotten after 30 days, but stays on

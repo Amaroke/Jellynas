@@ -63,6 +63,8 @@ pub struct Info {
     pub current: Option<Release>,
     pub indexer: String,
     pub ratio: Option<f64>,
+    #[serde(default)]
+    pub loose: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -73,6 +75,7 @@ pub enum Stage {
     Paused,
     Blocked(String),
     Imported,
+    Done,
     Refused,
     Failed(String),
     Gone,
@@ -93,6 +96,7 @@ impl Stage {
             Stage::Paused => "⏸️ En pause".into(),
             Stage::Blocked(reason) => format!("⚠️ Bloqué : {}", cut(reason)),
             Stage::Imported => "✅ Importé".into(),
+            Stage::Done => "✅ Terminé".into(),
             Stage::Refused => "🚫 Refusé".into(),
             Stage::Failed(reason) => format!("❌ Échec : {}", cut(reason)),
             Stage::Gone => "❔ Retiré de la file".into(),
@@ -152,7 +156,9 @@ pub fn body(info: &Info, stage: &Stage) -> Value {
         source.push_str(&format!(" · ratio {ratio:.2}"));
     }
     lines.push(source);
-    let kind = if info.upgrade {
+    let kind = if info.loose {
+        "🧲 qBittorrent"
+    } else if info.upgrade {
         "⬆️ Upgrade"
     } else {
         "🆕 Nouveau"
