@@ -170,7 +170,6 @@ mod tests {
                 icon_dark: None,
                 href: None,
                 switchable: true,
-                description: None,
                 widget: None,
                 monitor: None,
                 parent: None,

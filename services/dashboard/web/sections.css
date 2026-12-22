@@ -119,18 +119,52 @@ form.number .save {
   white-space: nowrap;
 }
 .weights {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 8px;
 }
 .weight {
   display: flex;
   gap: 8px;
   align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 4px 10px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   font-size: 13px;
+  min-width: 0;
+}
+.weight .who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.weight form.number {
+  gap: 4px;
 }
 .weight form.number input {
-  width: 56px;
+  width: 50px;
+  text-align: right;
+  padding: 3px 6px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.weight form.number input::-webkit-inner-spin-button,
+.weight form.number input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.weight form.number .save {
+  width: 26px;
+  padding: 3px 0;
+  border-radius: 6px;
+  color: var(--running);
+  border-color: var(--running);
+}
+.weight form.number:not(.dirty) .save {
+  visibility: hidden;
 }
 .farm .settings > .panel:last-child {
   flex: 1 1 420px;

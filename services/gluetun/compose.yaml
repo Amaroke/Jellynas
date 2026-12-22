@@ -34,7 +34,6 @@ services:
       dashboard.name: Gluetun
       dashboard.section: Downloads
       dashboard.order: "5"
-      dashboard.description: VPN and kill switch of qBittorrent
       dashboard.widget: gluetun
       dashboard.icon: gluetun.svg
     healthcheck:

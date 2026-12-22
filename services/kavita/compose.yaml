@@ -26,7 +26,6 @@ services:
       dashboard.name: Kavita
       dashboard.section: Watch
       dashboard.order: "3"
-      dashboard.description: Reads the books and the manga
       dashboard.icon: kavita.svg
       dashboard.href: https://kavita.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
       dashboard.switchable: "true"

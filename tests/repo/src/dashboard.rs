@@ -236,6 +236,12 @@ fn the_sidecars_fold_under_their_app() {
 }
 
 #[test]
+fn no_card_carries_a_description() {
+    let described = services_where(|labels| labels.contains_key("dashboard.description"));
+    assert!(described.is_empty(), "{described:?}");
+}
+
+#[test]
 fn every_order_is_a_positive_number() {
     for (service, lines) in services() {
         if let Some(order) = labels(&lines).get("dashboard.order") {

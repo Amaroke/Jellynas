@@ -18,7 +18,6 @@ services:
       dashboard.name: FlareSolverr
       dashboard.section: Automation
       dashboard.order: "7"
-      dashboard.description: Cloudflare for Prowlarr
       dashboard.monitor: http://flaresolverr:8191/health
       dashboard.icon: flaresolverr.svg
       dashboard.switchable: "true"

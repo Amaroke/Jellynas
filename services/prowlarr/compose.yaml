@@ -24,7 +24,6 @@ services:
       dashboard.name: Prowlarr
       dashboard.section: Automation
       dashboard.order: "3"
-      dashboard.description: Indexers
       dashboard.widget: prowlarr
       dashboard.icon: prowlarr.svg
       dashboard.href: https://prowlarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

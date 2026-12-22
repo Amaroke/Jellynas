@@ -28,7 +28,6 @@ services:
       dashboard.name: Sonarr
       dashboard.section: Automation
       dashboard.order: "2"
-      dashboard.description: Shows and anime
       dashboard.widget: sonarr
       dashboard.icon: sonarr.svg
       dashboard.href: https://sonarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

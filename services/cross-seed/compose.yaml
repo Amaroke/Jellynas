@@ -30,7 +30,6 @@ services:
       dashboard.name: cross-seed
       dashboard.section: Downloads
       dashboard.order: "3"
-      dashboard.description: Seeds the same data on the private trackers
       dashboard.monitor: http://cross-seed:2468/api/ping
       dashboard.icon: cross-seed.svg
       dashboard.switchable: "true"

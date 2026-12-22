@@ -18,7 +18,6 @@ services:
       dashboard.name: LazyLibrarian
       dashboard.section: Automation
       dashboard.order: "4"
-      dashboard.description: Fetches books and manga
       dashboard.icon: lazylibrarian.png
       dashboard.href: https://lazylibrarian.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
       dashboard.switchable: "true"

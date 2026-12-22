@@ -19,7 +19,6 @@ services:
       dashboard.name: Beszel
       dashboard.section: Observation
       dashboard.order: "3"
-      dashboard.description: Resources of the Host and the containers
       dashboard.widget: beszel
       dashboard.icon: beszel.svg
       dashboard.href: https://beszel.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

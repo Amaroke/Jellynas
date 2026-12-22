@@ -214,15 +214,33 @@ function weights(board) {
   const lines = credit.accounts.map((line) => {
     const name = `weight:${line.account}`;
     const draft = `${name} value`;
-    const form = numberForm(
-      name,
-      drafts.get(draft) ?? saved[line.account] ?? line.weight,
+    const stored = String(saved[line.account] ?? line.weight);
+    const save = tag(
+      "button",
+      {
+        type: "submit",
+        class: "save",
+        "aria-label": `Save the Weight of ${line.name}`,
+        title: "Save",
+      },
+      "✓",
     );
+    const form = numberForm(name, drafts.get(draft) ?? stored, save);
     const input = form.querySelector("input");
     input.setAttribute("aria-label", `Weight of ${line.name}`);
     input.dataset.focus = draft;
-    input.addEventListener("input", () => drafts.set(draft, input.value));
-    return tag("div", { class: "weight" }, tag("span", {}, line.name), form);
+    const mark = () => form.classList.toggle("dirty", input.value !== stored);
+    input.addEventListener("input", () => {
+      drafts.set(draft, input.value);
+      mark();
+    });
+    mark();
+    return tag(
+      "div",
+      { class: "weight" },
+      tag("span", { class: "who", title: line.name }, line.name),
+      form,
+    );
   });
   return tag(
     "figure",

@@ -28,7 +28,6 @@ services:
       dashboard.name: Radarr
       dashboard.section: Automation
       dashboard.order: "1"
-      dashboard.description: Movies
       dashboard.widget: radarr
       dashboard.icon: radarr.svg
       dashboard.href: https://radarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

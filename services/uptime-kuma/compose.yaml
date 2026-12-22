@@ -18,7 +18,6 @@ services:
       dashboard.name: Uptime Kuma
       dashboard.section: Observation
       dashboard.order: "1"
-      dashboard.description: Checks of every service
       dashboard.widget: uptime-kuma
       dashboard.icon: uptime-kuma.svg
       dashboard.href: https://uptime-kuma.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

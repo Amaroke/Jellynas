@@ -26,7 +26,6 @@ services:
       dashboard.name: Twitch drops bot
       dashboard.section: Discord
       dashboard.order: "4"
-      dashboard.description: Mines each new game with drops and offers it on Discord
       dashboard.icon: twitch.svg
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"

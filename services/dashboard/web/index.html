@@ -256,8 +256,8 @@
       .service .line {
         display: grid;
         grid-template-columns:
-          8px 24px minmax(150px, 1.1fr) minmax(0, 2fr)
-          92px 92px 120px 132px 92px;
+          8px 24px minmax(160px, 1fr)
+          130px 130px 150px 132px 92px;
         align-items: center;
         gap: 12px;
         padding: 8px 16px;
@@ -357,14 +357,9 @@
       .service .facts {
         display: flex;
         flex-wrap: wrap;
-        gap: 2px 14px;
+        gap: 0 10px;
         color: var(--muted);
         min-width: 0;
-      }
-      .service .facts b {
-        color: var(--text);
-        font-weight: 600;
-        margin-left: 4px;
       }
       .service .facts .stale {
         color: var(--restarting);
@@ -492,17 +487,10 @@
           flex: none;
         }
         .service .who {
-          flex: 1 1 calc(100% - 200px);
+          flex: 1 1 calc(100% - 140px);
         }
         .service .acts {
           order: 1;
-        }
-        .service .facts {
-          order: 2;
-          flex-basis: 100%;
-        }
-        .service .facts:empty {
-          display: none;
         }
         .service .meter {
           order: 3;
@@ -1018,7 +1006,7 @@
       const answers = new Map();
       const switching = new Map();
       const opened = new Set(["qbittorrent speeds"]);
-      const folded = new Set();
+      const folded = new Set(["farm"]);
       const UNFOLDED = "dashboard.unfolded";
       const unfolded = new Set(remembered());
       const busy = new Set();
@@ -1862,13 +1850,13 @@
 
       function facts(service) {
         const found = board.widgets[service.service];
-        const node = element("span", { class: "facts" });
+        const node = element("small", { class: "facts" });
         const reading = found && found.reading;
-        if (reading && !LINKED.has(service.widget))
-          for (const figure of reading.figures)
-            node.append(
-              element("span", {}, figure.label, element("b", {}, figure.value)),
-            );
+        const state = stateOf(service);
+        if (service.shutdown)
+          node.append(element("span", { class: "off" }, "shut down"));
+        else if (state !== "running")
+          node.append(element("span", { class: "failed" }, state));
         for (const link of linksOf(service).links) {
           if (link.state === "off" || link.state === "failing")
             node.append(
@@ -2107,19 +2095,12 @@
           link,
           badge(service, children),
         );
-        const state = stateOf(service);
-        const said = service.shutdown
-          ? "shut down"
-          : state === "running"
-            ? service.description || state
-            : service.description
-              ? `${state}, ${service.description}`
-              : state;
+        const said = facts(service);
         const who = element(
           "span",
           { class: "who" },
           name,
-          element("small", {}, said),
+          ...(said.childNodes.length ? [said] : []),
         );
         const line = element(
           "div",
@@ -2127,7 +2108,6 @@
           element("span", { class: "dot", title: stateOf(service) }),
           icon(service),
           who,
-          facts(service),
           meter(
             "CPU",
             series.cpu || [],

@@ -28,7 +28,6 @@ services:
       dashboard.name: Jellyfin
       dashboard.section: Watch
       dashboard.order: "1"
-      dashboard.description: Streams the Library
       dashboard.widget: jellyfin
       dashboard.icon: jellyfin.svg
       dashboard.href: https://jellyfin.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

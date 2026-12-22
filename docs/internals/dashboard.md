@@ -14,7 +14,6 @@ The Dashboard has no list of services. It reads the labels of the running contai
 labels:
   dashboard.name: Radarr
   dashboard.section: Downloads
-  dashboard.description: What it does, in a few words
   dashboard.icon: radarr.svg
   dashboard.href: https://radarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
   dashboard.widget: radarr

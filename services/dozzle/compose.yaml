@@ -21,7 +21,6 @@ services:
       dashboard.name: Dozzle
       dashboard.section: Observation
       dashboard.order: "2"
-      dashboard.description: Logs of every container
       dashboard.monitor: http://dozzle:8080/healthcheck
       dashboard.icon: dozzle.svg
       dashboard.href: https://dozzle.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

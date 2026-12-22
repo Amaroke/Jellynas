@@ -29,7 +29,6 @@ services:
       dashboard.name: Grabs bot
       dashboard.section: Discord
       dashboard.order: "1"
-      dashboard.description: Asks on Discord before each upgrade starts, and drives every grab
       dashboard.icon: discord.svg
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"

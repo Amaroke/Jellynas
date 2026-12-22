@@ -18,7 +18,6 @@ services:
       dashboard.name: Aurral guard
       dashboard.section: Watch
       dashboard.parent: aurral
-      dashboard.description: Keeps the playlists of Aurral to their owners
       dashboard.icon: rust.svg
       dashboard.icon-dark: rust-light.svg
     healthcheck:
