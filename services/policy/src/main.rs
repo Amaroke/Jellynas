@@ -584,24 +584,34 @@ fn total(counts: Vec<(&str, Result<Waiting, String>)>) -> Option<Waiting> {
     Some(Waiting(sum))
 }
 
-fn name_files() {
+fn name_files(ledger: &mut Map<String, Value>) {
+    let named = ledger.entry("named").or_insert_with(|| json!({}));
+    if !named.is_object() {
+        *named = json!({});
+    }
+    let named = named.as_object_mut().expect("an object");
     for (database, table) in scene::LIBRARIES {
         let database = Path::new(database);
         if !database.exists() {
             continue;
         }
-        match scene::fix_library(database, table) {
-            Ok(0) => {}
-            Ok(count) => println!("Named {count} files of {table} after what they hold"),
+        let after = named.get(table).and_then(Value::as_i64).unwrap_or(0);
+        match scene::fix_library(database, table, after) {
+            Ok((count, last)) => {
+                named.insert(table.into(), json!(last));
+                if count > 0 {
+                    println!("Named {count} files of {table} after what they hold");
+                }
+            }
             Err(error) => eprintln!("Cannot name the files of {table}: {error}"),
         }
     }
 }
 
 fn upgrade(apps: &[App]) {
-    name_files();
     let path = Path::new(UPGRADES_STATE);
     let mut ledger = load_ledger(path);
+    name_files(&mut ledger);
     let now = Timestamp::now().to_string();
     let reserved: Vec<&App> = apps
         .iter()

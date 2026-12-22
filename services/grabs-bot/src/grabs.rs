@@ -276,7 +276,9 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
                 self.sources.remove(app, id)?;
             }
             if let Some(entry) = self.state.grabs.remove(hash) {
-                self.posts.delete(&entry.message)?;
+                if entry.stage.open() {
+                    self.posts.delete(&entry.message)?;
+                }
                 self.save()?;
             }
             println!("Refused {}: below the cutoff", info.release);
@@ -307,7 +309,11 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
     ) -> Result<(), String> {
         let body = message::body(&info, &stage);
         let message = match self.state.grabs.get(hash) {
-            Some(loose) if loose.app == App::Qbittorrent && app != App::Qbittorrent => {
+            Some(loose)
+                if loose.app == App::Qbittorrent
+                    && app != App::Qbittorrent
+                    && loose.stage.open() =>
+            {
                 self.posts.edit(&loose.message, &body)?;
                 loose.message.clone()
             }

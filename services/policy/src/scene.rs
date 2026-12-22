@@ -30,41 +30,93 @@ fn language(stream: &Value) -> String {
 }
 
 fn forced(stream: &Value) -> bool {
-    stream["disposition"]["forced"].as_i64() == Some(1)
-        || stream["tags"]["title"]
-            .as_str()
-            .is_some_and(|title| title.to_lowercase().contains("forced"))
+    stream["disposition"]["forced"].as_i64() == Some(1) || titled(stream, "forced")
+}
+
+fn titled(stream: &Value, word: &str) -> bool {
+    stream["tags"]["title"]
+        .as_str()
+        .is_some_and(|title| title.to_lowercase().contains(word))
+}
+
+fn commentary(stream: &Value) -> bool {
+    stream["disposition"]["comment"].as_i64() == Some(1) || titled(stream, "comment")
+}
+
+struct Said {
+    x265: bool,
+    multi: bool,
+    vostfr: bool,
+}
+
+fn said(name: &str) -> Said {
+    let lower = name.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|letter: char| !letter.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let next = |index: usize| words.get(index + 1).copied().unwrap_or_default();
+    let mut found = Said {
+        x265: false,
+        multi: false,
+        vostfr: false,
+    };
+    for (index, word) in words.iter().enumerate() {
+        found.x265 |= matches!(*word, "x265" | "h265")
+            || word.starts_with("hevc")
+            || (matches!(*word, "x" | "h") && next(index) == "265");
+        found.multi |= *word == "multi" && !next(index).starts_with("sub");
+        found.vostfr |=
+            (word.starts_with("vost") && word.contains("fr")) || word.starts_with("subfr");
+    }
+    found
 }
 
 pub fn tags(name: &str, media: &Value) -> Vec<&'static str> {
-    let lower = name.to_lowercase();
-    let says = |words: &[&str]| words.iter().any(|word| lower.contains(word));
+    let said = said(name);
     let streams = streams(media);
     let of = |kind: &'static str| {
         streams
             .iter()
             .filter(move |stream| stream["codec_type"].as_str() == Some(kind))
     };
-    let audio: Vec<String> = of("audio").map(language).collect();
+    let audio: Vec<String> = of("audio")
+        .filter(|stream| !commentary(stream))
+        .map(language)
+        .collect();
     let french_audio = audio.iter().any(|found| french(found));
-    let original_audio = audio
+    let tagged_original = audio
         .iter()
         .any(|found| !french(found) && !UNKNOWN.contains(&found.as_str()));
+    let original_audio = tagged_original || (!french_audio && !audio.is_empty());
     let french_subtitles =
         of("subtitle").any(|stream| french(&language(stream)) && !forced(stream));
     let mut found = vec![];
-    if of("video").any(|stream| stream["codec_name"].as_str() == Some("hevc"))
-        && !says(&["x265", "h265", "h.265", "hevc"])
-    {
+    if of("video").any(|stream| stream["codec_name"].as_str() == Some("hevc")) && !said.x265 {
         found.push("x265");
     }
-    if french_audio && original_audio && !says(&["multi"]) {
+    if french_audio && tagged_original && !said.multi {
         found.push("MULTi");
     }
-    if french_subtitles && original_audio && !says(&["vostfr", "subfrench", "stfr"]) {
+    if french_subtitles && original_audio && !said.vostfr {
         found.push("VOSTFR");
     }
     found
+}
+
+fn named(name: &str, group: Option<&str>, missing: &[&str]) -> String {
+    let tags = missing.join(" ");
+    let suffix = group
+        .map(str::trim)
+        .filter(|group| !group.is_empty())
+        .map(|group| format!("-{group}"));
+    match suffix {
+        Some(suffix) if name.ends_with(&suffix) && name.len() > suffix.len() => {
+            let head = &name[..name.len() - suffix.len()];
+            format!("{} {tags}{suffix}", head.trim_end())
+        }
+        _ => format!("{name} {tags}"),
+    }
 }
 
 fn stem(path: &str) -> Option<String> {
@@ -79,49 +131,59 @@ pub fn base(scene: Option<&str>, original: Option<&str>, relative: Option<&str>)
     [original, relative].into_iter().flatten().find_map(stem)
 }
 
-type Row = (
-    i64,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-);
+struct Row {
+    id: i64,
+    scene: Option<String>,
+    original: Option<String>,
+    relative: Option<String>,
+    info: Option<String>,
+    group: Option<String>,
+}
 
-pub fn fix(connection: &Connection, table: &str) -> Result<usize, String> {
+pub fn fix(connection: &Connection, table: &str, after: i64) -> Result<(usize, i64), String> {
     if !LIBRARIES.iter().any(|(_, known)| *known == table) {
         return Err(format!("{table} is no table of files"));
     }
     let fail = |error: rusqlite::Error| format!("{table}: {error}");
     let mut changes: Vec<(i64, Option<String>, String)> = vec![];
+    let mut last = after;
     {
         let mut statement = connection
             .prepare(&format!(
-                "SELECT Id, SceneName, OriginalFilePath, RelativePath, MediaInfo FROM {table}"
+                "SELECT Id, SceneName, OriginalFilePath, RelativePath, MediaInfo, ReleaseGroup \
+                 FROM {table} WHERE Id > ?1 ORDER BY Id"
             ))
             .map_err(fail)?;
         let rows = statement
-            .query_map([], |row| -> rusqlite::Result<Row> {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                ))
+            .query_map([after], |row| {
+                Ok(Row {
+                    id: row.get(0)?,
+                    scene: row.get(1)?,
+                    original: row.get(2)?,
+                    relative: row.get(3)?,
+                    info: row.get(4)?,
+                    group: row.get(5)?,
+                })
             })
             .map_err(fail)?;
         for row in rows {
-            let (id, scene, original, relative, info) = row.map_err(fail)?;
-            let media = info
+            let row = row.map_err(fail)?;
+            last = last.max(row.id);
+            let media = row
+                .info
                 .and_then(|info| serde_json::from_str::<Value>(&info).ok())
                 .unwrap_or(Value::Null);
-            let Some(name) = base(scene.as_deref(), original.as_deref(), relative.as_deref())
-            else {
+            let Some(name) = base(
+                row.scene.as_deref(),
+                row.original.as_deref(),
+                row.relative.as_deref(),
+            ) else {
                 continue;
             };
             let missing = tags(&name, &media);
             if !missing.is_empty() {
-                changes.push((id, scene, format!("{name} {}", missing.join(" "))));
+                let after = named(&name, row.group.as_deref(), &missing);
+                changes.push((row.id, row.scene, after));
             }
         }
     }
@@ -134,17 +196,17 @@ pub fn fix(connection: &Connection, table: &str) -> Result<usize, String> {
             )
             .map_err(fail)?;
     }
-    Ok(done)
+    Ok((done, last))
 }
 
-pub fn fix_library(database: &Path, table: &str) -> Result<usize, String> {
+pub fn fix_library(database: &Path, table: &str, after: i64) -> Result<(usize, i64), String> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let connection = Connection::open_with_flags(database, flags)
         .map_err(|error| format!("{}: {error}", database.display()))?;
     connection
         .busy_timeout(Duration::from_secs(10))
         .map_err(|error| error.to_string())?;
-    fix(&connection, table)
+    fix(&connection, table, after)
 }
 
 #[cfg(test)]
@@ -269,13 +331,14 @@ mod tests {
         connection
             .execute_batch(
                 "CREATE TABLE EpisodeFiles (Id INTEGER PRIMARY KEY, SceneName TEXT, \
-                 OriginalFilePath TEXT, RelativePath TEXT, MediaInfo TEXT)",
+                 OriginalFilePath TEXT, RelativePath TEXT, MediaInfo TEXT, ReleaseGroup TEXT)",
             )
             .unwrap();
         for (id, scene, original, relative, info) in rows {
             connection
                 .execute(
-                    "INSERT INTO EpisodeFiles VALUES (?1, ?2, ?3, ?4, ?5)",
+                    "INSERT INTO EpisodeFiles (Id, SceneName, OriginalFilePath, RelativePath, MediaInfo) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
                     (id, scene, original, relative, info.to_string()),
                 )
                 .unwrap();
@@ -319,7 +382,7 @@ mod tests {
             ),
             (4, None, None, "Season 1/Show - S01E03.mkv", json!({})),
         ]);
-        assert_eq!(2, fix(&connection, "EpisodeFiles").unwrap());
+        assert_eq!(2, fix(&connection, "EpisodeFiles", 0).unwrap().0);
         assert_eq!(
             Some("Ranma S03E12 MULTi 1080p H.265-Raws VOSTFR".to_string()),
             scene_of(&connection, 1)
@@ -333,12 +396,105 @@ mod tests {
             scene_of(&connection, 3)
         );
         assert_eq!(None, scene_of(&connection, 4));
-        assert_eq!(0, fix(&connection, "EpisodeFiles").unwrap());
+        assert_eq!(0, fix(&connection, "EpisodeFiles", 0).unwrap().0);
     }
 
     #[test]
     fn fix_refuses_an_unknown_table() {
         let connection = library(&[]);
-        assert!(fix(&connection, "Users; DROP TABLE EpisodeFiles").is_err());
+        assert!(fix(&connection, "Users; DROP TABLE EpisodeFiles", 0).is_err());
+    }
+
+    #[test]
+    fn multi_subs_is_no_multi_audio() {
+        let name = "[Erai-raws] Show - 01 [1080p][Multi-Subs] [ABCD1234]";
+        assert_eq!(vec!["x265", "MULTi", "VOSTFR"], tags(name, &anime()));
+        assert_eq!(
+            vec!["x265", "MULTi"],
+            tags("Show 01 MultiSub VOSTFR", &anime())
+        );
+    }
+
+    #[test]
+    fn the_words_of_the_name_are_read_whole() {
+        let name = "Multiverse S01E01 MULTi VOSTFRENCH 1080p HEVC10bit-GRP";
+        assert!(tags(name, &anime()).is_empty());
+        assert!(tags("Show S01E01 MULTi VFF SUBFRENCH H 265-GRP", &anime()).is_empty());
+    }
+
+    #[test]
+    fn untagged_audio_alone_with_french_subtitles_is_vostfr() {
+        let file = media(vec![
+            stream("video", "h264", "und", 0, ""),
+            stream("audio", "flac", "und", 0, ""),
+            stream("subtitle", "ass", "fre", 0, ""),
+        ]);
+        assert_eq!(vec!["VOSTFR"], tags("[Raws] Show - 01 [1080p]", &file));
+    }
+
+    #[test]
+    fn a_commentary_track_is_no_original_audio() {
+        let commentary = json!({
+            "codec_type": "audio", "codec_name": "ac3",
+            "disposition": {"comment": 1, "forced": 0},
+            "tags": {"language": "eng"},
+        });
+        let titled = json!({
+            "codec_type": "audio", "codec_name": "ac3",
+            "disposition": {"comment": 0},
+            "tags": {"language": "eng", "title": "Director's Commentary"},
+        });
+        let file = media(vec![
+            stream("video", "h264", "und", 0, ""),
+            stream("audio", "ac3", "fre", 0, ""),
+            commentary,
+            titled,
+            stream("subtitle", "srt", "fre", 0, ""),
+        ]);
+        assert!(tags("Film 2020 FRENCH 1080p BluRay H264-GRP", &file).is_empty());
+    }
+
+    #[test]
+    fn the_tags_go_before_the_release_group() {
+        let connection = library(&[
+            (
+                1,
+                Some("Ranma S03E12 MULTi 1080p H.265-Tsundere-Raws"),
+                None,
+                "a.mkv",
+                anime(),
+            ),
+            (2, Some("Show S01E01 1080p WEB"), None, "b.mkv", anime()),
+        ]);
+        connection
+            .execute_batch(
+                "UPDATE EpisodeFiles SET ReleaseGroup = 'Tsundere-Raws' WHERE Id = 1; \
+                 UPDATE EpisodeFiles SET ReleaseGroup = 'GRP' WHERE Id = 2",
+            )
+            .unwrap();
+        assert_eq!(2, fix(&connection, "EpisodeFiles", 0).unwrap().0);
+        assert_eq!(
+            Some("Ranma S03E12 MULTi 1080p H.265 VOSTFR-Tsundere-Raws".to_string()),
+            scene_of(&connection, 1)
+        );
+        assert_eq!(
+            Some("Show S01E01 1080p WEB x265 MULTi VOSTFR".to_string()),
+            scene_of(&connection, 2)
+        );
+    }
+
+    #[test]
+    fn fix_starts_after_the_last_file_seen() {
+        let connection = library(&[
+            (1, Some("A S01E01 1080p WEB"), None, "a.mkv", anime()),
+            (5, Some("B S01E01 1080p WEB"), None, "b.mkv", anime()),
+        ]);
+        assert_eq!((1, 5), fix(&connection, "EpisodeFiles", 1).unwrap());
+        assert_eq!(
+            Some("A S01E01 1080p WEB".to_string()),
+            scene_of(&connection, 1)
+        );
+        assert_eq!((0, 5), fix(&connection, "EpisodeFiles", 5).unwrap());
+        assert_eq!((0, 9), fix(&connection, "EpisodeFiles", 9).unwrap());
     }
 }

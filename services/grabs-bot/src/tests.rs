@@ -848,3 +848,25 @@ fn a_private_upgrade_seen_first_outside_the_queues_waits_for_the_admin() {
     assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
     assert!(scene.text(0).contains("Alpha (Prowlarr)"));
 }
+
+#[test]
+fn a_finished_torrent_outside_the_queues_that_shows_in_a_queue_gets_a_new_message() {
+    let mut scene = Scene::new();
+    loose(&scene, "cc", "stoppedDL");
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Resume).unwrap();
+    scene
+        .world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("cc".into(), "stalledUP".into());
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["1"], scene.world.0.borrow().deleted);
+    let edits = scene.edits();
+    scene.queue("radarr", vec![movie(1, "cc", false)]);
+    scene.refresh(NOW + 60);
+    assert_eq!(edits, scene.edits());
+    assert_eq!(2, scene.count());
+    assert!(scene.text(1).contains("Dune (2021)"));
+}
