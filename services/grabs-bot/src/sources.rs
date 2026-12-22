@@ -1,5 +1,6 @@
 use crate::grabs::{App, Sources};
 use common::http::{self, Reply, encode};
+use jiff::Timestamp;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -252,6 +253,24 @@ impl Sources for Http {
                 vec![]
             }
         }
+    }
+
+    fn wanted(&self, app: App, list: &str) -> Result<u64, String> {
+        let path = format!("/api/v3/wanted/{list}?page=1&pageSize=1&monitored=true");
+        let found = self.get_arr(app, &path)?;
+        Ok(found["totalRecords"].as_u64().unwrap_or_default())
+    }
+
+    fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String> {
+        let date = Timestamp::from_second(since)
+            .map_err(|error| error.to_string())?
+            .to_string();
+        let path = format!("/api/v3/history/since?date={}", encode(&date));
+        Ok(self
+            .get_arr(app, &path)?
+            .as_array()
+            .cloned()
+            .unwrap_or_default())
     }
 }
 

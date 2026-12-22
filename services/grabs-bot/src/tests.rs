@@ -19,6 +19,9 @@ struct World {
     calls: Vec<String>,
     messages: Vec<Value>,
     edits: Vec<(String, Value)>,
+    deleted: Vec<String>,
+    wanted: BTreeMap<(&'static str, &'static str), u64>,
+    since: BTreeMap<&'static str, Vec<Value>>,
 }
 
 #[derive(Clone, Default)]
@@ -113,6 +116,28 @@ impl Sources for Fake {
     fn ratios(&self) -> Vec<(String, f64)> {
         vec![("Alpha".into(), 2.35)]
     }
+
+    fn wanted(&self, app: App, list: &str) -> Result<u64, String> {
+        let world = self.0.borrow();
+        Ok(world
+            .wanted
+            .iter()
+            .find(|((found, kind), _)| *found == name(app) && *kind == list)
+            .map(|(_, count)| *count)
+            .unwrap_or_default())
+    }
+
+    fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String> {
+        let world = self.0.borrow();
+        Ok(world
+            .since
+            .get(name(app))
+            .into_iter()
+            .flatten()
+            .filter(|event| event["at"].as_i64().unwrap() >= since)
+            .cloned()
+            .collect())
+    }
 }
 
 impl Posts for Fake {
@@ -127,6 +152,11 @@ impl Posts for Fake {
         let index: usize = message.parse().unwrap();
         world.messages[index - 1] = body.clone();
         world.edits.push((message.into(), body.clone()));
+        Ok(())
+    }
+
+    fn delete(&self, message: &str) -> Result<(), String> {
+        self.0.borrow_mut().deleted.push(message.into());
         Ok(())
     }
 }
@@ -352,7 +382,7 @@ fn pause_stops_and_resume_starts_again() {
 }
 
 #[test]
-fn an_imported_grab_is_edited_once() {
+fn an_imported_grab_deletes_its_message() {
     let mut scene = Scene::new();
     scene.queue("radarr", vec![movie(1, "aa", false)]);
     scene.refresh(NOW);
@@ -362,10 +392,11 @@ fn an_imported_grab_is_edited_once() {
         vec![json!({"eventType": "downloadFolderImported"})],
     );
     scene.refresh(NOW + 30);
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
     scene.refresh(NOW + 60);
-    assert_eq!(1, scene.edits());
-    assert!(scene.text(0).contains("Importé"));
-    assert!(scene.buttons(0).is_empty());
+    assert_eq!(0, scene.edits());
+    assert_eq!(vec!["1"], scene.world.0.borrow().deleted);
+    assert_eq!(1, scene.count());
 }
 
 #[test]
@@ -598,7 +629,7 @@ fn a_stopped_torrent_outside_the_queues_offers_resume() {
 }
 
 #[test]
-fn a_resumed_torrent_outside_the_queues_closes_once_finished() {
+fn a_resumed_torrent_outside_the_queues_deletes_its_message_once_finished() {
     let mut scene = Scene::new();
     loose(&scene, "cc", "stoppedDL");
     scene.refresh(NOW);
@@ -612,8 +643,8 @@ fn a_resumed_torrent_outside_the_queues_closes_once_finished() {
         .torrents
         .insert("cc".into(), "stalledUP".into());
     scene.refresh(NOW + 30);
-    assert!(scene.text(0).contains("Terminé"));
-    assert!(scene.buttons(0).is_empty());
+    scene.refresh(NOW + 60);
+    assert_eq!(vec!["1"], scene.world.0.borrow().deleted);
 }
 
 #[test]
@@ -634,4 +665,70 @@ fn a_stopped_torrent_of_the_queues_has_one_message() {
     scene.refresh(NOW);
     assert_eq!(1, scene.count());
     assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
+}
+
+const DAY: i64 = 86_400;
+
+fn event(kind: &str, reason: &str, at: i64) -> Value {
+    json!({"eventType": kind, "data": {"reason": reason}, "at": at})
+}
+
+fn library(scene: &Scene) {
+    let mut world = scene.world.0.borrow_mut();
+    world.wanted.insert(("radarr", "cutoff"), 12);
+    world.wanted.insert(("sonarr", "cutoff"), 340);
+    world.wanted.insert(("radarr", "missing"), 3);
+    world.wanted.insert(("sonarr", "missing"), 25);
+    world.since.insert(
+        "radarr",
+        vec![
+            event("movieFileDeleted", "Upgrade", NOW - HOUR),
+            event("movieFileDeleted", "Manual", NOW - HOUR),
+            event("movieFileDeleted", "Upgrade", NOW - 2 * DAY),
+        ],
+    );
+    world.since.insert(
+        "sonarr",
+        vec![
+            event("episodeFileDeleted", "Upgrade", NOW - HOUR),
+            event("episodeFileDeleted", "Upgrade", NOW - 2 * HOUR),
+            event("downloadFolderImported", "", NOW - HOUR),
+        ],
+    );
+}
+
+#[test]
+fn the_daily_report_counts_the_library_in_silence() {
+    let mut scene = Scene::new();
+    library(&scene);
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.queue("sonarr", vec![episode(2, "bb", 1, 0)]);
+    scene.refresh(NOW);
+    scene.grabs.report(NOW).unwrap();
+    assert_eq!(3, scene.count());
+    let report = scene.message(2);
+    assert_eq!(json!(4096), report["flags"]);
+    let text = report.to_string();
+    for wanted in [
+        "Films sous le cutoff : 12",
+        "Épisodes sous le cutoff : 340",
+        "Films manquants : 3",
+        "Épisodes manquants : 25",
+        "Upgrades en 24 h : 1 film, 2 épisodes",
+        "Nouveaux grabs en 24 h : 2",
+        "En attente de validation : 1",
+    ] {
+        assert!(text.contains(wanted), "{wanted} in {text}");
+    }
+}
+
+#[test]
+fn the_daily_report_is_posted_once_a_day() {
+    let mut scene = Scene::new();
+    library(&scene);
+    scene.grabs.report(NOW).unwrap();
+    scene.grabs.report(NOW + 60).unwrap();
+    assert_eq!(1, scene.count());
+    scene.grabs.report(NOW + DAY).unwrap();
+    assert_eq!(2, scene.count());
 }

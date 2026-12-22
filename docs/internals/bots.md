@@ -130,8 +130,14 @@ A finished torrent that is stopped gets none, since ratio decides when it seeds.
 
 A torrent that left the queue is looked up in the history of its app, by its hash. An
 import or a failure there closes the message. With nothing there for an hour, the
-message says it is gone. A closed message is forgotten after 30 days, but stays on
-Discord.
+message says it is gone. An import, or a torrent outside the queues that finished,
+deletes its message. Any other closed message stays on Discord. A closed grab is
+forgotten after 30 days, so a hash seen again in that time posts nothing.
+
+Once a day, at the first refresh after 08:00 UTC, the bot posts a silent report: the
+`totalRecords` of `wanted/cutoff` and `wanted/missing` in Radarr and Sonarr, the file
+deletions of `history/since` whose reason is `Upgrade`, and its own grabs of the last
+24 hours. The day of the last report is kept in `state.json`.
 
 [`message.rs`](../../services/grabs-bot/src/message.rs) draws each stage and its
 buttons. The Account ratio comes from the board of `ratio`: a Tracker counts when the

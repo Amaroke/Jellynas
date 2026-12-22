@@ -1,4 +1,4 @@
-use crate::message::{self, Info, LAUNCH, PAUSE, REFUSE, RESUME, Release, Stage};
+use crate::message::{self, Info, LAUNCH, PAUSE, REFUSE, RESUME, Release, Report, Stage};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -6,6 +6,8 @@ use std::fs;
 use std::path::PathBuf;
 
 const GONE_AFTER: i64 = 3600;
+const DAY: i64 = 86_400;
+const REPORT_AT: i64 = 8 * 3600;
 const KEPT: i64 = 30 * 86_400;
 const NYAA: &str = "Nyaa";
 const BLOCKED: [&str; 3] = ["importBlocked", "importFailed", "failedPending"];
@@ -28,11 +30,14 @@ pub trait Sources {
     fn stop(&self, hash: &str) -> Result<(), String>;
     fn loose(&self) -> Result<Vec<Value>, String>;
     fn ratios(&self) -> Vec<(String, f64)>;
+    fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
+    fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String>;
 }
 
 pub trait Posts {
     fn post(&self, body: &Value) -> Result<String, String>;
     fn edit(&self, message: &str, body: &Value) -> Result<(), String>;
+    fn delete(&self, message: &str) -> Result<(), String>;
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -73,6 +78,8 @@ struct Entry {
     info: Info,
     stage: Stage,
     seen: i64,
+    #[serde(default)]
+    arrived: i64,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -80,6 +87,8 @@ struct State {
     grabs: BTreeMap<String, Entry>,
     #[serde(default = "already")]
     primed: bool,
+    #[serde(default)]
+    reported: i64,
 }
 
 fn already() -> bool {
@@ -280,6 +289,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
                 info,
                 stage,
                 seen: now,
+                arrived: now,
             },
         );
         self.save()
@@ -371,8 +381,12 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             return Ok(());
         }
         entry.stage = stage;
-        self.posts
-            .edit(&entry.message, &message::body(&entry.info, &entry.stage))?;
+        if entry.stage.success() {
+            self.posts.delete(&entry.message)?;
+        } else {
+            self.posts
+                .edit(&entry.message, &message::body(&entry.info, &entry.stage))?;
+        }
         println!("{} is now {:?}", entry.info.title, entry.stage);
         Ok(())
     }
@@ -475,4 +489,53 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         self.change(&hash, next)?;
         self.save()
     }
+
+    pub fn report(&mut self, now: i64) -> Result<(), String> {
+        let today = (now - REPORT_AT).div_euclid(DAY);
+        if today <= self.state.reported {
+            return Ok(());
+        }
+        let upgrades = |app| -> Result<usize, String> {
+            Ok(self
+                .sources
+                .since(app, now - DAY)?
+                .iter()
+                .filter(|event| upgrade(event))
+                .count())
+        };
+        let report = Report {
+            cutoff: (
+                self.sources.wanted(App::Radarr, "cutoff")?,
+                self.sources.wanted(App::Sonarr, "cutoff")?,
+            ),
+            missing: (
+                self.sources.wanted(App::Radarr, "missing")?,
+                self.sources.wanted(App::Sonarr, "missing")?,
+            ),
+            upgrades: (upgrades(App::Radarr)?, upgrades(App::Sonarr)?),
+            arrived: self
+                .state
+                .grabs
+                .values()
+                .filter(|entry| now - entry.arrived < DAY)
+                .count(),
+            waiting: self
+                .state
+                .grabs
+                .values()
+                .filter(|entry| entry.stage == Stage::Waiting)
+                .count(),
+        };
+        self.posts.post(&message::report(&report))?;
+        println!("Posted the daily report");
+        self.state.reported = today;
+        self.save()
+    }
+}
+
+fn upgrade(event: &Value) -> bool {
+    event["eventType"]
+        .as_str()
+        .is_some_and(|kind| kind.ends_with("FileDeleted"))
+        && event["data"]["reason"] == "Upgrade"
 }

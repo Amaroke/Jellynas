@@ -19,8 +19,12 @@ What it does:
     queues stays stopped and offers "Reprendre";
   - any other torrent stopped in qBittorrent before the end of its download gets a
     message with "Reprendre" too.
-- The message is edited, never deleted, as the grab goes: launched, paused, imported,
-  refused, failed, or gone from the queue.
+- The message is edited as the grab goes: launched, paused, refused, failed, or gone
+  from the queue. It is deleted once the grab is imported, or once a torrent outside
+  the queues is finished.
+- Every morning, `grabs-bot` posts a silent report in the same channel: the movies
+  and episodes below the cutoff, those missing, the Upgrades imported in the last 24
+  hours, the new grabs of that day, and the Upgrades still waiting for you.
 
 "Refuser" removes the release from the queue and blocklists it, so Radarr or Sonarr
 takes the next one. Only your Discord account can press the buttons.

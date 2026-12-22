@@ -67,14 +67,15 @@ fn serve(last: Arc<AtomicI64>) -> Result<(), String> {
 
 fn watch(grabs: &Live, last: &AtomicI64) {
     loop {
-        let refreshed = grabs
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .refresh(Timestamp::now().as_second());
-        match refreshed {
+        let mut live = grabs.lock().unwrap_or_else(PoisonError::into_inner);
+        match live.refresh(Timestamp::now().as_second()) {
             Ok(_) => last.store(Timestamp::now().as_second(), Ordering::Relaxed),
             Err(error) => println!("Cannot refresh: {error}"),
         }
+        if let Err(error) = live.report(Timestamp::now().as_second()) {
+            println!("Cannot post the daily report: {error}");
+        }
+        drop(live);
         thread::sleep(INTERVAL);
     }
 }
