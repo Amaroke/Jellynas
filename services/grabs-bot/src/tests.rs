@@ -92,6 +92,14 @@ impl Sources for Fake {
         Ok(())
     }
 
+    fn rename(&self, hash: &str, name: &str) -> Result<(), String> {
+        self.0
+            .borrow_mut()
+            .calls
+            .push(format!("rename {hash} {name}"));
+        Ok(())
+    }
+
     fn stop(&self, hash: &str) -> Result<(), String> {
         let mut world = self.0.borrow_mut();
         world.calls.push(format!("stop {hash}"));
@@ -884,4 +892,35 @@ fn the_score_of_an_upgrade_is_the_one_of_its_grab() {
     assert!(scene.calls().is_empty());
     assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
     assert!(scene.text(0).contains("3100"), "{}", scene.text(0));
+}
+
+fn grabbed_as(scene: &Scene, hash: &str, title: &str) {
+    scene.world.0.borrow_mut().history.insert(
+        hash.into(),
+        vec![json!({"eventType": "grabbed", "sourceTitle": title, "customFormatScore": 5400})],
+    );
+}
+
+#[test]
+fn a_grab_takes_back_the_title_it_was_grabbed_under() {
+    let mut scene = Scene::new();
+    grabbed_as(&scene, "bb", "Frieren S01E03 1080p WEB (VOSTFR, Frieren)");
+    scene.queue("sonarr", vec![episode(1, "bb", 3, 0)]);
+    scene.refresh(NOW);
+    assert_eq!(
+        vec![
+            "rename bb Frieren S01E03 1080p WEB (VOSTFR, Frieren)",
+            "start bb"
+        ],
+        scene.calls()
+    );
+}
+
+#[test]
+fn a_grab_under_its_own_title_is_not_renamed() {
+    let mut scene = Scene::new();
+    grabbed_as(&scene, "bb", "Dune.2021.MULTi.1080p.BluRay.x265-GRP");
+    scene.queue("sonarr", vec![episode(1, "bb", 3, 0)]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start bb"], scene.calls());
 }

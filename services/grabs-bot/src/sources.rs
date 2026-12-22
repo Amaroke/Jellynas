@@ -236,6 +236,12 @@ impl Sources for Http {
         self.command("stop", hash)
     }
 
+    fn rename(&self, hash: &str, name: &str) -> Result<(), String> {
+        let body = http::form(&[("hash", hash.to_string()), ("name", name.to_string())]);
+        self.qbittorrent("/api/v2/torrents/rename", Some(body))
+            .map(|_| ())
+    }
+
     fn loose(&self) -> Result<Vec<Value>, String> {
         let reply = self.qbittorrent("/api/v2/torrents/info?filter=stopped", None)?;
         let found = json(&reply, "qBittorrent")?;
