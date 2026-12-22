@@ -17,12 +17,7 @@ pub fn send(
     headers: &[(&str, &str)],
     body: Option<&Value>,
 ) -> Result<Reply, String> {
-    let headers: Vec<(&str, String)> = headers
-        .iter()
-        .map(|(name, value)| (*name, value.to_string()))
-        .collect();
-    let body = body.map(|body| (http::JSON, body.to_string().into_bytes()));
-    let reply = http::call(agent, method, url, &headers, body)?;
+    let reply = http::send_json(agent, method, url, headers, body)?;
     Ok(Reply {
         status: reply.status,
         body: reply.json_or_text(),
