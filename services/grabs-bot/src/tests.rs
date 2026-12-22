@@ -539,3 +539,20 @@ fn a_state_saved_before_counts_as_a_first_run_done() {
     grabs.refresh(NOW).unwrap();
     assert_eq!(vec!["start aa"], world.0.borrow().calls);
 }
+
+#[test]
+fn the_current_files_of_a_season_pack_add_up() {
+    let mut scene = Scene::new();
+    let mut episodes = vec![];
+    for (id, file) in [(1, 10), (2, 11)] {
+        scene.world.0.borrow_mut().files.insert(file, current());
+        let mut record = episode(id, "bb", id, file);
+        record["indexer"] = json!("Alpha (Prowlarr)");
+        episodes.push(record);
+    }
+    scene.queue("sonarr", episodes);
+    scene.refresh(NOW);
+    let text = scene.text(0);
+    assert!(text.contains("8.4 Go"), "{text}");
+    assert!(text.contains("9.8 Go"), "{text}");
+}

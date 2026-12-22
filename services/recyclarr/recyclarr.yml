@@ -63,11 +63,11 @@ radarr:
         reset_unmatched_scores:
           enabled: true
         min_format_score: 0
-        min_upgrade_format_score: 1
+        min_upgrade_format_score: 500
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 100000
+          until_score: 4000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p]
@@ -86,7 +86,7 @@ radarr:
         reset_unmatched_scores:
           enabled: true
         min_format_score: 10000
-        min_upgrade_format_score: 1
+        min_upgrade_format_score: 500
         upgrade:
           allowed: true
           until_quality: 1080p
@@ -281,11 +281,11 @@ sonarr:
         reset_unmatched_scores:
           enabled: true
         min_format_score: 0
-        min_upgrade_format_score: 1
+        min_upgrade_format_score: 500
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 100000
+          until_score: 4000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p]
@@ -304,7 +304,7 @@ sonarr:
         reset_unmatched_scores:
           enabled: true
         min_format_score: 10000
-        min_upgrade_format_score: 1
+        min_upgrade_format_score: 500
         upgrade:
           allowed: true
           until_quality: 1080p

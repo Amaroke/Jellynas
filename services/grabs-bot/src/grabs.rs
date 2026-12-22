@@ -199,13 +199,17 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
     fn info(&self, app: App, records: &[Value], ratios: &[(String, f64)]) -> Result<Info, String> {
         let first = &records[0];
         let upgrade = records.iter().all(has_file);
-        let current = match records.iter().find(|record| has_file(record)) {
-            Some(record) => self
-                .sources
-                .file(app, record)?
-                .map(|file| Release::of(&file)),
-            None => None,
-        };
+        let mut current: Option<Release> = None;
+        for record in records.iter().filter(|record| has_file(record)) {
+            let Some(file) = self.sources.file(app, record)? else {
+                continue;
+            };
+            let found = Release::of(&file);
+            match current.as_mut() {
+                Some(sum) => sum.size += found.size,
+                None => current = Some(found),
+            }
+        }
         let indexer = first["indexer"].as_str().unwrap_or("?").to_string();
         let lowered = indexer.to_lowercase();
         let ratio = ratios

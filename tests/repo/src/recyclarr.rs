@@ -27,6 +27,8 @@ fn the_multi_profiles_refuse_any_unwanted_release_and_upgrade_up_to_1080p() {
         let profile = multi_profile(app);
         for line in [
             "min_format_score: 0",
+            "min_upgrade_format_score: 500",
+            "until_score: 4000",
             "allowed: true",
             "until_quality: 1080p",
         ] {

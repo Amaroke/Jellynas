@@ -24,7 +24,9 @@ What it does:
 takes the next one. Only your Discord account can press the buttons.
 
 The anime stay on Nyaa, as before. The rules of what is better are the scores of
-[Recyclarr](../../services/recyclarr/recyclarr.yml), up to 1080p.
+[Recyclarr](../../services/recyclarr/recyclarr.yml), up to 1080p. A release must score at
+least 500 more than the file it replaces, and a file stops upgrading at 4000 in MULTi
+1080p, near the best releases it gets, and at 10000 in Anime 1080p.
 
 ## Set it up
 
