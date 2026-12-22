@@ -14,7 +14,9 @@ What it does:
   - an Upgrade from a private tracker waits for "Lancer" or "Refuser", with the
     current file next to the release, and the Account ratio of the Tracker;
   - an Upgrade from Nyaa, and the first grab of a movie or episode, start at once;
-  - every running torrent offers "Pause", every paused one "Reprendre".
+  - every running torrent offers "Pause", every paused one "Reprendre";
+  - at its very first start, it starts nothing: a torrent already stopped in the
+    queues stays stopped and offers "Reprendre".
 - The message is edited, never deleted, as the grab goes: launched, paused, imported,
   refused, failed, or gone from the queue.
 
