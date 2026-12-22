@@ -15,6 +15,7 @@ const BLOCKED: [&str; 3] = ["importBlocked", "importFailed", "failedPending"];
 pub enum App {
     Radarr,
     Sonarr,
+    Qbittorrent,
 }
 
 pub trait Sources {
@@ -25,6 +26,7 @@ pub trait Sources {
     fn states(&self, hashes: &[String]) -> Result<BTreeMap<String, String>, String>;
     fn start(&self, hash: &str) -> Result<(), String>;
     fn stop(&self, hash: &str) -> Result<(), String>;
+    fn loose(&self) -> Result<Vec<Value>, String>;
     fn ratios(&self) -> Vec<(String, f64)>;
 }
 
@@ -199,13 +201,17 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
     fn info(&self, app: App, records: &[Value], ratios: &[(String, f64)]) -> Result<Info, String> {
         let first = &records[0];
         let upgrade = records.iter().all(has_file);
-        let current = match records.iter().find(|record| has_file(record)) {
-            Some(record) => self
-                .sources
-                .file(app, record)?
-                .map(|file| Release::of(&file)),
-            None => None,
-        };
+        let mut current: Option<Release> = None;
+        for record in records.iter().filter(|record| has_file(record)) {
+            let Some(file) = self.sources.file(app, record)? else {
+                continue;
+            };
+            let found = Release::of(&file);
+            match current.as_mut() {
+                Some(sum) => sum.size += found.size,
+                None => current = Some(found),
+            }
+        }
         let indexer = first["indexer"].as_str().unwrap_or("?").to_string();
         let lowered = indexer.to_lowercase();
         let ratio = ratios
@@ -226,6 +232,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             current,
             indexer,
             ratio,
+            loose: false,
         })
     }
 
@@ -250,6 +257,18 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             self.sources.start(hash)?;
             Stage::Running
         };
+        self.post(hash, app, ids(records), info, stage, now)
+    }
+
+    fn post(
+        &mut self,
+        hash: &str,
+        app: App,
+        ids: Vec<i64>,
+        info: Info,
+        stage: Stage,
+        now: i64,
+    ) -> Result<(), String> {
         let message = self.posts.post(&message::body(&info, &stage))?;
         println!("Posted {} ({stage:?})", info.title);
         self.state.grabs.insert(
@@ -257,13 +276,91 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             Entry {
                 message,
                 app,
-                ids: ids(records),
+                ids,
                 info,
                 stage,
                 seen: now,
             },
         );
         self.save()
+    }
+
+    fn arrive_loose(&mut self, hash: &str, torrent: &Value, now: i64) -> Result<(), String> {
+        let name = torrent["name"].as_str().unwrap_or("?").to_string();
+        let category = torrent["category"]
+            .as_str()
+            .filter(|category| !category.is_empty())
+            .unwrap_or("sans catégorie");
+        let info = Info {
+            title: name.clone(),
+            upgrade: false,
+            release: name,
+            proposed: Release {
+                quality: category.to_string(),
+                score: None,
+                languages: vec![],
+                size: torrent["size"].as_f64().unwrap_or_default() as u64,
+            },
+            current: None,
+            indexer: "qBittorrent".into(),
+            ratio: None,
+            loose: true,
+        };
+        self.post(hash, App::Qbittorrent, vec![], info, Stage::Paused, now)
+    }
+
+    fn follow_loose(&mut self, queued: &BTreeMap<String, (App, Vec<Value>)>, now: i64) {
+        let found = self.sources.loose().unwrap_or_else(|error| {
+            println!("Cannot read the stopped torrents: {error}");
+            vec![]
+        });
+        for torrent in &found {
+            let Some(hash) = torrent["hash"].as_str().map(str::to_lowercase) else {
+                continue;
+            };
+            let unfinished = torrent["progress"].as_f64().unwrap_or(1.0) < 1.0
+                && !torrent["state"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .ends_with("UP");
+            if !unfinished || queued.contains_key(&hash) || self.state.grabs.contains_key(&hash) {
+                continue;
+            }
+            if let Err(error) = self.arrive_loose(&hash, torrent, now) {
+                println!("Cannot take the torrent {hash}: {error}");
+            }
+        }
+        let followed: Vec<String> = self
+            .state
+            .grabs
+            .iter()
+            .filter(|(_, entry)| entry.app == App::Qbittorrent && entry.stage.open())
+            .map(|(hash, _)| hash.clone())
+            .collect();
+        if followed.is_empty() {
+            return;
+        }
+        let states = match self.sources.states(&followed) {
+            Ok(states) => states,
+            Err(error) => {
+                println!("Cannot read the followed torrents: {error}");
+                return;
+            }
+        };
+        for hash in followed {
+            let next = match states.get(&hash) {
+                None => Stage::Gone,
+                Some(state) if state.ends_with("UP") => Stage::Done,
+                Some(state) if stopped(state) => Stage::Paused,
+                Some(_) => Stage::Running,
+            };
+            if let Some(entry) = self.state.grabs.get_mut(&hash) {
+                entry.seen = now;
+            }
+            if let Err(error) = self.change(&hash, next) {
+                println!("Cannot edit the torrent {hash}: {error}");
+            }
+        }
     }
 
     fn change(&mut self, hash: &str, stage: Stage) -> Result<(), String> {
@@ -318,11 +415,14 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
                 println!("Cannot edit the grab {hash}: {error}");
             }
         }
+        self.follow_loose(&grouped, now);
         let left: Vec<(String, App, i64)> = self
             .state
             .grabs
             .iter()
-            .filter(|(hash, entry)| entry.stage.open() && !grouped.contains_key(*hash))
+            .filter(|(hash, entry)| {
+                entry.app != App::Qbittorrent && entry.stage.open() && !grouped.contains_key(*hash)
+            })
             .map(|(hash, entry)| (hash.clone(), entry.app, entry.seen))
             .collect();
         for (hash, app, seen) in left {

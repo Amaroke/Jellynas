@@ -16,7 +16,9 @@ What it does:
   - an Upgrade from Nyaa, and the first grab of a movie or episode, start at once;
   - every running torrent offers "Pause", every paused one "Reprendre";
   - at its very first start, it starts nothing: a torrent already stopped in the
-    queues stays stopped and offers "Reprendre".
+    queues stays stopped and offers "Reprendre";
+  - any other torrent stopped in qBittorrent before the end of its download gets a
+    message with "Reprendre" too.
 - The message is edited, never deleted, as the grab goes: launched, paused, imported,
   refused, failed, or gone from the queue.
 
@@ -24,7 +26,9 @@ What it does:
 takes the next one. Only your Discord account can press the buttons.
 
 The anime stay on Nyaa, as before. The rules of what is better are the scores of
-[Recyclarr](../../services/recyclarr/recyclarr.yml), up to 1080p.
+[Recyclarr](../../services/recyclarr/recyclarr.yml), up to 1080p. A release must score at
+least 500 more than the file it replaces, and a file stops upgrading at 4000 in MULTi
+1080p, near the best releases it gets, and at 10000 in Anime 1080p.
 
 ## Set it up
 

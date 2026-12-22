@@ -27,6 +27,7 @@ pub fn queue_path(app: App, page: usize) -> String {
     let include = match app {
         App::Radarr => "includeMovie=true",
         App::Sonarr => "includeSeries=true&includeEpisode=true",
+        App::Qbittorrent => "",
     };
     format!("/api/v3/queue?page={page}&pageSize={PAGE}&{include}")
 }
@@ -73,15 +74,16 @@ impl Http {
         }
     }
 
-    fn arr(&self, app: App) -> (&Arr, &'static str) {
+    fn arr(&self, app: App) -> Result<(&Arr, &'static str), String> {
         match app {
-            App::Radarr => (&self.radarr, "Radarr"),
-            App::Sonarr => (&self.sonarr, "Sonarr"),
+            App::Radarr => Ok((&self.radarr, "Radarr")),
+            App::Sonarr => Ok((&self.sonarr, "Sonarr")),
+            App::Qbittorrent => Err("qBittorrent has no Arr API".into()),
         }
     }
 
     fn call_arr(&self, app: App, method: &str, path: &str) -> Result<Reply, String> {
-        let (arr, name) = self.arr(app);
+        let (arr, name) = self.arr(app)?;
         let headers = [("X-Api-Key", arr.key.clone())];
         http::call(
             &self.agent,
@@ -94,7 +96,7 @@ impl Http {
     }
 
     fn get_arr(&self, app: App, path: &str) -> Result<Value, String> {
-        json(&self.call_arr(app, "GET", path)?, self.arr(app).1)
+        json(&self.call_arr(app, "GET", path)?, self.arr(app)?.1)
     }
 
     fn login(&self) -> Result<(), String> {
@@ -175,6 +177,7 @@ impl Sources for Http {
         let path = match app {
             App::Radarr => format!("/api/v3/moviefile?movieId={}", record["movie"]["id"]),
             App::Sonarr => format!("/api/v3/episodefile/{}", record["episode"]["episodeFileId"]),
+            App::Qbittorrent => return Ok(None),
         };
         let found = self.get_arr(app, &path)?;
         Ok(match found {
@@ -201,7 +204,7 @@ impl Sources for Http {
         } else {
             Err(format!(
                 "{} answered HTTP {} to {path}",
-                self.arr(app).1,
+                self.arr(app)?.1,
                 reply.status
             ))
         }
@@ -230,6 +233,12 @@ impl Sources for Http {
 
     fn stop(&self, hash: &str) -> Result<(), String> {
         self.command("stop", hash)
+    }
+
+    fn loose(&self) -> Result<Vec<Value>, String> {
+        let reply = self.qbittorrent("/api/v2/torrents/info?filter=stopped", None)?;
+        let found = json(&reply, "qBittorrent")?;
+        Ok(found.as_array().cloned().unwrap_or_default())
     }
 
     fn ratios(&self) -> Vec<(String, f64)> {
