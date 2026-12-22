@@ -289,7 +289,7 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
             "general",
             "/System/Configuration",
             rules(json!({
-                "ServerName": "Jellynas",
+                "ServerName": "Jellyfin",
                 "UICulture": "fr",
                 "PreferredMetadataLanguage": "fr",
                 "MetadataCountryCode": "FR",
@@ -885,6 +885,12 @@ mod tests {
         let user = json!({"Name": "test", "LastActivityDate": "2026-11-23T03:00:00Z", "Policy": {"IsAdministrator": false}});
         let wanted = wanted_policy(&user, false, &Shelves::default());
         assert_eq!(Some(&json!(true)), wanted.get("IsDisabled"));
+    }
+
+    #[test]
+    fn the_server_is_named_jellyfin() {
+        let general = &server()[0].2;
+        assert_eq!(Some(&json!("Jellyfin")), general.get("ServerName"));
     }
 
     #[test]
