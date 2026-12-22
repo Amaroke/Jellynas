@@ -115,7 +115,7 @@ On port 8000, for the Docker network only. It has no password.
 | Control         | Value                                        |
 | --------------- | -------------------------------------------- |
 | `clean_public`  | `true` or `false`                            |
-| `farm_size_gb`  | 1 to 100000                                  |
+| `force_upgrade` | `true` or `false`                            |
 | `totals:<NAME>` | `{"uploaded_gb": ..., "downloaded_gb": ...}` |
 | `weight:<id>`   | 0 or more                                    |
 

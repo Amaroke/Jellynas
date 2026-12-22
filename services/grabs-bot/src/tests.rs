@@ -1,4 +1,4 @@
-use crate::grabs::{App, Button, Grabs, Posts, Sources};
+use crate::grabs::{App, Button, Farm, Grabs, Posts, Sources};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -27,6 +27,7 @@ struct World {
     wanted: BTreeMap<(&'static str, &'static str), u64>,
     since: BTreeMap<&'static str, Vec<Value>>,
     cutoffs: BTreeMap<i64, i64>,
+    forced: bool,
 }
 
 #[derive(Clone, Default)]
@@ -126,8 +127,11 @@ impl Sources for Fake {
             .collect())
     }
 
-    fn ratios(&self) -> Vec<(String, f64)> {
-        vec![("Alpha".into(), 2.35)]
+    fn farm(&self) -> Farm {
+        Farm {
+            ratios: vec![("Alpha".into(), 2.35)],
+            forced: self.0.borrow().forced,
+        }
     }
 
     fn wanted(&self, app: App, list: &str) -> Result<u64, String> {
@@ -322,6 +326,31 @@ fn an_upgrade_waits_stopped_for_the_admin() {
     ] {
         assert!(text.contains(part), "{part} in {text}");
     }
+}
+
+#[test]
+fn a_forced_upgrade_starts_without_the_admin() {
+    let mut scene = Scene::new();
+    scene.world.0.borrow_mut().forced = true;
+    scene.world.0.borrow_mut().files.insert(7, current());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start aa"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+}
+
+#[test]
+fn a_waiting_upgrade_starts_once_the_upgrades_are_forced() {
+    let mut scene = Scene::new();
+    scene.world.0.borrow_mut().files.insert(7, current());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    assert!(scene.calls().is_empty());
+    scene.world.0.borrow_mut().forced = true;
+    scene.refresh(NOW + 60);
+    assert_eq!(vec!["start aa"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    assert_eq!(PURPLE, scene.color(0));
 }
 
 #[test]

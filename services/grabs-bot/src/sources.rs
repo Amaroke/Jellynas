@@ -1,4 +1,4 @@
-use crate::grabs::{App, Sources};
+use crate::grabs::{App, Farm, Sources};
 use common::http::{self, Reply, encode};
 use jiff::Timestamp;
 use serde_json::Value;
@@ -31,6 +31,13 @@ pub fn queue_path(app: App, page: usize) -> String {
         App::Qbittorrent => "",
     };
     format!("/api/v3/queue?page={page}&pageSize={PAGE}&{include}")
+}
+
+pub fn farm_of(board: &Value) -> Farm {
+    Farm {
+        ratios: ratios_of(board),
+        forced: board["controls"]["switches"]["force_upgrade"].as_bool() == Some(true),
+    }
 }
 
 pub fn ratios_of(board: &Value) -> Vec<(String, f64)> {
@@ -248,15 +255,15 @@ impl Sources for Http {
         Ok(found.as_array().cloned().unwrap_or_default())
     }
 
-    fn ratios(&self) -> Vec<(String, f64)> {
+    fn farm(&self) -> Farm {
         let url = format!("{}/board", self.ratio);
         match http::call(&self.agent, "GET", &url, &[], None)
             .and_then(|reply| json(&reply, "ratio"))
         {
-            Ok(board) => ratios_of(&board),
+            Ok(board) => farm_of(&board),
             Err(error) => {
-                println!("No Account ratio: {error}");
-                vec![]
+                println!("No Account ratio and no forced upgrades: {error}");
+                Farm::default()
             }
         }
     }
@@ -297,6 +304,15 @@ mod tests {
             queue_path(App::Radarr, 2)
         );
         assert!(queue_path(App::Sonarr, 1).ends_with("includeSeries=true&includeEpisode=true"));
+    }
+
+    #[test]
+    fn the_upgrades_are_forced_only_while_the_switch_of_the_farm_is_on() {
+        let on = json!({"controls": {"switches": {"force_upgrade": true}}});
+        assert!(farm_of(&on).forced);
+        let off = json!({"controls": {"switches": {"force_upgrade": false}}});
+        assert!(!farm_of(&off).forced);
+        assert!(!farm_of(&json!({})).forced);
     }
 
     #[test]

@@ -77,7 +77,7 @@ Last night shows one of these words:
 | Not due | A scrub that TrueNAS skipped, with the day of the last one                  |
 | Unknown | The answer is lost, often because the container was created after that time |
 
-![The Farm section: the settings, the Credit of each Account, the disk and what each origin earned](../images/dashboard-farm.png)
+![The Farm section: the switches, the Credit of each Account and what each origin earned](../images/dashboard-farm.png)
 
 ## Check that it works
 

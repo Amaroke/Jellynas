@@ -25,24 +25,6 @@
   font-size: 12px;
   font-weight: 500;
 }
-.pair {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: 1fr;
-}
-@media (min-width: 900px) {
-  .pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 3px;
-  font-size: 12px;
-}
 .swatch {
   display: inline-block;
   width: 8px;
@@ -63,6 +45,20 @@
 .hint {
   color: var(--muted);
   font-size: 12px;
+}
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 14px;
+}
+.switch {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: help;
 }
 .pill {
   font: inherit;
@@ -92,17 +88,6 @@
 .pill:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.setting {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 14px;
-  align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-}
-.setting:nth-of-type(1) {
-  border-top: none;
 }
 form.number {
   display: flex;
@@ -146,55 +131,6 @@ form.number .save,
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
-}
-.disk {
-  display: grid;
-  gap: 16px;
-  justify-items: center;
-}
-.donut {
-  position: relative;
-  width: 118px;
-  height: 118px;
-  flex: none;
-}
-.donut svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-.donut circle {
-  fill: none;
-  stroke-width: 15;
-}
-.donut .center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  font-size: 11px;
-  color: var(--muted);
-}
-.donut .center b {
-  color: var(--running);
-  font-size: 20px;
-}
-.legend {
-  width: 100%;
-  max-width: 340px;
-  gap: 6px;
-}
-.legend li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0 6px;
-}
-.legend .meta {
-  grid-column: 2 / -1;
-  color: var(--muted);
-  font-size: 11px;
 }
 .scroll {
   overflow-x: auto;
