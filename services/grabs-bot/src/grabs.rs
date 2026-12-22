@@ -290,8 +290,10 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             for id in ids(records) {
                 self.sources.remove(app, id)?;
             }
-            if self.state.grabs.contains_key(hash) {
-                self.change(hash, Stage::Refused)?;
+            if let Some(entry) = self.state.grabs.get(hash) {
+                if entry.stage.open() {
+                    self.change(hash, Stage::Refused)?;
+                }
                 self.state.grabs.remove(hash);
                 self.save()?;
             }
