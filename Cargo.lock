@@ -378,6 +378,7 @@ name = "checkup"
 version = "0.1.0"
 dependencies = [
  "jiff",
+ "regex",
  "serde_json",
 ]
 

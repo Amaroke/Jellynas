@@ -1,6 +1,7 @@
 mod arr;
 mod aurral;
 mod cross_seed;
+mod diagnose;
 mod farm;
 mod lazylibrarian;
 mod menu;
@@ -12,8 +13,7 @@ mod table;
 
 use std::{env, process};
 
-const USAGE: &str =
-    "Usage: checkup all|radarr|sonarr|lazylibrarian|aurral|cross-seed|seerr|nas|farm";
+const USAGE: &str = "Usage: checkup all|radarr|sonarr|lazylibrarian|aurral|cross-seed|seerr|nas|farm|diagnose <container>";
 const APPS: [&str; 8] = [
     "radarr",
     "sonarr",
@@ -52,6 +52,10 @@ fn all() -> Result<(), String> {
 fn main() {
     let result = match env::args().nth(1).as_deref() {
         Some("all") | None => all(),
+        Some("diagnose") => match env::args().nth(2) {
+            Some(app) => diagnose::run(&app),
+            None => Err(USAGE.into()),
+        },
         Some(app) => check(app),
     };
     if let Err(error) = result {
