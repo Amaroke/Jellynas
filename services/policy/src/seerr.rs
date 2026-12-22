@@ -1,7 +1,5 @@
 use crate::api::{Api, report, rules, settle};
-use crate::arr::tag_id;
-use crate::nyaa::PRIVATE;
-use serde_json::{Value, json};
+use serde_json::json;
 
 const NETWORK: &str = "/settings/network";
 const JOBS: &str = "/settings/jobs";
@@ -43,53 +41,11 @@ pub fn enforce(api: &impl Api) -> Result<usize, String> {
     Ok(report("Seerr", "network", &[&changes]) + schedule(api)?)
 }
 
-pub fn reserve(api: &impl Api) -> Result<usize, String> {
-    let mut changed = 0;
-    for (kind, lists) in [
-        ("radarr", &[("tags", true)] as &[(&str, bool)]),
-        ("sonarr", &[("tags", true), ("animeTags", false)]),
-    ] {
-        for server in api
-            .get(&format!("/settings/{kind}"))?
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
-            let id = &server["id"];
-            let service = api.get(&format!("/service/{kind}/{id}"))?;
-            let Some(tag) = tag_id(&service["tags"], PRIVATE) else {
-                continue;
-            };
-            let mut whole = rules(server.clone());
-            whole.remove("id");
-            let mut drift = false;
-            for (list, private) in lists {
-                let mut tags = server[*list].as_array().cloned().unwrap_or_default();
-                if tags.contains(&tag) == *private {
-                    continue;
-                }
-                tags.retain(|kept| *kept != tag);
-                if *private {
-                    tags.push(tag.clone());
-                }
-                whole.insert((*list).into(), json!(tags));
-                drift = true;
-            }
-            if drift {
-                let path = format!("/settings/{kind}/{id}");
-                api.send("PUT", &path, &Value::Object(whole))?;
-                println!("Seerr {kind}: set the tag {PRIVATE} of the Requests, none for the anime");
-                changed += 1;
-            }
-        }
-    }
-    Ok(changed)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::api::fake::Fake;
+    use serde_json::Value;
     use std::collections::BTreeMap;
 
     fn jobs_in_line() -> Value {
@@ -155,48 +111,6 @@ mod tests {
             fake.paths()
         );
         assert_eq!(json!({"schedule": "0 5 5 * * *"}), fake.body(0));
-    }
-
-    fn services(radarr: Value, sonarr: Value, tags: Value) -> Fake {
-        Fake::new(BTreeMap::from([
-            ("/settings/radarr".to_string(), json!([radarr])),
-            ("/settings/sonarr".to_string(), json!([sonarr])),
-            ("/service/radarr/0".to_string(), json!({"tags": tags})),
-            ("/service/sonarr/0".to_string(), json!({"tags": tags})),
-        ]))
-    }
-
-    #[test]
-    fn a_request_gets_the_private_tag_and_keeps_the_other_settings() {
-        let fake = services(
-            json!({"id": 0, "name": "Radarr", "tags": [8]}),
-            json!({"id": 0, "name": "Sonarr", "tags": [2], "animeTags": []}),
-            json!([{"id": 8, "label": "private"}]),
-        );
-        assert_eq!(Ok(1), reserve(&fake));
-        assert_eq!(vec!["PUT /settings/sonarr/0"], fake.paths());
-        assert_eq!(
-            json!({"name": "Sonarr", "tags": [2, 8], "animeTags": []}),
-            fake.body(0)
-        );
-    }
-
-    #[test]
-    fn an_anime_request_keeps_to_nyaa() {
-        let fake = services(
-            json!({"id": 0, "tags": [8]}),
-            json!({"id": 0, "tags": [8], "animeTags": [3, 8]}),
-            json!([{"id": 8, "label": "private"}]),
-        );
-        assert_eq!(Ok(1), reserve(&fake));
-        assert_eq!(json!({"tags": [8], "animeTags": [3]}), fake.body(0));
-    }
-
-    #[test]
-    fn a_request_gets_no_tag_before_the_app_has_it() {
-        let fake = services(json!({"id": 0}), json!({"id": 0}), json!([]));
-        assert_eq!(Ok(0), reserve(&fake));
-        assert!(fake.paths().is_empty());
     }
 
     #[test]

@@ -16,9 +16,7 @@ the rest happens by itself.
 
 Seerr has no access to your files, only to the three apps.
 
-`policy` keeps two things in Seerr: its network settings, and the `private` tag it
-puts on what it sends, which lets a first search use
-[every indexer](7-downloads.md#how-it-works).
+`policy` keeps the network settings of Seerr and the times of its jobs.
 
 ## Set it up
 

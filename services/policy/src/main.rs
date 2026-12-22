@@ -117,7 +117,6 @@ impl App {
     fn reserve(&self) -> Result<usize, String> {
         match self {
             App::Arr(arr, api, _) => nyaa::reserve(arr, api),
-            App::Seerr(api) => seerr::reserve(api),
             _ => Ok(0),
         }
     }
