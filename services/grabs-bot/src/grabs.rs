@@ -28,6 +28,7 @@ pub trait Sources {
     fn states(&self, hashes: &[String]) -> Result<BTreeMap<String, String>, String>;
     fn start(&self, hash: &str) -> Result<(), String>;
     fn stop(&self, hash: &str) -> Result<(), String>;
+    fn rename(&self, hash: &str, name: &str) -> Result<(), String>;
     fn loose(&self) -> Result<Vec<Value>, String>;
     fn ratios(&self) -> Vec<(String, f64)>;
     fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
@@ -208,7 +209,13 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .map_err(|error| format!("Cannot write {}: {error}", self.path.display()))
     }
 
-    fn info(&self, app: App, records: &[Value], ratios: &[(String, f64)]) -> Result<Info, String> {
+    fn info(
+        &self,
+        grabbed: Option<&Value>,
+        app: App,
+        records: &[Value],
+        ratios: &[(String, f64)],
+    ) -> Result<Info, String> {
         let first = &records[0];
         let upgrade = records.iter().all(has_file);
         let mut current: Option<Release> = None;
@@ -234,6 +241,10 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .fold(0.0, f64::max);
         let mut proposed = Release::of(first);
         proposed.size = size as u64;
+        if upgrade {
+            let score = grabbed.and_then(|event| event["customFormatScore"].as_i64());
+            proposed.score = score.or(proposed.score);
+        }
         Ok(Info {
             title: title(app, records),
             upgrade,
@@ -270,13 +281,32 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         ratios: &[(String, f64)],
         now: i64,
     ) -> Result<(), String> {
-        let info = self.info(app, records, ratios)?;
+        let grabbed = self
+            .sources
+            .history(app, hash)?
+            .into_iter()
+            .find(|event| event["eventType"].as_str() == Some("grabbed"));
+        let info = self.info(grabbed.as_ref(), app, records, ratios)?;
         if !running && info.upgrade && self.short(app, records, &info)? {
             for id in ids(records) {
                 self.sources.remove(app, id)?;
             }
+            if let Some(entry) = self.state.grabs.remove(hash) {
+                if entry.stage.open() {
+                    self.posts.delete(&entry.message)?;
+                }
+                self.save()?;
+            }
             println!("Refused {}: below the cutoff", info.release);
             return Ok(());
+        }
+        let title = grabbed
+            .as_ref()
+            .and_then(|event| event["sourceTitle"].as_str());
+        if let Some(title) = title.filter(|title| *title != info.release)
+            && let Err(error) = self.sources.rename(hash, title)
+        {
+            println!("Cannot rename {}: {error}", info.release);
         }
         let validation = info.upgrade && !info.indexer.starts_with(NYAA);
         let stage = if running {
@@ -301,7 +331,18 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         stage: Stage,
         now: i64,
     ) -> Result<(), String> {
-        let message = self.posts.post(&message::body(&info, &stage))?;
+        let body = message::body(&info, &stage);
+        let message = match self.state.grabs.get(hash) {
+            Some(loose)
+                if loose.app == App::Qbittorrent
+                    && app != App::Qbittorrent
+                    && loose.stage.open() =>
+            {
+                self.posts.edit(&loose.message, &body)?;
+                loose.message.clone()
+            }
+            _ => self.posts.post(&body)?,
+        };
         println!("Posted {} ({stage:?})", info.title);
         self.state.grabs.insert(
             hash.to_string(),
@@ -428,7 +469,8 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         let ratios = self.sources.ratios();
         for (hash, (app, records)) in &grouped {
             let running = states.get(hash).map(|state| !stopped(state));
-            let Some(entry) = self.state.grabs.get_mut(hash) else {
+            let tracked = self.state.grabs.get_mut(hash);
+            let Some(entry) = tracked.filter(|entry| entry.app != App::Qbittorrent) else {
                 let arrived = self.arrive(hash, *app, records, running == Some(true), &ratios, now);
                 if let Err(error) = arrived {
                     println!("Cannot take the grab {hash}: {error}");

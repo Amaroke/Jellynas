@@ -92,6 +92,14 @@ impl Sources for Fake {
         Ok(())
     }
 
+    fn rename(&self, hash: &str, name: &str) -> Result<(), String> {
+        self.0
+            .borrow_mut()
+            .calls
+            .push(format!("rename {hash} {name}"));
+        Ok(())
+    }
+
     fn stop(&self, hash: &str) -> Result<(), String> {
         let mut world = self.0.borrow_mut();
         world.calls.push(format!("stop {hash}"));
@@ -815,4 +823,104 @@ fn a_running_upgrade_below_the_cutoff_is_left_alone() {
     scene.refresh(NOW);
     assert!(scene.calls().is_empty());
     assert_eq!(1, scene.count());
+}
+
+#[test]
+fn a_nyaa_grab_seen_first_outside_the_queues_starts_once_in_the_queue() {
+    let mut scene = Scene::new();
+    loose(&scene, "bb", "stoppedDL");
+    scene.refresh(NOW);
+    assert_eq!(vec!["resume"], scene.buttons(0));
+    scene.world.0.borrow_mut().files.insert(30, current());
+    scene.queue("sonarr", vec![episode(1, "bb", 3, 30)]);
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["start bb"], scene.calls());
+    assert_eq!(1, scene.count());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    let text = scene.text(0);
+    for part in ["Nyaa.si (Prowlarr)", "5400", "1200", "Frieren"] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+}
+
+#[test]
+fn a_private_upgrade_seen_first_outside_the_queues_waits_for_the_admin() {
+    let mut scene = Scene::new();
+    loose(&scene, "aa", "stoppedDL");
+    scene.refresh(NOW);
+    scene.world.0.borrow_mut().files.insert(7, current());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW + 30);
+    assert!(scene.calls().is_empty());
+    assert_eq!(1, scene.count());
+    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
+    assert!(scene.text(0).contains("Alpha (Prowlarr)"));
+}
+
+#[test]
+fn a_finished_torrent_outside_the_queues_that_shows_in_a_queue_gets_a_new_message() {
+    let mut scene = Scene::new();
+    loose(&scene, "cc", "stoppedDL");
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Resume).unwrap();
+    scene
+        .world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("cc".into(), "stalledUP".into());
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["1"], scene.world.0.borrow().deleted);
+    let edits = scene.edits();
+    scene.queue("radarr", vec![movie(1, "cc", false)]);
+    scene.refresh(NOW + 60);
+    assert_eq!(edits, scene.edits());
+    assert_eq!(2, scene.count());
+    assert!(scene.text(1).contains("Dune (2021)"));
+}
+
+#[test]
+fn the_score_of_an_upgrade_is_the_one_of_its_grab() {
+    let mut scene = Scene::new();
+    with_cutoff(&scene);
+    scene.world.0.borrow_mut().history.insert(
+        "aa".into(),
+        vec![json!({"eventType": "grabbed", "customFormatScore": 3100})],
+    );
+    scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
+    scene.refresh(NOW);
+    assert!(scene.calls().is_empty());
+    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
+    assert!(scene.text(0).contains("3100"), "{}", scene.text(0));
+}
+
+fn grabbed_as(scene: &Scene, hash: &str, title: &str) {
+    scene.world.0.borrow_mut().history.insert(
+        hash.into(),
+        vec![json!({"eventType": "grabbed", "sourceTitle": title, "customFormatScore": 5400})],
+    );
+}
+
+#[test]
+fn a_grab_takes_back_the_title_it_was_grabbed_under() {
+    let mut scene = Scene::new();
+    grabbed_as(&scene, "bb", "Frieren S01E03 1080p WEB (VOSTFR, Frieren)");
+    scene.queue("sonarr", vec![episode(1, "bb", 3, 0)]);
+    scene.refresh(NOW);
+    assert_eq!(
+        vec![
+            "rename bb Frieren S01E03 1080p WEB (VOSTFR, Frieren)",
+            "start bb"
+        ],
+        scene.calls()
+    );
+}
+
+#[test]
+fn a_grab_under_its_own_title_is_not_renamed() {
+    let mut scene = Scene::new();
+    grabbed_as(&scene, "bb", "Dune.2021.MULTi.1080p.BluRay.x265-GRP");
+    scene.queue("sonarr", vec![episode(1, "bb", 3, 0)]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start bb"], scene.calls());
 }
