@@ -12,6 +12,9 @@
     "esbenp.prettier-vscode",
     "rust-lang.rust-analyzer",
     "tamasfe.even-better-toml",
-    "editorconfig.editorconfig"
+    "editorconfig.editorconfig",
+    "hashicorp.hcl",
+    "vadimcn.vscode-lldb",
+    "arahata.linter-actionlint"
   ]
 }
