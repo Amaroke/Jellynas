@@ -163,6 +163,12 @@ struct Scene {
 
 impl Scene {
     fn new() -> Scene {
+        let mut scene = Scene::first_run();
+        scene.refresh(NOW - HOUR);
+        scene
+    }
+
+    fn first_run() -> Scene {
         let folder = TempDir::new().unwrap();
         let world = Fake::default();
         let path = folder.path().join("state.json");
@@ -499,4 +505,37 @@ fn the_message_follows_what_qbittorrent_does() {
     set("stoppedDL");
     scene.refresh(NOW + 60);
     assert_eq!(vec!["resume"], scene.buttons(0));
+}
+
+#[test]
+fn the_first_run_leaves_the_stopped_torrents_stopped() {
+    let mut scene = Scene::first_run();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    assert!(scene.calls().is_empty());
+    assert_eq!(vec!["resume"], scene.buttons(0));
+    scene.queue("radarr", vec![movie(1, "aa", false), movie(2, "bb", false)]);
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["start bb"], scene.calls());
+}
+
+#[test]
+fn a_state_saved_before_counts_as_a_first_run_done() {
+    let folder = TempDir::new().unwrap();
+    let world = Fake::default();
+    let path = folder.path().join("state.json");
+    std::fs::write(&path, r#"{"grabs": {}}"#).unwrap();
+    let mut grabs = Grabs::open(world.clone(), world.clone(), path).unwrap();
+    world
+        .0
+        .borrow_mut()
+        .queues
+        .insert("radarr", vec![movie(1, "aa", false)]);
+    world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("aa".into(), "stoppedDL".into());
+    grabs.refresh(NOW).unwrap();
+    assert_eq!(vec!["start aa"], world.0.borrow().calls);
 }

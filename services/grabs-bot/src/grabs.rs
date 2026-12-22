@@ -76,6 +76,12 @@ struct Entry {
 #[derive(Serialize, Deserialize, Default)]
 struct State {
     grabs: BTreeMap<String, Entry>,
+    #[serde(default = "already")]
+    primed: bool,
+}
+
+fn already() -> bool {
+    true
 }
 
 pub struct Grabs<S, P> {
@@ -238,6 +244,8 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             Stage::Running
         } else if validation {
             Stage::Waiting
+        } else if !self.state.primed {
+            Stage::Paused
         } else {
             self.sources.start(hash)?;
             Stage::Running
@@ -329,6 +337,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         self.state
             .grabs
             .retain(|_, entry| entry.stage.open() || now - entry.seen < KEPT);
+        self.state.primed = true;
         self.save()?;
         Ok(self
             .state
