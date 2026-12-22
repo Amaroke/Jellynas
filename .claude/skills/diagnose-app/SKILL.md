@@ -12,35 +12,15 @@ which secrets stay on the NAS.
 
 ## 1. Collect
 
-Set `app` to the container, named after its service:
+From the repo root, with the container named after its service:
 
 ```sh
-ssh jellynas sudo sh -s <<'NAS'
-app=radarr
-A=/mnt/tank/appdata
-echo "== not healthy"
-docker ps -a --format '{{.Names}} {{.Status}}' | grep -E ' (Exited|Restarting|Created|Dead|Paused)|\((unhealthy|health: starting)\)|\(Paused\)'
-echo "== shutdowns"
-jq -c . "$A/dashboard/shutdown.json"
-echo "== state"
-docker inspect "$app" --format '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} started={{.State.StartedAt}} finished={{.State.FinishedAt}} error={{.State.Error}} image={{.Config.Image}}'
-docker inspect "$app" --format '{{if .State.Health}}{{.State.Health.Status}} streak={{.State.Health.FailingStreak}}{{range .State.Health.Log}}
-{{.ExitCode}} {{.Output}}{{end}}{{end}}' | cut -c1-300 | grep -v '^$' | head -6
-mask() { sed -E 's/((key|token|secret|pass|password|passkey|cookie|session)[a-z_]*["'\'']?[=:] *["'\'']?)[^"'\''& ,}]+/\1***/gI' | cut -c1-400; }
-echo "== errors"
-docker logs -t --since 24h "$app" 2>&1 | grep -iE 'error|fatal|panic|exception|refused|timed? ?out|denied|no space' | grep -vE 'inner exception| ---> |Z +at ' | mask | tail -30
-echo "== last lines"
-docker logs -t --tail 200 "$app" 2>&1 | grep -vE 'inner exception| ---> |Z +at |Z *$' | mask | tail -25
-echo "== deploys"
-docker logs -t --since 24h doco-cd 2>&1 | grep -E '"level":"(warn|error)"' | mask | tail -5
-echo "== host"
-df -h --output=target,pcent "$A" /mnt/tank | tail -n +2
-zpool status -x
-free -h | sed -n 2p
-uptime
-dmesg -T | grep -iE 'out of memory|oom-kill|I/O error' | tail -5
-NAS
+cargo run -q -p checkup -- diagnose <container> < /dev/null
 ```
+
+It prints the containers that are not healthy, the shutdowns, the state and
+healthchecks of the container, its errors of the last 24 hours, its last lines,
+the failed deploys of doco-cd and the state of the host, secrets masked.
 
 Read what was merged for it lately from the local repo:
 
