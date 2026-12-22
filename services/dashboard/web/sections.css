@@ -25,44 +25,29 @@
   font-size: 12px;
   font-weight: 500;
 }
-.pair {
-  display: grid;
+.panel figcaption[title] {
+  cursor: help;
+}
+.farm .settings {
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  grid-template-columns: 1fr;
+  align-items: start;
 }
-@media (min-width: 900px) {
-  .pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 14px;
 }
-.legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 3px;
-  font-size: 12px;
-}
-.swatch {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  flex: none;
-  margin-right: 6px;
-}
-.amount {
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.native .title {
-  font-weight: 600;
-  min-width: 0;
-}
-.hint {
+.switch {
+  display: flex;
+  gap: 6px;
+  align-items: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 400;
+  cursor: help;
 }
 .pill {
   font: inherit;
@@ -93,17 +78,6 @@
   opacity: 0.5;
   cursor: default;
 }
-.setting {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 14px;
-  align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-}
-.setting:nth-of-type(1) {
-  border-top: none;
-}
 form.number {
   display: flex;
   gap: 6px;
@@ -131,11 +105,9 @@ form.totals label {
   font-size: 12px;
 }
 form.totals label input {
-  width: 120px;
+  width: 110px;
 }
-form.number .save,
-.action,
-.pull nav a {
+form.number .save {
   font: inherit;
   font-size: 12px;
   color: var(--text);
@@ -144,206 +116,56 @@ form.number .save,
   border-radius: 8px;
   padding: 5px 10px;
   cursor: pointer;
-  text-decoration: none;
   white-space: nowrap;
 }
-.disk {
+.weights {
   display: grid;
-  gap: 16px;
-  justify-items: center;
-}
-.donut {
-  position: relative;
-  width: 118px;
-  height: 118px;
-  flex: none;
-}
-.donut svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-.donut circle {
-  fill: none;
-  stroke-width: 15;
-}
-.donut .center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  font-size: 11px;
-  color: var(--muted);
-}
-.donut .center b {
-  color: var(--running);
-  font-size: 20px;
-}
-.legend {
-  width: 100%;
-  max-width: 340px;
-  gap: 6px;
-}
-.legend li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0 6px;
-}
-.legend .meta {
-  grid-column: 2 / -1;
-  color: var(--muted);
-  font-size: 11px;
-}
-.scroll {
-  overflow-x: auto;
-}
-.earned table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-.earned th {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 500;
-  text-align: right;
-  padding: 0 0 3px 6px;
-}
-.earned td {
-  text-align: right;
-  padding: 3px 0 0 6px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.earned th:first-child,
-.earned td:first-child {
-  text-align: left;
-  padding-left: 0;
-}
-.credits form.number {
-  justify-content: flex-end;
-}
-.credits form.number input {
-  width: 60px;
-}
-.earned tfoot td {
-  font-weight: 600;
-}
-.action {
-  display: grid;
-  gap: 2px;
-  text-align: left;
-  background: var(--card);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 10px 12px;
-}
-.action .label {
-  color: var(--muted);
-  font-size: 12px;
-}
-.action .value {
-  font-size: 18px;
-  font-weight: 700;
-}
-.action .sub {
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.action:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  align-items: baseline;
-  color: var(--muted);
-  font-size: 12px;
-}
-.summary b {
-  color: var(--text);
-  font-size: 15px;
-}
-.pull {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
   gap: 8px;
-  background: var(--card);
+}
+.weight {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 4px 10px;
+  background: var(--raised);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--tone, var(--muted));
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
   min-width: 0;
 }
-@media (min-width: 700px) {
-  .pull {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-}
-.ok {
-  --tone: var(--running);
-}
-.wait {
-  --tone: var(--restarting);
-}
-.bad {
-  --tone: var(--unhealthy);
-}
-.muted {
-  --tone: var(--stopped);
-}
-.pull .what {
-  display: grid;
-  gap: 4px;
+.weight .who {
   min-width: 0;
-}
-.pull .title {
-  color: var(--text);
-  text-decoration: none;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.pull .title span {
-  color: var(--muted);
-}
-.pull .meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  align-items: center;
-  color: var(--muted);
-  font-size: 12px;
-}
-.chip {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--bg);
   white-space: nowrap;
 }
-.chip.ok,
-.chip.wait,
-.chip.bad {
-  color: var(--tone);
+.weight form.number {
+  gap: 4px;
 }
-.add {
+.weight form.number input {
+  width: 50px;
+  text-align: right;
+  padding: 3px 6px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.weight form.number input::-webkit-inner-spin-button,
+.weight form.number input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.weight form.number .save {
+  width: 26px;
+  padding: 3px 0;
+  border-radius: 6px;
   color: var(--running);
+  border-color: var(--running);
 }
-.del {
-  color: var(--unhealthy);
+.weight form.number:not(.dirty) .save {
+  visibility: hidden;
 }
-.pull nav {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+.farm .settings > .panel:last-child {
+  flex: 1 1 420px;
 }

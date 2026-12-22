@@ -6,7 +6,6 @@ pub const TORRENTS: &str = "/data/torrents";
 
 pub trait Disk {
     fn in_library(&self, paths: &[String]) -> Option<bool>;
-    fn file(&self, path: &str) -> Option<DiskFile>;
 }
 
 pub type Inode = (u64, u64);
@@ -15,7 +14,6 @@ pub type Inode = (u64, u64);
 pub struct DiskFile {
     pub inode: Inode,
     pub links: u64,
-    pub size: u64,
 }
 
 pub struct Links {
@@ -62,10 +60,6 @@ impl Disk for Links {
         }
         seen.then_some(false)
     }
-
-    fn file(&self, path: &str) -> Option<DiskFile> {
-        file_of(Path::new(path))
-    }
 }
 
 fn walk(folder: &Path, counts: &mut HashMap<Inode, u64>) -> std::io::Result<()> {
@@ -91,7 +85,6 @@ fn file_of(path: &Path) -> Option<DiskFile> {
     found.is_file().then(|| DiskFile {
         inode: (found.dev(), found.ino()),
         links: found.nlink(),
-        size: found.size(),
     })
 }
 
@@ -131,20 +124,5 @@ mod tests {
             None,
             links.in_library(&[text(&torrents.join("shows/missing.mkv"))])
         );
-    }
-
-    #[test]
-    fn a_file_tells_its_inode_links_and_size() {
-        let folder = tempfile::tempdir().unwrap();
-        let first = folder.path().join("first.mkv");
-        let second = folder.path().join("second.mkv");
-        fs::write(&first, "abc").unwrap();
-        fs::hard_link(&first, &second).unwrap();
-        let links = Links::new(folder.path().to_str().unwrap());
-        let found = links.file(first.to_str().unwrap()).unwrap();
-        assert_eq!(2, found.links);
-        assert_eq!(3, found.size);
-        assert_eq!(found, links.file(second.to_str().unwrap()).unwrap());
-        assert_eq!(None, links.file(folder.path().to_str().unwrap()));
     }
 }

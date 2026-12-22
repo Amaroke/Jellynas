@@ -57,15 +57,17 @@ long as you are at home.
 
 - **The strip** on top: the processor, the memory, the disk, the temperature and the
   network of the machine.
-- **The table**: one row per service. The colours of the CPU, the memory and the uptime
-  go from green to red.
+- **The table**: one row per service, the ones you open most at the top of each
+  section. The colours of the CPU, the memory and the uptime go from green to red. A
+  helper, such as a socket proxy, folds under the app it serves: the `+1` next to the
+  app shows it, and turns red when a helper is down.
 - **On the right**: Jellyfin, the Requests, the deletions people asked for, the
   downloads, and each indexer and download client. You can turn those off, or retry the
   ones that fail.
-- **Pull requests**, if you use [PR radar](../modules/discord.md#pr-radar).
-- **The Farm**, if you use [`ratio`](../modules/ratio.md).
 - **Last night**: every [scheduled task](scheduled-tasks.md) of the night, and whether
   it ran.
+- **The Farm**, if you use [`ratio`](../modules/ratio.md): the totals you copy by hand
+  and the Weight of each Account. Its switches sit on the right of Downloads.
 
 Last night shows one of these words:
 
@@ -76,8 +78,6 @@ Last night shows one of these words:
 | Later   | Its time has not come                                                       |
 | Not due | A scrub that TrueNAS skipped, with the day of the last one                  |
 | Unknown | The answer is lost, often because the container was created after that time |
-
-![The Farm section: the settings, the Credit of each Account, the disk and what each origin earned](../images/dashboard-farm.png)
 
 ## Check that it works
 

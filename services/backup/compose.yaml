@@ -21,7 +21,7 @@ services:
       kuma.backup.docker.name: Backup
       dashboard.name: Backup
       dashboard.section: Hosting
-      dashboard.description: Archive of the appdata, every night
+      dashboard.order: "1"
       dashboard.icon: restic.png
       dashboard.widget: backup
     volumes:

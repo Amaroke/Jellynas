@@ -4,7 +4,6 @@ use crate::farm::{
     DAY, FARM, NYAA, OTHER, Torrents, UNKNOWN, WEEK, is_seeding, on_site, origin_of, site_of_url,
     tracker_of, under_floor,
 };
-use crate::links::{Disk, Inode};
 use crate::state::{
     Day, GB, Report, Settings, Snapshot, Standing, State, Tally, Totals, of_tracker,
 };
@@ -464,15 +463,6 @@ pub fn timestamp_text(now: f64) -> String {
         .to_string()
 }
 
-fn origins_board(state: &State) -> Vec<Value> {
-    let mut figures = figures_by_origin(state);
-    figures.sort_by(|a, b| {
-        let up = |f: &Value| f["uploaded_gb"].as_f64().unwrap_or_default();
-        up(&b.1).total_cmp(&up(&a.1))
-    });
-    figures.iter().map(|(key, f)| with_origin(key, f)).collect()
-}
-
 pub fn seeded_on(state: &State, settings: &Settings, torrents: &Torrents, site: &Site) -> usize {
     torrents
         .values()
@@ -518,46 +508,6 @@ pub fn show_entry(tracker: &mut Value, site: &Site, totals: &Totals) {
     tracker["account"] = account_board(Some(&account), &standing, site.floor);
 }
 
-pub fn farm_disk(qbt: &dyn Qbt, disk: &dyn Disk, torrents: &Torrents) -> BTreeMap<String, f64> {
-    let mut weights = BTreeMap::new();
-    let mut inodes: BTreeMap<Inode, (u64, u64, String)> = BTreeMap::new();
-    let mut seen = BTreeSet::new();
-    for t in torrents.values().filter(|t| t.category == FARM) {
-        let names = match qbt.files(&t.hash) {
-            Ok(names) => names,
-            Err(error) => {
-                println!("Cannot list the files of {}: {error}", t.name);
-                continue;
-            }
-        };
-        let root = t.save_path.trim_end_matches('/');
-        let found: Vec<_> = names
-            .iter()
-            .map(|name| format!("{root}/{name}"))
-            .filter_map(|path| disk.file(&path).map(|file| (path, file)))
-            .collect();
-        if found.is_empty() {
-            weights.insert(t.hash.clone(), t.size as f64);
-            continue;
-        }
-        weights.insert(t.hash.clone(), 0.0);
-        for (path, file) in found {
-            let entry = inodes
-                .entry(file.inode)
-                .or_insert((file.links, file.size, t.hash.clone()));
-            if seen.insert(path) {
-                entry.0 = entry.0.saturating_sub(1);
-            }
-        }
-    }
-    for (left, size, hash) in inodes.into_values() {
-        if left == 0 {
-            *weights.entry(hash).or_default() += size as f64;
-        }
-    }
-    weights
-}
-
 pub fn board_of(
     state: &State,
     settings: &Settings,
@@ -578,33 +528,10 @@ pub fn board_of(
             )
         })
         .collect();
-    let mut slices: Vec<(Origin, f64)> = vec![];
-    for t in torrents.values().filter(|t| t.category == FARM) {
-        let origin = origin_of(t).unwrap_or(UNKNOWN).to_string();
-        let weight = state
-            .farm_disk
-            .get(&t.hash)
-            .copied()
-            .unwrap_or(t.size as f64);
-        let key = (
-            origin.clone(),
-            shown_tracker(&origin, &tracker_of(state, settings, t)),
-        );
-        match slices.iter_mut().find(|(k, _)| *k == key) {
-            Some((_, size)) => *size += weight,
-            None => slices.push((key, weight)),
-        }
-    }
-    slices.sort_by(|a, b| b.1.total_cmp(&a.1));
     json!({
         "updated_at": timestamp_text(now),
         "trackers": trackers,
         "controls": controls,
-        "farm": {
-            "budget_gb": gigabytes(settings.farm_size),
-            "slices": slices.iter().map(|((o, t), size)| json!({"origin": o, "tracker": t, "gb": gigabytes(*size)})).collect::<Vec<_>>(),
-        },
-        "origins": origins_board(state),
         "credit": credit::board(&state.credit, controls),
     })
 }
@@ -620,8 +547,6 @@ pub fn waiting_board(state: &State, settings: &Settings, controls: &Snapshot) ->
         "updated_at": null,
         "trackers": trackers,
         "controls": controls,
-        "farm": {"budget_gb": gigabytes(settings.farm_size), "slices": []},
-        "origins": [],
         "credit": credit::board(&state.credit, controls),
     })
 }
@@ -665,10 +590,6 @@ mod tests {
             state.origins["f"]
         );
         assert_eq!((3600, 0), state.zen["f"]);
-        let board = origins_board(&state);
-        assert_eq!("farm", board[0]["origin"]);
-        assert_eq!(Value::Null, board[0]["tracker"]);
-        assert_eq!("alpha", board[1]["tracker"]);
     }
 
     #[test]
@@ -765,122 +686,7 @@ mod tests {
     }
 
     #[test]
-    fn the_farm_weighs_only_the_files_no_one_else_links() {
-        let mut cross = torrent("x", FARM);
-        cross.save_path = "/data/torrents/cross-seed/Alpha".into();
-        cross.size = 10;
-        let mut twin = torrent("t", FARM);
-        twin.save_path = "/data/torrents/farm".into();
-        twin.size = 4;
-        let mut unread = torrent("u", FARM);
-        unread.size = 7;
-        let library = torrent("l", "shows");
-        let torrents: Torrents = [cross, twin, unread, library]
-            .into_iter()
-            .map(|t| (t.hash.clone(), t))
-            .collect();
-        let qbt = FakeQbt {
-            files: [
-                (
-                    "x",
-                    vec!["Show/linked.mkv", "Show/alone.mkv", "Show/shared.mkv"],
-                ),
-                ("t", vec!["shared.mkv"]),
-                ("l", vec!["linked.mkv"]),
-            ]
-            .into_iter()
-            .map(|(hash, names)| (hash.into(), names.into_iter().map(Into::into).collect()))
-            .collect(),
-            ..FakeQbt::default()
-        };
-        let file = |inode, links, size| DiskFile {
-            inode: (1, inode),
-            links,
-            size,
-        };
-        let disk = FakeDisk {
-            files: [
-                (
-                    "/data/torrents/cross-seed/Alpha/Show/linked.mkv",
-                    file(1, 2, 6),
-                ),
-                (
-                    "/data/torrents/cross-seed/Alpha/Show/alone.mkv",
-                    file(2, 1, 3),
-                ),
-                (
-                    "/data/torrents/cross-seed/Alpha/Show/shared.mkv",
-                    file(3, 2, 1),
-                ),
-                ("/data/torrents/farm/shared.mkv", file(3, 2, 1)),
-            ]
-            .into_iter()
-            .map(|(path, found)| (path.into(), found))
-            .collect(),
-            ..FakeDisk::default()
-        };
-        let weights = farm_disk(&qbt, &disk, &torrents);
-        assert_eq!(3.0, weights["x"]);
-        assert_eq!(1.0, weights["t"]);
-        assert_eq!(7.0, weights["u"]);
-        assert!(!weights.contains_key("l"));
-    }
-
-    #[test]
-    fn the_farm_takes_one_link_off_per_path_and_skips_an_unlisted_torrent() {
-        let first = torrent("a", FARM);
-        let second = torrent("b", FARM);
-        let unlisted = torrent("c", FARM);
-        let torrents: Torrents = [first, second, unlisted]
-            .into_iter()
-            .map(|t| (t.hash.clone(), t))
-            .collect();
-        let qbt = FakeQbt {
-            files: [("a", "same.mkv"), ("b", "same.mkv")]
-                .into_iter()
-                .map(|(hash, name)| (hash.into(), vec![name.into()]))
-                .collect(),
-            unlisted: ["c".to_string()].into(),
-            ..FakeQbt::default()
-        };
-        let disk = FakeDisk {
-            files: [(
-                "/data/torrents/farm/same.mkv".to_string(),
-                DiskFile {
-                    inode: (1, 1),
-                    links: 2,
-                    size: 9,
-                },
-            )]
-            .into(),
-            ..FakeDisk::default()
-        };
-        let weights = farm_disk(&qbt, &disk, &torrents);
-        assert_eq!(0.0, weights["a"]);
-        assert_eq!(0.0, weights["b"]);
-        assert!(!weights.contains_key("c"));
-    }
-
-    #[test]
-    fn the_board_counts_the_weighed_disk_of_the_farm() {
-        let mut cross = torrent("x", FARM);
-        cross.save_path = "/data/torrents/cross-seed/Alpha".into();
-        cross.size = 3 * GB as i64;
-        let torrents: Torrents = [(cross.hash.clone(), cross)].into_iter().collect();
-        let mut state = State::default();
-        state.farm_disk.insert("x".into(), GB);
-        let snapshot = Snapshot {
-            switches: BTreeMap::new(),
-            numbers: BTreeMap::new(),
-            totals: BTreeMap::new(),
-            weights: BTreeMap::new(),
-        };
-        let board = board_of(&state, &settings(), &snapshot, &torrents, 0.0);
-        assert_eq!(1.0, board["farm"]["slices"][0]["gb"]);
-    }
-
-    #[test]
-    fn the_board_splits_the_farm_disk_by_origin() {
+    fn the_board_tells_each_tracker_and_no_farm_disk() {
         let mut state = State::default();
         state.trackers.insert(
             "alpha".into(),
@@ -900,13 +706,17 @@ mod tests {
             .collect();
         let snapshot = Snapshot {
             switches: BTreeMap::new(),
-            numbers: BTreeMap::new(),
             totals: BTreeMap::new(),
             weights: BTreeMap::new(),
         };
         let board = board_of(&state, &settings(), &snapshot, &torrents, 0.0);
-        assert_eq!("cross-seed", board["farm"]["slices"][0]["origin"]);
-        assert_eq!(3.0, board["farm"]["slices"][0]["gb"]);
+        assert!(board.get("farm").is_none());
+        assert!(board.get("origins").is_none());
+        assert!(
+            waiting_board(&state, &settings(), &snapshot)
+                .get("origins")
+                .is_none()
+        );
         assert_eq!("1970-01-01T00:00:00+00:00", board["updated_at"]);
         let alpha = &board["trackers"][0];
         assert_eq!("alpha", alpha["name"]);

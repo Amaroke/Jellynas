@@ -17,6 +17,7 @@ services:
     labels:
       dashboard.name: doco-cd
       dashboard.section: Hosting
+      dashboard.order: "7"
       dashboard.icon: doco-cd.svg
       dashboard.widget: doco-cd
       docker-volume-backup.stop-during-backup: "true"

@@ -63,13 +63,12 @@ Two things fill it, and neither downloads anything:
   better release. Its torrent then moves to the Farm and keeps seeding, once it
   has seeded for a day.
 
-A torrent of your trackers never leaves the Farm by itself. Its budget, 100 GB
-by default, is only a gauge: nothing is deleted when it is full. The gauge counts
-the disk the Farm alone holds, so a file the Library also links weighs nothing.
+A torrent of your trackers never leaves the Farm by itself.
 
 Public torrents are different. They leave after a week of seeding, or sooner once
 they uploaded their own size, but never in their first hour. "Clean Public
-torrents" in the Dashboard turns that off.
+torrents", a small switch on the right of the Downloads section of the Dashboard,
+turns that off.
 
 ### The Credit
 

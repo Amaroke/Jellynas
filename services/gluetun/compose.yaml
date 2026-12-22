@@ -33,7 +33,7 @@ services:
       kuma.gluetun.docker.name: Gluetun
       dashboard.name: Gluetun
       dashboard.section: Downloads
-      dashboard.description: VPN and kill switch of qBittorrent
+      dashboard.order: "5"
       dashboard.widget: gluetun
       dashboard.icon: gluetun.svg
     healthcheck:

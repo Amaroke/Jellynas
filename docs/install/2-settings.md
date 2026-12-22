@@ -81,7 +81,7 @@ mkdir -p "$BACKUP_ROOT" \
   "$DATA_ROOT"/media/{movies,shows,anime,music,aurral,books,manga,private} \
   "$DATA_ROOT"/media/{movies,shows}/.recycle \
   "$APPDATA_ROOT"/{seerr,lldap,authelia,aurral,recyclarr,cross-seed} \
-  "$APPDATA_ROOT"/{ratio,discord-posts,pr-radar,slskd,policy,dashboard} \
+  "$APPDATA_ROOT"/{ratio,discord-posts,slskd,policy,dashboard} \
   "$APPDATA_ROOT"/{twitch-drops-bot,grabs-bot}
 touch "$APPDATA_ROOT"/authelia/db.sqlite3
 chown -R "$PUID:$PGID" "$DATA_ROOT" "$APPDATA_ROOT"

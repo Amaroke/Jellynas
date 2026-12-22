@@ -126,7 +126,6 @@ impl Verify {
         for service in [
             "ratio",
             "discord-posts",
-            "pr-radar",
             "twitch-drops-miner",
             "twitch-drops-bot",
             "ups",

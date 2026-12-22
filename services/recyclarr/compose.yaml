@@ -23,7 +23,7 @@ services:
       kuma.recyclarr-sync.http.url: http://dashboard:8000/recyclarr
       dashboard.name: Recyclarr
       dashboard.section: Automation
-      dashboard.description: Quality profiles, synced every night
+      dashboard.order: "6"
       dashboard.icon: recyclarr.svg
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"
