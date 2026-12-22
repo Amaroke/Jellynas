@@ -27,8 +27,11 @@ takes the next one. Only your Discord account can press the buttons.
 
 The anime stay on Nyaa, as before. The rules of what is better are the scores of
 [Recyclarr](../../services/recyclarr/recyclarr.yml), up to 1080p. A release must score at
-least 500 more than the file it replaces, and a file stops upgrading at 4000 in MULTi
-1080p, near the best releases it gets, and at 10000 in Anime 1080p.
+least 500 more than the file it replaces. A file stops upgrading once it is 1080p H265
+in the right language: 2500 in MULTi 1080p (x265 and Original + French), 15000 in Anime
+1080p (x265 and VOSTFR). No H264 release reaches either score. When every file below
+the cutoff has been searched, `policy` starts another round, at random among the files
+searched the fewest times.
 
 ## Set it up
 

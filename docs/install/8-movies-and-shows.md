@@ -18,10 +18,10 @@ episodes. Recyclarr gives both the same rules on what makes a good file.
 Two profiles decide what is good. They are made for French speakers, from those of
 the [TRaSH Guides](https://trash-guides.info/):
 
-| Profile       | For              | Required                                 | Replaced by a better file                  |
-| ------------- | ---------------- | ---------------------------------------- | ------------------------------------------ |
-| `MULTi 1080p` | Movies and shows | French and original audio, 1080p or 720p | Never                                      |
-| `Anime 1080p` | Anime            | Original audio and French subtitles      | Until it is in 1080p with French subtitles |
+| Profile       | For              | Required                                 | Replaced by a better file |
+| ------------- | ---------------- | ---------------------------------------- | ------------------------- |
+| `MULTi 1080p` | Movies and shows | French and original audio, 1080p or 720p | Until it is in 1080p H265 |
+| `Anime 1080p` | Anime            | Original audio and French subtitles      | Until it is in 1080p H265 |
 
 Both look for **small files**: H265 first, at most 60 MB per minute, which is about
 7 GB for a movie of two hours. They refuse 4K, AV1 and remuxes.
