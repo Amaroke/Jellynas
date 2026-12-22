@@ -28,6 +28,7 @@ pub trait Sources {
     fn states(&self, hashes: &[String]) -> Result<BTreeMap<String, String>, String>;
     fn start(&self, hash: &str) -> Result<(), String>;
     fn stop(&self, hash: &str) -> Result<(), String>;
+    fn rename(&self, hash: &str, name: &str) -> Result<(), String>;
     fn loose(&self) -> Result<Vec<Value>, String>;
     fn ratios(&self) -> Vec<(String, f64)>;
     fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
@@ -210,7 +211,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
 
     fn info(
         &self,
-        hash: &str,
+        grabbed: Option<&Value>,
         app: App,
         records: &[Value],
         ratios: &[(String, f64)],
@@ -241,16 +242,8 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         let mut proposed = Release::of(first);
         proposed.size = size as u64;
         if upgrade {
-            let grabbed = self
-                .sources
-                .history(app, hash)?
-                .into_iter()
-                .find_map(|event| {
-                    (event["eventType"].as_str() == Some("grabbed"))
-                        .then(|| event["customFormatScore"].as_i64())
-                        .flatten()
-                });
-            proposed.score = grabbed.or(proposed.score);
+            let score = grabbed.and_then(|event| event["customFormatScore"].as_i64());
+            proposed.score = score.or(proposed.score);
         }
         Ok(Info {
             title: title(app, records),
@@ -288,7 +281,12 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         ratios: &[(String, f64)],
         now: i64,
     ) -> Result<(), String> {
-        let info = self.info(hash, app, records, ratios)?;
+        let grabbed = self
+            .sources
+            .history(app, hash)?
+            .into_iter()
+            .find(|event| event["eventType"].as_str() == Some("grabbed"));
+        let info = self.info(grabbed.as_ref(), app, records, ratios)?;
         if !running && info.upgrade && self.short(app, records, &info)? {
             for id in ids(records) {
                 self.sources.remove(app, id)?;
@@ -301,6 +299,14 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             }
             println!("Refused {}: below the cutoff", info.release);
             return Ok(());
+        }
+        let title = grabbed
+            .as_ref()
+            .and_then(|event| event["sourceTitle"].as_str());
+        if let Some(title) = title.filter(|title| *title != info.release)
+            && let Err(error) = self.sources.rename(hash, title)
+        {
+            println!("Cannot rename {}: {error}", info.release);
         }
         let validation = info.upgrade && !info.indexer.starts_with(NYAA);
         let stage = if running {
