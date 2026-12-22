@@ -113,7 +113,9 @@ Discord.
 Sonarr every 30 seconds and keeps one Grab message per torrent, known by its hash. The
 records of a season pack share one hash, so they share one message.
 
-A torrent it has never seen gets its message:
+A stopped Upgrade whose `customFormatScore` is below the `cutoffFormatScore` of the
+quality profile of its movie or series is removed from the queue and blocklisted, with
+no message. Otherwise, a torrent it has never seen gets its message:
 
 1. Running or finished in qBittorrent: it stays as it is. That covers the first start.
 2. An Upgrade, every episode of it holding a file already, from an indexer whose name

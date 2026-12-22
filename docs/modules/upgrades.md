@@ -10,6 +10,9 @@ What it does:
   for you.
 - Radarr and Sonarr pick the release themselves, as usual. qBittorrent adds every torrent
   stopped.
+- An Upgrade whose score stays below the cutoff of its profile never reaches you:
+  `grabs-bot` refuses it at once, as "Refuser" does, so Radarr or Sonarr takes the next
+  release. An H264 file is replaced only by a release that ends its upgrades.
 - `grabs-bot`, homemade, posts one Grab message per torrent in its own channel:
   - an Upgrade from a private tracker waits for "Lancer" or "Refuser", with the
     current file next to the release, and the Account ratio of the Tracker;

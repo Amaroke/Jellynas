@@ -32,6 +32,7 @@ pub trait Sources {
     fn ratios(&self) -> Vec<(String, f64)>;
     fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
     fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String>;
+    fn cutoff(&self, app: App, profile: i64) -> Result<Option<i64>, String>;
 }
 
 pub trait Posts {
@@ -245,6 +246,21 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         })
     }
 
+    fn short(&self, app: App, records: &[Value], info: &Info) -> Result<bool, String> {
+        let owner = &records[0][if app == App::Radarr {
+            "movie"
+        } else {
+            "series"
+        }];
+        let Some(profile) = owner["qualityProfileId"].as_i64() else {
+            return Ok(false);
+        };
+        let Some(cutoff) = self.sources.cutoff(app, profile)? else {
+            return Ok(false);
+        };
+        Ok(info.proposed.score.is_some_and(|score| score < cutoff))
+    }
+
     fn arrive(
         &mut self,
         hash: &str,
@@ -255,6 +271,13 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         now: i64,
     ) -> Result<(), String> {
         let info = self.info(app, records, ratios)?;
+        if !running && info.upgrade && self.short(app, records, &info)? {
+            for id in ids(records) {
+                self.sources.remove(app, id)?;
+            }
+            println!("Refused {}: below the cutoff", info.release);
+            return Ok(());
+        }
         let validation = info.upgrade && !info.indexer.starts_with(NYAA);
         let stage = if running {
             Stage::Running
