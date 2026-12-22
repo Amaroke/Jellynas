@@ -28,6 +28,7 @@ services:
       kuma.music-bot.http.url: http://music-bot:8000/health
       dashboard.name: Music bot
       dashboard.section: Discord
+      dashboard.order: "2"
       dashboard.icon: discord.svg
       dashboard.widget: music-bot
       dashboard.switchable: "true"

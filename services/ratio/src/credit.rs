@@ -398,7 +398,7 @@ mod tests {
                     requesters: &self.requesters,
                 }),
                 &settings,
-                &self.controls.snapshot(&settings),
+                &self.controls.snapshot(),
                 &mut self.state,
                 START + hours * 3600.0,
             )
@@ -475,7 +475,7 @@ mod tests {
 
     #[test]
     fn every_account_weighs_one_until_a_weight_is_chosen() {
-        let controls = Nas::new(&[]).controls.snapshot(&settings());
+        let controls = Nas::new(&[]).controls.snapshot();
         assert_eq!(1.0, weight(&controls, "renee"));
     }
 
@@ -659,7 +659,7 @@ mod tests {
             })
         };
         let sites = ["alpha", "beta", "gamma"].map(crate::state::fakes::site);
-        let controls = Nas::new(&[]).controls.snapshot(&settings());
+        let controls = Nas::new(&[]).controls.snapshot();
         let mut credit = Credit::default();
         credit.members.insert("a".into(), "A".into());
         let mut pass = |accounts: &[Option<Account>]| {

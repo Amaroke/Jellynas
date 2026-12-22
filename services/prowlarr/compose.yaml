@@ -23,7 +23,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Prowlarr
       dashboard.section: Automation
-      dashboard.description: Indexers
+      dashboard.order: "3"
       dashboard.widget: prowlarr
       dashboard.icon: prowlarr.svg
       dashboard.href: https://prowlarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

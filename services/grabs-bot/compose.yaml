@@ -28,7 +28,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Grabs bot
       dashboard.section: Discord
-      dashboard.description: Asks on Discord before each upgrade starts, and drives every grab
+      dashboard.order: "1"
       dashboard.icon: discord.svg
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"

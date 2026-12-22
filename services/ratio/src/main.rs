@@ -15,7 +15,7 @@ use farm::{TRACKER_CALLS, Torrents};
 use links::{Disk, Links, TORRENTS};
 use serde_json::{Value, json};
 use sources::{Library, Lldap};
-use state::{Controls, GB, Settings, Snapshot, State, of_tracker};
+use state::{Controls, Settings, Snapshot, State, of_tracker};
 use std::env;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -66,7 +66,6 @@ fn settings_from_env() -> Settings {
     Settings {
         sites,
         cross_seed_key: read("CROSS_SEED_API_KEY"),
-        farm_size: positive("RATIO_MAX_SIZE_GB", 100.0) * GB,
     }
 }
 
@@ -102,13 +101,12 @@ fn run_once(
     trackers: &[&dyn Tracker],
     disk: &dyn Disk,
     sources: Option<&Sources>,
-    base: &Settings,
+    settings: &Settings,
     controls: &Snapshot,
     state: &mut State,
     now: f64,
 ) -> Result<Value, String> {
-    let settings = base.with(controls);
-    farm::prepare(qbt, &settings)?;
+    farm::prepare(qbt, settings)?;
     let mut accounts = vec![];
     for (site, tracker) in settings.sites.iter().zip(trackers) {
         if site.by_hand() {
@@ -130,21 +128,21 @@ fn run_once(
         accounts.push(account);
     }
     let mut torrents = listed(qbt)?;
-    ledger::record(qbt, state, &torrents, &settings, now);
+    ledger::record(qbt, state, &torrents, settings, now);
     ledger::report(state, now);
     for (site, account) in settings.sites.iter().zip(&mut accounts) {
         if !site.by_hand() {
             continue;
         }
         let totals = controls.totals.get(&of_tracker("totals", &site.name));
-        *account = ledger::count_by_hand(state, &settings, &torrents, site, totals);
+        *account = ledger::count_by_hand(state, settings, &torrents, site, totals);
         let standing = state.trackers.entry(site.name.clone()).or_default();
         standing.shown_account = account.clone();
         farm::weigh_floor(site, standing, account.as_ref());
     }
     if let Some(sources) = sources {
         credit::pass(
-            state, sources, &settings, controls, &torrents, &accounts, now,
+            state, sources, settings, controls, &torrents, &accounts, now,
         );
     }
     for (site, account) in settings.sites.iter().zip(&accounts) {
@@ -171,29 +169,21 @@ fn run_once(
             println!("Cannot reach Prowlarr: {error}");
         }
     }
-    let filing = now - state.filed_at >= FILING;
-    if filing {
-        farm::file_library(qbt, disk, &settings, state, &mut torrents)?;
+    if now - state.filed_at >= FILING {
+        farm::file_library(qbt, disk, settings, state, &mut torrents)?;
         state.filed_at = now;
     }
     if controls.on("clean_public") {
-        farm::clean_public(qbt, &settings, state, &mut torrents)?;
+        farm::clean_public(qbt, settings, state, &mut torrents)?;
     }
     farm::tag(qbt, &torrents)?;
     let torrents = listed(qbt)?;
-    let farmed = torrents
-        .values()
-        .filter(|t| t.category == farm::FARM)
-        .map(|t| &t.hash);
-    if filing || !farmed.eq(state.farm_disk.keys()) {
-        state.farm_disk = ledger::farm_disk(qbt, disk, &torrents);
-    }
     for (site, account) in settings.sites.iter().zip(&accounts) {
-        let seeds = ledger::seeded_on(state, &settings, &torrents, site);
+        let seeds = ledger::seeded_on(state, settings, &torrents, site);
         let standing = state.trackers.entry(site.name.clone()).or_default();
         ledger::record_day(standing, site.floor, seeds, account.as_ref(), now);
     }
-    Ok(ledger::board_of(state, &settings, controls, &torrents, now))
+    Ok(ledger::board_of(state, settings, controls, &torrents, now))
 }
 
 enum Order {
@@ -297,11 +287,11 @@ fn handle(shared: &Shared, mut request: tiny_http::Request) {
                 answer(request, 400, &json!({"error": error}));
                 return;
             }
-            let snapshot = controls.snapshot(&shared.settings);
+            let snapshot = controls.snapshot();
             drop(controls);
             let mut board = shared.board.lock().expect("board lock");
             if let Some(totals) = snapshot.totals.get(name) {
-                let settings = shared.settings.with(&snapshot);
+                let settings = &shared.settings;
                 for (site, tracker) in settings
                     .sites
                     .iter()
@@ -388,14 +378,10 @@ fn main() {
         std::process::exit(1);
     });
     let controls = Controls::load(Path::new(CONTROLS), &settings);
-    let snapshot = controls.snapshot(&settings);
+    let snapshot = controls.snapshot();
     let (wake, woken): (Sender<Order>, Receiver<Order>) = mpsc::channel();
     let shared = Arc::new(Shared {
-        board: Mutex::new(ledger::waiting_board(
-            &state,
-            &settings.with(&snapshot),
-            &snapshot,
-        )),
+        board: Mutex::new(ledger::waiting_board(&state, &settings, &snapshot)),
         controls: Mutex::new(controls),
         settings: settings.clone(),
         wake: Mutex::new(wake),
@@ -415,11 +401,7 @@ fn main() {
         }
     );
     loop {
-        let snapshot = shared
-            .controls
-            .lock()
-            .expect("controls lock")
-            .snapshot(&settings);
+        let snapshot = shared.controls.lock().expect("controls lock").snapshot();
         match run_once(
             &qbt,
             &prowlarr,
@@ -433,23 +415,19 @@ fn main() {
             now(),
         ) {
             Ok(board) => {
-                let current = shared
-                    .controls
-                    .lock()
-                    .expect("controls lock")
-                    .snapshot(&settings);
+                let current = shared.controls.lock().expect("controls lock").snapshot();
                 let mut board = board;
-                ledger::show_entries(&mut board, &settings.with(&current), &current, &state);
+                ledger::show_entries(&mut board, &settings, &current, &state);
                 board["controls"] = serde_json::to_value(current).unwrap_or(Value::Null);
                 *shared.board.lock().expect("board lock") = board;
             }
             Err(error) => {
                 println!("Cannot run the Farm: {error}");
-                let waiting = ledger::waiting_board(&state, &settings.with(&snapshot), &snapshot);
+                let waiting = ledger::waiting_board(&state, &settings, &snapshot);
                 let mut board = shared.board.lock().expect("board lock");
                 board["trackers"] = waiting["trackers"].clone();
                 board["credit"] = waiting["credit"].clone();
-                ledger::show_entries(&mut board, &settings.with(&snapshot), &snapshot, &state);
+                ledger::show_entries(&mut board, &settings, &snapshot, &state);
                 board["controls"] = serde_json::to_value(&snapshot).unwrap_or(Value::Null);
             }
         }
@@ -485,7 +463,7 @@ mod tests {
     }
 
     fn snapshot(settings: &Settings) -> Snapshot {
-        Controls::load(Path::new("/nonexistent/controls.json"), settings).snapshot(settings)
+        Controls::load(Path::new("/nonexistent/controls.json"), settings).snapshot()
     }
 
     fn two_trackers() -> Settings {
@@ -616,7 +594,7 @@ mod tests {
                 &FakeDisk::default(),
                 None,
                 settings,
-                &controls.snapshot(settings),
+                &controls.snapshot(),
                 state,
                 1_800_000_000.0,
             )
@@ -628,7 +606,7 @@ mod tests {
         assert!(state.trackers["alpha"].paused);
         let entry = json!({"uploaded_gb": 300, "downloaded_gb": 100});
         controls.change("totals:alpha", &entry).unwrap();
-        let entered = controls.snapshot(&settings);
+        let entered = controls.snapshot();
         let mut waiting = ledger::waiting_board(&state, &settings, &entered);
         ledger::show_entries(&mut waiting, &settings, &entered, &state);
         assert_eq!(3.0, waiting["trackers"][0]["account"]["ratio"]);
@@ -640,49 +618,5 @@ mod tests {
         let board = run(&settings, &controls, &mut state);
         assert_eq!(Value::Null, board["trackers"][0]["account"]["ratio"]);
         assert!(state.trackers["alpha"].paused);
-    }
-
-    #[test]
-    fn a_run_weighs_a_new_farm_torrent_by_its_own_files() {
-        let mut cross = torrent("A", farm::FARM);
-        cross.save_path = "/data/torrents/cross-seed/Alpha".into();
-        cross.size = 5 * state::GB as i64;
-        let qbt = FakeQbt {
-            files: [("a".to_string(), vec!["linked.mkv".to_string()])].into(),
-            ..FakeQbt::default()
-        };
-        *qbt.torrents.borrow_mut() = vec![cross];
-        let disk = FakeDisk {
-            files: [(
-                "/data/torrents/cross-seed/Alpha/linked.mkv".to_string(),
-                DiskFile {
-                    inode: (1, 1),
-                    links: 2,
-                    size: 5,
-                },
-            )]
-            .into(),
-            ..FakeDisk::default()
-        };
-        let mut settings = settings();
-        settings.sites.clear();
-        let mut state = State {
-            filed_at: 1_800_000_000.0,
-            ..State::default()
-        };
-        let board = run_once(
-            &qbt,
-            &FakeProwlarr::default(),
-            &[],
-            &[],
-            &disk,
-            None,
-            &settings,
-            &snapshot(&settings),
-            &mut state,
-            1_800_000_060.0,
-        )
-        .unwrap();
-        assert_eq!(0.0, board["farm"]["slices"][0]["gb"]);
     }
 }

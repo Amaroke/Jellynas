@@ -9,7 +9,6 @@ members = [
   "services/grabs-bot",
   "services/music-bot",
   "services/policy",
-  "services/pr-radar",
   "services/ratio",
   "services/sagas",
   "services/twitch-drops-bot",

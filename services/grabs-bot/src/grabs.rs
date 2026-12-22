@@ -21,6 +21,12 @@ pub enum App {
     Qbittorrent,
 }
 
+#[derive(Default)]
+pub struct Farm {
+    pub ratios: Vec<(String, f64)>,
+    pub forced: bool,
+}
+
 pub trait Sources {
     fn queue(&self, app: App) -> Result<Vec<Value>, String>;
     fn file(&self, app: App, record: &Value) -> Result<Option<Value>, String>;
@@ -31,7 +37,7 @@ pub trait Sources {
     fn stop(&self, hash: &str) -> Result<(), String>;
     fn rename(&self, hash: &str, name: &str) -> Result<(), String>;
     fn loose(&self) -> Result<Vec<Value>, String>;
-    fn ratios(&self) -> Vec<(String, f64)>;
+    fn farm(&self) -> Farm;
     fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
     fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String>;
     fn cutoff(&self, app: App, profile: i64) -> Result<Option<i64>, String>;
@@ -125,7 +131,7 @@ fn ids(records: &[Value]) -> Vec<i64> {
 }
 
 fn has_file(record: &Value) -> bool {
-    record["movie"]["hasFile"].as_bool().unwrap_or(false)
+    record["movie"]["movieFileId"].as_i64().unwrap_or(0) > 0
         || record["episode"]["hasFile"].as_bool().unwrap_or(false)
 }
 
@@ -280,7 +286,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         app: App,
         records: &[Value],
         running: bool,
-        ratios: &[(String, f64)],
+        farm: &Farm,
         now: i64,
     ) -> Result<(), String> {
         let grabbed = self
@@ -288,7 +294,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .history(app, hash)?
             .into_iter()
             .find(|event| event["eventType"].as_str() == Some("grabbed"));
-        let info = self.info(grabbed.as_ref(), app, records, ratios)?;
+        let info = self.info(grabbed.as_ref(), app, records, &farm.ratios)?;
         if !running && info.upgrade && self.short(app, records, &info)? {
             for id in ids(records) {
                 self.sources.remove(app, id)?;
@@ -311,7 +317,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         {
             println!("Cannot rename {}: {error}", info.release);
         }
-        let validation = info.upgrade && !info.indexer.starts_with(NYAA);
+        let validation = info.upgrade && !info.indexer.starts_with(NYAA) && !farm.forced;
         let stage = if running {
             Stage::Running
         } else if validation {
@@ -480,12 +486,12 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         }
         let hashes: Vec<String> = grouped.keys().cloned().collect();
         let states = self.sources.states(&hashes)?;
-        let ratios = self.sources.ratios();
+        let farm = self.sources.farm();
         for (hash, (app, records)) in &grouped {
             let running = states.get(hash).map(|state| !stopped(state));
             let tracked = self.state.grabs.get_mut(hash);
             let Some(entry) = tracked.filter(|entry| entry.app != App::Qbittorrent) else {
-                let arrived = self.arrive(hash, *app, records, running == Some(true), &ratios, now);
+                let arrived = self.arrive(hash, *app, records, running == Some(true), &farm, now);
                 if let Err(error) = arrived {
                     println!("Cannot take the grab {hash}: {error}");
                 }
@@ -499,6 +505,15 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             let next = match (blocked(records), running, &entry.stage) {
                 (Some(reason), _, _) => Stage::Blocked(reason),
                 (None, Some(true), _) => Stage::Running,
+                (None, Some(false), Stage::Waiting) if farm.forced => {
+                    match self.sources.start(hash) {
+                        Ok(()) => Stage::Running,
+                        Err(error) => {
+                            println!("Cannot start the forced upgrade {hash}: {error}");
+                            Stage::Waiting
+                        }
+                    }
+                }
                 (None, Some(false), Stage::Waiting) => Stage::Waiting,
                 (None, Some(false), _) => Stage::Paused,
                 (None, None, Stage::Blocked(_)) => Stage::Paused,

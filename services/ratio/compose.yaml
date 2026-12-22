@@ -27,13 +27,13 @@ services:
       SEERR_API_KEY: ${SEERR_API_KEY}
       LLDAP_RATIO_PASSWORD: ${LLDAP_RATIO_PASSWORD:-}
       CROSS_SEED_API_KEY: ${CROSS_SEED_API_KEY}
-      RATIO_MAX_SIZE_GB: ${RATIO_MAX_SIZE_GB:-}
       RATIO_FLOOR: ${RATIO_FLOOR:-}
     labels:
       kuma.ratio.docker.name: Ratio
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Ratio
-      dashboard.section: Farm
+      dashboard.section: Downloads
+      dashboard.order: "4"
       dashboard.icon: speedtest-tracker.svg
       dashboard.icon-dark: speedtest-tracker-light.svg
       dashboard.switchable: "true"
