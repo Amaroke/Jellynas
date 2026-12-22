@@ -12,5 +12,5 @@ animés dans une meilleure qualité. Ça va durer plusieurs jours.
 ## 🧹 Et après
 
 En parallèle, je refais un tour complet de tout le NAS. Une fois fini, le NAS
-de 2027 sera propre et complet : plus besoin d'ajout ni de modification en
+de 2027 sera propre et complet, plus besoin d'ajout ni de modification en
 théorie, juste la maintenance habituelle.
