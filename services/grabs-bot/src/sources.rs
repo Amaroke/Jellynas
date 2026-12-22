@@ -261,6 +261,11 @@ impl Sources for Http {
         Ok(found["totalRecords"].as_u64().unwrap_or_default())
     }
 
+    fn cutoff(&self, app: App, profile: i64) -> Result<Option<i64>, String> {
+        let found = self.get_arr(app, &format!("/api/v3/qualityprofile/{profile}"))?;
+        Ok(found["cutoffFormatScore"].as_i64())
+    }
+
     fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String> {
         let date = Timestamp::from_second(since)
             .map_err(|error| error.to_string())?
