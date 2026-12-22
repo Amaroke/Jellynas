@@ -9,6 +9,7 @@ const GONE_AFTER: i64 = 3600;
 const DAY: i64 = 86_400;
 const REPORT_AT: i64 = 8 * 3600;
 const KEPT: i64 = 30 * 86_400;
+const STYLE: u32 = 1;
 const NYAA: &str = "Nyaa";
 const BLOCKED: [&str; 3] = ["importBlocked", "importFailed", "failedPending"];
 
@@ -90,6 +91,8 @@ struct State {
     primed: bool,
     #[serde(default)]
     reported: i64,
+    #[serde(default)]
+    style: u32,
 }
 
 fn already() -> bool {
@@ -451,7 +454,22 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         Ok(())
     }
 
+    fn restyle(&mut self) {
+        if self.state.style >= STYLE {
+            return;
+        }
+        for entry in self.state.grabs.values() {
+            let body = message::body(&entry.info, &entry.stage);
+            if let Err(error) = self.posts.edit(&entry.message, &body) {
+                println!("Cannot restyle {}: {error}", entry.info.title);
+            }
+        }
+        println!("Restyled {} messages", self.state.grabs.len());
+        self.state.style = STYLE;
+    }
+
     pub fn refresh(&mut self, now: i64) -> Result<usize, String> {
+        self.restyle();
         let mut grouped: BTreeMap<String, (App, Vec<Value>)> = BTreeMap::new();
         for app in [App::Radarr, App::Sonarr] {
             for record in self.sources.queue(app)? {

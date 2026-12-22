@@ -972,3 +972,28 @@ fn a_torrent_outside_the_queues_refused_below_the_cutoff_keeps_its_message() {
     assert_eq!(GREY, scene.color(0));
     assert!(scene.text(0).contains("Refusé"));
 }
+
+#[test]
+fn the_messages_of_an_older_style_are_restyled_once() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    scene.queue("radarr", vec![]);
+    scene.world.0.borrow_mut().history.insert(
+        "aa".into(),
+        vec![json!({"eventType": "downloadFolderImported"})],
+    );
+    scene.refresh(NOW + 30);
+    let path = scene._folder.path().join("state.json");
+    let mut state: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    state.as_object_mut().unwrap().remove("style");
+    std::fs::write(&path, state.to_string()).unwrap();
+    scene.world.0.borrow_mut().messages[0] = json!({"content": "✅ Importé"});
+    let edits = scene.edits();
+    scene.grabs = Grabs::open(scene.world.clone(), scene.world.clone(), path).unwrap();
+    scene.refresh(NOW + 60);
+    assert_eq!(edits + 1, scene.edits());
+    assert_eq!(GREEN, scene.color(0));
+    scene.refresh(NOW + 90);
+    assert_eq!(edits + 1, scene.edits());
+}
