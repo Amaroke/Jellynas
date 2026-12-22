@@ -27,7 +27,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Jellyfin
       dashboard.section: Watch
-      dashboard.description: Streams the Library
+      dashboard.order: "1"
       dashboard.widget: jellyfin
       dashboard.icon: jellyfin.svg
       dashboard.href: https://jellyfin.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

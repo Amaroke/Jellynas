@@ -7,9 +7,6 @@ Optional. Requires [Deploy](../install/4-deploy.md) and a Discord server you man
 `discord-posts` keeps a Discord server up to date for your Friends: the links, the
 guides, what changed, what arrived in the Library, and what became of their requests.
 
-This page also covers `pr-radar`, which shows your pull requests of GitHub on the
-Dashboard.
-
 ## What is mine, and what you can use
 
 This module is the most personal one. Read this before you fill in a webhook:
@@ -128,20 +125,6 @@ Three skills of Claude Code help me with this:
 [`publish-discord`](../../.claude/skills/publish-discord/SKILL.md) publishes it, and
 [`feedback-to-issues`](../../.claude/skills/feedback-to-issues/SKILL.md) turns what
 the Friends wrote into issues.
-
-## PR radar
-
-`pr-radar` follows the pull requests of all your GitHub repos, and the ones you opened
-elsewhere. It reads GitHub every 3 minutes, and shows them in the Dashboard and at
-`https://prs.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/pulls`.
-
-1. In GitHub, Settings > Developer settings > Fine-grained tokens, create a token for
-   "All repositories", read-only, with the permissions Pull requests, Commit statuses
-   and Actions.
-2. Copy it to `PR_RADAR_GITHUB_TOKEN`, and restart doco-cd.
-
-Without a token, it cannot start. Shut it down in the
-[Dashboard](../operate/dashboard.md) if you do not want it.
 
 ## The other webhooks
 

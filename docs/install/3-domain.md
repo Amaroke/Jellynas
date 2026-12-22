@@ -132,10 +132,8 @@ From the local network only:
 | TrueNAS                                    | `https://truenas.lan.<DOMAIN>:<CADDY_HTTPS_PORT>`            |
 
 [`discord-posts`](../modules/discord.md) also answers at
-`https://actions.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/actions`, and
-[`pr-radar`](../modules/discord.md) at
-`https://prs.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/pulls`. cross-seed has no page and no
-address.
+`https://actions.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/actions`. cross-seed has no page and
+no address.
 
 ## Check that it works
 

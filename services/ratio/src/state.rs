@@ -81,7 +81,6 @@ pub struct State {
     pub zen: BTreeMap<String, (i64, i64)>,
     pub report: Report,
     pub trackers: BTreeMap<String, Standing>,
-    pub farm_disk: BTreeMap<String, f64>,
     pub credit: crate::credit::Credit,
 }
 
@@ -137,23 +136,7 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
         .map_err(|error| format!("Cannot save {}: {error}", path.display()))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Number {
-    pub unit: f64,
-    pub low: f64,
-    pub high: f64,
-}
-
-pub const SWITCHES: [(&str, bool); 1] = [("clean_public", true)];
-
-pub const NUMBERS: [(&str, Number); 1] = [(
-    "farm_size_gb",
-    Number {
-        unit: GB,
-        low: 1.0,
-        high: 100000.0,
-    },
-)];
+pub const SWITCHES: [(&str, bool); 2] = [("clean_public", true), ("force_upgrade", false)];
 
 const MOST_GB: f64 = 1e9;
 
@@ -176,7 +159,6 @@ pub fn of_tracker(control: &str, tracker: &str) -> String {
 
 struct Known {
     switches: Vec<(String, bool)>,
-    numbers: Vec<(String, Number)>,
     totals: Vec<String>,
 }
 
@@ -184,7 +166,6 @@ struct Known {
 pub struct Settings {
     pub sites: Vec<Site>,
     pub cross_seed_key: String,
-    pub farm_size: f64,
 }
 
 impl Settings {
@@ -192,30 +173,10 @@ impl Settings {
         self.sites.iter().find(|site| site.name == name)
     }
 
-    pub fn number(&self, name: &str) -> f64 {
-        if name == "farm_size_gb" {
-            self.farm_size
-        } else {
-            0.0
-        }
-    }
-
-    pub fn with(&self, controls: &Snapshot) -> Settings {
-        let mut found = self.clone();
-        if let Some(size) = controls.numbers.get("farm_size_gb") {
-            found.farm_size = size * GB;
-        }
-        found
-    }
-
     fn known(&self) -> Known {
         let switches = SWITCHES
             .iter()
             .map(|(name, on)| (name.to_string(), *on))
-            .collect();
-        let numbers = NUMBERS
-            .iter()
-            .map(|(name, number)| (name.to_string(), *number))
             .collect();
         let totals = self
             .sites
@@ -223,18 +184,13 @@ impl Settings {
             .filter(|site| site.by_hand())
             .map(|site| of_tracker("totals", &site.name))
             .collect();
-        Known {
-            switches,
-            numbers,
-            totals,
-        }
+        Known { switches, totals }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Snapshot {
     pub switches: BTreeMap<String, bool>,
-    pub numbers: BTreeMap<String, f64>,
     pub totals: BTreeMap<String, Totals>,
     pub weights: BTreeMap<String, f64>,
 }
@@ -248,7 +204,6 @@ impl Snapshot {
 #[derive(Clone, Serialize)]
 struct Chosen {
     switches: Map<String, Value>,
-    numbers: Map<String, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     totals: BTreeMap<String, Totals>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -288,11 +243,6 @@ impl Controls {
                 "switches",
                 known.switches.iter().map(|(name, _)| name),
             ),
-            numbers: kept(
-                &saved,
-                "numbers",
-                known.numbers.iter().map(|(name, _)| name),
-            ),
             totals: kept(&saved, "totals", known.totals.iter()),
             weights: BTreeMap::deserialize(&saved["weights"]).unwrap_or_default(),
         };
@@ -310,7 +260,7 @@ impl Controls {
         controls
     }
 
-    pub fn snapshot(&self, settings: &Settings) -> Snapshot {
+    pub fn snapshot(&self) -> Snapshot {
         let switches = self
             .known
             .switches
@@ -325,24 +275,8 @@ impl Controls {
                 (name.clone(), value)
             })
             .collect();
-        let numbers = self
-            .known
-            .numbers
-            .iter()
-            .map(|(name, number)| {
-                let fallback = (settings.number(name) / number.unit * 100.0).round() / 100.0;
-                let value = self
-                    .chosen
-                    .numbers
-                    .get(name)
-                    .and_then(Value::as_f64)
-                    .unwrap_or(fallback);
-                (name.clone(), value)
-            })
-            .collect();
         Snapshot {
             switches,
-            numbers,
             totals: self.chosen.totals.clone(),
             weights: self.chosen.weights.clone(),
         }
@@ -355,21 +289,6 @@ impl Controls {
                 return Err(format!("{name} takes true or false"));
             }
             chosen.switches.insert(name.into(), value.clone());
-        } else if let Some((_, number)) = self.known.numbers.iter().find(|(known, _)| known == name)
-        {
-            match value.as_f64() {
-                Some(found)
-                    if !value.is_boolean() && (number.low..=number.high).contains(&found) =>
-                {
-                    chosen.numbers.insert(name.into(), value.clone());
-                }
-                _ => {
-                    return Err(format!(
-                        "{name} takes a number from {} to {}",
-                        number.low, number.high
-                    ));
-                }
-            }
         } else if self.known.totals.iter().any(|known| known == name) {
             let totals = totals_of(value).ok_or_else(|| {
                 format!("{name} takes uploaded_gb and downloaded_gb, from 0 to {MOST_GB}")
@@ -416,7 +335,6 @@ mod tests {
         Settings {
             sites: vec![site("alpha"), site("beta")],
             cross_seed_key: String::new(),
-            farm_size: 100.0 * GB,
         }
     }
 
@@ -502,23 +420,27 @@ mod tests {
         )
         .unwrap();
         let controls = Controls::load(&path, &settings());
-        let snapshot = controls.snapshot(&settings());
+        let snapshot = controls.snapshot();
         assert!(!snapshot.on("clean_public"));
         assert_eq!(
-            vec!["clean_public"],
+            vec!["clean_public", "force_upgrade"],
             snapshot.switches.keys().collect::<Vec<_>>()
         );
-        assert_eq!(
-            vec!["farm_size_gb"],
-            snapshot.numbers.keys().collect::<Vec<_>>()
-        );
-        let effective = settings().with(&snapshot);
-        assert_eq!(2.0, effective.sites[0].floor);
-        assert_eq!(2.0, effective.sites[1].floor);
         let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-        assert_eq!(
-            json!({"switches": {"clean_public": false}, "numbers": {"farm_size_gb": 50}}),
-            saved
+        assert_eq!(json!({"switches": {"clean_public": false}}), saved);
+    }
+
+    #[test]
+    fn force_upgrade_starts_off_and_survives_a_restart() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("controls.json");
+        let mut controls = Controls::load(&path, &settings());
+        assert!(!controls.snapshot().on("force_upgrade"));
+        controls.change("force_upgrade", &json!(true)).unwrap();
+        assert!(
+            Controls::load(&path, &settings())
+                .snapshot()
+                .on("force_upgrade")
         );
     }
 
@@ -526,19 +448,26 @@ mod tests {
     fn a_control_out_of_range_or_unknown_is_refused() {
         let folder = tempfile::tempdir().unwrap();
         let mut controls = Controls::load(&folder.path().join("controls.json"), &settings());
-        assert!(controls.change("farm_size_gb", &json!(0)).is_err());
-        assert!(controls.change("farm_size_gb", &json!(true)).is_err());
+        assert!(controls.change("farm_size_gb", &json!(150)).is_err());
         assert!(controls.change("clean_public", &json!(1)).is_err());
+        assert!(controls.change("force_upgrade", &json!("on")).is_err());
         for gone in ["floor:alpha", "blocked:alpha", "even:alpha", "goal:alpha"] {
             assert!(controls.change(gone, &json!(1.5)).is_err(), "{gone}");
         }
         assert!(controls.change("hold:alpha", &json!(false)).is_err());
         assert!(controls.change("free", &json!(true)).is_err());
-        assert!(controls.change("farm_size_gb", &json!(150)).is_ok());
-        assert_eq!(
-            150.0,
-            controls.snapshot(&settings()).numbers["farm_size_gb"]
-        );
+    }
+
+    #[test]
+    fn a_state_saved_with_the_farm_disk_still_loads() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("state.json");
+        fs::write(
+            &path,
+            r#"{"farm_disk": {"a": 1.5}, "filed_at": 3.0, "trackers": {}}"#,
+        )
+        .unwrap();
+        assert_eq!(3.0, load_state(&path, None).unwrap().filed_at);
     }
 
     #[test]
@@ -558,13 +487,13 @@ mod tests {
         let negative = json!({"uploaded_gb": 3, "downloaded_gb": -1});
         assert!(controls.change("totals:beta", &negative).is_err());
         controls.change("totals:beta", &entry).unwrap();
-        let entered = controls.snapshot(&settings).totals;
+        let entered = controls.snapshot().totals;
         assert_eq!(300.5, entered["totals:beta"].uploaded_gb);
         let restarted = Controls::load(&path, &settings);
-        assert_eq!(entered, restarted.snapshot(&settings).totals);
+        assert_eq!(entered, restarted.snapshot().totals);
         settings.sites[1].key = "key".into();
         let keyed = Controls::load(&path, &settings);
-        assert!(keyed.snapshot(&settings).totals.is_empty());
+        assert!(keyed.snapshot().totals.is_empty());
     }
 
     #[test]
@@ -578,9 +507,7 @@ mod tests {
         assert!(controls.change("weight:", &json!(1)).is_err());
         controls.change("weight:renee", &json!(0)).unwrap();
         controls.change("weight:otto", &json!(2.5)).unwrap();
-        let weights = Controls::load(&path, &settings())
-            .snapshot(&settings())
-            .weights;
+        let weights = Controls::load(&path, &settings()).snapshot().weights;
         assert_eq!(0.0, weights["renee"]);
         assert_eq!(2.5, weights["otto"]);
     }
@@ -593,16 +520,6 @@ mod tests {
             &settings(),
         );
         assert!(controls.change("clean_public", &json!(false)).is_err());
-        assert!(controls.snapshot(&settings()).on("clean_public"));
-    }
-
-    #[test]
-    fn the_numbers_of_the_controls_override_the_settings() {
-        let folder = tempfile::tempdir().unwrap();
-        let mut controls = Controls::load(&folder.path().join("controls.json"), &settings());
-        controls.change("farm_size_gb", &json!(150)).unwrap();
-        let effective = settings().with(&controls.snapshot(&settings()));
-        assert_eq!(150.0 * GB, effective.farm_size);
-        assert_eq!(2.0, effective.sites[0].floor);
+        assert!(controls.snapshot().on("clean_public"));
     }
 }

@@ -20,7 +20,7 @@ services:
       docker-volume-backup.stop-during-backup: "true"
       dashboard.name: Twitch Drops Miner
       dashboard.section: Automation
-      dashboard.description: Earns the timed drops of Twitch
+      dashboard.order: "5"
       dashboard.monitor: http://twitch-drops-miner:8080/healthz
       dashboard.icon: twitch.svg
       dashboard.href: https://twitch-drops-miner.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}

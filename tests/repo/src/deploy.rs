@@ -62,7 +62,6 @@ fn the_ci_builds_every_image_of_the_repo_that_a_service_runs() {
             "ghcr.io/amaroke/jellynas-grabs-bot:main",
             "ghcr.io/amaroke/jellynas-music-bot:main",
             "ghcr.io/amaroke/jellynas-policy:main",
-            "ghcr.io/amaroke/jellynas-pr-radar:main",
             "ghcr.io/amaroke/jellynas-ratio:main",
             "ghcr.io/amaroke/jellynas-sagas:main",
             "ghcr.io/amaroke/jellynas-twitch-drops-bot:main",

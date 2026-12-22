@@ -97,7 +97,6 @@ const N = {
   dococd: ["card", "doco-cd", "deploys main"],
   backup: ["card", "Backup", "appdata, every night"],
   discordposts: ["card", "discord-posts", "tutos, Patch notes, Arrivals"],
-  prradar: ["card", "PR radar", "open pull requests"],
   torrents: ["store", "Torrents", "downloads and seeds"],
   library: ["store", "Library", "movies, shows, music, books"],
   appdata: ["store", "Appdata", "settings of the apps"],
@@ -288,14 +287,13 @@ const P = [
     title: "5. Deploy, back up and post",
     sub: "The NAS runs what main says.",
     groups: {
-      deploy: ["dococd", "backup", "prradar", "discordposts", "musicbot"],
+      deploy: ["dococd", "backup", "discordposts", "musicbot"],
     },
     nodes: ["admin", "github", "docker", "appdata", "backups", "discord"],
     edges: [
       ["admin", "github", "merges", "deploy"],
       ["dococd", "github", "pulls main", "deploy"],
       ["dococd", "docker", "deploys", "deploy"],
-      ["prradar", "github", "reads", "deploy"],
       ["backup", "appdata", "reads", "deploy"],
       ["backup", "backups", "archives", "deploy"],
       ["backup", "discord", "alerts", "deploy"],

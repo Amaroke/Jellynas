@@ -4,10 +4,9 @@ use crate::report::{self, Report};
 use crate::table;
 use serde_json::{Value, json};
 
-const FACTS: [(&str, &str); 5] = [
+const FACTS: [(&str, &str); 4] = [
     ("containers", "containers"),
     ("trackers", "trackers"),
-    ("disk", "disk budget"),
     ("atRisk", "hit and run risks"),
     ("switches", "switches"),
 ];
@@ -124,18 +123,6 @@ fn risk_rows(at_risk: &Value) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn disk_line(report: &Report) -> String {
-    match report.fact("disk") {
-        Some(disk) => format!(
-            "Disk budget: {} of {} GB used, {} GB left",
-            table::known(&disk["usedGb"]),
-            table::known(&disk["budgetGb"]),
-            table::known(&disk["roomGb"])
-        ),
-        None => format!("Disk budget: {}", table::UNKNOWN),
-    }
-}
-
 fn show(report: &Report) {
     report.header("Farm");
     println!("Updated: {}", table::known(&report.facts()["updatedAt"]));
@@ -144,7 +131,6 @@ fn show(report: &Report) {
         &["Tracker", "Ratio", "Paused", "Seeds", "Goal", "Floor"],
         report.fact("trackers").map(tracker_rows),
     );
-    println!("\n{}", disk_line(report));
     table::print_known(
         "Hit and run",
         &["Tracker", "Torrent", "State", "Left", "qBittorrent state"],
@@ -185,7 +171,7 @@ mod tests {
     #[test]
     fn unknown_switches_are_listed_and_offer_nothing() {
         let report = parse(&output(
-            json!({"containers": {}, "trackers": [], "disk": {}, "atRisk": []}),
+            json!({"containers": {}, "trackers": [], "atRisk": []}),
         ));
         assert_eq!(
             vec!["[unknown] switches: not read on the NAS".to_string()],
@@ -199,7 +185,6 @@ mod tests {
         let report = parse("@@ report\n{\n");
         assert!(report.problems()[0].starts_with("[unknown] report: "));
         assert!(offers(&report).is_empty());
-        assert_eq!("Disk budget: unknown", disk_line(&report));
     }
 
     #[test]
@@ -230,13 +215,6 @@ mod tests {
                 "stoppedUP".into()
             ]],
             risk_rows(&at_risk)
-        );
-        let report = parse(&output(
-            json!({"disk": {"budgetGb": 500.0, "usedGb": 120.5, "roomGb": 379.5}}),
-        ));
-        assert_eq!(
-            "Disk budget: 120.5 of 500.0 GB used, 379.5 GB left",
-            disk_line(&report)
         );
     }
 }

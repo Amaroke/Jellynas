@@ -14,10 +14,6 @@ struct Goal {
     ratio: Option<f64>,
 }
 
-fn rounded(value: f64) -> f64 {
-    (value * 100.0).round() / 100.0
-}
-
 fn goal_of(definition: &[String]) -> Goal {
     let mut goal = Goal::default();
     let mut field = None;
@@ -132,24 +128,8 @@ fn show_board(report: &mut Report, board: &Value, goals: &BTreeMap<String, Goal>
             })
         })
         .collect();
-    let used: f64 = board["farm"]["slices"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|slice| slice["gb"].as_f64())
-        .sum();
-    let budget = board["farm"]["budget_gb"].as_f64();
-    let used = (!board["updated_at"].is_null()).then_some(used);
     report.fact("updatedAt", board["updated_at"].clone());
     report.fact("trackers", json!(trackers));
-    report.fact(
-        "disk",
-        json!({
-            "budgetGb": budget,
-            "usedGb": used.map(rounded),
-            "roomGb": budget.zip(used).map(|(budget, used)| rounded(budget - used)),
-        }),
-    );
     report.fact("switches", board["controls"]["switches"].clone());
 }
 
@@ -272,7 +252,6 @@ torrent|g|alpha
         json!({
             "updated_at": updated_at,
             "controls": {"switches": {"clean_public": false}},
-            "farm": {"budget_gb": 100.0, "slices": [{"gb": 20.5}, {"gb": 10.0}]},
             "trackers": [{
                 "name": "alpha",
                 "display_name": "Alpha",
@@ -284,7 +263,7 @@ torrent|g|alpha
     }
 
     #[test]
-    fn the_board_gives_each_tracker_and_the_room_left() {
+    fn the_board_gives_each_tracker_and_the_switches() {
         let report = run(farm(json!("2026-12-04T10:00:00+00:00")), Ok(json!([])));
         assert_eq!(
             json!([{
@@ -298,19 +277,7 @@ torrent|g|alpha
             }]),
             report.facts["trackers"]
         );
-        assert_eq!(
-            json!({"budgetGb": 100.0, "usedGb": 30.5, "roomGb": 69.5}),
-            report.facts["disk"]
-        );
+        assert!(!report.facts.contains_key("disk"));
         assert_eq!(json!(false), report.facts["switches"]["clean_public"]);
-    }
-
-    #[test]
-    fn a_board_ratio_has_not_filled_yet_leaves_the_room_unknown() {
-        let report = run(farm(Value::Null), Ok(json!([])));
-        assert_eq!(
-            json!({"budgetGb": 100.0, "usedGb": null, "roomGb": null}),
-            report.facts["disk"]
-        );
     }
 }

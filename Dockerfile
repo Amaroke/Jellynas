@@ -14,7 +14,6 @@ COPY services/discord-posts/Cargo.toml services/discord-posts/
 COPY services/grabs-bot/Cargo.toml services/grabs-bot/
 COPY services/music-bot/Cargo.toml services/music-bot/
 COPY services/policy/Cargo.toml services/policy/
-COPY services/pr-radar/Cargo.toml services/pr-radar/
 COPY services/ratio/Cargo.toml services/ratio/
 COPY services/sagas/Cargo.toml services/sagas/
 COPY services/twitch-drops-bot/Cargo.toml services/twitch-drops-bot/
@@ -70,10 +69,6 @@ ENTRYPOINT ["/music-bot"]
 FROM scratch AS policy
 COPY --from=builder /src/target/release/policy /policy
 ENTRYPOINT ["/policy"]
-
-FROM scratch AS pr-radar
-COPY --from=builder /src/target/release/pr-radar /pr-radar
-ENTRYPOINT ["/pr-radar"]
 
 FROM scratch AS ratio
 COPY --from=builder /src/target/release/ratio /ratio

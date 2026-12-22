@@ -14,7 +14,6 @@ The Dashboard has no list of services. It reads the labels of the running contai
 labels:
   dashboard.name: Radarr
   dashboard.section: Downloads
-  dashboard.description: What it does, in a few words
   dashboard.icon: radarr.svg
   dashboard.href: https://radarr.lan.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
   dashboard.widget: radarr
@@ -30,6 +29,8 @@ labels:
 | `widget`     | Which figures to show, when the Dashboard knows how to read them                       |
 | `monitor`    | Without a widget, an address that only has to answer                                   |
 | `switchable` | Shows the restart and power buttons                                                    |
+| `order`      | Its place in the section, 1 first. Without it, the row comes last, by name             |
+| `parent`     | The service it folds under, in the same section, such as a socket proxy under its app  |
 
 A label never holds a key. The labels can be read by everything that lists the
 containers.

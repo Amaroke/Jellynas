@@ -155,14 +155,6 @@
 	handle @actions {
 		reverse_proxy discord-posts:8000
 	}
-	@prs {
-		host prs.lan.{$DOMAIN}
-		remote_ip {$LAN_SUBNET}
-		path /pulls
-	}
-	handle @prs {
-		reverse_proxy pr-radar:8000
-	}
 	@twitchdropsmask {
 		host twitch-drops-miner.lan.{$DOMAIN}
 		remote_ip {$LAN_SUBNET}
