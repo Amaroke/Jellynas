@@ -65,4 +65,9 @@ impl Posts for Channel {
         }
         Ok(())
     }
+
+    fn delete(&self, message: &str) -> Result<(), String> {
+        let url = format!("{}/{message}", self.messages);
+        self.send("DELETE", &url, None).map(|_| ())
+    }
 }
