@@ -22,9 +22,10 @@ What it does:
     queues stays stopped and offers "Reprendre";
   - any other torrent stopped in qBittorrent before the end of its download gets a
     message with "Reprendre" too.
-- The message is edited as the grab goes: launched, paused, refused, failed, or gone
-  from the queue. It is deleted once the grab is imported, or once a torrent outside
-  the queues is finished.
+- The message is edited as the grab goes, and never deleted, so the channel keeps the
+  history of every grab. It is one embed, its stage on top, colored by stage: purple
+  while running, blue while it waits for you or is paused, green once imported or
+  finished, red when failed or blocked, grey when refused or gone from the queue.
 - Every morning, `grabs-bot` posts a silent report in the same channel: the movies
   and episodes below the cutoff, those missing, the Upgrades imported in the last 24
   hours, the new grabs of that day, and the Upgrades still waiting for you.

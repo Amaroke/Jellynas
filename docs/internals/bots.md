@@ -142,9 +142,10 @@ A finished torrent that is stopped gets none, since ratio decides when it seeds.
 
 A torrent that left the queue is looked up in the history of its app, by its hash. An
 import or a failure there closes the message. With nothing there for an hour, the
-message says it is gone. An import, or a torrent outside the queues that finished,
-deletes its message. Any other closed message stays on Discord. A closed grab is
-forgotten after 30 days, so a hash seen again in that time posts nothing.
+message says it is gone. No message is ever deleted: a closed one stays on Discord as
+the history of the grab, with no buttons, and the `content` is sent empty so that the
+embed alone holds the stage and its color. A closed grab is forgotten after 30 days,
+so a hash seen again in that time posts nothing.
 
 Once a day, at the first refresh after 08:00 UTC, the bot posts a silent report: the
 `totalRecords` of `wanted/cutoff` and `wanted/missing` in Radarr and Sonarr, the file

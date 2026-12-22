@@ -39,7 +39,6 @@ pub trait Sources {
 pub trait Posts {
     fn post(&self, body: &Value) -> Result<String, String>;
     fn edit(&self, message: &str, body: &Value) -> Result<(), String>;
-    fn delete(&self, message: &str) -> Result<(), String>;
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -291,10 +290,9 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             for id in ids(records) {
                 self.sources.remove(app, id)?;
             }
-            if let Some(entry) = self.state.grabs.remove(hash) {
-                if entry.stage.open() {
-                    self.posts.delete(&entry.message)?;
-                }
+            if self.state.grabs.contains_key(hash) {
+                self.change(hash, Stage::Refused)?;
+                self.state.grabs.remove(hash);
                 self.save()?;
             }
             println!("Refused {}: below the cutoff", info.release);
@@ -445,12 +443,8 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             return Ok(());
         }
         entry.stage = stage;
-        if entry.stage.success() {
-            self.posts.delete(&entry.message)?;
-        } else {
-            self.posts
-                .edit(&entry.message, &message::body(&entry.info, &entry.stage))?;
-        }
+        self.posts
+            .edit(&entry.message, &message::body(&entry.info, &entry.stage))?;
         println!("{} is now {:?}", entry.info.title, entry.stage);
         Ok(())
     }

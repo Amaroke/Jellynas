@@ -7,6 +7,11 @@ use tempfile::TempDir;
 
 const NOW: i64 = 1_800_000_000;
 const HOUR: i64 = 3600;
+const GREEN: u64 = 0x57F287;
+const RED: u64 = 0xED4245;
+const BLUE: u64 = 0x3498DB;
+const PURPLE: u64 = 0x9B59B6;
+const GREY: u64 = 0x95A5A6;
 
 #[derive(Default)]
 struct World {
@@ -19,7 +24,6 @@ struct World {
     calls: Vec<String>,
     messages: Vec<Value>,
     edits: Vec<(String, Value)>,
-    deleted: Vec<String>,
     wanted: BTreeMap<(&'static str, &'static str), u64>,
     since: BTreeMap<&'static str, Vec<Value>>,
     cutoffs: BTreeMap<i64, i64>,
@@ -167,11 +171,6 @@ impl Posts for Fake {
         world.edits.push((message.into(), body.clone()));
         Ok(())
     }
-
-    fn delete(&self, message: &str) -> Result<(), String> {
-        self.0.borrow_mut().deleted.push(message.into());
-        Ok(())
-    }
 }
 
 fn release() -> Value {
@@ -277,6 +276,10 @@ impl Scene {
             .flat_map(|row| row["components"].as_array().cloned().unwrap_or_default())
             .map(|button| button["custom_id"].as_str().unwrap().to_string())
             .collect()
+    }
+
+    fn color(&self, index: usize) -> u64 {
+        self.message(index)["embeds"][0]["color"].as_u64().unwrap()
     }
 
     fn text(&self, index: usize) -> String {
@@ -395,7 +398,7 @@ fn pause_stops_and_resume_starts_again() {
 }
 
 #[test]
-fn an_imported_grab_deletes_its_message() {
+fn an_imported_grab_keeps_its_message_in_green() {
     let mut scene = Scene::new();
     scene.queue("radarr", vec![movie(1, "aa", false)]);
     scene.refresh(NOW);
@@ -407,9 +410,12 @@ fn an_imported_grab_deletes_its_message() {
     scene.refresh(NOW + 30);
     scene.queue("radarr", vec![movie(1, "aa", false)]);
     scene.refresh(NOW + 60);
-    assert_eq!(0, scene.edits());
-    assert_eq!(vec!["1"], scene.world.0.borrow().deleted);
+    assert_eq!(1, scene.edits());
     assert_eq!(1, scene.count());
+    assert_eq!(GREEN, scene.color(0));
+    assert_eq!("", scene.message(0)["content"]);
+    assert!(scene.buttons(0).is_empty());
+    assert!(scene.text(0).contains("Importé"));
 }
 
 #[test]
@@ -642,7 +648,7 @@ fn a_stopped_torrent_outside_the_queues_offers_resume() {
 }
 
 #[test]
-fn a_resumed_torrent_outside_the_queues_deletes_its_message_once_finished() {
+fn a_resumed_torrent_outside_the_queues_keeps_its_message_once_finished() {
     let mut scene = Scene::new();
     loose(&scene, "cc", "stoppedDL");
     scene.refresh(NOW);
@@ -657,7 +663,8 @@ fn a_resumed_torrent_outside_the_queues_deletes_its_message_once_finished() {
         .insert("cc".into(), "stalledUP".into());
     scene.refresh(NOW + 30);
     scene.refresh(NOW + 60);
-    assert_eq!(vec!["1"], scene.world.0.borrow().deleted);
+    assert_eq!(GREEN, scene.color(0));
+    assert!(scene.text(0).contains("Terminé"));
 }
 
 #[test]
@@ -870,7 +877,6 @@ fn a_finished_torrent_outside_the_queues_that_shows_in_a_queue_gets_a_new_messag
         .torrents
         .insert("cc".into(), "stalledUP".into());
     scene.refresh(NOW + 30);
-    assert_eq!(vec!["1"], scene.world.0.borrow().deleted);
     let edits = scene.edits();
     scene.queue("radarr", vec![movie(1, "cc", false)]);
     scene.refresh(NOW + 60);
@@ -923,4 +929,46 @@ fn a_grab_under_its_own_title_is_not_renamed() {
     scene.queue("sonarr", vec![episode(1, "bb", 3, 0)]);
     scene.refresh(NOW);
     assert_eq!(vec!["start bb"], scene.calls());
+}
+
+#[test]
+fn each_stage_has_its_color() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    assert_eq!(PURPLE, scene.color(0));
+    scene.grabs.press("1", Button::Pause).unwrap();
+    assert_eq!(BLUE, scene.color(0));
+    scene.queue("radarr", vec![]);
+    scene.world.0.borrow_mut().history.insert(
+        "aa".into(),
+        vec![json!({"eventType": "downloadFailed", "data": {"message": "dead"}})],
+    );
+    scene.refresh(NOW + 30);
+    assert_eq!(RED, scene.color(0));
+    assert_eq!("", scene.message(0)["content"]);
+}
+
+#[test]
+fn a_waiting_upgrade_is_blue_and_a_refused_one_grey() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    assert_eq!(BLUE, scene.color(0));
+    scene.grabs.press("1", Button::Refuse).unwrap();
+    assert_eq!(GREY, scene.color(0));
+}
+
+#[test]
+fn a_torrent_outside_the_queues_refused_below_the_cutoff_keeps_its_message() {
+    let mut scene = Scene::new();
+    with_cutoff(&scene);
+    loose(&scene, "aa", "stoppedDL");
+    scene.refresh(NOW);
+    scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["remove radarr 1"], scene.calls());
+    assert_eq!(1, scene.count());
+    assert_eq!(GREY, scene.color(0));
+    assert!(scene.text(0).contains("Refusé"));
 }

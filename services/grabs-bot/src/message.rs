@@ -12,6 +12,11 @@ const DANGER: u8 = 4;
 const GIGABYTE: f64 = 1e9;
 const TEXT: usize = 1000;
 const SILENT: u64 = 4096;
+const RED: u32 = 0xED4245;
+const GREEN: u32 = 0x57F287;
+const BLUE: u32 = 0x3498DB;
+const PURPLE: u32 = 0x9B59B6;
+const GREY: u32 = 0x95A5A6;
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Release {
@@ -90,10 +95,6 @@ impl Stage {
         )
     }
 
-    pub fn success(&self) -> bool {
-        matches!(self, Stage::Imported | Stage::Done)
-    }
-
     fn text(&self) -> String {
         match self {
             Stage::Waiting => "⏳ En attente de ta validation".into(),
@@ -105,6 +106,16 @@ impl Stage {
             Stage::Refused => "🚫 Refusé".into(),
             Stage::Failed(reason) => format!("❌ Échec : {}", cut(reason)),
             Stage::Gone => "❔ Retiré de la file".into(),
+        }
+    }
+
+    fn color(&self) -> u32 {
+        match self {
+            Stage::Failed(_) | Stage::Blocked(_) => RED,
+            Stage::Imported | Stage::Done => GREEN,
+            Stage::Waiting | Stage::Paused => BLUE,
+            Stage::Running => PURPLE,
+            Stage::Refused | Stage::Gone => GREY,
         }
     }
 
@@ -187,7 +198,7 @@ pub fn report(report: &Report) -> Value {
 }
 
 pub fn body(info: &Info, stage: &Stage) -> Value {
-    let mut lines = vec![];
+    let mut lines = vec![format!("**{}**", stage.text())];
     if let Some(current) = &info.current {
         lines.push(format!("**Actuel** : {}", current.line()));
     }
@@ -212,8 +223,9 @@ pub fn body(info: &Info, stage: &Stage) -> Value {
         json!([{"type": 1, "components": buttons}])
     };
     json!({
-        "content": stage.text(),
+        "content": "",
         "embeds": [{
+            "color": stage.color(),
             "title": cut(&format!("{kind} · {}", info.title)),
             "description": lines.join("\n"),
             "footer": {"text": cut(&info.release)},
