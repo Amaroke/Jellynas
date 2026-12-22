@@ -5,6 +5,7 @@ mod notice;
 mod publish;
 
 use arrivals::Arrivals;
+use common::http;
 use issues::Board;
 use jiff::civil::Time;
 use jiff::{ToSpan, ZonedDateTime};
@@ -25,7 +26,6 @@ const ISSUES_EVERY: Duration = Duration::from_secs(3600);
 const SUMMARY_AT: Time = Time::constant(0, 0, 0, 0);
 const PUBLISH_AT: Time = Time::constant(0, 30, 0, 0);
 const ARRIVALS_EVERY: Duration = Duration::from_secs(600);
-const BODY_LIMIT: u64 = 32 * 1024 * 1024;
 const TRIES: u32 = 5;
 const ACTION_RUNNING: &str = "Publication en cours";
 const ACTIONS: [(&str, &str, &str); 1] =
@@ -44,11 +44,7 @@ fn retry_after(status: u16, reply: &Value) -> Option<Duration> {
 impl Webhook {
     fn new() -> Webhook {
         Webhook {
-            agent: ureq::Agent::config_builder()
-                .timeout_global(Some(Duration::from_secs(30)))
-                .http_status_as_error(false)
-                .build()
-                .into(),
+            agent: http::agent(30),
         }
     }
 }
@@ -61,29 +57,12 @@ impl Webhook {
         body: Option<&Value>,
         authorization: Option<&str>,
     ) -> Result<(u16, Value), String> {
-        let mut builder = ureq::http::Request::builder()
-            .method(method)
-            .uri(url)
-            .header("Content-Type", "application/json")
-            .header("User-Agent", USER_AGENT);
-        if let Some(authorization) = authorization {
-            builder = builder.header("Authorization", authorization);
-        }
-        let request = builder
-            .body(body.map(Value::to_string).unwrap_or_default())
-            .map_err(|error| error.to_string())?;
-        let mut response = self.agent.run(request).map_err(|error| error.to_string())?;
-        let status = response.status().as_u16();
-        let text = response
-            .body_mut()
-            .with_config()
-            .limit(BODY_LIMIT)
-            .read_to_string()
-            .map_err(|error| error.to_string())?;
-        Ok((
-            status,
-            serde_json::from_str(&text).unwrap_or(Value::String(text)),
-        ))
+        let headers: Vec<(&str, &str)> = [("User-Agent", USER_AGENT)]
+            .into_iter()
+            .chain(authorization.map(|value| ("Authorization", value)))
+            .collect();
+        let reply = http::send_json(&self.agent, method, url, &headers, body)?;
+        Ok((reply.status, reply.json_or_text()))
     }
 }
 
@@ -586,6 +565,46 @@ mod tests {
     use super::*;
     use std::fs;
     use tempfile::TempDir;
+
+    #[test]
+    fn a_webhook_request_carries_its_headers_and_keeps_a_text_answer() {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.server_addr());
+        thread::spawn(move || {
+            for mut request in server.incoming_requests() {
+                let mut body = String::new();
+                request.as_reader().read_to_string(&mut body).unwrap();
+                let value = |name: &'static str| {
+                    request
+                        .headers()
+                        .iter()
+                        .find(|header| header.field.equiv(name))
+                        .map(|header| header.value.to_string())
+                        .unwrap_or_default()
+                };
+                let text = format!(
+                    "{} {}|{}|{} {body}",
+                    request.method(),
+                    value("User-Agent"),
+                    value("Authorization"),
+                    value("Content-Type")
+                );
+                let _ =
+                    request.respond(tiny_http::Response::from_string(text).with_status_code(400));
+            }
+        });
+        let webhook = Webhook::new();
+        let (status, answer) = webhook
+            .request("PATCH", &base, Some(&json!({"a": 1})), Some("Bot x"))
+            .unwrap();
+        assert_eq!(400, status);
+        assert_eq!(
+            json!(format!(
+                "PATCH {USER_AGENT}|Bot x|application/json {{\"a\":1}}"
+            )),
+            answer
+        );
+    }
 
     #[derive(Default)]
     struct Fake {

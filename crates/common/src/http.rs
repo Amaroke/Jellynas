@@ -107,6 +107,21 @@ pub fn call(
     })
 }
 
+pub fn send_json(
+    agent: &ureq::Agent,
+    method: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: Option<&Value>,
+) -> Result<Reply, String> {
+    let headers: Vec<(&str, String)> = headers
+        .iter()
+        .map(|(name, value)| (*name, value.to_string()))
+        .collect();
+    let body = body.map(|body| (JSON, body.to_string().into_bytes()));
+    call(agent, method, url, &headers, body)
+}
+
 pub fn encode(text: &str) -> String {
     text.bytes()
         .map(|byte| match byte {
@@ -248,6 +263,34 @@ mod tests {
             encode("$Title{ (#$PadNum)}")
         );
         assert_eq!("Ren%C3%A9e", encode("Renée"));
+    }
+
+    #[test]
+    fn send_json_carries_a_json_body_and_borrowed_headers() {
+        let base = start(|mut request| {
+            let mut body = String::new();
+            request.as_reader().read_to_string(&mut body).unwrap();
+            let kind = request
+                .headers()
+                .iter()
+                .find(|header| header.field.equiv("Content-Type"))
+                .map(|header| header.value.to_string())
+                .unwrap_or_default();
+            let token = request
+                .headers()
+                .iter()
+                .find(|header| header.field.equiv("Authorization"))
+                .map(|header| header.value.to_string())
+                .unwrap_or_default();
+            let text = format!("{} {token} {kind} {body}", request.method());
+            let _ = request.respond(tiny_http::Response::from_string(text));
+        });
+        let body = serde_json::json!({"a": 1});
+        let headers = [("Authorization", "secret")];
+        let found = send_json(&agent(5), "POST", &base, &headers, Some(&body)).unwrap();
+        assert_eq!("POST secret application/json {\"a\":1}", found.text());
+        let found = send_json(&agent(5), "GET", &base, &[], None).unwrap();
+        assert_eq!("GET   ", found.text());
     }
 
     #[test]

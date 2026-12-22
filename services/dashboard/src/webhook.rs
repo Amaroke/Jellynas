@@ -1,5 +1,5 @@
+use common::http;
 use serde_json::Value;
-use std::time::Duration;
 
 const API: &str = "https://discord.com/api/v10/webhooks";
 pub const SILENT: u64 = 4096;
@@ -15,25 +15,42 @@ pub fn url(id: &str, token: &str) -> Option<String> {
 pub fn sender(
     webhook: String,
 ) -> impl Fn(&str, &str, Vec<u8>, &str) -> Result<(u16, Value), String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .timeout_global(Some(Duration::from_secs(30)))
-        .build()
-        .into();
+    let agent = http::agent(30);
     move |method, path, body, kind| {
-        let request = ureq::http::Request::builder()
-            .method(method)
-            .uri(format!("{webhook}{path}"))
-            .header("Content-Type", kind)
-            .header("User-Agent", USER_AGENT)
-            .body(body)
-            .map_err(|error| error.to_string())?;
-        let mut response = agent.run(request).map_err(|error| error.to_string())?;
-        let status = response.status().as_u16();
-        let text = response
-            .body_mut()
-            .read_to_string()
-            .map_err(|error| error.to_string())?;
-        Ok((status, serde_json::from_str(&text).unwrap_or(Value::Null)))
+        let url = format!("{webhook}{path}");
+        let headers = [("User-Agent", USER_AGENT.to_string())];
+        let reply = http::call(&agent, method, &url, &headers, Some((kind, body)))?;
+        Ok((reply.status, reply.json_or_text()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::thread;
+
+    #[test]
+    fn an_answer_that_is_no_json_is_kept_as_text() {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.server_addr());
+        thread::spawn(move || {
+            for mut request in server.incoming_requests() {
+                let mut body = String::new();
+                request.as_reader().read_to_string(&mut body).unwrap();
+                let agent = request
+                    .headers()
+                    .iter()
+                    .find(|header| header.field.equiv("User-Agent"))
+                    .map(|header| header.value.to_string())
+                    .unwrap_or_default();
+                let text = format!("{} {agent} {body}", request.method());
+                let _ =
+                    request.respond(tiny_http::Response::from_string(text).with_status_code(502));
+            }
+        });
+        let send = sender(base);
+        let (status, answer) = send("POST", "/x", b"hi".to_vec(), "text/plain").unwrap();
+        assert_eq!(502, status);
+        assert_eq!(Value::String(format!("POST {USER_AGENT} hi")), answer);
     }
 }

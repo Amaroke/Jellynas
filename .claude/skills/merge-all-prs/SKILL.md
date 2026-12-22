@@ -139,22 +139,54 @@ gh run list --branch main --limit 1 --json databaseId --jq '.[0].databaseId'
 gh run watch <run-id> --exit-status
 ```
 
-Then, for each service under `services/` that a merged pull request changed,
-check that its container started after the run ended:
+doco-cd polls `main` every minute, but not from 3:00 to 4:00. Once its log
+shows a job completed on the last commit of `main`, check that every running
+container runs the latest version: the image its compose file names, and the
+image that tag points to now. One heredoc pulls the Clone and prints each
+stale container:
 
 ```sh
-ssh jellynas 'sudo docker inspect <service> --format "{{.State.StartedAt}}"'
+ssh jellynas sudo sh -s <<'NAS'
+cd /mnt/tank/jellynas
+git -c safe.directory=/mnt/tank/jellynas pull --ff-only -q
+git -c safe.directory=/mnt/tank/jellynas log -1 --format=%H
+docker logs --since 30m doco-cd 2>&1 | grep -E 'revision|completed|error' | tail -4
+wanted=$(sed -n 's/^ *image: *//p' services/*/compose.yaml | tr -d '"')
+for c in $(docker ps --format '{{.Names}}'); do
+  image=$(docker inspect "$c" --format '{{.Config.Image}}')
+  echo "$wanted" | grep -qxF "$image" || { echo "stale $c: runs $image"; continue; }
+  [ "$(docker inspect "$c" --format '{{.Image}}')" = \
+    "$(docker image inspect "$image" --format '{{.Id}}')" ] || echo "stale $c: old $image"
+done
+NAS
 ```
 
-A container still older a few minutes after the run is a deploy that did not
-land: name it in the report.
+The step is done when doco-cd completed a job on the last commit of `main` and
+no container prints as stale. Bring each stale one up to date:
+
+- **doco-cd** deploys itself from the Clone, never from `main`, so a new
+  version of doco-cd always prints as stale after its merge:
+
+  ```sh
+  ssh jellynas 'sudo docker compose -f /mnt/tank/jellynas/services/doco-cd/compose.yaml up -d'
+  ```
+
+- **Any other container** is recreated by doco-cd: run
+  `sudo docker restart doco-cd`, wait for its next completed job, and check
+  again. A container still stale after that goes in the report. Recreate the
+  `jellynas` project only through doco-cd: its services read
+  `/jellynas/.env`, which exists only inside doco-cd, so a `docker compose up`
+  from the Host starts them without their keys.
+
+A container stopped by its Shutdown switch is not running, so it is not
+checked, and it stays stopped.
 
 ## 5. Report
 
 The run is done when every pull request from step 1 is merged or left open
-with a reason, every dead branch is deleted, and the deploy is followed. Show
-one table of pull requests, then the deleted branches, local and remote, then
-the deploy:
+with a reason, every dead branch is deleted, and every running container is on
+the latest version. Show one table of pull requests, then the deleted branches,
+local and remote, then the containers brought up to date and those still stale:
 
 | PR  | Title | Result                       |
 | --- | ----- | ---------------------------- |

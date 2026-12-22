@@ -694,6 +694,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tiny_http",
  "tokio",
  "ureq",
 ]
