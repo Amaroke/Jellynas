@@ -188,7 +188,8 @@ fn movie(id: i64, hash: &str, has_file: bool) -> Value {
     let mut record = release();
     record["id"] = json!(id);
     record["downloadId"] = json!(hash.to_uppercase());
-    record["movie"] = json!({"id": 7, "title": "Dune", "year": 2021, "hasFile": has_file});
+    let file = if has_file { 46 } else { 0 };
+    record["movie"] = json!({"id": 7, "title": "Dune", "year": 2021, "movieFileId": file});
     record
 }
 

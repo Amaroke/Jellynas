@@ -125,7 +125,7 @@ fn ids(records: &[Value]) -> Vec<i64> {
 }
 
 fn has_file(record: &Value) -> bool {
-    record["movie"]["hasFile"].as_bool().unwrap_or(false)
+    record["movie"]["movieFileId"].as_i64().unwrap_or(0) > 0
         || record["episode"]["hasFile"].as_bool().unwrap_or(false)
 }
 
