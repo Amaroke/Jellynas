@@ -7,7 +7,6 @@ use std::collections::BTreeMap;
 
 const MEDIA: &str = "/api/v1/media?filter=partial&take=500&sort=mediaAdded";
 const SERIES: &str = "/api/v3/series";
-const SCAN: &str = "/api/v1/settings/jobs/jellyfin-full-scan/run";
 const COMMAND: &str = "/api/v3/command";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,7 +63,6 @@ struct Snapshot {
 
 #[derive(Debug, PartialEq)]
 enum Offer {
-    Scan(usize),
     Search(Vec<(u64, u64, String)>),
     Monitor(Vec<(u64, u64, String)>),
 }
@@ -72,10 +70,6 @@ enum Offer {
 impl Offer {
     fn label(&self) -> String {
         match self {
-            Offer::Scan(count) => format!(
-                "Rescan Jellyfin in Seerr, {count} season{} complete in Sonarr",
-                plural(*count)
-            ),
             Offer::Search(targets) => format!(
                 "Search {} season{} missing episodes: {}",
                 targets.len(),
@@ -116,7 +110,6 @@ pub fn run() -> Result<(), String> {
     show(&snapshot);
     menu::serve(offers(&snapshot), Offer::label, |offer, _| {
         match offer {
-            Offer::Scan(_) => scan()?,
             Offer::Search(targets) => search(targets)?,
             Offer::Monitor(targets) => monitor(targets)?,
         }
@@ -291,13 +284,6 @@ fn offers(snapshot: &Snapshot) -> Vec<Offer> {
         return vec![];
     };
     let mut found = vec![];
-    let behind = gaps
-        .iter()
-        .filter(|gap| gap.verdict == Verdict::Behind)
-        .count();
-    if behind > 0 {
-        found.push(Offer::Scan(behind));
-    }
     let missing = targets(gaps, Verdict::Missing);
     if !missing.is_empty() {
         found.push(Offer::Search(missing));
@@ -318,15 +304,6 @@ fn problems(snapshot: &Snapshot) -> Vec<String> {
                 .map(Gap::name)
                 .collect()
         };
-        let behind = names(Verdict::Behind);
-        if !behind.is_empty() {
-            found.push(format!(
-                "[low] seerr: {} season{} complete in Sonarr but not available in Seerr: {}. A rescan fixes a late Seerr. A season still behind after it counts more episodes on TMDB than on TVDB, nothing is left to fetch.",
-                behind.len(),
-                plural(behind.len()),
-                behind.join(", ")
-            ));
-        }
         let missing = names(Verdict::Missing);
         if !missing.is_empty() {
             found.push(format!(
@@ -384,14 +361,6 @@ fn show(snapshot: &Snapshot) {
         rows,
     );
     report::show_problems(&problems(snapshot));
-}
-
-fn scan() -> Result<(), String> {
-    nas::api("seerr", "POST", SCAN, Some("{}"))?;
-    println!(
-        "Jellyfin scan started in Seerr. Run checkup seerr again once it is over, in a few minutes."
-    );
-    Ok(())
 }
 
 fn season_search(series: u64, season: u64) -> String {
@@ -576,11 +545,19 @@ HTTP 200
     fn the_offers_follow_the_verdicts() {
         assert_eq!(
             vec![
-                Offer::Scan(1),
                 Offer::Search(vec![(2, 1, "Lost S01".into())]),
                 Offer::Monitor(vec![(2, 2, "Lost S02".into())]),
             ],
             offers(&parse(NAS))
+        );
+    }
+
+    #[test]
+    fn a_season_complete_in_sonarr_raises_no_problem() {
+        assert!(
+            problems(&parse(NAS))
+                .iter()
+                .all(|problem| !problem.contains("Blue Box"))
         );
     }
 
