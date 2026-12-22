@@ -36,6 +36,12 @@ four per call, `multiSelect: true`. Each option is one Action as the tool
 words it, with the problems it fixes as its description. The ones the
 problems call for come first, marked `(Recommended)`.
 
+Every question of this skill ends with a `Skip` option, so the Admin can
+pass it with a click. A question holds four options at most, so it shows
+three Actions besides `Skip`: when an app offers more, leave out the last
+ones the problems do not call for. A picked `Skip` runs nothing for that
+question.
+
 ## 4. Run
 
 For each app, run the picked actions in one call. A done action leaves the
