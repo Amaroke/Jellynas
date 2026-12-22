@@ -816,3 +816,35 @@ fn a_running_upgrade_below_the_cutoff_is_left_alone() {
     assert!(scene.calls().is_empty());
     assert_eq!(1, scene.count());
 }
+
+#[test]
+fn a_nyaa_grab_seen_first_outside_the_queues_starts_once_in_the_queue() {
+    let mut scene = Scene::new();
+    loose(&scene, "bb", "stoppedDL");
+    scene.refresh(NOW);
+    assert_eq!(vec!["resume"], scene.buttons(0));
+    scene.world.0.borrow_mut().files.insert(30, current());
+    scene.queue("sonarr", vec![episode(1, "bb", 3, 30)]);
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["start bb"], scene.calls());
+    assert_eq!(1, scene.count());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    let text = scene.text(0);
+    for part in ["Nyaa.si (Prowlarr)", "5400", "1200", "Frieren"] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+}
+
+#[test]
+fn a_private_upgrade_seen_first_outside_the_queues_waits_for_the_admin() {
+    let mut scene = Scene::new();
+    loose(&scene, "aa", "stoppedDL");
+    scene.refresh(NOW);
+    scene.world.0.borrow_mut().files.insert(7, current());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW + 30);
+    assert!(scene.calls().is_empty());
+    assert_eq!(1, scene.count());
+    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
+    assert!(scene.text(0).contains("Alpha (Prowlarr)"));
+}

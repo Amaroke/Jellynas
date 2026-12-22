@@ -275,6 +275,10 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             for id in ids(records) {
                 self.sources.remove(app, id)?;
             }
+            if let Some(entry) = self.state.grabs.remove(hash) {
+                self.posts.delete(&entry.message)?;
+                self.save()?;
+            }
             println!("Refused {}: below the cutoff", info.release);
             return Ok(());
         }
@@ -301,7 +305,14 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         stage: Stage,
         now: i64,
     ) -> Result<(), String> {
-        let message = self.posts.post(&message::body(&info, &stage))?;
+        let body = message::body(&info, &stage);
+        let message = match self.state.grabs.get(hash) {
+            Some(loose) if loose.app == App::Qbittorrent && app != App::Qbittorrent => {
+                self.posts.edit(&loose.message, &body)?;
+                loose.message.clone()
+            }
+            _ => self.posts.post(&body)?,
+        };
         println!("Posted {} ({stage:?})", info.title);
         self.state.grabs.insert(
             hash.to_string(),
@@ -428,7 +439,8 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         let ratios = self.sources.ratios();
         for (hash, (app, records)) in &grouped {
             let running = states.get(hash).map(|state| !stopped(state));
-            let Some(entry) = self.state.grabs.get_mut(hash) else {
+            let tracked = self.state.grabs.get_mut(hash);
+            let Some(entry) = tracked.filter(|entry| entry.app != App::Qbittorrent) else {
                 let arrived = self.arrive(hash, *app, records, running == Some(true), &ratios, now);
                 if let Err(error) = arrived {
                     println!("Cannot take the grab {hash}: {error}");

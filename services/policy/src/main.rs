@@ -14,6 +14,7 @@ mod kavita;
 mod lazylibrarian;
 mod ldap;
 mod nyaa;
+mod scene;
 mod seerr;
 mod shelver;
 mod trash;
@@ -583,7 +584,22 @@ fn total(counts: Vec<(&str, Result<Waiting, String>)>) -> Option<Waiting> {
     Some(Waiting(sum))
 }
 
+fn name_files() {
+    for (database, table) in scene::LIBRARIES {
+        let database = Path::new(database);
+        if !database.exists() {
+            continue;
+        }
+        match scene::fix_library(database, table) {
+            Ok(0) => {}
+            Ok(count) => println!("Named {count} files of {table} after what they hold"),
+            Err(error) => eprintln!("Cannot name the files of {table}: {error}"),
+        }
+    }
+}
+
 fn upgrade(apps: &[App]) {
+    name_files();
     let path = Path::new(UPGRADES_STATE);
     let mut ledger = load_ledger(path);
     let now = Timestamp::now().to_string();

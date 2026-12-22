@@ -40,6 +40,11 @@ in the right language: 2500 in MULTi 1080p (x265 and Original + French), 15000 i
 the cutoff has been searched, `policy` starts another round, at random among the files
 searched the fewest times.
 
+A torrent often loses words of the title it was grabbed under, such as the VOSTFR that
+Prowlarr adds to the releases of Nyaa, so the file scored lower than the release. `policy`
+adds back to the name of each file what its streams really hold, as
+[policy](../internals/policy.md) tells, so the same release is not downloaded again.
+
 ## Set it up
 
 The grabs bot can share the Discord bot of the [Twitch drops bot](twitch.md): leave
