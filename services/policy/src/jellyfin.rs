@@ -316,6 +316,7 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
                 "EnableThrottling": true,
                 "EnableSegmentDeletion": true,
                 "EnableTonemapping": false,
+                "EnableVppTonemapping": true,
             })),
         ),
         (
