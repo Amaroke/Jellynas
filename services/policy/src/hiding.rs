@@ -1,4 +1,5 @@
 use crate::api::{Api, rules, settle};
+use common::trash::is_item_id;
 use serde_json::{Value, json};
 
 const PREFIX: &str = "hidden-";
@@ -33,13 +34,6 @@ pub fn whole_item(id: &str) -> String {
 
 fn item_id(key: &str) -> Option<&str> {
     key.strip_prefix(PREFIX).filter(|id| is_item_id(id))
-}
-
-pub fn is_item_id(id: &str) -> bool {
-    id.len() == 32
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 fn hidden(prefs: &Value) -> Vec<&str> {

@@ -1,5 +1,8 @@
 use crate::api::Api;
-use crate::hiding::{found, is_item_id};
+use crate::hiding::found;
+use crate::proposal::{self, Stage};
+use common::discord::Posts;
+use common::trash::{APPROVED, DECLINED, POSTED, is_item_id, preferences};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,7 +10,6 @@ pub const BIN: &str = "Corbeille";
 const OLD_PROPOSALS: &str = "Propositions";
 const PROPOSED: &str = "trash-";
 const ANNOUNCED: &str = "announced-";
-const APPROVED: &str = "approved-";
 const KINDS: &str = "Movie,Series";
 const PAGE: usize = 500;
 const DECLINED_REQUEST: u64 = 3;
@@ -19,6 +21,7 @@ pub struct World<'a> {
     pub radarr: Option<&'a dyn Api>,
     pub sonarr: Option<&'a dyn Api>,
     pub discord: Option<&'a dyn Api>,
+    pub bot: Option<&'a dyn Posts>,
 }
 
 pub fn channel(seerr: &dyn Api) -> Option<String> {
@@ -31,10 +34,6 @@ pub fn channel(seerr: &dyn Api) -> Option<String> {
         .map(str::trim)
         .filter(|url| url.starts_with("https://discord.com/api/webhooks/"))
         .map(String::from)
-}
-
-fn preferences(user: &str) -> String {
-    format!("/DisplayPreferences/jellynas-trash?userId={user}&client=jellynas")
 }
 
 fn playlists(user: &str) -> String {
@@ -132,6 +131,23 @@ fn entries(world: &World, playlist: &str, user: &str) -> Result<Vec<Entry>, Stri
         .collect())
 }
 
+fn seen_by_any<'a>(
+    world: &World,
+    playlist: &str,
+    accounts: impl IntoIterator<Item = &'a Account>,
+) -> Result<Vec<Entry>, String> {
+    let mut known = BTreeSet::new();
+    let mut every = vec![];
+    for account in accounts {
+        for entry in entries(world, playlist, &account.id)? {
+            if known.insert(entry.entry.clone()) {
+                every.push(entry);
+            }
+        }
+    }
+    Ok(every)
+}
+
 fn accounts(world: &World) -> Result<Vec<Account>, String> {
     let users = world.jellyfin.get("/Users")?;
     let mut accounts = vec![];
@@ -195,7 +211,8 @@ fn shared_bin(
     let bin = match kept {
         Some(bin) if others.iter().all(|account| account.sees(&bin)) => bin,
         Some(old) => {
-            let items: Vec<String> = entries(world, &old, &owner.id)?
+            let viewers = accounts.iter().filter(|account| account.sees(&old));
+            let items: Vec<String> = seen_by_any(world, &old, viewers)?
                 .into_iter()
                 .map(|entry| entry.item)
                 .collect();
@@ -225,7 +242,7 @@ fn keep_prefs(
     if changes.is_empty() {
         return Ok(());
     }
-    let mut prefs = account.prefs.clone();
+    let mut prefs = world.jellyfin.get(&preferences(&account.id))?;
     if !prefs["CustomPrefs"].is_object() {
         prefs["CustomPrefs"] = json!({});
     }
@@ -306,12 +323,66 @@ fn proposers(accounts: &[Account], target: &str) -> Vec<String> {
         .collect()
 }
 
-fn proposal(names: &[String], item: &str) -> String {
+fn sentence(names: &[String], item: &str) -> String {
     if names.is_empty() {
         format!("Suppression demandée : {item}.")
     } else {
         format!("{} demande la suppression de {item}.", names.join(", "))
     }
+}
+
+fn announce(
+    world: &World,
+    names: &[String],
+    target: &str,
+    item: &str,
+) -> Result<Option<String>, String> {
+    if let Some(bot) = world.bot {
+        match bot.post(&proposal::body(target, item, names, Stage::Waiting)) {
+            Ok(message) => return Ok(Some(message)),
+            Err(error) => eprintln!("The bot cannot post a trash proposal: {error}"),
+        }
+    }
+    say(world, sentence(names, item)).map(|()| None)
+}
+
+fn conclude(
+    world: &World,
+    message: Option<&String>,
+    names: &[String],
+    target: &str,
+    item: &str,
+    stage: Stage,
+) -> Result<(), String> {
+    match (world.bot, message) {
+        (Some(bot), Some(message)) => {
+            bot.edit(message, &proposal::body(target, item, names, stage))
+        }
+        _ if stage == Stage::Approved => say(
+            world,
+            format!("Suppression acceptée : {item}. Il quitte Jellyfin."),
+        ),
+        _ => Ok(()),
+    }
+}
+
+fn take_out(
+    world: &World,
+    bin: &str,
+    held: &[Entry],
+    targets: &BTreeSet<String>,
+) -> Result<(), String> {
+    let entries: Vec<&str> = held
+        .iter()
+        .filter(|entry| targets.contains(&entry.target))
+        .map(|entry| entry.entry.as_str())
+        .collect();
+    if entries.is_empty() {
+        return Ok(());
+    }
+    world
+        .jellyfin
+        .send("DELETE", &removed(bin, &entries), &json!({}))
 }
 
 pub fn sync(world: &World) -> Result<usize, String> {
@@ -323,7 +394,7 @@ pub fn sync(world: &World) -> Result<usize, String> {
     let (bin, mut changed) = shared_bin(world, &accounts, keeper)?;
     let owner = &accounts[keeper];
     changed += migrate(world, &accounts, &bin, owner)?;
-    let held = entries(world, &bin, &owner.id)?;
+    let held = seen_by_any(world, &bin, &accounts)?;
     let mut targets: BTreeMap<String, String> = BTreeMap::new();
     for entry in &held {
         targets
@@ -332,64 +403,84 @@ pub fn sync(world: &World) -> Result<usize, String> {
     }
     let announced = marked(&owner.prefs, ANNOUNCED);
     let approved = marked(&owner.prefs, APPROVED);
+    let declined = marked(&owner.prefs, DECLINED);
+    let posted = marked(&owner.prefs, POSTED);
     let mut keeper_changes: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut gone: BTreeSet<String> = BTreeSet::new();
     let mut errors = vec![];
     for (target, name) in &targets {
         if !announced.contains_key(target) {
-            match say(world, proposal(&proposers(&accounts, target), name)) {
-                Ok(()) => {
+            match announce(world, &proposers(&accounts, target), target, name) {
+                Ok(message) => {
                     keeper_changes.insert(format!("{ANNOUNCED}{target}"), Some(name.clone()));
+                    if let Some(message) = message {
+                        keeper_changes.insert(format!("{POSTED}{target}"), Some(message));
+                    }
                     changed += 1;
                 }
                 Err(error) => errors.push(error),
             }
         }
     }
-    let ready: Vec<&str> = targets
+    let mut concluded: Vec<(String, String, Stage)> = vec![];
+    let refused: BTreeSet<String> = targets
         .keys()
-        .filter(|target| approved.contains_key(*target))
-        .map(String::as_str)
+        .filter(|target| declined.contains_key(*target))
+        .cloned()
         .collect();
-    if !ready.is_empty() {
-        match remove(world, &ready) {
-            Ok(done) => {
-                let entries: Vec<&str> = held
-                    .iter()
-                    .filter(|entry| done.contains(&entry.target))
-                    .map(|entry| entry.entry.as_str())
-                    .collect();
-                if !entries.is_empty()
-                    && let Err(error) =
-                        world
-                            .jellyfin
-                            .send("DELETE", &removed(&bin, &entries), &json!({}))
-                {
-                    errors.push(error);
-                }
-                for target in &done {
+    if !refused.is_empty() {
+        match take_out(world, &bin, &held, &refused) {
+            Ok(()) => {
+                for target in &refused {
                     let name = &targets[target];
-                    if let Err(error) = say(
-                        world,
-                        format!("Suppression acceptée : {name}. Il quitte Jellyfin."),
-                    ) {
-                        errors.push(error);
-                    }
-                    gone.insert(target.clone());
+                    println!("Trash: declined {name}");
+                    concluded.push((target.clone(), name.clone(), Stage::Declined));
                     changed += 1;
                 }
             }
             Err(error) => errors.push(error),
         }
     }
-    for target in announced.keys().chain(approved.keys()) {
+    let ready: Vec<&str> = targets
+        .keys()
+        .filter(|target| approved.contains_key(*target) && !declined.contains_key(*target))
+        .map(String::as_str)
+        .collect();
+    if !ready.is_empty() {
+        match remove(world, &ready) {
+            Ok(done) => {
+                if let Err(error) = take_out(world, &bin, &held, &done) {
+                    errors.push(error);
+                }
+                for target in &done {
+                    concluded.push((target.clone(), targets[target].clone(), Stage::Approved));
+                    changed += 1;
+                }
+            }
+            Err(error) => errors.push(error),
+        }
+    }
+    for (target, name) in &announced {
+        if !targets.contains_key(target) {
+            concluded.push((target.clone(), name.clone(), Stage::Withdrawn));
+        }
+    }
+    for (target, name, stage) in concluded {
+        let names = proposers(&accounts, &target);
+        if let Err(error) = conclude(world, posted.get(&target), &names, &target, &name, stage) {
+            errors.push(error);
+        }
+        gone.insert(target);
+    }
+    for target in approved.keys().chain(declined.keys()).chain(posted.keys()) {
         if !targets.contains_key(target) {
             gone.insert(target.clone());
         }
     }
     for target in &gone {
-        keeper_changes.insert(format!("{ANNOUNCED}{target}"), None);
-        keeper_changes.insert(format!("{APPROVED}{target}"), None);
+        for prefix in [ANNOUNCED, APPROVED, DECLINED, POSTED] {
+            keeper_changes.insert(format!("{prefix}{target}"), None);
+        }
     }
     keeper_changes.retain(|key, name| {
         let stored = owner.prefs["CustomPrefs"][key.as_str()].as_str();
@@ -585,6 +676,8 @@ fn clear_requests(world: &World, requests: &[Request], item: &Item) -> Result<()
 mod tests {
     use super::*;
     use crate::api::fake::Fake;
+    use common::trash::Answer;
+    use std::cell::RefCell;
 
     const MOVIE: &str = "0123456789abcdef0123456789abcdef";
     const SHOW: &str = "fedcba9876543210fedcba9876543210";
@@ -625,6 +718,31 @@ mod tests {
         radarr: Fake,
         sonarr: Fake,
         discord: Fake,
+        bot: Option<Bot>,
+    }
+
+    #[derive(Default)]
+    struct Bot {
+        broken: bool,
+        posts: RefCell<Vec<Value>>,
+        edits: RefCell<Vec<(String, Value)>>,
+    }
+
+    impl Posts for Bot {
+        fn post(&self, body: &Value) -> Result<String, String> {
+            if self.broken {
+                return Err("HTTP 403 from Discord".into());
+            }
+            self.posts.borrow_mut().push(body.clone());
+            Ok("77".into())
+        }
+
+        fn edit(&self, message: &str, body: &Value) -> Result<(), String> {
+            self.edits
+                .borrow_mut()
+                .push((message.to_string(), body.clone()));
+            Ok(())
+        }
     }
 
     impl Apps {
@@ -635,6 +753,7 @@ mod tests {
                 radarr: Some(&self.radarr),
                 sonarr: Some(&self.sonarr),
                 discord: Some(&self.discord),
+                bot: self.bot.as_ref().map(|bot| bot as &dyn Posts),
             }
         }
 
@@ -683,7 +802,9 @@ mod tests {
                 json!({"Id": "x", "CustomPrefs": custom}),
             );
         }
-        pages.insert(playlist_items(SHARED, ADMIN), json!({"Items": held}));
+        for person in &people {
+            pages.insert(playlist_items(SHARED, person.id), json!({"Items": held}));
+        }
         pages.insert("/Playlists".to_string(), json!({"Id": "made"}));
         pages.insert(
             items(&[MOVIE]),
@@ -713,6 +834,7 @@ mod tests {
                 json!([{"id": 41, "tvdbId": 334824}]),
             )])),
             discord: Fake::new(BTreeMap::new()),
+            bot: None,
         }
     }
 
@@ -765,6 +887,19 @@ mod tests {
         );
         assert_eq!(Ok(1), sync(&apps.world()));
         assert_eq!(vec!["Suppression demandée : Dark."], apps.told());
+    }
+
+    #[test]
+    fn a_title_the_admin_hides_is_proposed_all_the_same() {
+        let mut lena = person(LENA, "Lena", false);
+        lena.prefs.push((key(PROPOSED, SHOW), "Dark"));
+        let apps = apps(
+            vec![person(ADMIN, "admin", true), lena],
+            vec![episode_entry("e1", "1111")],
+            vec![(playlist_items(SHARED, ADMIN), json!({"Items": []}))],
+        );
+        assert_eq!(Ok(1), sync(&apps.world()));
+        assert_eq!(vec!["Lena demande la suppression de Dark."], apps.told());
     }
 
     #[test]
@@ -876,6 +1011,147 @@ mod tests {
             apps.prefs_of(LENA).unwrap()[key(PROPOSED, SHOW)]
         );
         assert!(paths.contains(&"DELETE /Items/old".to_string()));
+    }
+
+    fn with_bot(mut apps: Apps) -> Apps {
+        apps.bot = Some(Bot::default());
+        apps
+    }
+
+    fn marked_admin(marks: &[(&str, &'static str)]) -> Person {
+        let mut admin = person(ADMIN, "admin", true);
+        for (prefix, value) in marks {
+            admin.prefs.push((key(prefix, MOVIE), value));
+        }
+        admin
+    }
+
+    fn buttons(body: &Value) -> Vec<String> {
+        body["components"][0]["components"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|button| button["custom_id"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    fn only_edit(apps: &Apps) -> (String, Value) {
+        let edits = apps.bot.as_ref().unwrap().edits.borrow();
+        assert_eq!(1, edits.len());
+        edits[0].clone()
+    }
+
+    #[test]
+    fn the_bot_posts_a_proposal_with_its_two_buttons() {
+        let mut lena = person(LENA, "Lena", false);
+        lena.prefs.push((key(PROPOSED, MOVIE), "Heat"));
+        let apps = with_bot(apps(
+            vec![person(ADMIN, "admin", true), lena],
+            vec![movie_entry("e1")],
+            vec![],
+        ));
+        assert_eq!(Ok(1), sync(&apps.world()));
+        assert!(apps.told().is_empty());
+        let posts = apps.bot.as_ref().unwrap().posts.borrow();
+        assert_eq!(1, posts.len());
+        assert_eq!(
+            vec![Answer::Approve.button(MOVIE), Answer::Decline.button(MOVIE)],
+            buttons(&posts[0])
+        );
+        let text = posts[0].to_string();
+        assert!(text.contains("Heat") && text.contains("Lena"), "{text}");
+        assert_eq!(json!([]), posts[0]["allowed_mentions"]["parse"]);
+        assert_eq!(
+            json!("77"),
+            apps.prefs_of(ADMIN).unwrap()[key(POSTED, MOVIE)]
+        );
+    }
+
+    #[test]
+    fn the_webhook_tells_what_the_bot_cannot_post() {
+        let mut apps = apps(
+            vec![person(ADMIN, "admin", true)],
+            vec![movie_entry("e1")],
+            vec![],
+        );
+        apps.bot = Some(Bot {
+            broken: true,
+            ..Bot::default()
+        });
+        assert_eq!(Ok(1), sync(&apps.world()));
+        assert_eq!(vec!["Suppression demandée : Heat."], apps.told());
+        assert!(
+            apps.prefs_of(ADMIN)
+                .unwrap()
+                .get(key(POSTED, MOVIE))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_title_declined_on_discord_leaves_the_trash_but_stays_in_radarr() {
+        let admin = marked_admin(&[(ANNOUNCED, "Heat"), (POSTED, "77"), (DECLINED, "Heat")]);
+        let mut lena = person(LENA, "Lena", false);
+        lena.prefs.push((key(PROPOSED, MOVIE), "Heat"));
+        let apps = with_bot(apps(vec![admin, lena], vec![movie_entry("e1")], vec![]));
+        assert_eq!(Ok(1), sync(&apps.world()));
+        assert_eq!(
+            format!("DELETE {}", removed(SHARED, &["e1"])),
+            apps.jellyfin.paths()[0]
+        );
+        assert!(apps.radarr.paths().is_empty());
+        assert!(apps.seerr.paths().is_empty());
+        let (message, body) = only_edit(&apps);
+        assert_eq!("77", message);
+        assert!(buttons(&body).is_empty());
+        assert!(body.to_string().contains("Refusée"));
+        let kept = apps.prefs_of(ADMIN).unwrap();
+        for prefix in [ANNOUNCED, POSTED, DECLINED] {
+            assert!(kept.get(key(prefix, MOVIE)).is_none(), "{prefix}");
+        }
+        assert!(
+            apps.prefs_of(LENA)
+                .unwrap()
+                .get(key(PROPOSED, MOVIE))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_title_both_approved_and_declined_is_kept() {
+        let admin = marked_admin(&[
+            (ANNOUNCED, "Heat"),
+            (POSTED, "77"),
+            (APPROVED, "Heat"),
+            (DECLINED, "Heat"),
+        ]);
+        let apps = with_bot(apps(vec![admin], vec![movie_entry("e1")], vec![]));
+        assert_eq!(Ok(1), sync(&apps.world()));
+        assert!(apps.radarr.paths().is_empty());
+    }
+
+    #[test]
+    fn an_approved_title_edits_its_message_instead_of_a_new_one() {
+        let admin = marked_admin(&[(ANNOUNCED, "Heat"), (POSTED, "77"), (APPROVED, "Heat")]);
+        let apps = with_bot(apps(vec![admin], vec![movie_entry("e1")], vec![]));
+        assert_eq!(Ok(1), sync(&apps.world()));
+        assert_eq!(1, apps.radarr.paths().len());
+        assert!(apps.told().is_empty());
+        let (message, body) = only_edit(&apps);
+        assert_eq!("77", message);
+        assert!(buttons(&body).is_empty());
+        assert!(body.to_string().contains("Acceptée"));
+    }
+
+    #[test]
+    fn a_title_taken_out_of_the_trash_loses_its_buttons() {
+        let admin = marked_admin(&[(ANNOUNCED, "Heat"), (POSTED, "77")]);
+        let apps = with_bot(apps(vec![admin], vec![], vec![]));
+        assert_eq!(Ok(0), sync(&apps.world()));
+        let (message, body) = only_edit(&apps);
+        assert_eq!("77", message);
+        assert!(buttons(&body).is_empty());
+        assert!(body.to_string().contains("Heat"));
     }
 
     #[test]

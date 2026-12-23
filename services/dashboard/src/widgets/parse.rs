@@ -412,6 +412,21 @@ fn request(entry: &Value) -> Option<Row> {
 
 pub const BIN: &str = "Corbeille";
 
+pub fn seen_by_any(pages: &[Value]) -> Value {
+    let mut known = std::collections::BTreeSet::new();
+    pages
+        .iter()
+        .filter_map(|page| page["Items"].as_array())
+        .flatten()
+        .filter(|item| {
+            item["PlaylistItemId"]
+                .as_str()
+                .is_some_and(|entry| known.insert(entry))
+        })
+        .cloned()
+        .collect()
+}
+
 pub fn target(item: &Value) -> Option<&str> {
     match item["Type"].as_str()? {
         "Movie" | "Series" => item["Id"].as_str(),

@@ -250,7 +250,7 @@ fn each_section_lists_its_cards_by_how_often_they_are_opened() {
         (
             "Discord",
             &[
-                "grabs-bot",
+                "admin-bot",
                 "music-bot",
                 "discord-posts",
                 "twitch-drops-bot",

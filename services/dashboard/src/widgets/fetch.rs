@@ -519,12 +519,7 @@ impl Client {
                     .find(|list| list["Name"].as_str() == Some(parse::BIN))
                     .and_then(|list| list["Id"].as_str())
                 {
-                    let items = self.fetch(
-                        "JELLYFIN",
-                        &format!("/Playlists/{list}/Items?userId={id}"),
-                        &auth,
-                    )?;
-                    bin = json!({"id": list, "owner": id, "items": items["Items"]});
+                    bin = json!({"id": list, "owner": id});
                 }
             }
             let prefs = self.fetch("JELLYFIN", &Self::trash_prefs(id), &auth)?;
@@ -534,6 +529,18 @@ impl Client {
                 "admin": admin,
                 "prefs": prefs["CustomPrefs"],
             }));
+        }
+        if let Some(list) = bin["id"].as_str().map(String::from) {
+            let mut pages = vec![];
+            for account in &accounts {
+                let id = account["id"].as_str().unwrap_or_default();
+                pages.push(self.fetch(
+                    "JELLYFIN",
+                    &format!("/Playlists/{list}/Items?userId={id}"),
+                    &auth,
+                )?);
+            }
+            bin["items"] = parse::seen_by_any(&pages);
         }
         Ok(json!({"bin": bin, "accounts": accounts}))
     }
@@ -761,5 +768,49 @@ impl Client {
             uploads: vec![],
             trash: vec![],
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn client() -> Client {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", server.server_addr());
+        std::thread::spawn(move || {
+            for request in server.incoming_requests() {
+                let movie =
+                    json!({"Id": "m1", "Name": "Heat", "Type": "Movie", "PlaylistItemId": "x"});
+                let page = match request.url() {
+                    "/Users" => json!([
+                        {"Id": "a", "Name": "admin", "Policy": {"IsAdministrator": true}},
+                        {"Id": "e", "Name": "Lena", "Policy": {"IsAdministrator": false}},
+                        {"Id": "t", "Name": "Renee", "Policy": {"IsAdministrator": false}}
+                    ]),
+                    "/Items?userId=a&recursive=true&includeItemTypes=Playlist" => {
+                        json!({"Items": [{"Id": "b", "Name": parse::BIN}]})
+                    }
+                    "/Playlists/b/Items?userId=a" => json!({"Items": []}),
+                    "/Playlists/b/Items?userId=e" | "/Playlists/b/Items?userId=t" => {
+                        json!({"Items": [movie]})
+                    }
+                    _ => json!({"CustomPrefs": {}}),
+                };
+                let _ = request.respond(tiny_http::Response::from_string(page.to_string()));
+            }
+        });
+        Client::new(HashMap::from([
+            ("JELLYFIN_URL".to_string(), url),
+            ("JELLYFIN_API_KEY".to_string(), "key".to_string()),
+        ]))
+    }
+
+    #[test]
+    fn a_title_the_admin_hides_is_still_listed_once() {
+        let shelves = client().shelves().unwrap();
+        assert_eq!("a", shelves["bin"]["owner"]);
+        assert_eq!(1, shelves["bin"]["items"].as_array().unwrap().len());
+        assert_eq!(1, parse::trash(&shelves, "").len());
     }
 }

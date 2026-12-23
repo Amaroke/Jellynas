@@ -14,6 +14,7 @@ mod kavita;
 mod lazylibrarian;
 mod ldap;
 mod nyaa;
+mod proposal;
 mod scene;
 mod seerr;
 mod shelver;
@@ -24,6 +25,7 @@ use accounts::{Account, Directory, PRIVATE_ROOT};
 use agenda::{Agenda, Daily, Often};
 use api::{Api, Http};
 use arr::Waiting;
+use common::discord::{self, Channel, Posts};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
@@ -436,9 +438,47 @@ struct Trash {
     seerr: Http,
     radarr: Option<Http>,
     sonarr: Option<Http>,
+    token: Option<String>,
+    bot: Option<(String, Channel)>,
+    last_bot_error: Option<String>,
+}
+
+fn channel_of(webhook: &dyn Api, token: &str) -> Result<Channel, String> {
+    webhook.get("")?["channel_id"]
+        .as_str()
+        .and_then(|id| id.parse().ok())
+        .map(|id| Channel::new(discord::API, token, id))
+        .ok_or("Discord gave no channel for the webhook of Seerr".into())
 }
 
 impl Trash {
+    fn connect(&mut self, webhook: Option<&Http>) {
+        let (Some(webhook), Some(token)) = (webhook, &self.token) else {
+            self.bot = None;
+            return;
+        };
+        if self
+            .bot
+            .as_ref()
+            .is_some_and(|(base, _)| *base == webhook.base)
+        {
+            return;
+        }
+        match channel_of(webhook, token) {
+            Ok(channel) => {
+                self.bot = Some((webhook.base.clone(), channel));
+                self.last_bot_error = None;
+            }
+            Err(error) => {
+                self.bot = None;
+                if self.last_bot_error.as_ref() != Some(&error) {
+                    eprintln!("Cannot find the channel of the trash proposals: {error}");
+                }
+                self.last_bot_error = Some(error);
+            }
+        }
+    }
+
     fn world<'a>(&'a self, discord: Option<&'a Http>) -> trash::World<'a> {
         trash::World {
             jellyfin: &self.jellyfin,
@@ -446,11 +486,12 @@ impl Trash {
             radarr: self.radarr.as_ref().map(|api| api as &dyn Api),
             sonarr: self.sonarr.as_ref().map(|api| api as &dyn Api),
             discord: discord.map(|api| api as &dyn Api),
+            bot: self.bot.as_ref().map(|(_, channel)| channel as &dyn Posts),
         }
     }
 }
 
-fn trash_of(apps: &[App]) -> Option<Trash> {
+fn trash_of(apps: &[App], token: Option<String>) -> Option<Trash> {
     let mut found = Trash {
         jellyfin: apps.iter().find_map(|app| match app {
             App::Jellyfin(api, _) => Some(api.clone()),
@@ -462,6 +503,9 @@ fn trash_of(apps: &[App]) -> Option<Trash> {
         })?,
         radarr: None,
         sonarr: None,
+        token: token.filter(|token| !token.trim().is_empty()),
+        bot: None,
+        last_bot_error: None,
     };
     for app in apps {
         if let App::Arr(arr, api, _) = app {
@@ -540,10 +584,11 @@ impl Keeper<'_> {
             self.agenda.took_turn(Often::Upgrade, Instant::now());
         }
         let now = ZonedDateTime::now();
-        if let Some(trash) = &self.trash
+        if let Some(trash) = &mut self.trash
             && self.agenda.is_turn(Often::Trash, Instant::now())
         {
             let channel = trash::channel(&trash.seerr).map(|base| Http { base, header: None });
+            trash.connect(channel.as_ref());
             tell(news(
                 "trash proposals",
                 &mut self.last_trash_error,
@@ -666,7 +711,7 @@ fn main() {
         App::Jellyfin(api, _) => Some(api),
         _ => None,
     });
-    let trash = trash_of(&apps);
+    let trash = trash_of(&apps, env::var("GRABS_BOT_TOKEN").ok());
     if trash.is_none() {
         println!("No trash proposals: set JELLYFIN_API_KEY and SEERR_API_KEY in .env");
     }
@@ -941,7 +986,7 @@ mod tests {
     #[test]
     fn the_trash_needs_jellyfin_and_seerr() {
         let only_jellyfin = vars(&[("DOMAIN", "example.org"), ("JELLYFIN_API_KEY", "j")]);
-        assert!(trash_of(&apps(only_jellyfin)).is_none());
+        assert!(trash_of(&apps(only_jellyfin), None).is_none());
         let every = vars(&[
             ("DOMAIN", "example.org"),
             ("JELLYFIN_API_KEY", "j"),
@@ -951,7 +996,7 @@ mod tests {
             ("DISCORD_ALERTS_WEBHOOK_ID", "1"),
             ("DISCORD_ALERTS_WEBHOOK_TOKEN", "secret"),
         ]);
-        let found = trash_of(&apps(&every)).unwrap();
+        let found = trash_of(&apps(&every), None).unwrap();
         assert_eq!("https://seerr.example.org:443/api/v1", found.seerr.base);
         assert_eq!(Some("r"), found.radarr.as_ref().and_then(secret));
         assert_eq!(Some("s"), found.sonarr.as_ref().and_then(secret));
@@ -966,7 +1011,7 @@ mod tests {
             ("DISCORD_ALERTS_WEBHOOK_ID", "1"),
             ("DISCORD_ALERTS_WEBHOOK_TOKEN", "secret"),
         ]);
-        let found = trash_of(&apps(&some)).unwrap();
+        let found = trash_of(&apps(&some), None).unwrap();
         assert!(found.radarr.is_none());
     }
 }

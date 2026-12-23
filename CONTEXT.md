@@ -86,7 +86,8 @@ _Avoid_: drop, ignore, remove, mark played
 **Trash proposal**:
 A Friend asking to delete, from the Library, Radarr or Sonarr and Seerr, a
 movie or a show, by adding it to the playlist "Corbeille" that every Account
-shares. The Admin approves or declines it on the Dashboard. An approved one
+shares. The Admin alone approves or declines it, on the Dashboard or with the
+buttons of its message on Discord. An approved one
 leaves within a minute, and its torrents go to the Farm.
 _Avoid_: deletion request, removal
 
@@ -99,6 +100,11 @@ backup in excess. Only the Admin decides to delete one.
 _Avoid_: junk, garbage, trash, waste
 
 ### Discord
+
+**Admin bot**:
+The Discord bot whose buttons only the Admin may press, to drive the Grab messages and
+answer the Trash proposals.
+_Avoid_: grabs bot, the bot
 
 **Music bot**:
 The Discord bot of the NAS that plays the music of the Library, and from YouTube
@@ -133,7 +139,7 @@ Admin approves it on Discord, one from Nyaa starts at once.
 _Avoid_: replacement, better version
 
 **Grab message**:
-The message the grabs bot keeps on Discord for one torrent grabbed by Radarr or Sonarr,
+The message the Admin bot keeps on Discord for one torrent grabbed by Radarr or Sonarr,
 edited at each change of its stage and never deleted, with the buttons the Admin drives
 it with.
 _Avoid_: notification, grab alert
