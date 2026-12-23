@@ -5,8 +5,8 @@ description: Add the new movies and seasons of the Sagas, add a Saga, or change 
 
 # Update the Sagas
 
-Each Saga is one file of `services/sagas/sagas/`, laid out in
-[sagas.md](../../../docs/internals/sagas.md). The `sagas` service already reads from Seerr, once a
+Each Saga is one JSON file of `services/sagas/sagas/`, laid out as in
+[Fields](#fields). The `sagas` service already reads from Seerr, once a
 day, the title, poster, release date and cast of every step of the files: a
 date that moves or a poster that comes out needs no change. What stays by hand
 is a **new step**: a movie newly announced, a new season of a show, a show or
@@ -72,6 +72,24 @@ Done when this passes:
 ```sh
 cargo test -q -p sagas
 ```
+
+## Fields
+
+| Field         | What it says                                                                           |
+| ------------- | -------------------------------------------------------------------------------------- |
+| `branches`    | The first one is the main line. `parallel` marks a version that stands apart           |
+| `nodes`       | The steps: `id`, `type`, `tmdb`, `title`, `released`, `branch`, `group`                |
+| `type`        | `movie`, or `tv` with a `season`                                                       |
+| `released`    | Only used until Seerr gives a date                                                     |
+| `joins`       | The steps of other branches this one crosses into                                      |
+| `introduces`  | The characters who first appear here, with `name` and `actor`                          |
+| `special`     | A film that Sonarr files as special episodes: the TMDB id of the show and the episodes |
+| `story`       | Every step once, in the order of the story                                             |
+| `filmography` | `true` for a director or an actor, without `story`                                     |
+
+`services/sagas/sagas/dune.json` is a short example. The tests refuse a step missing
+from the story, a join to nothing, or a date that is not one, and `sagas` stops on a
+broken file when it starts.
 
 ## 3. Ship
 

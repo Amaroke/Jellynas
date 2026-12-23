@@ -94,8 +94,8 @@ state of ratio, and the Prowlarr definition of each Tracker, which holds its
 Seeding goal.
 
 `check.sh verify` checks the promises of the whole stack and prints one `PASS`
-or `FAIL` line per promise, as [Verify the NAS](../operate/verify.md#verify-the-nas)
-describes. It cuts the VPN for a few seconds, so run it only when the Admin asks.
+or `FAIL` line per promise: the VPN kill switch, the network zones, the logins,
+the read-only mounts, the rights of each container. It cuts the VPN for a few seconds, so run it only when the Admin asks.
 
 ## Calling an API
 
