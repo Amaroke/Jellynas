@@ -38,8 +38,8 @@ seconds later:
    Admin.
 3. **The settings** of each app, one after the other. An app that fails does not stop the
    next ones.
-4. **The searches** of what is missing in Radarr and Sonarr, once a day, and never on the
-   day `policy` started. Otherwise each deploy would search everything again.
+4. **The searches** of what is missing in Radarr and Sonarr, at the pass of 4:45, and never at
+   a start later in the day. Otherwise each deploy would search everything again.
 
 An app is only kept if its API key is in `.env`.
 
