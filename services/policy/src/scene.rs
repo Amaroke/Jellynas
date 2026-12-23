@@ -147,6 +147,12 @@ fn french_audio(stream: &Value) -> bool {
         });
     }
     french(&found)
+        || title_words(stream).iter().any(|word| {
+            matches!(
+                word.as_str(),
+                "vff" | "vfi" | "vf2" | "vfq" | "truefrench" | "français" | "francais"
+            )
+        })
 }
 
 fn quebec(stream: &Value) -> bool {
@@ -794,6 +800,27 @@ mod tests {
             stream("subtitle", "ass", "fre", 0, ""),
         ]);
         assert!(!compliant(&french_only, anime_file));
+    }
+
+    #[test]
+    fn a_french_title_wins_over_a_wrong_language_tag() {
+        let file = film(vec![
+            video("hevc", 1920, 800),
+            stream(
+                "audio",
+                "ac3",
+                "eng",
+                0,
+                "Français (VFF) [AC3 5.1 @448 kbps]",
+            ),
+            stream("audio", "ac3", "eng", 0, "English [AC3 5.1 @448 kbps]"),
+        ]);
+        assert!(compliant(&file, FILM));
+        let english = film(vec![
+            video("hevc", 1920, 800),
+            stream("audio", "ac3", "eng", 0, "English (French release)"),
+        ]);
+        assert!(!compliant(&english, FILM));
     }
 
     #[test]

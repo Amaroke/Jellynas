@@ -47,8 +47,9 @@ the cutoff of 50000 of every profile. No release carries that mark, so it never 
 on a grab. A file is compliant when all of these hold:
 
 - its video is 1080p, 1800 wide or 1000 high at least, in H264 or H265;
-- it holds a French track that is no VFQ, which is enough for a movie or a show; an
-  untagged track is read from its title;
+- it holds a French track that is no VFQ, which is enough for a movie or a show; a
+  track is read from its title when it has no language or its title says VFF, VFi, VF2,
+  VFQ, TrueFrench or Français;
 - an anime holds its original audio, not a commentary, and French audio or full French
   subtitles;
 - it weighs 10 to 60 MiB a minute.
