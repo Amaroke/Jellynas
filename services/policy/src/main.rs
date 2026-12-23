@@ -587,13 +587,12 @@ impl Keeper<'_> {
         if let Some(trash) = &mut self.trash
             && self.agenda.is_turn(Often::Trash, Instant::now())
         {
-            let channel = trash::channel(&trash.seerr).map(|base| Http { base, header: None });
-            trash.connect(channel.as_ref());
-            tell(news(
-                "trash proposals",
-                &mut self.last_trash_error,
-                trash::sync(&trash.world(channel.as_ref())),
-            ));
+            let done = trash::channel(&trash.seerr).and_then(|base| {
+                let channel = base.map(|base| Http { base, header: None });
+                trash.connect(channel.as_ref());
+                trash::sync(&trash.world(channel.as_ref()))
+            });
+            tell(news("trash proposals", &mut self.last_trash_error, done));
             self.agenda.took_turn(Often::Trash, Instant::now());
         }
         if let (Some(api), Some(accounts)) = (self.jellyfin, accounts)
