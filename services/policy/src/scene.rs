@@ -189,7 +189,7 @@ pub fn compliant(media: &Value, file: File) -> bool {
     let languages = if file.anime {
         original && (dubbed || subtitled)
     } else {
-        original && dubbed
+        dubbed
     };
     let sized = minutes(media).is_some_and(|total| {
         let rate = file.size as f64 / 1_048_576.0 / total;
@@ -732,19 +732,12 @@ mod tests {
     }
 
     #[test]
-    fn a_film_needs_its_original_audio_unless_it_is_french() {
+    fn a_film_or_a_show_needs_only_french_audio() {
         let french = film(vec![
             video("h264", 1920, 1080),
             stream("audio", "ac3", "fre", 0, ""),
         ]);
-        assert!(!compliant(&french, FILM));
-        assert!(compliant(
-            &french,
-            File {
-                french: true,
-                ..FILM
-            }
-        ));
+        assert!(compliant(&french, FILM));
         let original = film(vec![
             video("h264", 1920, 1080),
             stream("audio", "ac3", "eng", 0, ""),
@@ -758,9 +751,15 @@ mod tests {
         let file = film(vec![
             video("h264", 1920, 1080),
             stream("audio", "ac3", "fre", 0, ""),
-            stream("audio", "ac3", "eng", 0, "Commentary"),
+            stream("audio", "ac3", "jpn", 0, "Commentary"),
         ]);
-        assert!(!compliant(&file, FILM));
+        assert!(!compliant(
+            &file,
+            File {
+                anime: true,
+                ..FILM
+            }
+        ));
     }
 
     #[test]
