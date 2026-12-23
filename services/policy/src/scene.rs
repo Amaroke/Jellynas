@@ -22,11 +22,16 @@ fn streams(media: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
+fn tag<'a>(stream: &'a Value, key: &str) -> Option<&'a str> {
+    stream["tags"]
+        .as_object()?
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(key))
+        .and_then(|(_, value)| value.as_str())
+}
+
 fn language(stream: &Value) -> String {
-    stream["tags"]["language"]
-        .as_str()
-        .unwrap_or_default()
-        .to_lowercase()
+    tag(stream, "language").unwrap_or_default().to_lowercase()
 }
 
 fn forced(stream: &Value) -> bool {
@@ -35,9 +40,7 @@ fn forced(stream: &Value) -> bool {
 }
 
 fn titled(stream: &Value, word: &str) -> bool {
-    stream["tags"]["title"]
-        .as_str()
-        .is_some_and(|title| title.to_lowercase().contains(word))
+    tag(stream, "title").is_some_and(|title| title.to_lowercase().contains(word))
 }
 
 fn commentary(stream: &Value) -> bool {
@@ -118,8 +121,7 @@ pub struct File {
 const MIB_A_MINUTE: (f64, f64) = (10.0, 60.0);
 
 fn title_words(stream: &Value) -> Vec<String> {
-    stream["tags"]["title"]
-        .as_str()
+    tag(stream, "title")
         .unwrap_or_default()
         .to_lowercase()
         .split(|letter: char| !letter.is_alphanumeric())
@@ -800,6 +802,20 @@ mod tests {
             stream("subtitle", "ass", "fre", 0, ""),
         ]);
         assert!(!compliant(&french_only, anime_file));
+    }
+
+    #[test]
+    fn a_language_tag_in_capitals_is_read() {
+        let capital = |language: &str| {
+            json!({"codec_type": "audio", "codec_name": "ac3", "disposition": {},
+                   "tags": {"LANGUAGE": language, "title": "Surround"}})
+        };
+        let file = film(vec![
+            video("h264", 1920, 800),
+            capital("fre"),
+            capital("eng"),
+        ]);
+        assert!(compliant(&file, FILM));
     }
 
     #[test]
