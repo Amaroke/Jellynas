@@ -1,4 +1,7 @@
 ---
+server:
+  schedule:
+    cron: "0 0 * * *"
 resource_providers:
   - name: jellynas-radarr
     type: custom-formats

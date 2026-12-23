@@ -114,8 +114,8 @@ fn the_table_gives_the_loop_of_the_anime_upgrades() {
 
 #[test]
 fn the_table_gives_the_time_of_the_sync_of_recyclarr() {
-    let text = read(&root().join("services/recyclarr/compose.yaml"));
-    let found = re(r#"CRON_SCHEDULE: "(\d+) (\d+) \* \* \*""#)
+    let text = read(&root().join("services/recyclarr/settings.yml"));
+    let found = re(r#"cron: "(\d+) (\d+) \* \* \*""#)
         .captures(&text)
         .unwrap();
     assert_eq!(
