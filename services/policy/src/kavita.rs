@@ -267,6 +267,7 @@ fn server(current: &Value, authority: &str, libraries: &[i64]) -> Map<String, Va
         "totalBackups": BACKUPS_KEPT,
         "taskScan": "50 3 * * *",
         "taskBackup": "weekly",
+        "loggingLevel": "Information",
     }));
     wanted.insert("oidcConfig".into(), Value::Object(oidc));
     wanted
@@ -340,7 +341,7 @@ mod tests {
         oidc.insert("secret".into(), json!("********"));
         pages.insert(
             "/settings".into(),
-            json!({"enableOpds": true, "coverImageSize": 4, "allowStatCollection": false, "totalBackups": 3, "taskScan": "50 3 * * *", "taskBackup": "weekly", "oidcConfig": oidc}),
+            json!({"enableOpds": true, "coverImageSize": 4, "allowStatCollection": false, "totalBackups": 3, "taskScan": "50 3 * * *", "taskBackup": "weekly", "loggingLevel": "Information", "oidcConfig": oidc}),
         );
         pages.insert(
             "/users".into(),
@@ -355,6 +356,15 @@ mod tests {
 
     fn accounts() -> Vec<Account> {
         vec![account("lena_t", "Léna"), account("renee", "Renée")]
+    }
+
+    #[test]
+    fn the_logs_of_kavita_leave_the_debug_level() {
+        let mut pages = in_line();
+        pages.get_mut("/settings").unwrap()["loggingLevel"] = json!("Debug");
+        let fake = Fake::new(pages);
+        assert_eq!(Ok(1), enforce(&fake, &accounts(), AUTHORITY));
+        assert_eq!(json!("Information"), fake.body(0)["loggingLevel"]);
     }
 
     #[test]

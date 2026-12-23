@@ -16,8 +16,9 @@ the rest happens by itself.
 
 Seerr has no access to your files, only to the three apps.
 
-`policy` keeps two things in Seerr: its network settings, and the `private` tag it
-puts on what it sends, which lets a first search use
+`policy` keeps three things in Seerr: its network settings, the scan of Radarr and
+Sonarr, which shows as requested what you added there yourself, and the `private` tag
+it puts on what it sends, which lets a first search use
 [every indexer](7-downloads.md#how-it-works).
 
 ## Set it up
