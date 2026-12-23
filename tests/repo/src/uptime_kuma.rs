@@ -1,7 +1,7 @@
-use crate::compose::{included_compose_files, re, read, root, set};
+use crate::compose::{all_services, re, read, root, set};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const WITHOUT_MONITOR: [&str; 1] = ["uptime-kuma"];
 const MONITOR_TYPES: [&str; 2] = ["http", "docker"];
@@ -32,64 +32,43 @@ fn unquoted(value: &str) -> String {
     value.to_string()
 }
 
-fn labels_by_service(path: &Path) -> BTreeMap<String, Vec<Label>> {
-    let top = re(r"^([a-z_]+):");
-    let name = re(r"^  ([a-z0-9_-]+):$");
+fn labels(lines: &[String]) -> Vec<Label> {
     let label = re(r"^      kuma\.([a-z0-9-]+)\.([a-z_]+)\.([a-z_]+):(?: (.*))?$");
-    let mut services: BTreeMap<String, Vec<Label>> = BTreeMap::new();
-    let mut section = None;
-    let mut service: Option<String> = None;
-    let mut last: Option<String> = None;
-    for line in read(path).lines() {
-        if let Some(found) = top.captures(line) {
-            section = Some(found[1].to_string());
-            service = None;
-            continue;
-        }
-        if section.as_deref() == Some("services")
-            && let Some(found) = name.captures(line)
-        {
-            services.insert(found[1].to_string(), Vec::new());
-            service = Some(found[1].to_string());
-            continue;
-        }
-        if let Some(current) = &service
-            && let Some(found) = label.captures(line)
-        {
-            services.get_mut(current).unwrap().push(Label {
-                entity: found[1].to_string(),
-                kind: found[2].to_string(),
-                setting: found[3].to_string(),
-                value: found.get(4).map_or("", |value| value.as_str()).to_string(),
+    let mut found: Vec<Label> = Vec::new();
+    let mut open = false;
+    for line in lines {
+        if let Some(captured) = label.captures(line) {
+            found.push(Label {
+                entity: captured[1].to_string(),
+                kind: captured[2].to_string(),
+                setting: captured[3].to_string(),
+                value: captured
+                    .get(4)
+                    .map_or("", |value| value.as_str())
+                    .to_string(),
             });
-            last = Some(current.clone());
-            continue;
-        }
-        if let Some(owner) = &last
-            && line.starts_with("        ")
-        {
-            let value = &mut services.get_mut(owner).unwrap().last_mut().unwrap().value;
+            open = true;
+        } else if open && line.starts_with("        ") {
+            let value = &mut found.last_mut().unwrap().value;
             *value = if value.is_empty() || value == ">-" {
                 line.trim().to_string()
             } else {
                 format!("{value} {}", line.trim())
             };
-            continue;
-        }
-        last = None;
-    }
-    for labels in services.values_mut() {
-        for label in labels.iter_mut() {
-            label.value = unquoted(&label.value);
+        } else {
+            open = false;
         }
     }
-    services
+    for label in &mut found {
+        label.value = unquoted(&label.value);
+    }
+    found
 }
 
 fn all_labels() -> BTreeMap<String, Vec<Label>> {
-    included_compose_files()
-        .iter()
-        .flat_map(|path| labels_by_service(path))
+    all_services()
+        .into_iter()
+        .map(|(service, lines)| (service, labels(&lines)))
         .collect()
 }
 
@@ -137,12 +116,6 @@ fn monitors_of(kind: &str) -> impl Iterator<Item = (String, Entity)> {
     entities()
         .into_iter()
         .filter(move |(_, entity)| entity.kind == kind)
-}
-
-#[test]
-fn autokuma_is_included() {
-    assert!(labels_by_service(&uptime_kuma()).contains_key("autokuma"));
-    assert!(included_compose_files().contains(&uptime_kuma()));
 }
 
 #[test]

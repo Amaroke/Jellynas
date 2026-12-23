@@ -1,4 +1,4 @@
-use crate::compose::{all_services, re, read, root, section, service_blocks, set};
+use crate::compose::{all_services, check_compose, re, read, root, section, service_blocks, set};
 use std::collections::BTreeSet;
 
 const REGISTRY: &str = "ghcr.io/amaroke/jellynas-";
@@ -29,7 +29,7 @@ fn no_service_of_the_stack_builds_on_the_nas() {
 
 #[test]
 fn the_check_tool_builds_nowhere_on_the_nas() {
-    let services = service_blocks(&root().join("services/check/compose.yaml"));
+    let services = service_blocks(&check_compose());
     assert_eq!(Vec::<String>::new(), builders(&services));
 }
 
@@ -45,7 +45,7 @@ fn doco_cd_pulls_a_newer_image_under_the_same_tag() {
 #[test]
 fn the_ci_builds_every_image_of_the_repo_that_a_service_runs() {
     let mut services = all_services();
-    services.extend(service_blocks(&root().join("services/check/compose.yaml")));
+    services.extend(service_blocks(&check_compose()));
     let tag = re(&format!(r#""({}[a-z-]+:main)""#, regex::escape(REGISTRY)));
     let built: BTreeSet<String> = tag
         .captures_iter(&read(&root().join("docker-bake.hcl")))
@@ -73,7 +73,7 @@ fn the_ci_builds_every_image_of_the_repo_that_a_service_runs() {
 
 #[test]
 fn only_the_on_demand_verify_of_the_check_tool_holds_the_docker_socket() {
-    let services = service_blocks(&root().join("services/check/compose.yaml"));
+    let services = service_blocks(&check_compose());
     let holders: Vec<&str> = services
         .iter()
         .filter(|(_, lines)| {

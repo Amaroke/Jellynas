@@ -1,8 +1,4 @@
-use crate::compose::{read, root, service_blocks};
-
-fn caddyfile() -> String {
-    read(&root().join("services/caddy/Caddyfile"))
-}
+use crate::compose::{caddyfile, root, service_blocks};
 
 fn public_site() -> String {
     let caddyfile = caddyfile();
@@ -46,6 +42,13 @@ fn a_title_of_the_sagas_opens_in_seerr_on_the_same_side() {
                 ))
         );
     }
+}
+
+#[test]
+fn lldap_has_no_public_name() {
+    let caddyfile = caddyfile();
+    let public = caddyfile.split("*.lan.{$DOMAIN}").next().unwrap();
+    assert!(!public.contains("lldap"));
 }
 
 #[test]

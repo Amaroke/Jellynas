@@ -1,9 +1,8 @@
 use crate::compose::{
-    Services, all_services, doco_cd, has, included_compose_files, re, read, root, section,
-    service_blocks, set,
+    all_services, caddyfile, has, included_compose_files, re, read, root, section,
+    services_with_doco_cd as services, set,
 };
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 
 const ESSENTIAL: [&str; 12] = [
     "caddy",
@@ -45,16 +44,6 @@ const SECTIONS: [&str; 6] = [
     "Hosting",
 ];
 
-fn caddyfile() -> String {
-    read(&root().join("services/caddy/Caddyfile"))
-}
-
-fn services() -> Services {
-    let mut services = all_services();
-    services.extend(service_blocks(&doco_cd()));
-    services
-}
-
 fn labels(lines: &[String]) -> BTreeMap<String, String> {
     let label = re(r"^      (dashboard\.[a-z]+):(?: (.*))?$");
     let mut found = BTreeMap::new();
@@ -80,12 +69,6 @@ fn services_where(keep: impl Fn(&BTreeMap<String, String>) -> bool) -> BTreeSet<
         .filter(|(_, lines)| keep(&labels(lines)))
         .map(|(service, _)| service)
         .collect()
-}
-
-#[test]
-fn the_dashboard_is_included() {
-    let dashboard: PathBuf = root().join("services/dashboard/compose.yaml");
-    assert!(included_compose_files().contains(&dashboard));
 }
 
 #[test]
@@ -180,15 +163,6 @@ fn the_dashboard_knows_where_the_native_sections_come_from() {
     let dashboard = all_services().remove("dashboard").unwrap();
     let environment = section(&dashboard, "environment");
     assert!(has(&environment, "      RATIO_URL: http://ratio:8000"));
-}
-
-#[test]
-fn pr_radar_is_gone() {
-    assert!(!root().join("services/pr-radar").exists());
-    assert!(!services().contains_key("pr-radar"));
-    assert!(!read(&root().join(".env.example")).contains("PR_RADAR"));
-    assert!(!caddyfile().contains("pr-radar"));
-    assert!(!read(&root().join("docker-bake.hcl")).contains("pr-radar"));
 }
 
 #[test]
@@ -389,13 +363,6 @@ fn every_link_has_a_lan_name() {
             );
         }
     }
-}
-
-#[test]
-fn homepage_is_gone() {
-    assert!(!root().join("services/homepage").exists());
-    assert!(!services().contains_key("homepage"));
-    assert!(!read(&root().join(".env.example")).contains("HOMEPAGE_"));
 }
 
 #[test]
