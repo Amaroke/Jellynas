@@ -1,14 +1,13 @@
 mod bot;
-mod channel;
 mod grabs;
-mod http;
 mod message;
 mod sources;
 #[cfg(test)]
 mod tests;
+mod trash;
 
 use bot::Handler;
-use channel::Channel;
+use common::discord::{self, Channel};
 use grabs::Grabs;
 use jiff::Timestamp;
 use serenity::all::{Client, GatewayIntents, UserId};
@@ -19,8 +18,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{env, process, thread};
 use tiny_http::{Response, Server};
+use trash::Jellyfin;
 
-const DISCORD: &str = "https://discord.com/api/v10";
 const INTERVAL: Duration = Duration::from_secs(30);
 const PORT: u16 = 8000;
 const STALE: i64 = 5 * 60;
@@ -101,7 +100,7 @@ fn sources() -> Result<Http, String> {
 
 async fn run() -> Result<(), String> {
     let token = required("GRABS_BOT_TOKEN")?;
-    let channel = Channel::new(DISCORD, &token, id("GRABS_BOT_CHANNEL_ID")?);
+    let channel = Channel::new(discord::API, &token, id("GRABS_BOT_CHANNEL_ID")?);
     let admin = UserId::new(id("GRABS_BOT_ADMIN_ID")?);
     let path = PathBuf::from("/state/state.json");
     let grabs = Arc::new(Mutex::new(Grabs::open(sources()?, channel, path)?));
@@ -110,6 +109,10 @@ async fn run() -> Result<(), String> {
     let handler = Handler {
         admin,
         grabs: Arc::clone(&grabs),
+        jellyfin: Arc::new(Jellyfin::new(
+            &required("JELLYFIN_URL")?,
+            &required("JELLYFIN_API_KEY")?,
+        )),
     };
     let mut client = Client::builder(&token, GatewayIntents::empty())
         .event_handler(handler)

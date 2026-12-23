@@ -1,4 +1,5 @@
 use crate::message::{self, Info, LAUNCH, PAUSE, REFUSE, RESUME, Release, Report, Stage};
+use common::discord::Posts;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -40,11 +41,6 @@ pub trait Sources {
     fn farm(&self) -> Farm;
     fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
     fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String>;
-}
-
-pub trait Posts {
-    fn post(&self, body: &Value) -> Result<String, String>;
-    fn edit(&self, message: &str, body: &Value) -> Result<(), String>;
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]

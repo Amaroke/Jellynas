@@ -33,7 +33,7 @@ The pictures use made-up data.
 ## Homemade
 
 Eleven services in Rust fill the gaps between the apps: `dashboard`, `policy`, `ratio`,
-`sagas`, `discord-posts`, `music-bot`, `grabs-bot`, `twitch-drops-bot`, `aurral-guard`,
+`sagas`, `discord-posts`, `music-bot`, `admin-bot`, `twitch-drops-bot`, `aurral-guard`,
 `ups` and `check`.
 
 | The Sagas                                                            | One Saga                                                                      |

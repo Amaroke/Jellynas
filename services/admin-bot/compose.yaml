@@ -1,8 +1,8 @@
 ---
 services:
-  grabs-bot:
-    image: ghcr.io/amaroke/jellynas-grabs-bot:main
-    container_name: grabs-bot
+  admin-bot:
+    image: ghcr.io/amaroke/jellynas-admin-bot:main
+    container_name: admin-bot
     restart: unless-stopped
     networks:
       - internal-zone
@@ -15,6 +15,8 @@ services:
     mem_limit: 128m
     environment:
       TZ: ${TZ}
+      JELLYFIN_URL: https://jellyfin.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY}
       RADARR_API_KEY: ${RADARR_API_KEY}
       SONARR_API_KEY: ${SONARR_API_KEY}
       QBITTORRENT_USER: ${QBITTORRENT_USER}
@@ -23,10 +25,10 @@ services:
       GRABS_BOT_CHANNEL_ID: ${GRABS_BOT_CHANNEL_ID}
       GRABS_BOT_ADMIN_ID: ${GRABS_BOT_ADMIN_ID:-${TWITCH_DROPS_BOT_ADMIN_ID:-}}
     labels:
-      kuma.grabs-bot.http.name: Grabs bot
-      kuma.grabs-bot.http.url: http://grabs-bot:8000/health
+      kuma.admin-bot.http.name: Admin bot
+      kuma.admin-bot.http.url: http://admin-bot:8000/health
       docker-volume-backup.stop-during-backup: "true"
-      dashboard.name: Grabs bot
+      dashboard.name: Admin bot
       dashboard.section: Discord
       dashboard.order: "1"
       dashboard.icon: discord.svg
@@ -37,7 +39,7 @@ services:
     healthcheck:
       test:
         - "CMD"
-        - "/grabs-bot"
+        - "/admin-bot"
         - "health"
       timeout: 10s
       start_period: 60s
