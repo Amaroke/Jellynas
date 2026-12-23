@@ -15,7 +15,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:mode=1777
-    mem_limit: 32m
+    mem_limit: 64m
     environment:
       TZ: ${TZ}
       DOMAIN: ${DOMAIN}
