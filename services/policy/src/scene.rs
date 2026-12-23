@@ -22,21 +22,25 @@ fn streams(media: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
+fn tag<'a>(stream: &'a Value, key: &str) -> Option<&'a str> {
+    stream["tags"]
+        .as_object()?
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(key))
+        .and_then(|(_, value)| value.as_str())
+}
+
 fn language(stream: &Value) -> String {
-    stream["tags"]["language"]
-        .as_str()
-        .unwrap_or_default()
-        .to_lowercase()
+    tag(stream, "language").unwrap_or_default().to_lowercase()
 }
 
 fn forced(stream: &Value) -> bool {
-    stream["disposition"]["forced"].as_i64() == Some(1) || titled(stream, "forced")
+    (stream["disposition"]["forced"].as_i64() == Some(1) || titled(stream, "forced"))
+        && !titled(stream, "full")
 }
 
 fn titled(stream: &Value, word: &str) -> bool {
-    stream["tags"]["title"]
-        .as_str()
-        .is_some_and(|title| title.to_lowercase().contains(word))
+    tag(stream, "title").is_some_and(|title| title.to_lowercase().contains(word))
 }
 
 fn commentary(stream: &Value) -> bool {
@@ -117,8 +121,7 @@ pub struct File {
 const MIB_A_MINUTE: (f64, f64) = (10.0, 60.0);
 
 fn title_words(stream: &Value) -> Vec<String> {
-    stream["tags"]["title"]
-        .as_str()
+    tag(stream, "title")
         .unwrap_or_default()
         .to_lowercase()
         .split(|letter: char| !letter.is_alphanumeric())
@@ -146,6 +149,12 @@ fn french_audio(stream: &Value) -> bool {
         });
     }
     french(&found)
+        || title_words(stream).iter().any(|word| {
+            matches!(
+                word.as_str(),
+                "vff" | "vfi" | "vf2" | "vfq" | "truefrench" | "français" | "francais"
+            )
+        })
 }
 
 fn quebec(stream: &Value) -> bool {
@@ -793,6 +802,56 @@ mod tests {
             stream("subtitle", "ass", "fre", 0, ""),
         ]);
         assert!(!compliant(&french_only, anime_file));
+    }
+
+    #[test]
+    fn a_language_tag_in_capitals_is_read() {
+        let capital = |language: &str| {
+            json!({"codec_type": "audio", "codec_name": "ac3", "disposition": {},
+                   "tags": {"LANGUAGE": language, "title": "Surround"}})
+        };
+        let file = film(vec![
+            video("h264", 1920, 800),
+            capital("fre"),
+            capital("eng"),
+        ]);
+        assert!(compliant(&file, FILM));
+    }
+
+    #[test]
+    fn a_french_title_wins_over_a_wrong_language_tag() {
+        let file = film(vec![
+            video("hevc", 1920, 800),
+            stream(
+                "audio",
+                "ac3",
+                "eng",
+                0,
+                "Français (VFF) [AC3 5.1 @448 kbps]",
+            ),
+            stream("audio", "ac3", "eng", 0, "English [AC3 5.1 @448 kbps]"),
+        ]);
+        assert!(compliant(&file, FILM));
+        let english = film(vec![
+            video("hevc", 1920, 800),
+            stream("audio", "ac3", "eng", 0, "English (French release)"),
+        ]);
+        assert!(!compliant(&english, FILM));
+    }
+
+    #[test]
+    fn full_subtitles_flagged_forced_are_full() {
+        let file = film(vec![
+            video("h264", 1920, 1080),
+            stream("audio", "ac3", "jpn", 0, "JPN VO : AC3 5.1"),
+            stream("subtitle", "subrip", "fre", 1, "FR Full : SRT"),
+        ]);
+        let anime_file = File {
+            anime: true,
+            ..FILM
+        };
+        assert!(compliant(&file, anime_file));
+        assert_eq!(vec!["VOSTFR"], tags("Film 2012 1080p H264-GRP", &file));
     }
 
     #[test]
