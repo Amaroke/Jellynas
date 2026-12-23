@@ -2,7 +2,9 @@
 
 What an agent needs to rebuild the NAS. The code says how each service runs. This page
 holds only what the code cannot say: the host, the secrets, and the clicks inside the
-web pages of the apps. Run every command on the NAS as in [nas-access.md](nas-access.md).
+web pages of the apps. Run every command on the NAS as in [nas-access.md](nas-access.md),
+but with `sudo bash -s`: the blocks use process substitution and brace expansion, which
+`sh` lacks.
 
 Two paths:
 
@@ -125,7 +127,9 @@ From nothing, many services loop until the stages below give them their keys.
 
 Never change `LLDAP_KEY_SEED` or `AUTHELIA_STORAGE_ENCRYPTION_KEY` once set.
 
-Each secret of the Accounts block of `.env` takes `openssl rand -hex 32`. Then the keys
+Each secret of the Accounts block of `.env` takes `openssl rand -hex 32`, except
+`LLDAP_RATIO_PASSWORD`, which turns the Credit on: leave it empty, and skip the `ratio`
+user of lldap, unless the Admin wants it. Then the keys
 of Authelia, in `bash` from the Clone:
 
 ```sh

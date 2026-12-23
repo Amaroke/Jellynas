@@ -6,14 +6,15 @@ description: Rebuild the NAS, from its backup or from nothing, following docs/ag
 # Redeploy
 
 The facts are in [redeploy.md](../../../docs/agents/redeploy.md). Reach the NAS as in
-[nas-access.md](../../../docs/agents/nas-access.md).
+[nas-access.md](../../../docs/agents/nas-access.md), with `sudo bash -s` in place of
+`sudo sh -s`.
 
 ## 1. Find where the NAS stands
 
 Read only:
 
 ```sh
-ssh jellynas sudo sh -s <<'NAS'
+ssh jellynas sudo bash -s <<'NAS'
 ls -d /mnt/tank/* 2>&1
 test -f /mnt/tank/jellynas/.env && echo env-present
 . <(grep -E '^(APPDATA_ROOT|BACKUP_ROOT)=' /mnt/tank/jellynas/.env 2>/dev/null)
