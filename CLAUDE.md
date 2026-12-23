@@ -22,6 +22,12 @@ When you need a choice or an approval from the Admin, offer buttons
 The repo is public. Before every push, pass the checklist of
 `docs/agents/privacy.md`.
 
+## Running the NAS
+
+- `docs/agents/redeploy.md`: rebuild the NAS from its backup or from nothing.
+- `docs/agents/add-a-service.md`: what a new service needs.
+- `docs/agents/scheduled-tasks.md`: what runs when.
+
 ## Agent skills
 
 ### Issue tracker

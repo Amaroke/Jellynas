@@ -31,11 +31,8 @@ fn markdown() -> BTreeMap<String, String> {
         .collect()
 }
 
-fn is_for_readers(path: &str) -> bool {
-    path == "README.md"
-        || path.starts_with("docs/")
-            && !path.starts_with("docs/agents/")
-            && !path.starts_with("docs/adr/")
+fn describes_the_stack(path: &str) -> bool {
+    path == "README.md" || path.starts_with("docs/agents/")
 }
 
 fn is_known(name: &str, known: &BTreeSet<String>) -> bool {
@@ -135,8 +132,8 @@ fn anchors(text: &str) -> BTreeSet<String> {
 #[test]
 fn a_link_resolves_from_the_folder_of_its_page() {
     assert_eq!(
-        Some("docs/install/1-host.md".to_string()),
-        resolve("docs/modules/ratio.md", "../install/1-host.md")
+        Some("docs/adr/0001-rust-first.md".to_string()),
+        resolve("docs/agents/redeploy.md", "../adr/0001-rust-first.md")
     );
     assert_eq!(None, resolve("README.md", "../outside.md"));
 }
@@ -200,7 +197,7 @@ fn every_relative_link_and_anchor_leads_somewhere() {
 fn every_service_appears_in_the_docs() {
     let docs: String = markdown()
         .into_iter()
-        .filter(|(path, _)| is_for_readers(path))
+        .filter(|(path, _)| describes_the_stack(path))
         .map(|(_, text)| text.to_lowercase() + "\n")
         .collect();
     let mut services = all_services();

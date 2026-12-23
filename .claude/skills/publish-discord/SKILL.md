@@ -9,7 +9,7 @@ The `discord-posts` service keeps each channel of the Discord server of the
 Friends in sync with its folder of `discord-posts/` every night. This skill
 syncs now. Reaching the NAS is in
 [nas-access.md](../../../docs/agents/nas-access.md), how the sync works in
-[discord.md](../../../docs/modules/discord.md).
+[discord-posts.md](../../../docs/agents/discord-posts.md).
 
 ## 1. Check that main holds the message
 
