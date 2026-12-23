@@ -24,16 +24,18 @@ pub struct World<'a> {
     pub bot: Option<&'a dyn Posts>,
 }
 
-pub fn channel(seerr: &dyn Api) -> Option<String> {
-    let settings = seerr.get(CHANNEL).ok()?;
+pub fn channel(seerr: &dyn Api) -> Result<Option<String>, String> {
+    let settings = seerr
+        .get(CHANNEL)
+        .map_err(|error| format!("Seerr: {error}"))?;
     if settings["enabled"] != json!(true) {
-        return None;
+        return Ok(None);
     }
-    settings["options"]["webhookUrl"]
+    Ok(settings["options"]["webhookUrl"]
         .as_str()
         .map(str::trim)
         .filter(|url| url.starts_with("https://discord.com/api/webhooks/"))
-        .map(String::from)
+        .map(String::from))
 }
 
 fn playlists(user: &str) -> String {
@@ -420,6 +422,23 @@ pub fn sync(world: &World) -> Result<usize, String> {
                 }
                 Err(error) => errors.push(error),
             }
+        }
+    }
+    for (target, name) in &targets {
+        let answered = approved.contains_key(target) || declined.contains_key(target);
+        if let Some(bot) = world.bot
+            && announced.contains_key(target)
+            && !posted.contains_key(target)
+            && !answered
+            && let Ok(message) = bot.post(&proposal::body(
+                target,
+                name,
+                &proposers(&accounts, target),
+                Stage::Waiting,
+            ))
+        {
+            keeper_changes.insert(format!("{POSTED}{target}"), Some(message));
+            changed += 1;
         }
     }
     let mut concluded: Vec<(String, String, Stage)> = vec![];
@@ -1155,24 +1174,42 @@ mod tests {
     }
 
     #[test]
+    fn a_proposal_told_without_buttons_gets_them_from_the_bot() {
+        let admin = marked_admin(&[(ANNOUNCED, "Heat")]);
+        let apps = with_bot(apps(vec![admin], vec![movie_entry("e1")], vec![]));
+        assert_eq!(Ok(1), sync(&apps.world()));
+        assert_eq!(1, apps.bot.as_ref().unwrap().posts.borrow().len());
+        assert!(apps.told().is_empty());
+        assert_eq!(
+            json!("77"),
+            apps.prefs_of(ADMIN).unwrap()[key(POSTED, MOVIE)]
+        );
+    }
+
+    #[test]
+    fn an_unreachable_seerr_is_an_error_and_not_a_missing_channel() {
+        assert!(channel(&Fake::new(BTreeMap::new())).is_err());
+    }
+
+    #[test]
     fn the_channel_is_the_discord_webhook_of_seerr() {
         let on = Fake::new(BTreeMap::from([(
             CHANNEL.to_string(),
             json!({"enabled": true, "options": {"webhookUrl": "https://discord.com/api/webhooks/1/t"}}),
         )]));
         assert_eq!(
-            Some("https://discord.com/api/webhooks/1/t".to_string()),
+            Ok(Some("https://discord.com/api/webhooks/1/t".to_string())),
             channel(&on)
         );
         let off = Fake::new(BTreeMap::from([(
             CHANNEL.to_string(),
             json!({"enabled": false, "options": {"webhookUrl": "https://discord.com/api/webhooks/1/t"}}),
         )]));
-        assert_eq!(None, channel(&off));
+        assert_eq!(Ok(None), channel(&off));
         let elsewhere = Fake::new(BTreeMap::from([(
             CHANNEL.to_string(),
             json!({"enabled": true, "options": {"webhookUrl": "http://evil/1"}}),
         )]));
-        assert_eq!(None, channel(&elsewhere));
+        assert_eq!(Ok(None), channel(&elsewhere));
     }
 }
