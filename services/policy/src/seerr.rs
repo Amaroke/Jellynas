@@ -40,7 +40,30 @@ pub fn enforce(api: &impl Api) -> Result<usize, String> {
     let current = api.get(NETWORK)?;
     let wanted = rules(json!({"trustProxy": true, "csrfProtection": false}));
     let changes = settle(api, "POST", NETWORK, &current, &wanted)?;
-    Ok(report("Seerr", "network", &[&changes]) + schedule(api)?)
+    Ok(report("Seerr", "network", &[&changes]) + schedule(api)? + scan(api)?)
+}
+
+fn scan(api: &impl Api) -> Result<usize, String> {
+    let mut changed = 0;
+    for kind in ["radarr", "sonarr"] {
+        let path = format!("/settings/{kind}");
+        for server in api.get(&path)?.as_array().into_iter().flatten() {
+            if server["syncEnabled"] == json!(true) {
+                continue;
+            }
+            let mut whole = rules(server.clone());
+            whole.remove("id");
+            whole.insert("syncEnabled".into(), json!(true));
+            api.send(
+                "PUT",
+                &format!("{path}/{}", server["id"]),
+                &Value::Object(whole),
+            )?;
+            println!("Seerr {kind}: turned its scan on");
+            changed += 1;
+        }
+    }
+    Ok(changed)
 }
 
 pub fn reserve(api: &impl Api) -> Result<usize, String> {
@@ -108,6 +131,8 @@ mod tests {
         Fake::new(BTreeMap::from([
             (NETWORK.to_string(), network),
             (JOBS.to_string(), jobs),
+            ("/settings/radarr".to_string(), json!([])),
+            ("/settings/sonarr".to_string(), json!([])),
         ]))
     }
 
@@ -120,6 +145,25 @@ mod tests {
         let fake = seerr(in_line());
         assert_eq!(Ok(0), enforce(&fake));
         assert!(fake.paths().is_empty());
+    }
+
+    #[test]
+    fn seerr_scans_radarr_and_sonarr() {
+        let fake = Fake::new(BTreeMap::from([
+            (NETWORK.to_string(), in_line()),
+            (JOBS.to_string(), jobs_in_line()),
+            (
+                "/settings/radarr".to_string(),
+                json!([{"id": 0, "name": "Radarr", "syncEnabled": false}]),
+            ),
+            (
+                "/settings/sonarr".to_string(),
+                json!([{"id": 0, "name": "Sonarr", "syncEnabled": true}]),
+            ),
+        ]));
+        assert_eq!(Ok(1), enforce(&fake));
+        assert_eq!(vec!["PUT /settings/radarr/0"], fake.paths());
+        assert_eq!(json!({"name": "Radarr", "syncEnabled": true}), fake.body(0));
     }
 
     #[test]
