@@ -449,18 +449,27 @@ fn episodes_below(api: &impl Api, item: &Value, score: i64) -> Result<Vec<Upgrad
         .collect())
 }
 
-fn movie_below(item: &Value, score: i64) -> Vec<Upgrade> {
-    if item["hasFile"] != json!(true) || !below_cutoff(&item["movieFile"], score) {
-        return vec![];
+fn movie_below(api: &impl Api, item: &Value, score: i64) -> Result<Vec<Upgrade>, String> {
+    if item["hasFile"] != json!(true) {
+        return Ok(vec![]);
+    }
+    let id = item["id"].as_i64().unwrap_or_default();
+    let files = api.get(&format!("/moviefile?movieId={id}"))?;
+    let below = files
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|file| below_cutoff(file, score));
+    if !below {
+        return Ok(vec![]);
     }
     let title = item["title"].as_str().unwrap_or_default();
-    let id = item["id"].as_i64().unwrap_or_default();
-    vec![Upgrade {
+    Ok(vec![Upgrade {
         order: (id, 0, 0),
         key: format!("movie {id}"),
         name: format!("{title} ({})", item["year"]),
         search: json!({"name": "MoviesSearch", "movieIds": [id]}),
-    }]
+    }])
 }
 
 fn below_the_cutoff(arr: &Arr, api: &impl Api) -> Result<Vec<Upgrade>, String> {
@@ -480,7 +489,7 @@ fn below_the_cutoff(arr: &Arr, api: &impl Api) -> Result<Vec<Upgrade>, String> {
             continue;
         };
         if list == "/movie" {
-            below.extend(movie_below(item, score));
+            below.extend(movie_below(api, item, score)?);
         } else {
             below.extend(episodes_below(api, item, score)?);
         }
@@ -1084,7 +1093,7 @@ mod tests {
             json!([
                 {"id": 7, "title": "Suzume", "year": 2022, "qualityProfileId": 2,
                  "monitored": true, "tags": [4], "hasFile": true,
-                 "movieFile": {"qualityCutoffNotMet": true, "customFormatScore": 0}},
+                 "movieFile": {"qualityCutoffNotMet": false}},
                 {"id": 8, "title": "Dune", "year": 2021, "qualityProfileId": 2,
                  "monitored": true, "tags": [], "hasFile": false},
                 {"id": 9, "title": "Heat", "year": 1995, "qualityProfileId": 2,
@@ -1092,7 +1101,27 @@ mod tests {
                  "movieFile": {"qualityCutoffNotMet": true, "customFormatScore": 0}},
             ]),
         );
+        pages.insert(
+            "/moviefile?movieId=7".into(),
+            json!([{"id": 70, "qualityCutoffNotMet": false, "customFormatScore": 1100}]),
+        );
         pages
+    }
+
+    #[test]
+    fn radarr_leaves_a_movie_whose_file_reached_the_cutoff() {
+        let mut pages = movies();
+        pages.insert(
+            "/moviefile?movieId=7".into(),
+            json!([{"id": 70, "qualityCutoffNotMet": false, "customFormatScore": 101160}]),
+        );
+        let fake = Fake::new(pages);
+        let open = Waiting(0);
+        assert_eq!(
+            Ok(()),
+            search_upgrade(&radarr(), &fake, &mut Map::new(), NOW, 3, open)
+        );
+        assert!(fake.paths().is_empty());
     }
 
     #[test]
