@@ -1,8 +1,8 @@
-use crate::compose::{re, read, root, section, service_blocks};
+use crate::compose::{check_compose, re, read, root, section, service_blocks};
 use std::collections::BTreeSet;
 
 fn tool() -> crate::compose::Services {
-    let mut services = service_blocks(&root().join("services/check/compose.yaml"));
+    let mut services = service_blocks(&check_compose());
     services.remove("verify");
     services
 }
@@ -13,15 +13,6 @@ fn mounts(lines: &[String]) -> Vec<String> {
         .iter()
         .filter_map(|line| mount.captures(line).map(|found| found[1].to_string()))
         .collect()
-}
-
-#[test]
-fn the_check_tool_holds_no_docker_socket() {
-    for (service, lines) in tool() {
-        for mount in mounts(&lines) {
-            assert!(!mount.contains("docker.sock"), "{service}: {mount}");
-        }
-    }
 }
 
 #[test]

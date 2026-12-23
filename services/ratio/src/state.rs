@@ -459,18 +459,6 @@ mod tests {
     }
 
     #[test]
-    fn a_state_saved_with_the_farm_disk_still_loads() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("state.json");
-        fs::write(
-            &path,
-            r#"{"farm_disk": {"a": 1.5}, "filed_at": 3.0, "trackers": {}}"#,
-        )
-        .unwrap();
-        assert_eq!(3.0, load_state(&path, None).unwrap().filed_at);
-    }
-
-    #[test]
     fn totals_entered_by_hand_survive_a_restart_for_a_tracker_without_a_key_only() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("controls.json");

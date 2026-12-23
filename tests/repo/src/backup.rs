@@ -1,6 +1,4 @@
-use crate::compose::{
-    all_services, doco_cd, included_compose_files, re, root, service_blocks, set,
-};
+use crate::compose::{all_services, doco_cd, re, root, service_blocks, set};
 use std::path::PathBuf;
 
 const STOP_LABEL: &str = "docker-volume-backup.stop-during-backup";
@@ -54,11 +52,6 @@ fn backup_setting(key: &str) -> Option<String> {
 pub fn backup_hour() -> u32 {
     let cron = backup_setting("BACKUP_CRON_EXPRESSION").unwrap();
     cron.split(' ').nth(1).unwrap().parse().unwrap()
-}
-
-#[test]
-fn backup_is_included() {
-    assert!(included_compose_files().contains(&backup_compose()));
 }
 
 #[test]

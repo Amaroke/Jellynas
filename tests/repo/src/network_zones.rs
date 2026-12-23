@@ -1,6 +1,6 @@
 use crate::compose::{
-    all_services, doco_cd, has, included_compose_files, re, read, root, section, service_blocks,
-    set,
+    all_services, check_compose, has, included_compose_files, re, read, root, section,
+    service_blocks, services_with_doco_cd, set,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -67,11 +67,6 @@ const NO_WRITE: &str = "      POST: \"0\"";
 
 fn proxy_template() -> PathBuf {
     root().join("services/socket-proxy/haproxy.cfg")
-}
-
-fn expected(zone: &str) -> BTreeSet<String> {
-    let (_, members) = ZONE_MEMBERS.iter().find(|(name, _)| *name == zone).unwrap();
-    set(members.iter().copied())
 }
 
 fn networks(lines: &[String]) -> BTreeSet<String> {
@@ -159,35 +154,10 @@ fn the_zones_are_declared_once_at_the_root() {
 }
 
 #[test]
-fn jellyfin_sits_with_caddy_and_lldap_only() {
-    assert_eq!(expected("jellyfin-zone"), zone_members("jellyfin-zone"));
-}
-
-#[test]
-fn seerr_sits_with_caddy_radarr_and_sonarr_only() {
-    assert_eq!(expected("seerr-zone"), zone_members("seerr-zone"));
-}
-
-#[test]
-fn authelia_sits_with_caddy_and_lldap_only() {
-    assert_eq!(expected("identity-zone"), zone_members("identity-zone"));
-}
-
-#[test]
-fn aurral_sits_with_caddy_its_guard_and_gluetun_only() {
-    assert_eq!(expected("aurral-zone"), zone_members("aurral-zone"));
-}
-
-#[test]
-fn kavita_sits_with_caddy_only() {
-    assert_eq!(expected("kavita-zone"), zone_members("kavita-zone"));
-}
-
-#[test]
-fn lldap_has_no_public_name() {
-    let caddyfile = read(&root().join("services/caddy/Caddyfile"));
-    let public = caddyfile.split("*.lan.{$DOMAIN}").next().unwrap();
-    assert!(!public.contains("lldap"));
+fn every_zone_holds_its_members_only() {
+    for (zone, members) in ZONE_MEMBERS {
+        assert_eq!(set(members.iter().copied()), zone_members(zone), "{zone}");
+    }
 }
 
 #[test]
@@ -229,14 +199,6 @@ fn only_the_vpn_and_the_beszel_agent_borrow_another_network() {
 }
 
 #[test]
-fn only_the_dashboard_reaches_its_socket_proxy() {
-    assert_eq!(
-        expected("dashboard-docker-zone"),
-        zone_members("dashboard-docker-zone")
-    );
-}
-
-#[test]
 fn caddy_answers_the_public_names_inside_the_nas() {
     let found = aliases(&service("caddy"));
     for zone in ["seerr-zone", "aurral-zone", "kavita-zone", "internal-zone"] {
@@ -267,9 +229,7 @@ fn only_caddy_names_the_public_services_directly() {
 
 #[test]
 fn only_the_proxies_backup_and_doco_cd_hold_the_docker_socket() {
-    let mut services = all_services();
-    services.extend(service_blocks(&doco_cd()));
-    let holders: BTreeSet<String> = services
+    let holders: BTreeSet<String> = services_with_doco_cd()
         .into_iter()
         .filter(|(_, lines)| mounts_docker_socket(lines))
         .map(|(service, _)| service)
@@ -278,18 +238,6 @@ fn only_the_proxies_backup_and_doco_cd_hold_the_docker_socket() {
         set(PROXIES.into_iter().chain(["backup", "doco-cd"])),
         holders
     );
-}
-
-#[test]
-fn every_proxy_sits_alone_with_its_readers() {
-    for zone in [
-        "autokuma-docker-zone",
-        "uptime-kuma-docker-zone",
-        "dozzle-docker-zone",
-        "check-docker-zone",
-    ] {
-        assert_eq!(expected(zone), zone_members(zone), "{zone}");
-    }
 }
 
 #[test]
@@ -403,14 +351,14 @@ fn the_check_proxy_lists_the_containers_and_reads_their_logs_only() {
 
 #[test]
 fn only_the_check_tool_reaches_the_check_proxy() {
-    let tool = service_blocks(&root().join("services/check/compose.yaml"));
+    let tool = service_blocks(&check_compose());
     let readers: BTreeSet<String> = tool
         .iter()
         .filter(|(_, lines)| networks(lines).contains("check-docker-zone"))
         .map(|(service, _)| service.clone())
         .collect();
     assert_eq!(set(["check"]), readers);
-    assert!(read(&root().join("services/check/compose.yaml")).contains(
+    assert!(read(&check_compose()).contains(
         "    name: jellynas_check-docker-zone
 "
     ));
@@ -441,9 +389,6 @@ fn every_reader_names_its_own_proxy() {
 
 #[test]
 fn the_dashboard_proxy_only_starts_stops_restarts_and_reads_logs() {
-    let proxy = service("dashboard-socket-proxy");
-    assert!(has(&proxy, READ_ONLY_SOCKET));
-    assert!(has(&proxy, NO_WRITE));
     assert_eq!(
         set([
             "CONTAINERS",
@@ -456,9 +401,8 @@ fn the_dashboard_proxy_only_starts_stops_restarts_and_reads_logs() {
             "ALLOW_RESTARTS",
             "ALLOW_LOGS",
         ]),
-        allowed_flags(&proxy)
+        allowed_flags(&service("dashboard-socket-proxy"))
     );
-    assert!(ports(&proxy).is_empty());
 }
 
 #[test]

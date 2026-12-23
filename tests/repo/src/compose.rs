@@ -35,6 +35,14 @@ pub fn doco_cd() -> PathBuf {
     root().join("services/doco-cd/compose.yaml")
 }
 
+pub fn check_compose() -> PathBuf {
+    root().join("services/check/compose.yaml")
+}
+
+pub fn caddyfile() -> String {
+    read(&root().join("services/caddy/Caddyfile"))
+}
+
 pub fn included_compose_files() -> Vec<PathBuf> {
     let text = read(&root().join("compose.yaml"));
     re(r"(?m)^  - ([^ #]*compose\.yaml)$")
@@ -74,6 +82,12 @@ pub fn all_services() -> Services {
         .iter()
         .flat_map(|path| service_blocks(path))
         .collect()
+}
+
+pub fn services_with_doco_cd() -> Services {
+    let mut services = all_services();
+    services.extend(service_blocks(&doco_cd()));
+    services
 }
 
 pub fn section(lines: &[String], key: &str) -> Vec<String> {
