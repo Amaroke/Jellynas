@@ -43,10 +43,7 @@ pub fn sample(stats: &Value) -> Option<Sample> {
     let cpu = &stats["cpu_stats"];
     let memory = &stats["memory_stats"];
     let usage = memory["usage"].as_u64()?;
-    let inactive = memory["stats"]["total_inactive_file"]
-        .as_u64()
-        .or_else(|| memory["stats"]["inactive_file"].as_u64())
-        .unwrap_or(0);
+    let inactive = memory["stats"]["inactive_file"].as_u64().unwrap_or(0);
     Some(Sample {
         total: cpu["cpu_usage"]["total_usage"].as_u64()?,
         system: cpu["system_cpu_usage"].as_u64()?,
@@ -123,17 +120,6 @@ mod tests {
             sample(&stats(100, 1000, 7_500_000, 500_000))
         );
         assert_eq!(None, sample(&json!({"cpu_stats": {}, "memory_stats": {}})));
-        let legacy = json!({
-            "cpu_stats": {"cpu_usage": {"total_usage": 5, "percpu_usage": [1, 2]}, "system_cpu_usage": 9},
-            "memory_stats": {"usage": 900, "stats": {"total_inactive_file": 300, "inactive_file": 100}}
-        });
-        let expected = Sample {
-            total: 5,
-            system: 9,
-            memory: 600,
-            network: None,
-        };
-        assert_eq!(Some(expected), sample(&legacy));
     }
 
     #[test]
