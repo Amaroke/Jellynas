@@ -56,7 +56,7 @@ on a grab. A file is compliant when all of these hold:
 
 A compliant file never upgrades again, even towards x265 or a better group. When every
 file below the cutoff has been searched, `policy` starts another round, at random among
-the files searched the fewest times.
+the files searched the fewest times, and never the same file twice in 24 hours.
 
 A torrent often loses words of the title it was grabbed under, such as the VOSTFR that
 Prowlarr adds to the releases of Nyaa, so the file scored lower than the release. `policy`
