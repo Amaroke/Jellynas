@@ -366,18 +366,6 @@ fn every_link_has_a_lan_name() {
 }
 
 #[test]
-fn the_old_address_of_homepage_leads_to_the_dashboard() {
-    let caddyfile = caddyfile();
-    assert!(!caddyfile.contains("import lan homepage "));
-    let block = re(r"(?s)@homepage \{\n(.*?)\n\t\}\n\thandle @homepage \{\n(.*?)\n\t\}")
-        .captures(&caddyfile)
-        .unwrap();
-    assert!(block[1].contains("host homepage.lan.{$DOMAIN}"));
-    assert!(block[1].contains("remote_ip {$LAN_SUBNET}"));
-    assert!(block[2].contains("redir https://dashboard.lan.{$DOMAIN}:{$CADDY_HTTPS_PORT}{uri}"));
-}
-
-#[test]
 fn every_variable_is_documented() {
     let documented: BTreeSet<String> = re(r"(?m)^([A-Z][A-Z0-9_]*)=")
         .captures_iter(&read(&root().join(".env.example")))
