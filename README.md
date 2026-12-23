@@ -66,10 +66,10 @@ Claude Code runs it with me. Its skills reach the NAS over SSH, never see a secr
 offer each fix as a button:
 
 - `checkup` looks at every app at once,
-- `diagnose-app` finds why one app is down,
-- `redeploy` rebuilds the whole NAS from its backup, or from nothing.
+- `diagnose-app` finds why one app is down.
 
-What they know lives in [`docs/agents`](docs/agents), and the words with a capital in
+What they know lives in [`docs/agents`](docs/agents), with a runbook to rebuild the
+whole NAS from its backup or from nothing, and the words with a capital in
 [`CONTEXT.md`](CONTEXT.md).
 
 ## License
