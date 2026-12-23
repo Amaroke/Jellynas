@@ -30,7 +30,8 @@ fn language(stream: &Value) -> String {
 }
 
 fn forced(stream: &Value) -> bool {
-    stream["disposition"]["forced"].as_i64() == Some(1) || titled(stream, "forced")
+    (stream["disposition"]["forced"].as_i64() == Some(1) || titled(stream, "forced"))
+        && !titled(stream, "full")
 }
 
 fn titled(stream: &Value, word: &str) -> bool {
@@ -793,6 +794,21 @@ mod tests {
             stream("subtitle", "ass", "fre", 0, ""),
         ]);
         assert!(!compliant(&french_only, anime_file));
+    }
+
+    #[test]
+    fn full_subtitles_flagged_forced_are_full() {
+        let file = film(vec![
+            video("h264", 1920, 1080),
+            stream("audio", "ac3", "jpn", 0, "JPN VO : AC3 5.1"),
+            stream("subtitle", "subrip", "fre", 1, "FR Full : SRT"),
+        ]);
+        let anime_file = File {
+            anime: true,
+            ..FILM
+        };
+        assert!(compliant(&file, anime_file));
+        assert_eq!(vec!["VOSTFR"], tags("Film 2012 1080p H264-GRP", &file));
     }
 
     #[test]

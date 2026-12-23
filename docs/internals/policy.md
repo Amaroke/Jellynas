@@ -115,7 +115,7 @@ without `SceneName` starts from the downloaded file, then from the file of the L
 the order Sonarr and Radarr read them in. The file itself is never touched, so it keeps
 seeding. The API of Sonarr and Radarr does not change that column.
 
-Each pass reads only the files added since the last one: `judged` in `upgrades.json`
+Each pass reads only the files added since the last one: `judged-full` in `upgrades.json`
 keeps the last `Id` seen in each table. Without it, the next pass reads them all.
 
 Its health check fails when no pass has fully succeeded for 49 hours: two nights, and one
