@@ -40,7 +40,6 @@ pub trait Sources {
     fn farm(&self) -> Farm;
     fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
     fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String>;
-    fn cutoff(&self, app: App, profile: i64) -> Result<Option<i64>, String>;
 }
 
 pub trait Posts {
@@ -265,21 +264,6 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         })
     }
 
-    fn short(&self, app: App, records: &[Value], info: &Info) -> Result<bool, String> {
-        let owner = &records[0][if app == App::Radarr {
-            "movie"
-        } else {
-            "series"
-        }];
-        let Some(profile) = owner["qualityProfileId"].as_i64() else {
-            return Ok(false);
-        };
-        let Some(cutoff) = self.sources.cutoff(app, profile)? else {
-            return Ok(false);
-        };
-        Ok(info.proposed.score.is_some_and(|score| score < cutoff))
-    }
-
     fn arrive(
         &mut self,
         hash: &str,
@@ -295,20 +279,6 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .into_iter()
             .find(|event| event["eventType"].as_str() == Some("grabbed"));
         let info = self.info(grabbed.as_ref(), app, records, &farm.ratios)?;
-        if !running && info.upgrade && self.short(app, records, &info)? {
-            for id in ids(records) {
-                self.sources.remove(app, id)?;
-            }
-            if let Some(entry) = self.state.grabs.get(hash) {
-                if entry.stage.open() {
-                    self.change(hash, Stage::Refused)?;
-                }
-                self.state.grabs.remove(hash);
-                self.save()?;
-            }
-            println!("Refused {}: below the cutoff", info.release);
-            return Ok(());
-        }
         let title = grabbed
             .as_ref()
             .and_then(|event| event["sourceTitle"].as_str());

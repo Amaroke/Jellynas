@@ -1,0 +1,16 @@
+{
+  "trash_id": "94f08ffbd8b2fb19af1d79ee2db2e331",
+  "name": "Odd Codec",
+  "includeCustomFormatWhenRenaming": false,
+  "specifications": [
+    {
+      "name": "VC-1, MPEG-2, XviD, DivX or VP9",
+      "implementation": "ReleaseTitleSpecification",
+      "negate": false,
+      "required": true,
+      "fields": {
+        "value": "\\b(VC-?1|MPEG-?2|XviD|DivX|VP9)\\b"
+      }
+    }
+  ]
+}

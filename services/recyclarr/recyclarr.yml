@@ -9,51 +9,51 @@ radarr:
       preferred_ratio: 0
       qualities:
         - name: HDTV-720p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBDL-720p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBRip-720p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: Bluray-720p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: HDTV-1080p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBDL-1080p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBRip-1080p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: Bluray-1080p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: HDTV-2160p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBDL-2160p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBRip-2160p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: Bluray-2160p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
 
@@ -67,7 +67,7 @@ radarr:
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 2500
+          until_score: 50000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p]
@@ -90,7 +90,7 @@ radarr:
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 15000
+          until_score: 50000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p, HDTV-1080p]
@@ -118,20 +118,22 @@ radarr:
     custom_formats:
       - trash_ids:
           - 9170d55c319f4fe40da8711ba9d8050d
-        score: 2000
-        assign_scores_to:
-          - name: MULTi 1080p
-      - trash_ids:
-          - 9170d55c319f4fe40da8711ba9d8050d
-        score: 5000
-        assign_scores_to:
-          - name: Anime 1080p
-      - trash_ids:
-          - cae4ca30163749b891686f95532519bd
-        score: -10000
+        score: 100
         assign_scores_to: &radarr_profiles
           - name: MULTi 1080p
           - name: Anime 1080p
+      - trash_ids:
+          - 63ed18bf189424fad0038f3736ee4bb2
+        score: 100000
+        assign_scores_to: *radarr_profiles
+      - trash_ids:
+          - 94f08ffbd8b2fb19af1d79ee2db2e331
+        score: -10000
+        assign_scores_to: *radarr_profiles
+      - trash_ids:
+          - cae4ca30163749b891686f95532519bd
+        score: -10000
+        assign_scores_to: *radarr_profiles
       - trash_ids:
           - 404c08fd0bd67f39b4d8e5709319094e
           - 52772f1cad6b5d26c2551f79bc538a50
@@ -227,51 +229,51 @@ sonarr:
       preferred_ratio: 0
       qualities:
         - name: HDTV-720p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBDL-720p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBRip-720p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: Bluray-720p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: HDTV-1080p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBDL-1080p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBRip-1080p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: Bluray-1080p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: HDTV-2160p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBDL-2160p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: WEBRip-2160p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
         - name: Bluray-2160p
-          min: 0
+          min: 10
           max: 60
           preferred: 60
 
@@ -285,7 +287,7 @@ sonarr:
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 2500
+          until_score: 50000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p]
@@ -308,7 +310,7 @@ sonarr:
         upgrade:
           allowed: true
           until_quality: 1080p
-          until_score: 15000
+          until_score: 50000
         qualities:
           - name: 1080p
             qualities: [Bluray-1080p, WEBRip-1080p, WEBDL-1080p, HDTV-1080p]
@@ -336,20 +338,22 @@ sonarr:
     custom_formats:
       - trash_ids:
           - c9eafd50846d299b862ca9bb6ea91950
-        score: 2000
-        assign_scores_to:
-          - name: MULTi 1080p
-      - trash_ids:
-          - c9eafd50846d299b862ca9bb6ea91950
-        score: 5000
-        assign_scores_to:
-          - name: Anime 1080p
-      - trash_ids:
-          - 15a05bc7c1a36e2b57fd628f8977e2fc
-        score: -10000
+        score: 100
         assign_scores_to: &sonarr_profiles
           - name: MULTi 1080p
           - name: Anime 1080p
+      - trash_ids:
+          - 63ed18bf189424fad0038f3736ee4bb2
+        score: 100000
+        assign_scores_to: *sonarr_profiles
+      - trash_ids:
+          - 94f08ffbd8b2fb19af1d79ee2db2e331
+        score: -10000
+        assign_scores_to: *sonarr_profiles
+      - trash_ids:
+          - 15a05bc7c1a36e2b57fd628f8977e2fc
+        score: -10000
+        assign_scores_to: *sonarr_profiles
       - trash_ids:
           - 2c29a39a4fdfd6d258799bc4c09731b9
           - b6816a0e1d4b64bf3550ad3b74b009b6

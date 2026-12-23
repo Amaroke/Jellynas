@@ -26,7 +26,6 @@ struct World {
     edits: Vec<(String, Value)>,
     wanted: BTreeMap<(&'static str, &'static str), u64>,
     since: BTreeMap<&'static str, Vec<Value>>,
-    cutoffs: BTreeMap<i64, i64>,
     forced: bool,
 }
 
@@ -142,10 +141,6 @@ impl Sources for Fake {
             .find(|((found, kind), _)| *found == name(app) && *kind == list)
             .map(|(_, count)| *count)
             .unwrap_or_default())
-    }
-
-    fn cutoff(&self, _: App, profile: i64) -> Result<Option<i64>, String> {
-        Ok(self.0.borrow().cutoffs.get(&profile).copied())
     }
 
     fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String> {
@@ -793,25 +788,18 @@ fn scored(mut record: Value, score: i64) -> Value {
     record
 }
 
-fn with_cutoff(scene: &Scene) {
-    scene.world.0.borrow_mut().cutoffs.insert(7, 2500);
-}
-
 #[test]
-fn an_upgrade_below_the_cutoff_is_refused_without_a_message() {
+fn an_upgrade_below_the_cutoff_is_offered() {
     let mut scene = Scene::new();
-    with_cutoff(&scene);
     scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
     scene.refresh(NOW);
-    scene.refresh(NOW + 30);
-    assert_eq!(vec!["remove radarr 1"], scene.calls());
-    assert_eq!(0, scene.count());
+    assert!(scene.calls().is_empty());
+    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
 }
 
 #[test]
 fn an_upgrade_reaching_the_cutoff_is_offered() {
     let mut scene = Scene::new();
-    with_cutoff(&scene);
     scene.queue("radarr", vec![scored(movie(1, "aa", true), 2500)]);
     scene.refresh(NOW);
     assert!(scene.calls().is_empty());
@@ -819,9 +807,8 @@ fn an_upgrade_reaching_the_cutoff_is_offered() {
 }
 
 #[test]
-fn a_season_pack_below_the_cutoff_is_refused_whole() {
+fn a_season_pack_below_the_cutoff_goes_on_whole() {
     let mut scene = Scene::new();
-    with_cutoff(&scene);
     scene.world.0.borrow_mut().files.insert(10, current());
     scene.world.0.borrow_mut().files.insert(11, current());
     scene.queue(
@@ -832,14 +819,13 @@ fn a_season_pack_below_the_cutoff_is_refused_whole() {
         ],
     );
     scene.refresh(NOW);
-    assert_eq!(vec!["remove sonarr 1", "remove sonarr 2"], scene.calls());
-    assert_eq!(0, scene.count());
+    assert_eq!(vec!["start bb"], scene.calls());
+    assert_eq!(1, scene.count());
 }
 
 #[test]
 fn a_first_grab_below_the_cutoff_still_starts() {
     let mut scene = Scene::new();
-    with_cutoff(&scene);
     scene.queue("radarr", vec![scored(movie(1, "aa", false), 1800)]);
     scene.refresh(NOW);
     assert_eq!(vec!["start aa"], scene.calls());
@@ -849,7 +835,6 @@ fn a_first_grab_below_the_cutoff_still_starts() {
 #[test]
 fn a_running_upgrade_below_the_cutoff_is_left_alone() {
     let mut scene = Scene::new();
-    with_cutoff(&scene);
     scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
     scene
         .world
@@ -918,7 +903,6 @@ fn a_finished_torrent_outside_the_queues_that_shows_in_a_queue_gets_a_new_messag
 #[test]
 fn the_score_of_an_upgrade_is_the_one_of_its_grab() {
     let mut scene = Scene::new();
-    with_cutoff(&scene);
     scene.world.0.borrow_mut().history.insert(
         "aa".into(),
         vec![json!({"eventType": "grabbed", "customFormatScore": 3100})],
@@ -987,20 +971,6 @@ fn a_waiting_upgrade_is_blue_and_a_refused_one_grey() {
     assert_eq!(BLUE, scene.color(0));
     scene.grabs.press("1", Button::Refuse).unwrap();
     assert_eq!(GREY, scene.color(0));
-}
-
-#[test]
-fn a_torrent_outside_the_queues_refused_below_the_cutoff_keeps_its_message() {
-    let mut scene = Scene::new();
-    with_cutoff(&scene);
-    loose(&scene, "aa", "stoppedDL");
-    scene.refresh(NOW);
-    scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
-    scene.refresh(NOW + 30);
-    assert_eq!(vec!["remove radarr 1"], scene.calls());
-    assert_eq!(1, scene.count());
-    assert_eq!(GREY, scene.color(0));
-    assert!(scene.text(0).contains("Refusé"));
 }
 
 #[test]

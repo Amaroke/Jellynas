@@ -585,7 +585,7 @@ fn total(counts: Vec<(&str, Result<Waiting, String>)>) -> Option<Waiting> {
 }
 
 fn name_files(ledger: &mut Map<String, Value>) {
-    let named = ledger.entry("named").or_insert_with(|| json!({}));
+    let named = ledger.entry("judged").or_insert_with(|| json!({}));
     if !named.is_object() {
         *named = json!({});
     }

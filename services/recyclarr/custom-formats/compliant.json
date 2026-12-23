@@ -1,0 +1,16 @@
+{
+  "trash_id": "63ed18bf189424fad0038f3736ee4bb2",
+  "name": "Compliant",
+  "includeCustomFormatWhenRenaming": false,
+  "specifications": [
+    {
+      "name": "JNOK",
+      "implementation": "ReleaseTitleSpecification",
+      "negate": false,
+      "required": true,
+      "fields": {
+        "value": "\\bJNOK\\b"
+      }
+    }
+  ]
+}
