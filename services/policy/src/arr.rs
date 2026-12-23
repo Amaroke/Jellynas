@@ -1,5 +1,6 @@
 use crate::accounts::Account;
 use crate::api::{Api, report, rules, settle};
+use jiff::{SignedDuration, Timestamp};
 use serde_json::{Map, Value, json};
 
 pub struct Arr {
@@ -22,6 +23,7 @@ pub enum Anime {
 
 const ANIME_TAG: &str = "anime";
 const STOPPED: u8 = 2;
+const REST: SignedDuration = SignedDuration::from_hours(24);
 
 pub fn radarr() -> Arr {
     Arr {
@@ -506,6 +508,14 @@ fn section<'a>(book: &'a mut Map<String, Value>, name: &str) -> &'a mut Map<Stri
     entry.as_object_mut().expect("an object")
 }
 
+fn rested(entry: &Value, now: &str) -> bool {
+    let time = |text: &str| text.parse::<Timestamp>().ok();
+    match (entry["at"].as_str().and_then(time), time(now)) {
+        (Some(last), Some(now)) => now.duration_since(last) >= REST,
+        _ => true,
+    }
+}
+
 fn choose(
     book: &mut Map<String, Value>,
     below: &[Upgrade],
@@ -546,8 +556,12 @@ fn choose(
         .filter(|index| todo.contains_key(&below[*index].key))
         .collect();
     if candidates.is_empty() {
-        let fewest = every.iter().map(|index| tries(&&below[*index])).min()?;
-        candidates = every
+        let rested: Vec<usize> = every
+            .into_iter()
+            .filter(|index| rested(&failed[&below[*index].key], now))
+            .collect();
+        let fewest = rested.iter().map(|index| tries(&&below[*index])).min()?;
+        candidates = rested
             .into_iter()
             .filter(|index| tries(&&below[*index]) == fewest)
             .collect();
@@ -902,10 +916,19 @@ mod tests {
         book: &mut Map<String, Value>,
         roll: usize,
     ) -> Vec<Value> {
+        turn_at(pages, book, roll, NOW)
+    }
+
+    fn turn_at(
+        pages: &BTreeMap<String, Value>,
+        book: &mut Map<String, Value>,
+        roll: usize,
+        now: &str,
+    ) -> Vec<Value> {
         let fake = Fake::new(pages.clone());
         assert_eq!(
             Ok(()),
-            search_upgrade(&sonarr(), &fake, book, NOW, roll, Waiting(0))
+            search_upgrade(&sonarr(), &fake, book, now, roll, Waiting(0))
         );
         searched(&fake)
     }
@@ -949,9 +972,20 @@ mod tests {
         let mut book = Map::new();
         turn(&pages, &mut book, 0);
         turn(&pages, &mut book, 0);
-        assert_eq!(vec![json!(101)], turn(&pages, &mut book, 0));
-        assert_eq!(vec![json!(301)], turn(&pages, &mut book, 0));
+        let later = "2026-12-11T16:00:00Z";
+        assert_eq!(vec![json!(101)], turn_at(&pages, &mut book, 0, later));
+        assert_eq!(vec![json!(301)], turn_at(&pages, &mut book, 0, later));
         assert_eq!(json!(2), book["failed"]["episode 301"]["tries"]);
+    }
+
+    #[test]
+    fn a_file_searched_less_than_a_day_ago_rests() {
+        let pages = series(&[1]);
+        let mut book = Map::new();
+        assert_eq!(vec![json!(101)], turn(&pages, &mut book, 0));
+        let soon = "2026-12-11T15:59:59Z";
+        assert!(turn_at(&pages, &mut book, 0, soon).is_empty());
+        assert_eq!(json!(1), book["failed"]["episode 101"]["tries"]);
     }
 
     #[test]

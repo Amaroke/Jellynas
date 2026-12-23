@@ -22,7 +22,8 @@ pub enum Daily {
 impl Daily {
     fn at(self) -> Time {
         match self {
-            Daily::Idle | Daily::Search | Daily::Tuck => time(0, 0, 0, 0),
+            Daily::Idle | Daily::Tuck => time(0, 0, 0, 0),
+            Daily::Search => PASS_AT,
             Daily::Housekeep => HOUSEKEEPING_AT,
         }
     }
@@ -162,7 +163,7 @@ mod tests {
     }
 
     #[test]
-    fn midnight_brings_every_daily_task_back_but_the_housekeeping() {
+    fn midnight_brings_back_the_tasks_that_have_no_later_time() {
         let mut agenda = Agenda::new(&at("2026-11-20T14:00:00+01:00[Europe/Paris]"));
         agenda.did(Daily::Idle, &at("2026-11-20T14:00:00+01:00[Europe/Paris]"));
         let late = at("2026-11-20T23:59:59+01:00[Europe/Paris]");
@@ -170,9 +171,20 @@ mod tests {
         assert!(!agenda.is_due(Daily::Tuck, &late));
         let midnight = at("2026-11-21T00:00:00+01:00[Europe/Paris]");
         assert!(agenda.is_due(Daily::Idle, &midnight));
-        assert!(agenda.is_due(Daily::Search, &midnight));
+        assert!(!agenda.is_due(Daily::Search, &midnight));
         assert!(agenda.is_due(Daily::Tuck, &midnight));
         assert!(!agenda.is_due(Daily::Housekeep, &midnight));
+    }
+
+    #[test]
+    fn a_restart_by_the_backup_keeps_the_search_of_the_night() {
+        let restart = at("2026-11-21T03:39:00+01:00[Europe/Paris]");
+        let mut agenda = Agenda::new(&restart);
+        assert!(!agenda.is_due(Daily::Search, &restart));
+        let pass = at("2026-11-21T04:45:00+01:00[Europe/Paris]");
+        assert!(agenda.is_due(Daily::Search, &pass));
+        agenda.did(Daily::Search, &pass);
+        assert!(!agenda.is_due(Daily::Search, &pass));
     }
 
     #[test]
