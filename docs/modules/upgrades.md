@@ -10,9 +10,6 @@ What it does:
   for you.
 - Radarr and Sonarr pick the release themselves, as usual. qBittorrent adds every torrent
   stopped.
-- An Upgrade whose score stays below the cutoff of its profile never reaches you:
-  `grabs-bot` refuses it at once, as "Refuser" does, so Radarr or Sonarr takes the next
-  release. An H264 file is replaced only by a release that ends its upgrades.
 - `grabs-bot`, homemade, posts one Grab message per torrent in its own channel:
   - an Upgrade from a private tracker waits for "Lancer" or "Refuser", with the
     current file next to the release, and the Account ratio of the Tracker;
@@ -35,17 +32,30 @@ takes the next one. Only your Discord account can press the buttons.
 
 "Force upgrade", a small switch on the right of the Downloads section of the
 Dashboard, starts every Upgrade at once while it is on, as if you pressed "Lancer": no
-Upgrade waits for you, and those already waiting start within a minute. An Upgrade
-below the cutoff is still refused. While `ratio` does not answer, `grabs-bot` asks you
+Upgrade waits for you, and those already waiting start within a minute. While `ratio` does not answer, `grabs-bot` asks you
 again.
 
-The anime stay on Nyaa, as before. The rules of what is better are the scores of
-[Recyclarr](../../services/recyclarr/recyclarr.yml), up to 1080p. A release must score at
-least 500 more than the file it replaces. A file stops upgrading once it is 1080p H265
-in the right language: 2500 in MULTi 1080p (x265 and Original + French), 15000 in Anime
-1080p (x265 and VOSTFR). No H264 release reaches either score. When every file below
-the cutoff has been searched, `policy` starts another round, at random among the files
-searched the fewest times.
+The anime stay on Nyaa, as before. Which release is better follows the scores of
+[Recyclarr](../../services/recyclarr/recyclarr.yml), the French guide of TRaSH, up to
+1080p: x265 only adds 100, so H264 and H265 are both fine, and AV1, VC-1, MPEG-2, XviD,
+DivX and VP9 score -10000. A release must score at least 500 more than the file it
+replaces.
+
+When a file is done is not read from its name but from its streams. `policy` marks a
+file `JNOK` once it is compliant, and the custom format Compliant gives it 100000, above
+the cutoff of 50000 of every profile. No release carries that mark, so it never weighs
+on a grab. A file is compliant when all of these hold:
+
+- its video is 1080p, 1800 wide or 1000 high at least, in H264 or H265;
+- it holds a French track that is no VFQ, and a track in another language, the original
+  one, unless the work is French; commentaries do not count, and an untagged track is
+  read from its title;
+- an anime holds its original audio and French audio or full French subtitles;
+- it weighs 10 to 60 MiB a minute.
+
+A compliant file never upgrades again, even towards x265 or a better group. When every
+file below the cutoff has been searched, `policy` starts another round, at random among
+the files searched the fewest times.
 
 A torrent often loses words of the title it was grabbed under, such as the VOSTFR that
 Prowlarr adds to the releases of Nyaa, so the file scored lower than the release. `policy`

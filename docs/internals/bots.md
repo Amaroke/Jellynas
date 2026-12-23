@@ -112,13 +112,12 @@ Discord.
 Sonarr every 30 seconds and keeps one Grab message per torrent, known by its hash. The
 records of a season pack share one hash, so they share one message.
 
-A stopped Upgrade whose score is below the `cutoffFormatScore` of the quality profile
-of its movie or series is removed from the queue and blocklisted, with no message. The
-score is the `customFormatScore` of its `grabbed` event in the history, read from the
-title of the release. The queue scores the name of the torrent, which often lacks words
-of that title, such as the VOSTFR Prowlarr adds to the releases of Nyaa.
+The score a message shows is the `customFormatScore` of the `grabbed` event in the
+history, read from the title of the release. The queue scores the name of the torrent,
+which often lacks words of that title, such as the VOSTFR Prowlarr adds to the releases
+of Nyaa.
 
-Otherwise, the torrent first takes back that title in qBittorrent when its name differs:
+A torrent first takes back that title in qBittorrent when its name differs:
 Radarr and Sonarr score the name of the torrent again to import it, and keep it as the
 `SceneName` of the file. Without it, an x265 release that lost its VOSTFR scores below
 the H264 file it replaces, and stays waiting for an import that never comes. The files
