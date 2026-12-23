@@ -35,13 +35,13 @@ fn assert_profile(name: &str, expected: [&str; 5]) {
 }
 
 #[test]
-fn the_multi_profiles_refuse_any_unwanted_release_and_upgrade_up_to_1080p_h265() {
+fn the_multi_profiles_refuse_any_unwanted_release_and_upgrade_until_the_file_is_compliant() {
     assert_profile(
         "MULTi 1080p",
         [
             "min_format_score: 0",
             "min_upgrade_format_score: 500",
-            "until_score: 2500",
+            "until_score: 50000",
             "allowed: true",
             "until_quality: 1080p",
         ],
@@ -49,13 +49,13 @@ fn the_multi_profiles_refuse_any_unwanted_release_and_upgrade_up_to_1080p_h265()
 }
 
 #[test]
-fn the_anime_profiles_upgrade_up_to_1080p_h265_with_french_subtitles() {
+fn the_anime_profiles_need_french_and_upgrade_until_the_file_is_compliant() {
     assert_profile(
         "Anime 1080p",
         [
             "min_format_score: 10000",
             "min_upgrade_format_score: 500",
-            "until_score: 15000",
+            "until_score: 50000",
             "allowed: true",
             "until_quality: 1080p",
         ],
