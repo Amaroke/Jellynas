@@ -22,7 +22,7 @@ const DOWN: &str = "#fb923c";
 const VIOLET_TEXT: &str = "#a78bfa";
 const ROSE_TEXT: &str = "#fb7185";
 const DAYS: usize = 30;
-const NAME_BESIDE_PAUSE: usize = 10;
+const NAME_BESIDE_LAST: usize = 7;
 const REGULAR: &[u8] = include_bytes!("fonts/plex-sans-regular.ttf");
 const SEMIBOLD: &[u8] = include_bytes!("fonts/plex-sans-semibold.ttf");
 const PICTURE: &str = "farm.png";
@@ -124,7 +124,7 @@ pub fn ready(board: &Value) -> bool {
 fn under_floor(tracker: &Value) -> Option<bool> {
     let account = &tracker["account"];
     account["ratio"].as_f64()?;
-    Some(account["paused"].as_bool().unwrap_or(true))
+    Some(account["under_floor"].as_bool().unwrap_or(true))
 }
 
 pub fn sides_of(board: &Value) -> Sides {
@@ -155,12 +155,12 @@ fn payload(trackers: &[&Value], now: &ZonedDateTime) -> Value {
         .timestamp()
         .strftime("%Y-%m-%dT%H:%M:%S+00:00")
         .to_string();
-    let paused = trackers
+    let low = trackers
         .iter()
-        .any(|tracker| tracker["account"]["paused"].as_bool().unwrap_or(false));
+        .any(|tracker| under_floor(tracker) == Some(true));
     json!({
         "embeds": [{
-            "color": if paused { ROSE } else { VIOLET },
+            "color": if low { ROSE } else { VIOLET },
             "image": {"url": format!("attachment://{PICTURE}")},
             "timestamp": time,
         }],
@@ -396,15 +396,23 @@ fn svg_of(trackers: &[&Value]) -> String {
             .or(tracker["name"].as_str())
             .unwrap_or_default();
         let under = under_floor(tracker).unwrap_or(true);
-        let name = if under && name.chars().count() > NAME_BESIDE_PAUSE {
-            let kept: String = name.chars().take(NAME_BESIDE_PAUSE - 1).collect();
+        let name = if under && name.chars().count() > NAME_BESIDE_LAST {
+            let kept: String = name.chars().take(NAME_BESIDE_LAST - 1).collect();
             format!("{kept}…")
         } else {
             name.to_string()
         };
         body.text(INSET, 17.0, 12.0, 600, TEXT, "start", &name);
         if under {
-            body.text(CELL - INSET, 17.0, 10.0, 600, ROSE_TEXT, "end", "En pause");
+            body.text(
+                CELL - INSET,
+                17.0,
+                10.0,
+                600,
+                ROSE_TEXT,
+                "end",
+                "En dernier",
+            );
         }
         let color = if under { ROSE_TEXT } else { VIOLET_TEXT };
         let ratio = figure(tracker["account"]["ratio"].as_f64(), 2);
@@ -429,7 +437,7 @@ mod tests {
             "name": name,
             "display_name": name.to_uppercase(),
             "priority": 16,
-            "account": {"ratio": 1.53, "floor": 2.0, "uploaded_gb": 1530.2, "downloaded_gb": 1000.0, "paused": false},
+            "account": {"ratio": 1.53, "floor": 2.0, "uploaded_gb": 1530.2, "downloaded_gb": 1000.0, "under_floor": false},
             "history": [
                 {"day": "2026-11-20", "uploaded_gb": 1500.0, "downloaded_gb": 990.0},
                 {"day": "2026-11-21", "uploaded_gb": 1520.0, "downloaded_gb": 995.0},
@@ -516,30 +524,30 @@ mod tests {
     }
 
     #[test]
-    fn the_ratio_turns_rose_once_ratio_pauses_the_tracker_and_violet_otherwise() {
+    fn the_ratio_turns_rose_under_the_floor_and_violet_otherwise() {
         let svg = svg_of(&shown_trackers(&board()));
         assert!(svg.contains(&format!(
             "fill=\"{VIOLET_TEXT}\" text-anchor=\"start\">1,53<"
         )));
-        assert!(!svg.contains(">En pause<"));
-        let mut paused = board();
-        paused["trackers"][0]["account"]["ratio"] = json!(2.0);
-        paused["trackers"][0]["account"]["paused"] = json!(true);
-        paused["trackers"][0]["display_name"] = json!("A LONG TRACKER NAME");
-        let svg = svg_of(&shown_trackers(&paused));
+        assert!(!svg.contains(">En dernier<"));
+        let mut low = board();
+        low["trackers"][0]["account"]["ratio"] = json!(2.0);
+        low["trackers"][0]["account"]["under_floor"] = json!(true);
+        low["trackers"][0]["display_name"] = json!("A LONG TRACKER NAME");
+        let svg = svg_of(&shown_trackers(&low));
         assert!(svg.contains(&format!("fill=\"{ROSE_TEXT}\" text-anchor=\"start\">2,00<")));
-        assert!(svg.contains(">En pause<"));
-        assert!(svg.contains(">A LONG TR…<"));
+        assert!(svg.contains(">En dernier<"));
+        assert!(svg.contains(">A LONG…<"));
     }
 
     #[test]
-    fn the_message_holds_one_picture_framed_in_rose_once_a_tracker_is_paused() {
+    fn the_message_holds_one_picture_framed_in_rose_once_a_tracker_is_under_its_floor() {
         let mut five = farm(&["alpha", "beta", "gamma", "delta", "epsilon"]);
         let sent = payload(&shown_trackers(&five), &now());
         assert_eq!(1, sent["embeds"].as_array().unwrap().len());
         assert_eq!(1, sent["attachments"].as_array().unwrap().len());
         assert_eq!(json!(VIOLET), sent["embeds"][0]["color"]);
-        five["trackers"][3]["account"]["paused"] = json!(true);
+        five["trackers"][3]["account"]["under_floor"] = json!(true);
         let sent = payload(&shown_trackers(&five), &now());
         assert_eq!(json!(ROSE), sent["embeds"][0]["color"]);
         five["trackers"][1]["account"]["ratio"] = Value::Null;
@@ -561,9 +569,9 @@ mod tests {
         let mut unknown = board();
         unknown["trackers"][0]["account"]["ratio"] = Value::Null;
         assert_eq!(None, alpha(&unknown));
-        let mut paused = board();
-        paused["trackers"][0]["account"]["paused"] = json!(true);
-        assert_eq!(Some(true), alpha(&paused));
+        let mut low = board();
+        low["trackers"][0]["account"]["under_floor"] = json!(true);
+        assert_eq!(Some(true), alpha(&low));
     }
 
     #[test]

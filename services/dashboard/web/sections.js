@@ -1,11 +1,10 @@
-const BEHAVIOURS = ["force_upgrade", "clean_public"];
+const BEHAVIOURS = ["clean_public"];
 const NUMBERS = {
   weight: { step: "any", min: 0, max: 1000 },
 };
 const WORDS = {
   switches: {
     clean_public: "Clean Public torrents",
-    force_upgrade: "Force upgrade",
   },
   numbers: {
     totals: "Account totals",
@@ -14,8 +13,6 @@ const WORDS = {
   explainSwitches: {
     clean_public:
       "Removes a public torrent after 7 days of seeding or once it uploaded its own size, whether a private tracker copy exists or not. Its files stay while a private tracker copy seeds them.",
-    force_upgrade:
-      "Starts every Upgrade at once, without asking on Discord, those already waiting included.",
   },
 };
 const unsaved = new Map();

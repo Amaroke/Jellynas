@@ -913,9 +913,6 @@
       .link[data-state="unknown"] .dot {
         background: var(--stopped);
       }
-      .link[data-state="paused"] .dot {
-        background: var(--restarting);
-      }
       .link[data-state="failing"] .dot {
         background: var(--unhealthy);
       }
@@ -950,9 +947,6 @@
         grid-column: 2 / -1;
         color: var(--unhealthy);
         font-size: 12px;
-      }
-      .link[data-state="paused"] .says {
-        color: var(--restarting);
       }
       .link[data-state="failing"] .says {
         color: var(--unhealthy);
@@ -1029,7 +1023,6 @@
         on: "running",
         off: "stopped",
         unknown: "stopped",
-        paused: "restarting",
         failing: "unhealthy",
       };
       const NATIVE = new Set(["farm"]);
@@ -1791,7 +1784,6 @@
           {
             on: "On",
             off: "Off",
-            paused: "Paused by ratio",
             unknown: "\u2014",
           }[link.state] || link.state
         );
