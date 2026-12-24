@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 const GONE_AFTER: i64 = 3600;
 const DAY: i64 = 86_400;
-const REPORT_AT: i64 = 8 * 3600;
+const REPORT_EVERY: i64 = 1800;
 const KEPT: i64 = 30 * 86_400;
 const STYLE: u32 = 1;
 const NYAA: &str = "Nyaa";
@@ -553,8 +553,8 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
     }
 
     pub fn report(&mut self, now: i64) -> Result<(), String> {
-        let today = (now - REPORT_AT).div_euclid(DAY);
-        if today <= self.state.reported {
+        let slot = now.div_euclid(REPORT_EVERY);
+        if slot <= self.state.reported {
             return Ok(());
         }
         let upgrades = |app| -> Result<usize, String> {
@@ -589,8 +589,8 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
                 .count(),
         };
         self.posts.post(&message::report(&report))?;
-        println!("Posted the daily report");
-        self.state.reported = today;
+        println!("Posted the report");
+        self.state.reported = slot;
         self.save()
     }
 }

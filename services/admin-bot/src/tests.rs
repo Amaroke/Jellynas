@@ -766,7 +766,7 @@ fn library(scene: &Scene) {
 }
 
 #[test]
-fn the_daily_report_counts_the_library_in_silence() {
+fn the_report_counts_the_library_in_silence() {
     let mut scene = Scene::new();
     library(&scene);
     scene.queue("radarr", vec![movie(1, "aa", true)]);
@@ -791,13 +791,13 @@ fn the_daily_report_counts_the_library_in_silence() {
 }
 
 #[test]
-fn the_daily_report_is_posted_once_a_day() {
+fn the_report_is_posted_every_half_hour() {
     let mut scene = Scene::new();
     library(&scene);
     scene.grabs.report(NOW).unwrap();
-    scene.grabs.report(NOW + 60).unwrap();
+    scene.grabs.report(NOW + HOUR / 2 - 1).unwrap();
     assert_eq!(1, scene.count());
-    scene.grabs.report(NOW + DAY).unwrap();
+    scene.grabs.report(NOW + HOUR / 2).unwrap();
     assert_eq!(2, scene.count());
 }
 

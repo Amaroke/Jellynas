@@ -72,7 +72,7 @@ fn watch(grabs: &Live, last: &AtomicI64) {
             Err(error) => println!("Cannot refresh: {error}"),
         }
         if let Err(error) = live.report(Timestamp::now().as_second()) {
-            println!("Cannot post the daily report: {error}");
+            println!("Cannot post the report: {error}");
         }
         drop(live);
         thread::sleep(INTERVAL);
