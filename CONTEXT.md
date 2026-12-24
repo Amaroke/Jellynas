@@ -51,11 +51,6 @@ story order, where each movie and each season of a show is one step. It takes th
 place of the collections of Jellyfin.
 _Avoid_: collection, franchise, boxset
 
-**Filmography**:
-The films of one director or actor, drawn as a road like a Saga but in the
-release order only. It sits in its own section under the Sagas, on the same page.
-_Avoid_: director saga
-
 **Media tree**:
 The folders of the data root that hold the Library.
 _Avoid_: media folder, library folder

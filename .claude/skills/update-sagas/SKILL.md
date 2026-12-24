@@ -34,11 +34,6 @@ For each Saga asked, or every Saga when none is named:
   more that the file lacks is a new step, even with no date yet.
 - A spin-off or a new show of the franchise: `/api/v1/search?query=...`, the
   query encoded with `jq -sRr @uri`.
-- A Filmography, such as `hayao-miyazaki`: `/api/v1/person/608/combined_credits`
-  lists under `crew` the titles with the `job` `Director`. Leave out the shorts
-  and the episodes of shows. For an actor, such as `mads-mikkelsen`, search the
-  name for the person id and read `cast`: keep the films with at least 500 votes
-  and the main films out since 2025.
 
 Done when every movie, collection and show of the Saga is checked and each
 title found is either in the file or left out on purpose, as a documentary or
@@ -57,9 +52,6 @@ a movie of Radarr. When the specials of the show on TVDB hold it, add
 `"special": { "show": <tmdb of the show>, "episodes": [<numbers>] }` with the
 numbers of Sonarr, read from `/api/v3/episode?seriesId=<id>&seasonNumber=0`.
 
-A Filmography holds `"filmography": true` and no `story`. For an actor,
-`introduces` names only the character they play.
-
 Mark a branch `"parallel": true` when it stands apart from the main line: a
 remake, a reboot, another continuity. The first branch is always the main
 line.
@@ -75,17 +67,16 @@ cargo test -q -p sagas
 
 ## Fields
 
-| Field         | What it says                                                                           |
-| ------------- | -------------------------------------------------------------------------------------- |
-| `branches`    | The first one is the main line. `parallel` marks a version that stands apart           |
-| `nodes`       | The steps: `id`, `type`, `tmdb`, `title`, `released`, `branch`, `group`                |
-| `type`        | `movie`, or `tv` with a `season`                                                       |
-| `released`    | Only used until Seerr gives a date                                                     |
-| `joins`       | The steps of other branches this one crosses into                                      |
-| `introduces`  | The characters who first appear here, with `name` and `actor`                          |
-| `special`     | A film that Sonarr files as special episodes: the TMDB id of the show and the episodes |
-| `story`       | Every step once, in the order of the story                                             |
-| `filmography` | `true` for a director or an actor, without `story`                                     |
+| Field        | What it says                                                                           |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `branches`   | The first one is the main line. `parallel` marks a version that stands apart           |
+| `nodes`      | The steps: `id`, `type`, `tmdb`, `title`, `released`, `branch`, `group`                |
+| `type`       | `movie`, or `tv` with a `season`                                                       |
+| `released`   | Only used until Seerr gives a date                                                     |
+| `joins`      | The steps of other branches this one crosses into                                      |
+| `introduces` | The characters who first appear here, with `name` and `actor`                          |
+| `special`    | A film that Sonarr files as special episodes: the TMDB id of the show and the episodes |
+| `story`      | Every step once, in the order of the story                                             |
 
 `services/sagas/sagas/dune.json` is a short example. The tests refuse a step missing
 from the story, a join to nothing, or a date that is not one, and `sagas` stops on a
