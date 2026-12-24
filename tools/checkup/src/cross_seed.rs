@@ -1,4 +1,4 @@
-use crate::menu::{self, Done};
+use crate::menu::Action;
 use crate::{nas, report, table};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -139,11 +139,43 @@ impl Offer {
     }
 }
 
-pub fn run() -> Result<(), String> {
-    println!("Reading cross-seed on the NAS…");
-    let state = parse(&nas::run(READ)?);
-    show(&state);
-    menu::serve(offers(&state), Offer::label, |offer, _| act(offer))
+pub fn script() -> String {
+    READ.into()
+}
+
+pub fn show(text: &str) {
+    print(&parse(text));
+}
+
+pub fn actions(text: &str) -> Vec<Action> {
+    offers(&parse(text))
+        .into_iter()
+        .map(|offer| {
+            let (id, question) = match &offer {
+                Offer::Restart(_) => ("restart", None),
+                Offer::Search => ("search", None),
+                Offer::DeadEnds(dead) => {
+                    let names: Vec<String> = dead
+                        .iter()
+                        .map(|(hash, title)| format!("  {title} ({hash})"))
+                        .collect();
+                    let question = format!(
+                        "Dead ends:\n{}\nDelete these {} torrent files?",
+                        names.join("\n"),
+                        dead.len()
+                    );
+                    ("dead-ends", Some(question))
+                }
+            };
+            let action = Action::new(format!("cross-seed:{id}"), offer.label(), move || {
+                act(&offer)
+            });
+            match question {
+                Some(question) => action.confirm(question),
+                None => action,
+            }
+        })
+        .collect()
 }
 
 fn number(value: &Value) -> u64 {
@@ -314,7 +346,7 @@ fn search_line(state: &State) -> String {
     }
 }
 
-fn show(state: &State) {
+fn print(state: &State) {
     report::banner(
         "cross-seed",
         "",
@@ -394,18 +426,10 @@ fn show(state: &State) {
     report::show_problems(&problems(state));
 }
 
-fn act(offer: &Offer) -> Result<Done, String> {
+fn act(offer: &Offer) -> Result<(), String> {
     let (script, done) = match offer {
         Offer::Search => (SEARCH.to_string(), "Search launched"),
         Offer::DeadEnds(dead) => {
-            let names: Vec<String> = dead
-                .iter()
-                .map(|(hash, title)| format!("  {title} ({hash})"))
-                .collect();
-            println!("Dead ends:\n{}", names.join("\n"));
-            if !menu::confirm(&format!("Delete these {} torrent files?", dead.len()))? {
-                return Ok(Done::Cancelled);
-            }
             let hashes: Vec<&str> = dead.iter().map(|(hash, _)| hash.as_str()).collect();
             (
                 format!(
@@ -424,7 +448,7 @@ fn act(offer: &Offer) -> Result<Done, String> {
     } else {
         println!("{done}. The NAS answered:\n{out}");
     }
-    Ok(Done::Yes)
+    Ok(())
 }
 
 #[cfg(test)]

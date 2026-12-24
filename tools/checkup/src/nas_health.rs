@@ -1,4 +1,4 @@
-use crate::menu::{self, Done};
+use crate::menu::Action;
 use crate::nas::{self, CLONE, list};
 use crate::report::{self, Report};
 use crate::table;
@@ -33,11 +33,22 @@ impl Offer {
     }
 }
 
-pub fn run() -> Result<(), String> {
-    println!("Reading NAS health on the NAS…");
-    let report = parse(&nas::run(&nas::check("nas"))?);
-    show(&report);
-    menu::serve(offers(&report), Offer::label, |offer, _| act(offer))
+pub fn show(text: &str) {
+    print(&parse(text));
+}
+
+pub fn actions(text: &str) -> Vec<Action> {
+    offers(&parse(text))
+        .into_iter()
+        .map(|offer| {
+            let label = offer.label();
+            let Offer::Clean { kind, .. } = offer;
+            Action::new(format!("nas:clean-{kind}"), label.clone(), move || {
+                act(&kind)
+            })
+            .confirm(format!("{label}?"))
+        })
+        .collect()
 }
 
 fn parse(text: &str) -> Report {
@@ -106,7 +117,7 @@ fn problems(report: &Report) -> Vec<String> {
     found
 }
 
-fn show(report: &Report) {
+fn print(report: &Report) {
     report.header("NAS");
     let rows = report.fact("health").map(|health| {
         list(health)
@@ -129,16 +140,12 @@ fn show(report: &Report) {
     report::show_problems(&problems(report));
 }
 
-fn act(offer: &Offer) -> Result<Done, String> {
-    let Offer::Clean { kind, .. } = offer;
-    if !menu::confirm(&format!("{}?", offer.label()))? {
-        return Ok(Done::Cancelled);
-    }
+fn act(kind: &str) -> Result<(), String> {
     let out = nas::run(&format!(
         "cd {CLONE}\nsh scripts/check.sh clean-nas {kind} < /dev/null 2>&1\n"
     ))?;
     println!("Done. The NAS answered:\n{}", nas::reply(&out).trim());
-    Ok(Done::Yes)
+    Ok(())
 }
 
 #[cfg(test)]

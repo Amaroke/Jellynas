@@ -1,4 +1,5 @@
-use crate::menu::{self, Done};
+use crate::cutoff::{self, Cutoff};
+use crate::menu::Action;
 use crate::nas::{self, list};
 use crate::report::Report;
 use crate::table;
@@ -9,21 +10,20 @@ use std::thread;
 use std::time::Duration;
 
 const LIMIT: usize = 10;
-const PAGE_SIZE: u64 = 200;
-const QUEUE: &str = "/api/v3/queue?pageSize=200";
-const WANTED: &str = "/api/v3/wanted/missing?pageSize=200&monitored=true&includeSeries=true";
-const RADARR_FACTS: [(&str, &str); 5] = [
+const QUEUE: &str = "/api/v3/queue?pageSize=5000";
+const WANTED: &str = "/api/v3/wanted/missing?pageSize=5000&monitored=true&includeSeries=true";
+const QUEUED: &str = "{totalRecords, records: [.records[] | {id, movieId, seriesId, episodeId, downloadId, title, downloadClient, status, trackedDownloadState, timeleft}]}";
+const MISSING: &str = "{totalRecords, records: [.records[] | {id, seasonNumber, episodeNumber, airDateUtc, series: {title: .series.title}}]}";
+const RADARR_FACTS: [(&str, &str); 4] = [
     ("containers", "containers"),
     ("library", "library"),
     ("missing", "missing movies"),
-    ("cutoffUnmet", "movies below the cutoff"),
     ("movies", "movies"),
 ];
-const SONARR_FACTS: [(&str, &str); 5] = [
+const SONARR_FACTS: [(&str, &str); 4] = [
     ("containers", "containers"),
     ("library", "library"),
     ("missing", "missing episodes"),
-    ("cutoffUnmet", "episodes below the cutoff"),
     ("series", "series"),
 ];
 
@@ -48,10 +48,10 @@ impl Kind {
         }
     }
 
-    fn lists(self) -> &'static [(&'static str, &'static str)] {
+    fn lists(self) -> &'static [(&'static str, &'static str, &'static str)] {
         match self {
-            Kind::Radarr => &[("queue", QUEUE)],
-            Kind::Sonarr => &[("queue", QUEUE), ("wanted", WANTED)],
+            Kind::Radarr => &[("queue", QUEUE, QUEUED)],
+            Kind::Sonarr => &[("queue", QUEUE, QUEUED), ("wanted", WANTED, MISSING)],
         }
     }
 
@@ -67,130 +67,49 @@ pub struct Snapshot {
     pub report: Report,
     pub queue: Option<Value>,
     pub wanted: Option<Value>,
+    pub cutoff: Option<Cutoff>,
 }
 
 #[derive(Debug, PartialEq)]
-enum Offer {
-    Search {
-        label: String,
-        body: Value,
-        bulk: bool,
-    },
-    Series,
+struct Offer {
+    id: String,
+    label: String,
+    body: Value,
 }
 
-impl Offer {
-    fn label(&self) -> String {
-        match self {
-            Offer::Search { label, .. } => label.clone(),
-            Offer::Series => "Search one incomplete series".into(),
-        }
-    }
-
-    fn bulk(&self) -> bool {
-        matches!(self, Offer::Search { bulk: true, .. })
-    }
-}
-
-pub fn run(kind: Kind) -> Result<(), String> {
-    println!("Reading {} on the NAS…", kind.title());
-    let mut text = nas::run(&script(kind))?;
-    let rest = rest(kind, &text);
-    if !rest.is_empty() {
-        text += &nas::run(&rest)?;
-    }
-    let snapshot = parse(kind, &text);
-    show(kind, &snapshot);
-    menu::serve(offers(kind, &snapshot), Offer::label, |offer, offers| {
-        match offer {
-            Offer::Search { body, bulk, .. } => search(kind, body, !bulk)?,
-            Offer::Series => series(&snapshot)?,
-        }
-        if offer.bulk() {
-            offers.retain(|offer| !offer.bulk());
-        }
-        Ok(Done::Yes)
-    })
-}
-
-fn script(kind: Kind) -> String {
-    let mut script = nas::check(kind.app());
-    for (name, path) in kind.lists() {
-        script += &read_page(kind, name, path, 1);
-    }
-    script
-}
-
-fn section(name: &str, page: u64) -> String {
-    if page == 1 {
-        name.to_string()
-    } else {
-        format!("{name} {page}")
-    }
-}
-
-fn read_page(kind: Kind, name: &str, path: &str, page: u64) -> String {
-    let path = format!("{path}&page={page}");
-    format!(
-        "{}{}",
-        nas::mark(&section(name, page)),
-        nas::going_on(&nas::api_call(kind.app(), "GET", &path, None))
-    )
-}
-
-fn total(page: &Value) -> u64 {
-    page["totalRecords"].as_u64().unwrap_or(0)
-}
-
-fn pages(first: &Value) -> u64 {
-    total(first).div_ceil(PAGE_SIZE).max(1)
-}
-
-fn rest(kind: Kind, text: &str) -> String {
-    let sections = nas::sections(text);
+pub fn script(kind: Kind) -> String {
     let mut script = String::new();
-    for (name, path) in kind.lists() {
-        let Ok(first) = nas::json(&sections, name) else {
-            continue;
-        };
-        for page in 2..=pages(&first) {
-            script += &read_page(kind, name, path, page);
-        }
+    for (name, path, filter) in kind.lists() {
+        script += &nas::mark(name);
+        script += &nas::read(kind.app(), path, filter);
     }
-    script
+    script + &cutoff::script(kind.app()) + &nas::check(kind.app())
+}
+
+pub fn actions(kind: Kind, text: &str) -> Vec<Action> {
+    offers(kind, &parse(kind, text))
+        .into_iter()
+        .map(|offer| {
+            Action::new(
+                format!("{}:{}", kind.app(), offer.id),
+                offer.label,
+                move || search(kind, &offer.body),
+            )
+            .follow(kind.app())
+        })
+        .collect()
 }
 
 fn whole(sections: &BTreeMap<String, String>, name: &str) -> Result<Value, String> {
-    let read = |page: u64| {
-        let found = nas::json(sections, &section(name, page))?;
-        if found["records"].is_array() {
-            Ok(found)
-        } else {
-            Err("the NAS sent no records".to_string())
-        }
+    let found = nas::json(sections, name)?;
+    let Some(records) = found["records"].as_array() else {
+        return Err("the NAS sent no records".into());
     };
-    let first = read(1)?;
-    let last = pages(&first);
-    if last == 1 {
-        return Ok(first);
+    let expected = found["totalRecords"].as_u64().unwrap_or(0);
+    if (records.len() as u64) < expected {
+        return Err(format!("read {} of {expected} records", records.len()));
     }
-    let mut seen = BTreeSet::new();
-    let mut all = vec![];
-    let mut expected = 0;
-    for number in 1..=last {
-        let page = read(number)?;
-        expected = total(&page);
-        all.extend(
-            records(&page)
-                .iter()
-                .filter(|record| seen.insert(record["id"].as_u64()))
-                .cloned(),
-        );
-    }
-    if (all.len() as u64) < expected {
-        return Err(format!("read {} of {expected} records", all.len()));
-    }
-    Ok(json!({"records": all}))
+    Ok(found)
 }
 
 pub fn parse(kind: Kind, text: &str) -> Snapshot {
@@ -208,10 +127,22 @@ pub fn parse(kind: Kind, text: &str) -> Snapshot {
         Kind::Radarr => None,
         Kind::Sonarr => read("wanted"),
     };
+    let coming = queue
+        .as_ref()
+        .map(|queue| queued(kind, queue).into_keys().collect())
+        .unwrap_or_default();
+    let cutoff = match cutoff::parse(&sections, &coming) {
+        Ok(cutoff) => Some(cutoff),
+        Err(error) => {
+            report.unknown(format!("cutoff: {error}"));
+            None
+        }
+    };
     Snapshot {
         report,
         queue,
         wanted,
+        cutoff,
     }
 }
 
@@ -331,61 +262,77 @@ fn missing_count(snapshot: &Snapshot) -> u64 {
 }
 
 fn offers(kind: Kind, snapshot: &Snapshot) -> Vec<Offer> {
-    let cutoff = snapshot
-        .report
-        .fact("cutoffUnmet")
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
     let missing = missing_count(snapshot);
-    let (targets, noun, command, key, every, bulk_missing, bulk_cutoff) = match kind {
+    let (id, targets, noun, command, key, every, bulk) = match kind {
         Kind::Radarr => (
+            "released",
             movie_targets(snapshot),
             "released missing movies",
             "MoviesSearch",
             "movieIds",
             "movie",
             "MissingMoviesSearch",
-            "CutOffUnmetMoviesSearch",
         ),
         Kind::Sonarr => (
+            "aired",
             episode_targets(snapshot),
             "aired missing episodes",
             "EpisodeSearch",
             "episodeIds",
             "episode",
             "MissingEpisodeSearch",
-            "CutoffUnmetEpisodeSearch",
         ),
     };
     let mut found = vec![];
     if !targets.is_empty() {
-        found.push(Offer::Search {
+        found.push(Offer {
+            id: id.into(),
             label: format!("Search {} {noun}: {}", targets.len(), names(&targets)),
             body: json!({"name": command, key: targets.iter().map(|(id, _)| id).collect::<Vec<_>>()}),
-            bulk: false,
         });
-    }
-    if kind == Kind::Sonarr && !incomplete(snapshot).is_empty() {
-        found.push(Offer::Series);
     }
     if missing > 0 {
-        found.push(Offer::Search {
+        found.push(Offer {
+            id: "missing".into(),
             label: format!("Search the {missing} monitored missing {every}s (bulk)"),
-            body: json!({"name": bulk_missing, "monitored": true}),
-            bulk: true,
+            body: json!({"name": bulk, "monitored": true}),
         });
     }
-    if cutoff > 0 {
-        found.push(Offer::Search {
-            label: format!("Search the {cutoff} {every}s below the cutoff (bulk)"),
-            body: json!({"name": bulk_cutoff}),
-            bulk: true,
-        });
+    if kind == Kind::Sonarr {
+        found.extend(incomplete(snapshot).into_iter().map(|series| Offer {
+            id: format!("series-{}", series["id"]),
+            label: format!(
+                "Search the missing episodes of {}",
+                table::text(&series["title"])
+            ),
+            body: json!({"name": "SeriesSearch", "seriesId": series["id"]}),
+        }));
     }
     found
 }
 
-fn show(kind: Kind, snapshot: &Snapshot) {
+fn waiting(queue: &Value) -> usize {
+    records(queue)
+        .iter()
+        .filter(|item| approve(item))
+        .map(|item| table::text(&item["downloadId"]))
+        .collect::<BTreeSet<_>>()
+        .len()
+}
+
+fn problems(snapshot: &Snapshot, now: Timestamp) -> Vec<String> {
+    let mut found = snapshot.report.problems();
+    found.extend(
+        snapshot
+            .cutoff
+            .as_ref()
+            .and_then(|cutoff| cutoff::problem(cutoff, now)),
+    );
+    found
+}
+
+pub fn show(kind: Kind, text: &str) {
+    let snapshot = &parse(kind, text);
     snapshot.report.header(kind.title());
     let queued = snapshot.queue.as_ref().map(|queue| queued(kind, queue));
     match kind {
@@ -393,7 +340,20 @@ fn show(kind: Kind, snapshot: &Snapshot) {
         Kind::Sonarr => show_series(snapshot),
     }
     show_queue(snapshot.queue.as_ref());
-    crate::report::show_problems(&snapshot.report.problems());
+    let noun = match kind {
+        Kind::Radarr => "movies",
+        Kind::Sonarr => "episodes",
+    };
+    println!(
+        "\n{}",
+        snapshot
+            .cutoff
+            .as_ref()
+            .map_or(format!("Below the cutoff: {}", table::UNKNOWN), |cutoff| {
+                cutoff::line(cutoff, noun, snapshot.queue.as_ref().map(waiting))
+            })
+    );
+    crate::report::show_problems(&problems(snapshot, Timestamp::now()));
 }
 
 fn by_folder<'a>(items: impl Iterator<Item = &'a Value>) -> Vec<Vec<String>> {
@@ -625,92 +585,71 @@ fn show_series(snapshot: &Snapshot) {
     );
 }
 
+fn queue_rows(queue: &Value) -> Vec<Vec<String>> {
+    let mut found: BTreeMap<String, (usize, &Value)> = BTreeMap::new();
+    for item in records(queue) {
+        found
+            .entry(table::text(&item["title"]))
+            .or_insert((0, item))
+            .0 += 1;
+    }
+    found
+        .into_iter()
+        .map(|(title, (count, item))| {
+            vec![
+                title,
+                count.to_string(),
+                if approve(item) {
+                    "to approve".into()
+                } else {
+                    table::text(&item["status"])
+                },
+                table::text(&item["trackedDownloadState"]),
+                table::text(&item["timeleft"]),
+            ]
+        })
+        .collect()
+}
+
 fn show_queue(queue: Option<&Value>) {
-    let rows = queue.map(|queue| {
-        records(queue)
-            .iter()
-            .map(|item| {
-                vec![
-                    table::text(&item["title"]),
-                    table::text(&item["downloadClient"]),
-                    if approve(item) {
-                        "to approve".into()
-                    } else {
-                        table::text(&item["status"])
-                    },
-                    table::text(&item["trackedDownloadState"]),
-                    table::text(&item["timeleft"]),
-                ]
-            })
-            .collect()
-    });
     table::print_known(
         "Queue",
-        &["Title", "Client", "Status", "State", "Left"],
-        rows,
+        &["Title", "Items", "Status", "State", "Left"],
+        queue.map(queue_rows),
     );
 }
 
-fn search(kind: Kind, body: &Value, follow: bool) -> Result<(), String> {
-    let start = Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
+fn search(kind: Kind, body: &Value) -> Result<(), String> {
     let sent = nas::api(
         kind.app(),
         "POST",
         "/api/v3/command",
         Some(&body.to_string()),
     )?;
-    let Some(id) = sent["id"].as_u64() else {
-        println!("Search sent, but the NAS gave no command id to follow it.");
-        return Ok(());
-    };
-    println!("Search sent, command {id}.");
-    if follow && let Err(error) = watch(kind, id, &start) {
-        println!("Cannot follow the search: {error}");
+    match sent["id"].as_u64() {
+        Some(id) => println!("Search sent, command {id}."),
+        None => println!("Search sent, but the NAS gave no command id."),
     }
     Ok(())
 }
 
-fn watch(kind: Kind, id: u64, start: &str) -> Result<(), String> {
-    for _ in 0..2 {
-        println!("Waiting 30 seconds…");
-        thread::sleep(Duration::from_secs(30));
-        let command = nas::api(kind.app(), "GET", &format!("/api/v3/command/{id}"), None)?;
-        let status = table::known(&command["status"]);
-        println!("Search {status}.");
-        if status == "completed" || status == "failed" {
-            break;
-        }
-    }
+pub fn grabbed(app: &str, start: Timestamp) -> Result<(), String> {
+    println!("\nWaiting a minute for what {app} grabs…");
+    thread::sleep(Duration::from_secs(60));
+    let start = start.strftime("%Y-%m-%dT%H:%M:%SZ");
     let history = nas::api(
-        kind.app(),
+        app,
         "GET",
         &format!("/api/v3/history/since?date={start}&eventType=1"),
         None,
     )?;
-    let rows: Vec<Vec<String>> = list(&history)
+    let releases: BTreeSet<String> = list(&history)
         .iter()
-        .map(|grab| vec![table::text(&grab["sourceTitle"])])
+        .map(|grab| table::text(&grab["sourceTitle"]))
         .collect();
-    table::print("Grabbed", &["Release"], &rows);
+    let rows: Vec<Vec<String>> = releases.into_iter().map(|title| vec![title]).collect();
+    table::print(&format!("Grabbed by {app}"), &["Release"], &rows);
     Ok(())
-}
-
-fn series(snapshot: &Snapshot) -> Result<(), String> {
-    let answer = menu::ask("Id of the series: ")?;
-    let found = incomplete(snapshot)
-        .into_iter()
-        .find(|series| {
-            series["id"]
-                .as_u64()
-                .is_some_and(|id| id.to_string() == answer)
-        })
-        .ok_or(format!("{answer} is not the id of an incomplete series"))?;
-    println!("Searching {}.", table::text(&found["title"]));
-    search(
-        Kind::Sonarr,
-        &json!({"name": "SeriesSearch", "seriesId": found["id"]}),
-        true,
-    )
 }
 
 #[cfg(test)]
@@ -722,7 +661,6 @@ mod tests {
   "containers": {},
   "library": {"movies": 4, "monitored": 4, "withFile": 0},
   "movies": [],
-  "cutoffUnmet": 3,
   "missing": {"total": 4, "items": [
     {"id": 12, "title": "Dune", "isAvailable": true},
     {"id": 4, "title": "Heat", "isAvailable": true},
@@ -731,7 +669,14 @@ mod tests {
   ]}
 }}
 @@ queue
-{"records": [{"movieId": 9, "downloadClient": "qBittorrent ALPHA", "status": "paused"}]}
+{"records": [{"movieId": 9, "downloadClient": "qBittorrent ALPHA", "status": "paused", "downloadId": "A"}]}
+@@ profiles
+[]
+@@ items
+[]
+@@ files
+@@ upgraded
+0
 "#;
 
     const SONARR: &str = r#"@@ report
@@ -739,7 +684,6 @@ mod tests {
   "containers": {},
   "library": {"series": 3, "monitored": 2, "episodeFiles": 7},
   "missing": {"total": 3, "items": {"Blue Box": 2, "South Park": 1}},
-  "cutoffUnmet": 0,
   "series": [
     {"id": 1, "title": "Blue Box", "monitored": true, "episodeFiles": 3, "episodesWanted": 4},
     {"id": 2, "title": "Heat", "monitored": true, "episodeFiles": 4, "episodesWanted": 4},
@@ -754,12 +698,19 @@ mod tests {
   {"id": 30, "seasonNumber": 1, "episodeNumber": 9, "airDateUtc": "2024-01-01T00:00:00Z", "series": {"title": "Blue Box"}},
   {"id": 32, "seasonNumber": 1, "episodeNumber": 2, "airDateUtc": "2020-01-01T00:00:00Z", "series": {"title": "South Park"}}
 ]}
+@@ profiles
+[]
+@@ items
+[]
+@@ files
+@@ upgraded
+0
 "#;
 
     fn labels(kind: Kind, text: &str) -> Vec<String> {
         offers(kind, &parse(kind, text))
-            .iter()
-            .map(Offer::label)
+            .into_iter()
+            .map(|offer| format!("{} {}", offer.id, offer.label))
             .collect()
     }
 
@@ -795,104 +746,48 @@ mod tests {
         );
     }
 
-    fn paged(section: &str, page: u64, total: u64, records: &[Value]) -> String {
-        let name = if page == 1 {
-            section.to_string()
-        } else {
-            format!("{section} {page}")
-        };
-        format!(
-            "@@ {name}\n{}\n",
-            json!({"page": page, "totalRecords": total, "records": records})
-        )
-    }
-
-    fn sonarr(queue: &str, wanted: &str) -> String {
-        let report = SONARR.split("@@ queue").next().unwrap_or_default();
-        format!("{report}{queue}{wanted}")
-    }
-
-    fn grabs(ids: std::ops::RangeInclusive<u64>) -> Vec<Value> {
-        ids.map(|id| json!({"id": id, "episodeId": id})).collect()
-    }
-
-    fn episodes(ids: std::ops::RangeInclusive<u64>) -> Vec<Value> {
-        ids.map(|id| {
-            json!({"id": id, "seasonNumber": 7, "episodeNumber": id, "series": {"title": "Heat"}})
-        })
-        .collect()
-    }
-
-    #[test]
-    fn the_pages_after_the_first_are_asked_for() {
-        let text = sonarr(
-            &paged("queue", 1, 401, &grabs(1..=200)),
-            &paged("wanted", 1, 200, &episodes(1..=200)),
-        );
-        let script = rest(Kind::Sonarr, &text);
-        let asked: Vec<&str> = script
-            .lines()
-            .filter_map(|line| line.split('\'').nth(1))
-            .collect();
-        assert_eq!(
-            vec![
-                "@@ queue 2",
-                "/api/v3/queue?pageSize=200&page=2",
-                "@@ queue 3",
-                "/api/v3/queue?pageSize=200&page=3",
-            ],
-            asked
-        );
-    }
-
-    #[test]
-    fn an_episode_on_the_second_page_of_the_queue_is_not_searched() {
-        let text = sonarr(
-            &(paged("queue", 1, 250, &grabs(1..=200)) + &paged("queue", 2, 250, &grabs(201..=250))),
-            &paged("wanted", 1, 2, &episodes(250..=251)),
-        );
-        assert_eq!(
-            vec![(251, "Heat S07E251".to_string())],
-            episode_targets(&parse(Kind::Sonarr, &text))
-        );
-    }
-
-    #[test]
-    fn an_episode_on_the_second_page_of_wanted_is_searched() {
-        let text = sonarr(
-            &paged("queue", 1, 200, &grabs(1..=200)),
-            &(paged("wanted", 1, 201, &episodes(1..=200))
-                + &paged("wanted", 2, 201, &episodes(201..=201))),
-        );
-        assert_eq!(
-            vec![(201, "Heat S07E201".to_string())],
-            episode_targets(&parse(Kind::Sonarr, &text))
-        );
-    }
-
     #[test]
     fn a_queue_read_in_part_is_unknown_and_stops_the_targeted_search() {
-        let first = paged("queue", 1, 250, &grabs(1..=200));
-        for second in [
-            String::new(),
-            "@@ queue 2\nError\n".to_string(),
-            paged("queue", 2, 250, &grabs(151..=200)),
-        ] {
-            let text = sonarr(
-                &format!("{first}{second}"),
-                &paged("wanted", 1, 1, &episodes(250..=250)),
-            );
-            let snapshot = parse(Kind::Sonarr, &text);
-            assert!(snapshot.queue.is_none());
-            assert!(
-                snapshot
-                    .report
-                    .problems()
-                    .iter()
-                    .any(|problem| problem.starts_with("[unknown] queue: "))
-            );
-            assert!(episode_targets(&snapshot).is_empty());
-        }
+        let text = RADARR.replace(r#"{"records""#, r#"{"totalRecords": 2, "records""#);
+        let snapshot = parse(Kind::Radarr, &text);
+        assert!(snapshot.queue.is_none());
+        assert_eq!(
+            vec!["[unknown] queue: read 1 of 2 records"],
+            snapshot.report.problems()
+        );
+        assert!(movie_targets(&snapshot).is_empty());
+    }
+
+    #[test]
+    fn the_queue_shows_a_season_pack_once() {
+        let queue = json!({"records": [
+            {"title": "Lost.S01", "downloadId": "A", "downloadClient": "qBittorrent ALPHA", "status": "paused"},
+            {"title": "Lost.S01", "downloadId": "A", "downloadClient": "qBittorrent ALPHA", "status": "paused"},
+            {"title": "Heat", "downloadId": "B", "downloadClient": "qBittorrent", "status": "downloading"}
+        ]});
+        assert_eq!(
+            vec![
+                vec!["Heat", "1", "downloading", "", ""],
+                vec!["Lost.S01", "2", "to approve", "", ""],
+            ],
+            queue_rows(&queue)
+        );
+        assert_eq!(1, waiting(&queue));
+    }
+
+    #[test]
+    fn a_blocked_search_of_the_upgrades_is_a_problem() {
+        let mut snapshot = parse(Kind::Radarr, RADARR);
+        let now = "2026-12-24T12:00:00Z".parse().unwrap();
+        assert!(problems(&snapshot, now).is_empty());
+        snapshot.cutoff = Some(Cutoff {
+            never: 1,
+            vain: 0,
+            coming: 0,
+            upgraded: 0,
+            last: None,
+        });
+        assert_eq!(1, problems(&snapshot, now).len());
     }
 
     #[test]
@@ -906,32 +801,27 @@ mod tests {
     }
 
     #[test]
-    fn radarr_offers_the_targets_then_the_bulk_searches() {
+    fn radarr_offers_the_targets_then_the_bulk_search() {
         assert_eq!(
             vec![
-                "Search 2 released missing movies: Heat, Dune",
-                "Search the 4 monitored missing movies (bulk)",
-                "Search the 3 movies below the cutoff (bulk)",
+                "released Search 2 released missing movies: Heat, Dune",
+                "missing Search the 4 monitored missing movies (bulk)",
             ],
             labels(Kind::Radarr, RADARR)
         );
         assert_eq!(
-            Offer::Search {
-                label: "Search 2 released missing movies: Heat, Dune".into(),
-                body: json!({"name": "MoviesSearch", "movieIds": [4, 12]}),
-                bulk: false,
-            },
-            offers(Kind::Radarr, &parse(Kind::Radarr, RADARR))[0]
+            json!({"name": "MoviesSearch", "movieIds": [4, 12]}),
+            offers(Kind::Radarr, &parse(Kind::Radarr, RADARR))[0].body
         );
     }
 
     #[test]
-    fn sonarr_offers_a_series_search_when_one_is_incomplete() {
+    fn sonarr_offers_a_search_of_each_incomplete_series() {
         assert_eq!(
             vec![
-                "Search 2 aired missing episodes: South Park S01E02, Blue Box S02E01",
-                "Search one incomplete series",
-                "Search the 3 monitored missing episodes (bulk)",
+                "aired Search 2 aired missing episodes: South Park S01E02, Blue Box S02E01",
+                "missing Search the 3 monitored missing episodes (bulk)",
+                "series-1 Search the missing episodes of Blue Box",
             ],
             labels(Kind::Sonarr, SONARR)
         );
@@ -950,10 +840,7 @@ mod tests {
                 .any(|problem| problem.starts_with("[unknown] queue: "))
         );
         assert_eq!(
-            vec![
-                "Search the 4 monitored missing movies (bulk)",
-                "Search the 3 movies below the cutoff (bulk)",
-            ],
+            vec!["missing Search the 4 monitored missing movies (bulk)"],
             labels(Kind::Radarr, &text)
         );
     }
@@ -979,13 +866,12 @@ mod tests {
 
     #[test]
     fn missing_facts_are_unknown_and_offer_no_search() {
-        let text = "@@ report\n{\"facts\": {\"containers\": {}}}\n@@ queue\n{\"records\": []}\n";
+        let text = "@@ report\n{\"facts\": {\"containers\": {}}}\n@@ queue\n{\"records\": []}\n@@ profiles\n[]\n@@ items\n[]\n@@ upgraded\n0\n";
         let snapshot = parse(Kind::Radarr, text);
         assert_eq!(
             vec![
                 "[unknown] library: not read on the NAS",
                 "[unknown] missing movies: not read on the NAS",
-                "[unknown] movies below the cutoff: not read on the NAS",
                 "[unknown] movies: not read on the NAS",
             ],
             snapshot.report.problems()
