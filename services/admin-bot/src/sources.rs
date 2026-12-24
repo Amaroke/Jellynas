@@ -1,8 +1,8 @@
-use crate::grabs::{App, Farm, Sources};
+use crate::grabs::{App, Sources};
 use common::http::{self, Reply, encode};
+use common::qbittorrent::Client;
 use jiff::Timestamp;
 use serde_json::Value;
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 const PAGE: usize = 200;
@@ -16,12 +16,9 @@ pub struct Arr {
 pub struct Http {
     pub radarr: Arr,
     pub sonarr: Arr,
-    pub qbittorrent: String,
-    pub user: String,
-    pub password: String,
+    pub qbittorrent: Client,
     pub ratio: String,
     agent: ureq::Agent,
-    cookie: RefCell<Option<String>>,
 }
 
 pub fn queue_path(app: App, page: usize) -> String {
@@ -31,13 +28,6 @@ pub fn queue_path(app: App, page: usize) -> String {
         App::Qbittorrent => "",
     };
     format!("/api/v3/queue?page={page}&pageSize={PAGE}&{include}")
-}
-
-pub fn farm_of(board: &Value) -> Farm {
-    Farm {
-        ratios: ratios_of(board),
-        forced: board["controls"]["switches"]["force_upgrade"].as_bool() == Some(true),
-    }
 }
 
 pub fn ratios_of(board: &Value) -> Vec<(String, f64)> {
@@ -63,22 +53,13 @@ fn json(reply: &Reply, what: &str) -> Result<Value, String> {
 }
 
 impl Http {
-    pub fn new(
-        radarr: Arr,
-        sonarr: Arr,
-        qbittorrent: (String, String, String),
-        ratio: String,
-    ) -> Http {
-        let (url, user, password) = qbittorrent;
+    pub fn new(radarr: Arr, sonarr: Arr, qbittorrent: Client, ratio: String) -> Http {
         Http {
             radarr,
             sonarr,
-            qbittorrent: url,
-            user,
-            password,
+            qbittorrent,
             ratio,
             agent: http::agent(30),
-            cookie: RefCell::new(None),
         }
     }
 
@@ -107,61 +88,11 @@ impl Http {
         json(&self.call_arr(app, "GET", path)?, self.arr(app)?.1)
     }
 
-    fn login(&self) -> Result<(), String> {
-        let body = http::form(&[
-            ("username", self.user.clone()),
-            ("password", self.password.clone()),
-        ]);
-        let url = format!("{}/api/v2/auth/login", self.qbittorrent);
-        let reply = http::call(&self.agent, "POST", &url, &[], Some((http::FORM, body)))
-            .map_err(|error| format!("qBittorrent is unreachable: {error}"))?;
-        let accepted = reply.status == 204 || (reply.ok() && reply.text().trim() == "Ok.");
-        if !accepted {
-            return Err(
-                "qBittorrent refused the login, check QBITTORRENT_USER and QBITTORRENT_PASSWORD"
-                    .into(),
-            );
-        }
-        *self.cookie.borrow_mut() = reply.qbittorrent_session();
-        Ok(())
-    }
-
-    fn open_qbittorrent(&self, path: &str, body: Option<Vec<u8>>) -> Result<Reply, String> {
-        let headers: Vec<(&str, String)> = self
-            .cookie
-            .borrow()
-            .iter()
-            .map(|cookie| ("cookie", cookie.clone()))
-            .collect();
-        let method = if body.is_some() { "POST" } else { "GET" };
-        let url = format!("{}{path}", self.qbittorrent);
-        let body = body.map(|bytes| (http::FORM, bytes));
-        http::call(&self.agent, method, &url, &headers, body)
-            .map_err(|error| format!("qBittorrent is unreachable: {error}"))
-    }
-
-    fn qbittorrent(&self, path: &str, body: Option<Vec<u8>>) -> Result<Reply, String> {
-        if self.cookie.borrow().is_none() {
-            self.login()?;
-        }
-        let mut reply = self.open_qbittorrent(path, body.clone())?;
-        if reply.status == 403 {
-            self.login()?;
-            reply = self.open_qbittorrent(path, body)?;
-        }
-        if !reply.ok() {
-            return Err(format!(
-                "qBittorrent answered HTTP {} to {path}",
-                reply.status
-            ));
-        }
-        Ok(reply)
-    }
-
     fn command(&self, verb: &str, hash: &str) -> Result<(), String> {
-        let body = http::form(&[("hashes", hash.to_string())]);
-        self.qbittorrent(&format!("/api/v2/torrents/{verb}"), Some(body))
-            .map(|_| ())
+        self.qbittorrent.post(
+            &format!("/api/v2/torrents/{verb}"),
+            &[("hashes", hash.to_string())],
+        )
     }
 }
 
@@ -223,7 +154,7 @@ impl Sources for Http {
             return Ok(BTreeMap::new());
         }
         let path = format!("/api/v2/torrents/info?hashes={}", encode(&hashes.join("|")));
-        let found = json(&self.qbittorrent(&path, None)?, "qBittorrent")?;
+        let found: Value = self.qbittorrent.json(&path)?;
         Ok(found
             .as_array()
             .into_iter()
@@ -244,26 +175,26 @@ impl Sources for Http {
     }
 
     fn rename(&self, hash: &str, name: &str) -> Result<(), String> {
-        let body = http::form(&[("hash", hash.to_string()), ("name", name.to_string())]);
-        self.qbittorrent("/api/v2/torrents/rename", Some(body))
-            .map(|_| ())
+        self.qbittorrent.post(
+            "/api/v2/torrents/rename",
+            &[("hash", hash.to_string()), ("name", name.to_string())],
+        )
     }
 
     fn loose(&self) -> Result<Vec<Value>, String> {
-        let reply = self.qbittorrent("/api/v2/torrents/info?filter=stopped", None)?;
-        let found = json(&reply, "qBittorrent")?;
-        Ok(found.as_array().cloned().unwrap_or_default())
+        self.qbittorrent
+            .json("/api/v2/torrents/info?filter=stopped")
     }
 
-    fn farm(&self) -> Farm {
+    fn ratios(&self) -> Vec<(String, f64)> {
         let url = format!("{}/board", self.ratio);
         match http::call(&self.agent, "GET", &url, &[], None)
             .and_then(|reply| json(&reply, "ratio"))
         {
-            Ok(board) => farm_of(&board),
+            Ok(board) => ratios_of(&board),
             Err(error) => {
-                println!("No Account ratio and no forced upgrades: {error}");
-                Farm::default()
+                println!("No Account ratio: {error}");
+                vec![]
             }
         }
     }
@@ -299,15 +230,6 @@ mod tests {
             queue_path(App::Radarr, 2)
         );
         assert!(queue_path(App::Sonarr, 1).ends_with("includeSeries=true&includeEpisode=true"));
-    }
-
-    #[test]
-    fn the_upgrades_are_forced_only_while_the_switch_of_the_farm_is_on() {
-        let on = json!({"controls": {"switches": {"force_upgrade": true}}});
-        assert!(farm_of(&on).forced);
-        let off = json!({"controls": {"switches": {"force_upgrade": false}}});
-        assert!(!farm_of(&off).forced);
-        assert!(!farm_of(&json!({})).forced);
     }
 
     #[test]

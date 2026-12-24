@@ -8,9 +8,9 @@ use std::path::PathBuf;
 
 const GONE_AFTER: i64 = 3600;
 const DAY: i64 = 86_400;
-const REPORT_EVERY: i64 = 1800;
+const REPORT_EVERY: i64 = 8 * 3600;
+const TRYING: i64 = 900;
 const KEPT: i64 = 30 * 86_400;
-const STYLE: u32 = 1;
 const NYAA: &str = "Nyaa";
 const BLOCKED: [&str; 3] = ["importBlocked", "importFailed", "failedPending"];
 
@@ -20,12 +20,6 @@ pub enum App {
     Radarr,
     Sonarr,
     Qbittorrent,
-}
-
-#[derive(Default)]
-pub struct Farm {
-    pub ratios: Vec<(String, f64)>,
-    pub forced: bool,
 }
 
 pub trait Sources {
@@ -38,7 +32,7 @@ pub trait Sources {
     fn stop(&self, hash: &str) -> Result<(), String>;
     fn rename(&self, hash: &str, name: &str) -> Result<(), String>;
     fn loose(&self) -> Result<Vec<Value>, String>;
-    fn farm(&self) -> Farm;
+    fn ratios(&self) -> Vec<(String, f64)>;
     fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
     fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String>;
 }
@@ -83,21 +77,21 @@ struct Entry {
     seen: i64,
     #[serde(default)]
     arrived: i64,
+    #[serde(default)]
+    started: i64,
+}
+
+impl Entry {
+    fn starting(&self, now: i64) -> bool {
+        now - self.started < TRYING
+    }
 }
 
 #[derive(Serialize, Deserialize, Default)]
 struct State {
     grabs: BTreeMap<String, Entry>,
-    #[serde(default = "already")]
-    primed: bool,
     #[serde(default)]
     reported: i64,
-    #[serde(default)]
-    style: u32,
-}
-
-fn already() -> bool {
-    true
 }
 
 pub struct Grabs<S, P> {
@@ -266,7 +260,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         app: App,
         records: &[Value],
         running: bool,
-        farm: &Farm,
+        ratios: &[(String, f64)],
         now: i64,
     ) -> Result<(), String> {
         let grabbed = self
@@ -274,7 +268,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .history(app, hash)?
             .into_iter()
             .find(|event| event["eventType"].as_str() == Some("grabbed"));
-        let info = self.info(grabbed.as_ref(), app, records, &farm.ratios)?;
+        let info = self.info(grabbed.as_ref(), app, records, ratios)?;
         let title = grabbed
             .as_ref()
             .and_then(|event| event["sourceTitle"].as_str());
@@ -283,13 +277,11 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         {
             println!("Cannot rename {}: {error}", info.release);
         }
-        let validation = info.upgrade && !info.indexer.starts_with(NYAA) && !farm.forced;
+        let validation = info.upgrade && !info.indexer.starts_with(NYAA);
         let stage = if running {
             Stage::Running
         } else if validation {
             Stage::Waiting
-        } else if !self.state.primed {
-            Stage::Paused
         } else {
             self.sources.start(hash)?;
             Stage::Running
@@ -306,6 +298,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         stage: Stage,
         now: i64,
     ) -> Result<(), String> {
+        let started = if stage == Stage::Running { now } else { 0 };
         let body = message::body(&info, &stage);
         let message = match self.state.grabs.get(hash) {
             Some(known)
@@ -329,6 +322,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
                 stage,
                 seen: now,
                 arrived: now,
+                started,
             },
         );
         self.save()
@@ -400,7 +394,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             let next = match states.get(&hash) {
                 None => Stage::Gone,
                 Some(state) if state.ends_with("UP") => Stage::Done,
-                Some(state) if stopped(state) => Stage::Paused,
+                Some(state) if stopped(state) => self.start_again(&hash, now),
                 Some(_) => Stage::Running,
             };
             if let Some(entry) = self.state.grabs.get_mut(&hash) {
@@ -410,6 +404,22 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
                 println!("Cannot edit the torrent {hash}: {error}");
             }
         }
+    }
+
+    fn start_again(&self, hash: &str, now: i64) -> Stage {
+        let starting = self
+            .state
+            .grabs
+            .get(hash)
+            .is_some_and(|entry| entry.starting(now));
+        if !starting {
+            return Stage::Paused;
+        }
+        println!("The start of {hash} did not take, sending it again");
+        if let Err(error) = self.sources.start(hash) {
+            println!("Cannot start {hash} again: {error}");
+        }
+        Stage::Running
     }
 
     fn change(&mut self, hash: &str, stage: Stage) -> Result<(), String> {
@@ -426,22 +436,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         Ok(())
     }
 
-    fn restyle(&mut self) {
-        if self.state.style >= STYLE {
-            return;
-        }
-        for entry in self.state.grabs.values() {
-            let body = message::body(&entry.info, &entry.stage);
-            if let Err(error) = self.posts.edit(&entry.message, &body) {
-                println!("Cannot restyle {}: {error}", entry.info.title);
-            }
-        }
-        println!("Restyled {} messages", self.state.grabs.len());
-        self.state.style = STYLE;
-    }
-
     pub fn refresh(&mut self, now: i64) -> Result<usize, String> {
-        self.restyle();
         let mut grouped: BTreeMap<String, (App, Vec<Value>)> = BTreeMap::new();
         for app in [App::Radarr, App::Sonarr] {
             for record in self.sources.queue(app)? {
@@ -452,14 +447,14 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         }
         let hashes: Vec<String> = grouped.keys().cloned().collect();
         let states = self.sources.states(&hashes)?;
-        let farm = self.sources.farm();
+        let ratios = self.sources.ratios();
         for (hash, (app, records)) in &grouped {
             let running = states.get(hash).map(|state| !stopped(state));
             let tracked = self.state.grabs.get_mut(hash);
             let known =
                 tracked.filter(|entry| entry.app != App::Qbittorrent && entry.stage != Stage::Gone);
             let Some(entry) = known else {
-                let arrived = self.arrive(hash, *app, records, running == Some(true), &farm, now);
+                let arrived = self.arrive(hash, *app, records, running == Some(true), &ratios, now);
                 if let Err(error) = arrived {
                     println!("Cannot take the grab {hash}: {error}");
                 }
@@ -473,17 +468,8 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             let next = match (blocked(records), running, &entry.stage) {
                 (Some(reason), _, _) => Stage::Blocked(reason),
                 (None, Some(true), _) => Stage::Running,
-                (None, Some(false), Stage::Waiting) if farm.forced => {
-                    match self.sources.start(hash) {
-                        Ok(()) => Stage::Running,
-                        Err(error) => {
-                            println!("Cannot start the forced upgrade {hash}: {error}");
-                            Stage::Waiting
-                        }
-                    }
-                }
                 (None, Some(false), Stage::Waiting) => Stage::Waiting,
-                (None, Some(false), _) => Stage::Paused,
+                (None, Some(false), _) => self.start_again(hash, now),
                 (None, None, Stage::Blocked(_)) => Stage::Paused,
                 (None, None, stage) => stage.clone(),
             };
@@ -513,7 +499,6 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         self.state
             .grabs
             .retain(|_, entry| entry.stage.open() || now - entry.seen < KEPT);
-        self.state.primed = true;
         self.save()?;
         Ok(self
             .state
@@ -523,7 +508,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .count())
     }
 
-    pub fn press(&mut self, message: &str, button: Button) -> Result<(), String> {
+    pub fn press(&mut self, message: &str, button: Button, now: i64) -> Result<(), String> {
         let (hash, entry) = self
             .state
             .grabs
@@ -548,13 +533,17 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             }
             _ => return Ok(()),
         };
+        let started = if next == Stage::Running { now } else { 0 };
+        if let Some(entry) = self.state.grabs.get_mut(&hash) {
+            entry.started = started;
+        }
         self.change(&hash, next)?;
         self.save()
     }
 
     pub fn report(&mut self, now: i64) -> Result<(), String> {
         let slot = now.div_euclid(REPORT_EVERY);
-        if slot <= self.state.reported {
+        if slot == self.state.reported {
             return Ok(());
         }
         let upgrades = |app| -> Result<usize, String> {
