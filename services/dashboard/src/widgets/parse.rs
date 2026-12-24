@@ -675,16 +675,10 @@ fn link(kind: &str, item: &Value, name: String, hint: Option<String>) -> Result<
 pub fn prowlarr_links(
     indexers: &Value,
     statuses: &Value,
-    profiles: &Value,
     proxies: &Value,
     health: &Value,
     now: u64,
 ) -> Linked {
-    let paused: Vec<u64> = items(profiles)?
-        .iter()
-        .filter(|profile| profile["name"].as_str() == Some("Paused"))
-        .filter_map(|profile| profile["id"].as_u64())
-        .collect();
     let mut found = Vec::new();
     for indexer in items(indexers)? {
         let mut item = link(
@@ -698,11 +692,6 @@ pub fn prowlarr_links(
             "off"
         } else if until.is_some() {
             "failing"
-        } else if indexer["appProfileId"]
-            .as_u64()
-            .is_some_and(|profile| paused.contains(&profile))
-        {
-            "paused"
         } else {
             "on"
         }
@@ -2111,9 +2100,9 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
 
     #[test]
     fn switching_a_connection_flips_only_its_enable_flags() {
-        let prowlarr = json!({"id": 3, "name": "Alpha", "enable": true, "appProfileId": 1});
+        let prowlarr = json!({"id": 3, "name": "Alpha", "enable": true});
         assert_eq!(
-            json!({"id": 3, "name": "Alpha", "enable": false, "appProfileId": 1}),
+            json!({"id": 3, "name": "Alpha", "enable": false}),
             switched("prowlarr", "indexer", &prowlarr, false)
         );
         let client = json!({"id": 1, "name": "qBittorrent", "enable": false, "priority": 1});
@@ -2152,30 +2141,22 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
     const NOON: u64 = 1_795_348_800;
 
     #[test]
-    fn a_prowlarr_indexer_is_on_off_failing_or_paused_by_ratio() {
+    fn a_prowlarr_indexer_is_on_off_or_failing() {
         let indexers = json!([
-            {"id": 3, "name": "Alpha", "enable": true, "appProfileId": 2, "protocol": "torrent"},
-            {"id": 1, "name": "Nyaa.si", "enable": true, "appProfileId": 1, "protocol": "torrent"},
-            {"id": 5, "name": "Old", "enable": false, "appProfileId": 1, "protocol": "usenet"},
-            {"id": 6, "name": "Flaky", "enable": true, "appProfileId": 1, "protocol": "torrent"}
+            {"id": 3, "name": "Alpha", "enable": true, "protocol": "torrent"},
+            {"id": 1, "name": "Nyaa.si", "enable": true, "protocol": "torrent"},
+            {"id": 5, "name": "Old", "enable": false, "protocol": "usenet"},
+            {"id": 6, "name": "Flaky", "enable": true, "protocol": "torrent"}
         ]);
         let statuses = json!([
             {"indexerId": 6, "disabledTill": "2026-11-22T12:30:00Z"},
             {"indexerId": 1, "disabledTill": "2026-11-22T10:00:00Z"}
         ]);
-        let profiles = json!([{"id": 1, "name": "Standard"}, {"id": 2, "name": "Paused"}]);
-        let (found, health) = prowlarr_links(
-            &indexers,
-            &statuses,
-            &profiles,
-            &json!([]),
-            &json!([]),
-            NOON,
-        )
-        .unwrap();
+        let (found, health) =
+            prowlarr_links(&indexers, &statuses, &json!([]), &json!([]), NOON).unwrap();
         assert_eq!(
             vec![
-                ("indexer", "Alpha", "paused", None),
+                ("indexer", "Alpha", "on", None),
                 ("indexer", "Flaky", "failing", Some(NOON + 1800)),
                 ("indexer", "Nyaa.si", "on", None),
                 ("indexer", "Old", "off", None),
@@ -2194,8 +2175,7 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
             {"source": "IndexerProxyStatusCheck", "type": "error", "message": "All indexer proxies are unavailable due to failures"},
             {"source": "UpdateCheck", "type": "notice", "message": "A new version is out"}
         ]);
-        let (found, health) =
-            prowlarr_links(&json!([]), &json!([]), &json!([]), &proxies, &all, NOON).unwrap();
+        let (found, health) = prowlarr_links(&json!([]), &json!([]), &proxies, &all, NOON).unwrap();
         assert_eq!(
             vec![
                 ("proxy", "FlareSolverr", "failing", None),
@@ -2211,8 +2191,7 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
             health
         );
         let one = json!([{"source": "IndexerProxyStatusCheck", "type": "warning", "message": "Proxys indisponibles suite à des échecs : Gluetun"}]);
-        let (found, _) =
-            prowlarr_links(&json!([]), &json!([]), &json!([]), &proxies, &one, NOON).unwrap();
+        let (found, _) = prowlarr_links(&json!([]), &json!([]), &proxies, &one, NOON).unwrap();
         assert_eq!(
             vec![
                 ("proxy", "FlareSolverr", "on", None),
@@ -2220,7 +2199,7 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
             ],
             links(&found)
         );
-        assert!(prowlarr_links(&json!({}), &json!([]), &json!([]), &proxies, &one, NOON).is_err());
+        assert!(prowlarr_links(&json!({}), &json!([]), &proxies, &one, NOON).is_err());
     }
 
     #[test]

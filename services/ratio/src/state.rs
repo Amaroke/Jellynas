@@ -47,10 +47,6 @@ pub struct Tally {
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct Standing {
-    pub paused: bool,
-    pub held: Option<bool>,
-    pub restore: BTreeMap<String, i64>,
-    pub account: Vec<(f64, i64, i64)>,
     pub received: Vec<(f64, f64)>,
     pub uploaded: Vec<(f64, f64)>,
     pub daily: Vec<Day>,
@@ -60,16 +56,6 @@ pub struct Standing {
     pub tally: Option<Tally>,
 }
 
-const STANDING: [&str; 7] = [
-    "paused",
-    "held",
-    "restore",
-    "account",
-    "received",
-    "daily",
-    "shown_account",
-];
-
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct State {
@@ -78,44 +64,14 @@ pub struct State {
     pub filed_at: f64,
     pub origins: BTreeMap<String, (String, String)>,
     pub history: BTreeMap<String, Vec<(f64, i64, i64)>>,
-    pub zen: BTreeMap<String, (i64, i64)>,
+    #[serde(rename = "zen")]
+    pub farm_time: BTreeMap<String, (i64, i64)>,
     pub report: Report,
     pub trackers: BTreeMap<String, Standing>,
     pub credit: crate::credit::Credit,
 }
 
-fn adopt_single_tracker(saved: &mut Value, first: Option<&str>) {
-    let (Some(first), Some(object)) = (first, saved.as_object_mut()) else {
-        return;
-    };
-    if object.contains_key("trackers") {
-        return;
-    }
-    let moved: Map<String, Value> = STANDING
-        .iter()
-        .filter_map(|name| object.remove(*name).map(|value| (name.to_string(), value)))
-        .collect();
-    if !moved.is_empty() {
-        object.insert("trackers".into(), json!({ first: moved }));
-    }
-}
-
-fn drop_zen(saved: &mut Value) {
-    let Some(trackers) = saved["trackers"].as_object_mut() else {
-        return;
-    };
-    for standing in trackers.values_mut() {
-        if let Some(readings) = standing["account"].as_array_mut() {
-            for reading in readings {
-                if let Some(fields) = reading.as_array_mut() {
-                    fields.truncate(3);
-                }
-            }
-        }
-    }
-}
-
-pub fn load_state(path: &Path, first: Option<&str>) -> Result<State, String> {
+pub fn load_state(path: &Path) -> Result<State, String> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -123,11 +79,8 @@ pub fn load_state(path: &Path, first: Option<&str>) -> Result<State, String> {
         }
         Err(error) => return Err(format!("Cannot read {}: {error}", path.display())),
     };
-    let broken = |error: serde_json::Error| format!("Cannot read {}: {error}", path.display());
-    let mut saved: Value = serde_json::from_slice(&bytes).map_err(broken)?;
-    adopt_single_tracker(&mut saved, first);
-    drop_zen(&mut saved);
-    serde_json::from_value(saved).map_err(broken)
+    serde_json::from_slice(&bytes)
+        .map_err(|error| format!("Cannot read {}: {error}", path.display()))
 }
 
 pub fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
@@ -136,7 +89,7 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
         .map_err(|error| format!("Cannot save {}: {error}", path.display()))
 }
 
-pub const SWITCHES: [(&str, bool); 2] = [("clean_public", true), ("force_upgrade", false)];
+pub const SWITCHES: [(&str, bool); 1] = [("clean_public", true)];
 
 const MOST_GB: f64 = 1e9;
 
@@ -339,28 +292,6 @@ mod tests {
     }
 
     #[test]
-    fn a_single_tracker_state_moves_under_the_first_tracker() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("state.json");
-        fs::write(
-            &path,
-            r#"{"transfers": {"a": [10, 20]}, "hunted": {"b": [1.5, 3]}, "twins": {"n": ["c", "farm", 1700000000.5, ""]},
-            "origins": {"a": ["farm", "alpha"]}, "history": {"a": [[1700000000.25, 0, 0]]}, "zen": {"a": [5, 6]},
-            "report": {"at": 1.0, "origins": [{"origin": "farm"}]}, "account": [[1.0, 2, 3, 4]], "paused": true,
-            "received": [[1.0, 2]], "sent": [[1.0, 2.5]], "held": null, "stuck": {"n": [1, 2.0]},
-            "restore": {"3": 1}, "daily": [{"day": "2026-11-20", "floor": 1.2, "ratio": 1.4, "sources": {}}], "tier": 2}"#,
-        )
-        .unwrap();
-        let state = load_state(&path, Some("alpha")).unwrap();
-        assert_eq!((10, 20), state.transfers["a"]);
-        let alpha = &state.trackers["alpha"];
-        assert_eq!(Some(1.4), alpha.daily[0].ratio);
-        assert_eq!(1, alpha.restore["3"]);
-        assert!(alpha.paused);
-        assert_eq!(1, state.trackers.len());
-    }
-
-    #[test]
     fn a_state_with_trackers_loads_as_it_is() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("state.json");
@@ -368,29 +299,28 @@ mod tests {
         state.trackers.insert(
             "beta".into(),
             Standing {
-                paused: true,
+                priority: Some(13),
                 ..Standing::default()
             },
         );
         write_json(&path, &state).unwrap();
-        assert_eq!(state, load_state(&path, Some("alpha")).unwrap());
+        assert_eq!(state, load_state(&path).unwrap());
     }
 
     #[test]
-    fn a_state_with_zen_in_its_readings_loads_without_it() {
+    fn a_state_that_still_holds_the_pauses_loads_without_them() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("state.json");
         fs::write(
             &path,
-            r#"{"trackers": {"alpha": {"account": [[1700000000.0, 300, 100, 1500.0]], "daily": [{"day": "2026-12-01", "zen": 1500.0, "zen_paid": 3.0}]}}}"#,
+            r#"{"zen": {"a": [5, 6]}, "trackers": {"alpha": {"paused": true, "held": true, "restore": {"3": 1}, "account": [[1700000000.0, 300, 100, 1500.0]], "priority": 13, "daily": [{"day": "2026-12-01", "zen": 1500.0}]}}}"#,
         )
         .unwrap();
-        let state = load_state(&path, None).unwrap();
-        assert_eq!(
-            vec![(1_700_000_000.0, 300, 100)],
-            state.trackers["alpha"].account
-        );
+        let state = load_state(&path).unwrap();
+        assert_eq!((5, 6), state.farm_time["a"]);
+        assert_eq!(Some(13), state.trackers["alpha"].priority);
         assert_eq!("2026-12-01", state.trackers["alpha"].daily[0].day);
+        assert_eq!(json!([5, 6]), json!(state)["zen"]["a"]);
     }
 
     #[test]
@@ -398,7 +328,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         assert_eq!(
             State::default(),
-            load_state(&folder.path().join("none.json"), None).unwrap()
+            load_state(&folder.path().join("none.json")).unwrap()
         );
     }
 
@@ -407,7 +337,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("state.json");
         fs::write(&path, "{broken").unwrap();
-        assert!(load_state(&path, None).is_err());
+        assert!(load_state(&path).is_err());
     }
 
     #[test]
@@ -416,32 +346,18 @@ mod tests {
         let path = folder.path().join("controls.json");
         fs::write(
             &path,
-            r#"{"switches": {"hold": false, "hold:alpha": false, "clean_public": false, "free": true}, "numbers": {"floor": 1.0, "floor:alpha": 1.2, "blocked:alpha": 0.8, "even:beta": 1.0, "goal:beta": 3.0, "farm_size_gb": 50, "free_max_gb": 0.5}}"#,
+            r#"{"switches": {"hold": false, "hold:alpha": false, "clean_public": false, "free": true, "force_upgrade": true}, "numbers": {"floor": 1.0, "floor:alpha": 1.2, "blocked:alpha": 0.8, "even:beta": 1.0, "goal:beta": 3.0, "farm_size_gb": 50, "free_max_gb": 0.5}}"#,
         )
         .unwrap();
         let controls = Controls::load(&path, &settings());
         let snapshot = controls.snapshot();
         assert!(!snapshot.on("clean_public"));
         assert_eq!(
-            vec!["clean_public", "force_upgrade"],
+            vec!["clean_public"],
             snapshot.switches.keys().collect::<Vec<_>>()
         );
         let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(json!({"switches": {"clean_public": false}}), saved);
-    }
-
-    #[test]
-    fn force_upgrade_starts_off_and_survives_a_restart() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("controls.json");
-        let mut controls = Controls::load(&path, &settings());
-        assert!(!controls.snapshot().on("force_upgrade"));
-        controls.change("force_upgrade", &json!(true)).unwrap();
-        assert!(
-            Controls::load(&path, &settings())
-                .snapshot()
-                .on("force_upgrade")
-        );
     }
 
     #[test]
@@ -450,7 +366,7 @@ mod tests {
         let mut controls = Controls::load(&folder.path().join("controls.json"), &settings());
         assert!(controls.change("farm_size_gb", &json!(150)).is_err());
         assert!(controls.change("clean_public", &json!(1)).is_err());
-        assert!(controls.change("force_upgrade", &json!("on")).is_err());
+        assert!(controls.change("force_upgrade", &json!(true)).is_err());
         for gone in ["floor:alpha", "blocked:alpha", "even:alpha", "goal:alpha"] {
             assert!(controls.change(gone, &json!(1.5)).is_err(), "{gone}");
         }

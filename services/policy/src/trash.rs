@@ -46,13 +46,6 @@ fn playlist_items(playlist: &str, user: &str) -> String {
     format!("/Playlists/{playlist}/Items?userId={user}")
 }
 
-fn added(playlist: &str, targets: &[&str], user: &str) -> String {
-    format!(
-        "/Playlists/{playlist}/Items?ids={}&userId={user}",
-        targets.join(",")
-    )
-}
-
 fn removed(playlist: &str, entries: &[&str]) -> String {
     format!("/Playlists/{playlist}/Items?entryIds={}", entries.join(","))
 }
@@ -260,44 +253,6 @@ fn keep_prefs(
         .send("POST", &preferences(&account.id), &prefs)
 }
 
-fn migrate(
-    world: &World,
-    accounts: &[Account],
-    bin: &str,
-    keeper: &Account,
-) -> Result<usize, String> {
-    let mut changed = 0;
-    for account in accounts.iter().filter(|account| account.id != keeper.id) {
-        for old in account.named(BIN).into_iter().filter(|old| old != bin) {
-            let moved = entries(world, &old, &account.id)?;
-            let targets: BTreeSet<&str> = moved.iter().map(|entry| entry.target.as_str()).collect();
-            let targets: Vec<&str> = targets.into_iter().collect();
-            if !targets.is_empty() {
-                world
-                    .jellyfin
-                    .send("POST", &added(bin, &targets, &keeper.id), &json!({}))?;
-                let marks: BTreeMap<String, Option<String>> = moved
-                    .iter()
-                    .map(|entry| {
-                        (
-                            format!("{PROPOSED}{}", entry.target),
-                            Some(entry.name.clone()),
-                        )
-                    })
-                    .collect();
-                keep_prefs(world, account, &marks)?;
-            }
-            delete_playlist(world, &old)?;
-            println!(
-                "Trash: moved the playlist {BIN} of {} into the shared one",
-                account.name
-            );
-            changed += 1;
-        }
-    }
-    Ok(changed)
-}
-
 fn say(world: &World, content: String) -> Result<(), String> {
     let Some(discord) = world.discord else {
         return Ok(());
@@ -395,7 +350,6 @@ pub fn sync(world: &World) -> Result<usize, String> {
         .ok_or("Jellyfin has no Admin to decide on the trash")?;
     let (bin, mut changed) = shared_bin(world, &accounts, keeper)?;
     let owner = &accounts[keeper];
-    changed += migrate(world, &accounts, &bin, owner)?;
     let held = seen_by_any(world, &bin, &accounts)?;
     let mut targets: BTreeMap<String, String> = BTreeMap::new();
     for entry in &held {
@@ -1008,28 +962,12 @@ mod tests {
     }
 
     #[test]
-    fn the_old_trash_of_a_friend_moves_into_the_shared_one() {
+    fn the_former_playlist_of_the_proposals_goes_away() {
         let mut admin = person(ADMIN, "admin", true);
         admin.lists.push(("proposals", OLD_PROPOSALS));
-        let mut lena = person(LENA, "Lena", false);
-        lena.lists.push(("old", BIN));
-        let apps = apps(
-            vec![admin, lena],
-            vec![],
-            vec![(
-                playlist_items("old", LENA),
-                json!({"Items": [episode_entry("o1", "1111"), episode_entry("o2", "2222")]}),
-            )],
-        );
-        let _ = sync(&apps.world());
-        let paths = apps.jellyfin.paths();
-        assert_eq!("DELETE /Items/proposals", paths[0]);
-        assert_eq!(format!("POST {}", added(SHARED, &[SHOW], ADMIN)), paths[1]);
-        assert_eq!(
-            json!("Dark"),
-            apps.prefs_of(LENA).unwrap()[key(PROPOSED, SHOW)]
-        );
-        assert!(paths.contains(&"DELETE /Items/old".to_string()));
+        let apps = apps(vec![admin, person(LENA, "Lena", false)], vec![], vec![]);
+        sync(&apps.world()).unwrap();
+        assert_eq!("DELETE /Items/proposals", apps.jellyfin.paths()[0]);
     }
 
     fn with_bot(mut apps: Apps) -> Apps {

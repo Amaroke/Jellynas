@@ -266,19 +266,11 @@ impl Client {
                     [
                         "/api/v1/indexer",
                         "/api/v1/indexerstatus",
-                        "/api/v1/appprofile",
                         "/api/v1/indexerproxy",
                         "/api/v1/health",
                     ],
-                    |[indexers, statuses, profiles, proxies, health]| {
-                        parse::prowlarr_links(
-                            &indexers,
-                            &statuses,
-                            &profiles,
-                            &proxies,
-                            &health,
-                            seconds(),
-                        )
+                    |[indexers, statuses, proxies, health]| {
+                        parse::prowlarr_links(&indexers, &statuses, &proxies, &health, seconds())
                     },
                 )?;
                 Ok(found)

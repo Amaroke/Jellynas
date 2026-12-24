@@ -1,4 +1,5 @@
-use crate::clients::{Account, Fail, Indexers};
+use crate::clients::{Account, Indexers};
+use crate::farm::under_floor;
 use crate::state::Standing;
 use crate::trackers::Site;
 
@@ -9,45 +10,32 @@ pub const LAST: i64 = 50;
 const STEADY: f64 = 0.75;
 
 pub fn of(account: Option<&Account>, floor: f64, current: Option<i64>) -> i64 {
-    let Some(a) = account.filter(|a| a.downloaded > 0) else {
-        return LAST;
+    let Some(a) = account else {
+        return current.unwrap_or(LAST);
     };
-    let ratio = a.uploaded as f64 / a.downloaded as f64;
-    if ratio < floor {
+    if a.downloaded <= 0 || under_floor(a, floor) {
         return LAST;
     }
-    let exact = AT_RATIO_ONE / ratio;
+    let exact = AT_RATIO_ONE * a.downloaded as f64 / a.uploaded as f64;
     if let Some(kept) = current.filter(|kept| (exact - *kept as f64).abs() < STEADY) {
         return kept;
     }
     (exact.round() as i64).clamp(NYAA + 1, LAST)
 }
 
-pub fn rank(
-    prowlarr: &dyn Indexers,
-    site: &Site,
-    standing: &mut Standing,
-    wanted: i64,
-) -> Result<(), Fail> {
+pub fn rank(prowlarr: &dyn Indexers, site: &Site, standing: &mut Standing, wanted: i64) {
     let known = standing.priority == Some(wanted) && standing.ranked == site.indexers;
     if known || site.indexers.is_empty() {
-        return Ok(());
+        return;
     }
     for indexer in &site.indexers {
-        match prowlarr.rank(indexer, wanted) {
-            Ok(()) => {}
-            Err(throttled @ Fail::Throttled { .. }) => {
-                standing.priority = None;
-                return Err(throttled);
-            }
-            Err(error) => {
-                standing.priority = None;
-                println!(
-                    "Cannot set the priority of {} in Prowlarr: {error}",
-                    site.display
-                );
-                return Ok(());
-            }
+        if let Err(error) = prowlarr.rank(indexer, wanted) {
+            standing.priority = None;
+            println!(
+                "Cannot set the priority of {} in Prowlarr: {error}",
+                site.display
+            );
+            return;
         }
     }
     standing.priority = Some(wanted);
@@ -56,7 +44,6 @@ pub fn rank(
         "{} now has priority {wanted} in Prowlarr, Radarr and Sonarr",
         site.display
     );
-    Ok(())
 }
 
 #[cfg(test)]
@@ -93,9 +80,14 @@ mod tests {
     }
 
     #[test]
-    fn a_tracker_under_its_floor_or_unknown_goes_last() {
-        assert_eq!(LAST, of(Some(&account(110, 100)), 1.2, None));
+    fn an_account_that_cannot_be_read_keeps_the_last_priority() {
+        assert_eq!(13, of(None, 1.2, Some(13)));
         assert_eq!(LAST, of(None, 1.2, None));
+    }
+
+    #[test]
+    fn a_tracker_under_its_floor_goes_last() {
+        assert_eq!(LAST, of(Some(&account(110, 100)), 1.2, None));
         assert_eq!(LAST, of(Some(&account(100, 0)), 1.2, None));
     }
 
@@ -105,9 +97,9 @@ mod tests {
         let mut site = crate::state::fakes::site("alpha");
         site.indexers = vec!["3".into(), "4".into()];
         let mut standing = Standing::default();
-        rank(&prowlarr, &site, &mut standing, 21).unwrap();
-        rank(&prowlarr, &site, &mut standing, 21).unwrap();
-        rank(&prowlarr, &site, &mut standing, 13).unwrap();
+        rank(&prowlarr, &site, &mut standing, 21);
+        rank(&prowlarr, &site, &mut standing, 21);
+        rank(&prowlarr, &site, &mut standing, 13);
         assert_eq!(
             vec![
                 ("3".to_string(), 21),
@@ -119,7 +111,7 @@ mod tests {
         );
         assert_eq!(Some(13), standing.priority);
         site.indexers.push("5".into());
-        rank(&prowlarr, &site, &mut standing, 13).unwrap();
+        rank(&prowlarr, &site, &mut standing, 13);
         assert_eq!(7, prowlarr.ranks.borrow().len());
     }
 
@@ -136,20 +128,7 @@ mod tests {
             ranked: site.indexers.clone(),
             ..Standing::default()
         };
-        rank(&prowlarr, &site, &mut standing, 13).unwrap();
-        assert_eq!(None, standing.priority);
-    }
-
-    #[test]
-    fn a_throttled_prowlarr_is_asked_again_next_pass() {
-        let prowlarr = FakeProwlarr {
-            throttle: true,
-            ..FakeProwlarr::default()
-        };
-        let mut site = crate::state::fakes::site("alpha");
-        site.indexers = vec!["3".into()];
-        let mut standing = Standing::default();
-        assert!(rank(&prowlarr, &site, &mut standing, 21).is_err());
+        rank(&prowlarr, &site, &mut standing, 13);
         assert_eq!(None, standing.priority);
     }
 }

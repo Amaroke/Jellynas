@@ -8,6 +8,7 @@ mod trash;
 
 use bot::Handler;
 use common::discord::{self, Channel};
+use common::qbittorrent::Client as Qbittorrent;
 use grabs::Grabs;
 use jiff::Timestamp;
 use serenity::all::{Client, GatewayIntents, UserId};
@@ -89,19 +90,19 @@ fn sources() -> Result<Http, String> {
     Ok(Http::new(
         arr("http://radarr:7878", "RADARR_API_KEY")?,
         arr("http://sonarr:8989", "SONARR_API_KEY")?,
-        (
-            "http://gluetun:8080".into(),
-            required("QBITTORRENT_USER")?,
-            required("QBITTORRENT_PASSWORD")?,
+        Qbittorrent::new(
+            "http://gluetun:8080",
+            &required("QBITTORRENT_USER")?,
+            &required("QBITTORRENT_PASSWORD")?,
         ),
         "http://ratio:8000".into(),
     ))
 }
 
 async fn run() -> Result<(), String> {
-    let token = required("GRABS_BOT_TOKEN")?;
-    let channel = Channel::new(discord::API, &token, id("GRABS_BOT_CHANNEL_ID")?);
-    let admin = UserId::new(id("GRABS_BOT_ADMIN_ID")?);
+    let token = required("ADMIN_BOT_TOKEN")?;
+    let channel = Channel::new(discord::API, &token, id("ADMIN_BOT_CHANNEL_ID")?);
+    let admin = UserId::new(id("ADMIN_BOT_ADMIN_ID")?);
     let path = PathBuf::from("/state/state.json");
     let grabs = Arc::new(Mutex::new(Grabs::open(sources()?, channel, path)?));
     let last = Arc::new(AtomicI64::new(Timestamp::now().as_second()));
