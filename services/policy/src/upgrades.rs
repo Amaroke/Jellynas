@@ -1,0 +1,391 @@
+use crate::api::Api;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
+
+const ANIME_TURN: u64 = 3;
+const MOVIE: u8 = 0;
+const SHOW: u8 = 1;
+
+type Spot = (u8, i64, i64);
+
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+#[serde(default)]
+pub struct Book {
+    #[serde(rename = "judged-full")]
+    pub named: BTreeMap<String, i64>,
+    turn: u64,
+    anime: Spot,
+    other: Spot,
+}
+
+struct Item<'a> {
+    api: &'a dyn Api,
+    kind: u8,
+    id: i64,
+    score: i64,
+    value: Value,
+}
+
+pub fn load(path: &Path) -> Book {
+    fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+pub fn save(path: &Path, book: &Book) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(book).map_err(|error| error.to_string())?;
+    common::files::replace(path, text + "\n")
+        .map_err(|error| format!("{}: {error}", path.display()))
+}
+
+fn list(value: Value) -> Vec<Value> {
+    match value {
+        Value::Array(values) => values,
+        _ => vec![],
+    }
+}
+
+fn monitored(value: &Value) -> bool {
+    value["monitored"] == json!(true)
+}
+
+fn below(file: &Value, score: i64) -> bool {
+    file["qualityCutoffNotMet"] == json!(true)
+        || file["customFormatScore"]
+            .as_i64()
+            .is_some_and(|found| found < score)
+}
+
+fn items(api: &dyn Api, kind: u8) -> Result<Vec<Item<'_>>, String> {
+    let scores: BTreeMap<i64, i64> = list(api.get("/qualityprofile")?)
+        .iter()
+        .filter(|profile| profile["upgradeAllowed"] == json!(true))
+        .filter_map(|profile| {
+            let score = profile["cutoffFormatScore"].as_i64().unwrap_or_default();
+            Some((profile["id"].as_i64()?, score))
+        })
+        .collect();
+    let path = if kind == MOVIE { "/movie" } else { "/series" };
+    Ok(list(api.get(path)?)
+        .into_iter()
+        .filter(monitored)
+        .filter(|value| kind == SHOW || value["hasFile"] == json!(true))
+        .filter_map(|value| {
+            Some(Item {
+                api,
+                kind,
+                id: value["id"].as_i64()?,
+                score: *scores.get(&value["qualityProfileId"].as_i64()?)?,
+                value,
+            })
+        })
+        .collect())
+}
+
+impl Item<'_> {
+    fn is_anime(&self) -> bool {
+        self.value["seriesType"] == json!("anime")
+    }
+
+    fn parts_below(&self) -> Result<BTreeSet<i64>, String> {
+        let id = self.id;
+        let path = if self.kind == MOVIE {
+            format!("/moviefile?movieId={id}")
+        } else {
+            format!("/episodefile?seriesId={id}")
+        };
+        let files: BTreeSet<i64> = list(self.api.get(&path)?)
+            .iter()
+            .filter(|file| below(file, self.score))
+            .filter_map(|file| file["id"].as_i64())
+            .collect();
+        if files.is_empty() {
+            return Ok(files);
+        }
+        if self.kind == MOVIE {
+            return Ok(BTreeSet::from([0]));
+        }
+        Ok(list(self.api.get(&format!("/episode?seriesId={id}"))?)
+            .iter()
+            .filter(|episode| monitored(episode))
+            .filter(|episode| {
+                episode["episodeFileId"]
+                    .as_i64()
+                    .is_some_and(|file| files.contains(&file))
+            })
+            .filter_map(|episode| episode["seasonNumber"].as_i64())
+            .collect())
+    }
+
+    fn command(&self, part: i64) -> Value {
+        if self.kind == MOVIE {
+            json!({"name": "MoviesSearch", "movieIds": [self.id]})
+        } else {
+            json!({"name": "SeasonSearch", "seriesId": self.id, "seasonNumber": part})
+        }
+    }
+
+    fn name(&self, part: i64) -> String {
+        let title = self.value["title"].as_str().unwrap_or_default();
+        if self.kind == MOVIE {
+            format!("{title} ({})", self.value["year"])
+        } else {
+            format!("{title} S{part:02}")
+        }
+    }
+}
+
+fn next<'a, 'b>(items: &'a [Item<'b>], last: Spot) -> Result<Option<(&'a Item<'b>, i64)>, String> {
+    let ahead = items
+        .iter()
+        .filter(|item| (item.kind, item.id) >= (last.0, last.1));
+    for item in ahead {
+        let parts = item.parts_below()?;
+        let found = parts
+            .into_iter()
+            .find(|part| (item.kind, item.id, *part) > last);
+        if let Some(part) = found {
+            return Ok(Some((item, part)));
+        }
+    }
+    let behind = items
+        .iter()
+        .filter(|item| (item.kind, item.id) <= (last.0, last.1));
+    for item in behind {
+        if let Some(part) = item.parts_below()?.into_iter().next() {
+            return Ok(Some((item, part)));
+        }
+    }
+    Ok(None)
+}
+
+pub fn search(
+    radarr: Option<&dyn Api>,
+    sonarr: Option<&dyn Api>,
+    book: &mut Book,
+) -> Result<Option<String>, String> {
+    let mut found = vec![];
+    for (api, kind) in [(radarr, MOVIE), (sonarr, SHOW)] {
+        if let Some(api) = api {
+            found.extend(items(api, kind)?);
+        }
+    }
+    found.sort_by_key(|item| (item.kind, item.id));
+    let (anime, other): (Vec<Item>, Vec<Item>) = found.into_iter().partition(Item::is_anime);
+    let mut picked = None;
+    if book.turn.is_multiple_of(ANIME_TURN) {
+        picked = next(&anime, book.anime)?;
+    }
+    if picked.is_none() {
+        picked = next(&other, book.other)?;
+    }
+    let name = match picked {
+        Some((item, part)) => {
+            item.api.send("POST", "/command", &item.command(part))?;
+            let spot = (item.kind, item.id, part);
+            if item.is_anime() {
+                book.anime = spot;
+            } else {
+                book.other = spot;
+            }
+            Some(item.name(part))
+        }
+        None => None,
+    };
+    book.turn += 1;
+    Ok(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::fake::Fake;
+
+    fn profiles() -> Value {
+        json!([
+            {"id": 1, "upgradeAllowed": false, "cutoffFormatScore": 100000},
+            {"id": 2, "upgradeAllowed": true, "cutoffFormatScore": 10000},
+        ])
+    }
+
+    fn episode(id: i64, season: i64, file: i64) -> Value {
+        json!({"id": id, "seasonNumber": season, "episodeFileId": file, "monitored": true})
+    }
+
+    fn sonarr(shows: &[(i64, &str)]) -> BTreeMap<String, Value> {
+        let list: Vec<Value> = shows
+            .iter()
+            .map(|(id, kind)| {
+                json!({"id": id, "title": format!("Show {id}"), "seriesType": kind,
+                       "qualityProfileId": 2, "monitored": true})
+            })
+            .collect();
+        let mut pages = BTreeMap::from([
+            ("/qualityprofile".to_string(), profiles()),
+            ("/series".to_string(), json!(list)),
+        ]);
+        for (id, _) in shows {
+            pages.insert(
+                format!("/episodefile?seriesId={id}"),
+                json!([
+                    {"id": 1, "qualityCutoffNotMet": true, "customFormatScore": 20000},
+                    {"id": 2, "qualityCutoffNotMet": false, "customFormatScore": 4020},
+                    {"id": 3, "qualityCutoffNotMet": false, "customFormatScore": 10000},
+                ]),
+            );
+            pages.insert(
+                format!("/episode?seriesId={id}"),
+                json!([
+                    episode(4, 3, 3),
+                    episode(3, 2, 2),
+                    episode(2, 1, 1),
+                    episode(1, 1, 1)
+                ]),
+            );
+        }
+        pages
+    }
+
+    fn radarr() -> BTreeMap<String, Value> {
+        BTreeMap::from([
+            ("/qualityprofile".to_string(), profiles()),
+            (
+                "/movie".to_string(),
+                json!([
+                    {"id": 7, "title": "Suzume", "year": 2022, "qualityProfileId": 2,
+                     "monitored": true, "hasFile": true},
+                    {"id": 8, "title": "Dune", "year": 2021, "qualityProfileId": 2,
+                     "monitored": true, "hasFile": false},
+                    {"id": 9, "title": "Heat", "year": 1995, "qualityProfileId": 2,
+                     "monitored": false, "hasFile": true},
+                ]),
+            ),
+            (
+                "/moviefile?movieId=7".to_string(),
+                json!([{"id": 70, "qualityCutoffNotMet": false, "customFormatScore": 1100}]),
+            ),
+        ])
+    }
+
+    fn turns(pages: &BTreeMap<String, Value>, book: &mut Book, count: usize) -> Vec<String> {
+        let fake = Fake::new(pages.clone());
+        (0..count)
+            .filter_map(|_| search(None, Some(&fake), book).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn each_turn_searches_the_next_season_below_the_cutoff_then_starts_over() {
+        let fake = Fake::new(sonarr(&[(5, "standard"), (1, "standard")]));
+        let mut book = Book::default();
+        let mut found = vec![];
+        for _ in 0..5 {
+            found.extend(search(None, Some(&fake), &mut book).unwrap());
+        }
+        assert_eq!(
+            vec![
+                "Show 1 S01",
+                "Show 1 S02",
+                "Show 5 S01",
+                "Show 5 S02",
+                "Show 1 S01"
+            ],
+            found
+        );
+        assert_eq!(vec!["POST /command"; 5], fake.paths());
+        assert_eq!(
+            json!({"name": "SeasonSearch", "seriesId": 1, "seasonNumber": 1}),
+            fake.body(0)
+        );
+    }
+
+    #[test]
+    fn one_turn_in_three_goes_to_an_anime() {
+        let pages = sonarr(&[(1, "anime"), (2, "standard")]);
+        assert_eq!(
+            vec![
+                "Show 1 S01",
+                "Show 2 S01",
+                "Show 2 S02",
+                "Show 1 S02",
+                "Show 2 S01",
+                "Show 2 S02"
+            ],
+            turns(&pages, &mut Book::default(), 6)
+        );
+    }
+
+    #[test]
+    fn an_anime_never_takes_the_turn_of_another_show() {
+        let pages = sonarr(&[(1, "anime")]);
+        assert_eq!(
+            vec!["Show 1 S01", "Show 1 S02"],
+            turns(&pages, &mut Book::default(), 6)
+        );
+    }
+
+    #[test]
+    fn the_turn_of_an_anime_goes_to_a_show_when_none_is_left() {
+        let pages = sonarr(&[(2, "standard")]);
+        assert_eq!(1, turns(&pages, &mut Book::default(), 1).len());
+    }
+
+    #[test]
+    fn a_movie_below_the_cutoff_takes_its_turn_among_the_shows() {
+        let movies = Fake::new(radarr());
+        let shows = Fake::new(sonarr(&[(1, "standard")]));
+        let mut book = Book::default();
+        let mut next = || search(Some(&movies), Some(&shows), &mut book).unwrap();
+        assert_eq!(Some("Suzume (2022)".into()), next());
+        assert_eq!(Some("Show 1 S01".into()), next());
+        assert_eq!(Some("Show 1 S02".into()), next());
+        assert_eq!(Some("Suzume (2022)".into()), next());
+        assert_eq!(
+            json!({"name": "MoviesSearch", "movieIds": [7]}),
+            movies.body(0)
+        );
+    }
+
+    #[test]
+    fn what_is_not_monitored_or_allows_no_upgrade_is_left_alone() {
+        let mut pages = sonarr(&[(1, "standard"), (2, "standard"), (3, "standard")]);
+        pages.get_mut("/series").unwrap()[0]["monitored"] = json!(false);
+        pages.get_mut("/series").unwrap()[1]["qualityProfileId"] = json!(1);
+        for index in 0..4 {
+            pages.get_mut("/episode?seriesId=3").unwrap()[index]["monitored"] = json!(false);
+        }
+        assert!(turns(&pages, &mut Book::default(), 3).is_empty());
+    }
+
+    #[test]
+    fn a_search_that_fails_is_tried_again() {
+        let mut pages = sonarr(&[(1, "standard")]);
+        pages.remove("/episode?seriesId=1");
+        let mut book = Book::default();
+        assert!(search(None, Some(&Fake::new(pages)), &mut book).is_err());
+        assert_eq!(Book::default(), book);
+    }
+
+    #[test]
+    fn the_position_survives_a_restart_and_the_old_book_keeps_its_named_files() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("upgrades.json");
+        assert_eq!(Book::default(), load(&path));
+        std::fs::write(
+            &path,
+            r#"{"Sonarr": {"todo": {"episode 1": "x"}}, "judged-full": {"EpisodeFiles": 12}, "updated": "2026"}"#,
+        )
+        .unwrap();
+        let mut book = load(&path);
+        assert_eq!(12, book.named["EpisodeFiles"]);
+        let pages = sonarr(&[(1, "standard")]);
+        assert_eq!(vec!["Show 1 S01"], turns(&pages, &mut book, 1));
+        save(&path, &book).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("todo"));
+        assert_eq!(vec!["Show 1 S02"], turns(&pages, &mut load(&path), 1));
+    }
+}
