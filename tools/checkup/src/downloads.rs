@@ -90,13 +90,13 @@ fn resume(hashes: &[String], first: bool) -> String {
     let hashes = hashes.join("|");
     let top = if first {
         format!(
-            " --next -s -b \"\" -d \"hashes={hashes}\" http://gluetun:8080/api/v2/torrents/topPrio"
+            " --next -sS --fail-with-body -b \"\" -d \"hashes={hashes}\" http://gluetun:8080/api/v2/torrents/topPrio"
         )
     } else {
         String::new()
     };
     format!(
-        "docker exec cross-seed sh -c 'curl {LOGIN} --next -sS --fail-with-body -b \"\" -d \"hashes={hashes}\" http://gluetun:8080/api/v2/torrents/start{top}'\n"
+        "docker exec cross-seed sh -c 'curl --fail-early {LOGIN} --next -sS --fail-with-body -b \"\" -d \"hashes={hashes}\" http://gluetun:8080/api/v2/torrents/start{top}'\n"
     )
 }
 
@@ -216,6 +216,15 @@ mod tests {
             vec![("farm".to_string(), "Other".to_string(), 1_000_000_000)],
             paused.others
         );
+    }
+
+    #[test]
+    fn a_refused_resume_is_never_hidden_by_the_next_call() {
+        let script = resume(&["aa".into(), "bb".into()], true);
+        assert!(script.contains("curl --fail-early "));
+        assert_eq!(2, script.matches("--fail-with-body").count());
+        assert_eq!(2, script.matches("hashes=aa|bb").count());
+        assert!(!resume(&["aa".into()], false).contains("topPrio"));
     }
 
     #[test]
