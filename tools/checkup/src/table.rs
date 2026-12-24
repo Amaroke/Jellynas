@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 const WIDEST: usize = 140;
+const TALLEST: usize = 40;
 pub const UNKNOWN: &str = "unknown";
 
 pub fn print(title: &str, headers: &[&str], rows: &[Vec<String>]) {
@@ -30,6 +31,7 @@ pub fn known(value: &Value) -> String {
 pub fn render(headers: &[&str], rows: &[Vec<String>]) -> String {
     let cells: Vec<Vec<String>> = rows
         .iter()
+        .take(TALLEST)
         .map(|row| row.iter().map(|cell| cut(cell, WIDEST)).collect())
         .collect();
     let mut widths: Vec<usize> = headers
@@ -54,6 +56,9 @@ pub fn render(headers: &[&str], rows: &[Vec<String>]) -> String {
     let mut out = line(&heads) + &line(&rules);
     for row in &cells {
         out += &line(row);
+    }
+    if rows.len() > TALLEST {
+        out += &format!("  … and {} more\n", rows.len() - TALLEST);
     }
     out
 }
@@ -94,6 +99,14 @@ mod tests {
             "  Id   Title\n  ---  -----\n  7    Heat\n  120  Dune\n",
             out
         );
+    }
+
+    #[test]
+    fn a_long_table_ends_with_the_count_of_the_rows_left_out() {
+        let rows: Vec<Vec<String>> = (1..=45).map(|row| vec![row.to_string()]).collect();
+        let out = render(&["Id"], &rows);
+        assert_eq!(43, out.lines().count());
+        assert!(out.ends_with("  40\n  … and 5 more\n"));
     }
 
     #[test]

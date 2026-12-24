@@ -1,85 +1,71 @@
 ---
 name: checkup
-description: Check every app of the NAS at once with the checkup tool, let the Admin pick the actions by clicking, and run them. Use when asked for a checkup or to check the NAS apps.
+description: Check every app of the NAS at once with the checkup tool, the cutoff and the paused downloads included, let the Admin pick everything on one screen, and run it. Use when asked for a checkup, to check the NAS apps, or for the state of the cutoff or the Upgrades.
 ---
 
 # Checkup
 
 `tools/checkup` reads each app on the NAS over SSH (Radarr, Sonarr,
-LazyLibrarian, Aurral, cross-seed, Seerr, the NAS, the Farm) and prints its
-tables, Problems and numbered Actions. If SSH fails, see
-[nas-access.md](../../../docs/agents/nas-access.md).
+LazyLibrarian, Aurral, cross-seed, Seerr, the NAS, the Farm, the paused
+downloads) and prints its tables, its Problems, and one list of Actions at the
+end. If SSH fails, see [nas-access.md](../../../docs/agents/nas-access.md).
 
 ## 1. Read
 
-From the repo root, with an empty standard input so no action runs:
+From the repo root, in the background, with an empty standard input so no
+action runs:
 
 ```sh
 cargo run -q -p checkup -- all < /dev/null
 ```
 
+It takes a few minutes and tells on the standard error which app is read. An
+app that fails or takes over five minutes shows an `[error]` and leaves the
+others alone.
+
 ## 2. Report
 
-One short block per app:
+Keep it short, in this order:
 
-- its Problems, `[high]` first, each with its meaning and fix in one line,
-- the Unmonitored tables of Radarr and Sonarr,
-- `sound` when it has no Problem.
+1. every Problem, `[high]` first, whatever its app, with its meaning and fix in
+   one line. A fix the tool cannot run says where to click,
+2. the cutoff, one line for Radarr and one for Sonarr, from their
+   `Below the cutoff` line,
+3. the paused downloads, one line per movie or series with its size,
+4. the Unmonitored tables of Radarr and Sonarr, when they are not empty,
+5. the apps without a Problem, all on one line: `sound: ...`.
 
 Leave out the Problem of a secret in the logs: the Admin does not want it.
-Fixes the tool cannot run go in one line each, saying where to click.
 
-## 3. Ask
+## 3. Ask once
 
-Ask with AskUserQuestion, one question per app that offers Actions, at most
-four per call, `multiSelect: true`. Each option is one Action as the tool
-words it, with the problems it fixes as its description. The ones the
-problems call for come first, marked `(Recommended)`.
+Ask everything in one call of AskUserQuestion, at most four questions, each
+with `multiSelect: true`, at most three Actions and a last `Skip` option.
+Nothing is asked after it.
 
-Every question of this skill ends with a `Skip` option, so the Admin can
-pass it with a click. A question holds four options at most, so it shows
-three Actions besides `Skip`: when an app offers more, leave out the last
-ones the problems do not call for. A picked `Skip` runs nothing for that
-question.
+- One question for the paused downloads, when there are some: resume them all,
+  the two biggest movies or series, and `Skip`. The Admin names others with
+  the free answer. A movie or series resumed by itself goes to the top of the
+  queue.
+- The other questions hold the Actions the Problems call for, one question per
+  app, marked `(Recommended)` and placed first. Then come the others while
+  there is room. Name in the report those left out.
+
+Each option is one Action as the tool words it, with what it fixes as its
+description. An Action that deletes says so. A picked `Skip` runs nothing for
+that question.
 
 ## 4. Run
 
-For each app, run the picked actions in one call. A done action leaves the
-menu and the ones below it move up, so send the numbers from the highest
-down, each followed by `y` for a confirmation it may ask:
+Run every picked Action in one command, in the background, by the id the tool
+prints between brackets:
 
 ```sh
-printf '3\ny\n1\ny\n' | cargo run -q -p checkup -- <app>
+cargo run -q -p checkup -- run sonarr:series-141 downloads:all
 ```
 
-Sonarr's `Search one incomplete series` asks for the series Id and leaves the
-menu once used: run it once per series, as `2\n<id>\ny\n`. A search waits
-about a minute, so run them in the background.
+The click is the confirmation: the tool asks nothing more. It works from the
+last checkup, for an hour. After that, start again from step 1. When searches
+were sent, it waits a minute and lists what was grabbed.
 
-Give the Admin one line per action: done, cancelled, or the error.
-
-## 5. Paused downloads
-
-Last, list the downloads paused in qBittorrent, the `to approve` of the
-queues, grouped by movie or series with their size:
-
-```sh
-ssh jellynas sudo sh -s <<'NAS'
-docker exec cross-seed sh -c 'curl -s -b "" -o /dev/null --data-urlencode "username=$QBITTORRENT_USER" --data-urlencode "password=$QBITTORRENT_PASSWORD" http://gluetun:8080/api/v2/auth/login --next -s -b "" "http://gluetun:8080/api/v2/torrents/info?filter=stopped"' |
-  jq -r '.[] | select(.state=="stoppedDL" or .state=="pausedDL") | "\(.hash) \(.size/1e9|floor)GB \(.category) \(.name)"'
-NAS
-```
-
-Ask with AskUserQuestion, `multiSelect: true`, one option per movie or series:
-
-1. which to resume,
-2. among those, which go first.
-
-Resume the picked ones, and move the ones that go first to the top of the
-queue, with the hashes joined by `|`:
-
-```sh
-ssh jellynas sudo sh -s <<'NAS'
-docker exec cross-seed sh -c 'curl -s -b "" -o /dev/null --data-urlencode "username=$QBITTORRENT_USER" --data-urlencode "password=$QBITTORRENT_PASSWORD" http://gluetun:8080/api/v2/auth/login --next -s -b "" -d "hashes=<resumed>" http://gluetun:8080/api/v2/torrents/start --next -s -b "" -d "hashes=<first>" http://gluetun:8080/api/v2/torrents/topPrio'
-NAS
-```
+Give the Admin one line per action: done, or the error.

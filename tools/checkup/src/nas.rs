@@ -8,17 +8,42 @@ const HOST: &str = "jellynas";
 pub const CLONE: &str = "/mnt/tank/jellynas";
 const LOCK: &str = "/run/jellynas-clone.lock";
 const MARK: &str = "@@ ";
+const LONGEST: &str = "300";
+const SHOWN: usize = 300;
+const ARR: &str = r#"arr() {
+  key=$(sed -n "s/^$(echo "$1" | tr a-z A-Z)_API_KEY=//p" /mnt/tank/jellynas/.env | tr -d "\"'")
+  { printf 'header = "X-Api-Key: %s"\n' "$key"; cat; } |
+    docker exec -i cross-seed curl -sS --fail-with-body -m 120 -K -
+}
+"#;
+
+fn command(limited: bool) -> Vec<&'static str> {
+    let limit: &[&str] = if limited {
+        &["timeout", "-k", "10", LONGEST]
+    } else {
+        &[]
+    };
+    [&[HOST, "sudo"], limit, &["sh", "-s"]].concat()
+}
 
 pub fn run(script: &str) -> Result<String, String> {
+    send(script, false)
+}
+
+pub fn run_read(script: &str) -> Result<String, String> {
+    send(script, true)
+}
+
+fn send(script: &str, limited: bool) -> Result<String, String> {
     let mut child = Command::new("ssh")
-        .args([HOST, "sudo", "sh", "-s"])
+        .args(command(limited))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("Cannot start ssh: {error}"))?;
     let mut stdin = child.stdin.take().ok_or("Cannot write to ssh")?;
-    let script = script.to_string();
+    let script = format!("{ARR}{script}");
     let writer = thread::spawn(move || stdin.write_all(script.as_bytes()));
     let out = child
         .wait_with_output()
@@ -28,18 +53,28 @@ pub fn run(script: &str) -> Result<String, String> {
         .map_err(|_| "Cannot write to ssh")?
         .map_err(|error| format!("Cannot write to ssh: {error}"))?;
     if !out.status.success() {
-        let said: Vec<String> = [&out.stderr, &out.stdout]
-            .iter()
-            .map(|bytes| String::from_utf8_lossy(bytes).trim().to_string())
-            .filter(|text| !text.is_empty())
-            .collect();
+        if limited && out.status.code() == Some(124) {
+            return Err(format!("The NAS took more than {LONGEST} seconds"));
+        }
+        let said = [&out.stderr, &out.stdout].map(|bytes| short(&String::from_utf8_lossy(bytes)));
         return Err(format!(
             "The NAS answered {}: {}",
             out.status,
-            said.join("\n")
+            said.join(" ")
         ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn short(said: &str) -> String {
+    let lines: Vec<&str> = said
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            !line.is_empty() && !line.starts_with(MARK) && !line.starts_with("check Pull")
+        })
+        .collect();
+    crate::table::cut(&lines[lines.len().saturating_sub(3)..].join(" "), SHOWN)
 }
 
 pub fn list(value: &Value) -> &[Value] {
@@ -58,11 +93,29 @@ flock -o -w 60 -E 75 {lock} git -c safe.directory={clone} pull --ff-only -q || {
     )
 }
 
+pub fn update_clone() -> Result<(), String> {
+    run_read(&format!("set -e\n{}", update(CLONE, LOCK))).map(|_| ())
+}
+
 pub fn check(app: &str) -> String {
     format!(
-        "set -e\n{}{}sh scripts/check.sh {app} < /dev/null\n",
-        update(CLONE, LOCK),
+        "{}sh {CLONE}/scripts/check.sh {app} < /dev/null\n",
         mark("report")
+    )
+}
+
+pub fn base(app: &str) -> &'static str {
+    if app == "radarr" {
+        "http://radarr:7878"
+    } else {
+        "http://sonarr:8989"
+    }
+}
+
+pub fn read(app: &str, path: &str, filter: &str) -> String {
+    format!(
+        "arr {app} <<'CALLS' | jq -c '{filter}' || true\nurl = \"{}{path}\"\nCALLS\n",
+        base(app)
     )
 }
 
@@ -106,6 +159,18 @@ pub fn json(sections: &BTreeMap<String, String>, name: &str) -> Result<Value, St
 }
 
 pub fn api_call(app: &str, method: &str, path: &str, body: Option<&str>) -> String {
+    if app == "radarr" || app == "sonarr" {
+        let mut call = format!(
+            "arr {app} <<'CALLS'\nurl = \"{}{path}\"\nrequest = \"{method}\"\n",
+            base(app)
+        );
+        if let Some(body) = body {
+            let body = body.replace('\\', "\\\\").replace('"', "\\\"");
+            call +=
+                &format!("header = \"Content-Type: application/json\"\ndata-raw = \"{body}\"\n");
+        }
+        return call + "CALLS\n";
+    }
     let check = format!("sh {CLONE}/scripts/check.sh api {app} {method} '{path}'");
     match body {
         Some(body) => format!("{check} - <<'BODY'\n{body}\nBODY\n"),
@@ -144,11 +209,35 @@ mod tests {
     }
 
     #[test]
-    fn a_check_updates_the_clone_under_a_lock_before_the_report() {
-        let script = check("radarr");
+    fn the_clone_is_updated_under_a_lock_and_never_by_a_check() {
+        let script = update(CLONE, LOCK);
         let at = |text: &str| script.find(text).unwrap_or_else(|| panic!("no {text}"));
         assert!(at("flock -o -w 60 -E 75 /run/jellynas-clone.lock git ") < at("pull --ff-only"));
-        assert!(at("pull --ff-only") < at("scripts/check.sh radarr"));
+        assert!(!check("radarr").contains("pull"));
+    }
+
+    #[test]
+    fn only_a_read_is_cut_when_it_takes_too_long() {
+        assert_eq!(vec!["jellynas", "sudo", "sh", "-s"], command(false));
+        assert_eq!(
+            vec!["jellynas", "sudo", "timeout", "-k", "10", "300", "sh", "-s"],
+            command(true)
+        );
+    }
+
+    #[test]
+    fn a_long_error_keeps_its_last_lines_only() {
+        let said = format!("{{\n{}\n@@ queue\n check Pulled\nlast\n", "x\n".repeat(900));
+        assert_eq!("x x last", short(&said));
+        assert_eq!(SHOWN, short(&"y".repeat(900)).chars().count());
+    }
+
+    #[test]
+    fn a_read_of_an_arr_starts_no_container() {
+        assert_eq!(
+            "arr sonarr <<'CALLS' | jq -c 'length' || true\nurl = \"http://sonarr:8989/q\"\nCALLS\n",
+            read("sonarr", "/q", "length")
+        );
     }
 
     #[cfg(target_os = "linux")]
@@ -195,7 +284,7 @@ mod tests {
     #[test]
     fn a_failed_read_lets_the_script_go_on() {
         assert_eq!(
-            "sh /mnt/tank/jellynas/scripts/check.sh api radarr GET '/q' < /dev/null || true\n",
+            "arr radarr <<'CALLS' || true\nurl = \"http://radarr:7878/q\"\nrequest = \"GET\"\nCALLS\n",
             going_on(&api_call("radarr", "GET", "/q", None))
         );
         assert_eq!(
@@ -207,12 +296,12 @@ mod tests {
     #[test]
     fn a_body_goes_on_the_standard_input() {
         assert_eq!(
-            "sh /mnt/tank/jellynas/scripts/check.sh api radarr POST '/api/v3/command' - <<'BODY'\n{}\nBODY\n",
-            api_call("radarr", "POST", "/api/v3/command", Some("{}"))
+            "arr radarr <<'CALLS'\nurl = \"http://radarr:7878/c\"\nrequest = \"POST\"\nheader = \"Content-Type: application/json\"\ndata-raw = \"{\\\"a\\\":\\\"\\\\n\\\"}\"\nCALLS\n",
+            api_call("radarr", "POST", "/c", Some(r#"{"a":"\n"}"#))
         );
         assert_eq!(
-            "sh /mnt/tank/jellynas/scripts/check.sh api radarr GET '/api/v3/queue' < /dev/null\n",
-            api_call("radarr", "GET", "/api/v3/queue", None)
+            "sh /mnt/tank/jellynas/scripts/check.sh api seerr GET '/m' < /dev/null\n",
+            api_call("seerr", "GET", "/m", None)
         );
     }
 }

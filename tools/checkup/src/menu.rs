@@ -1,43 +1,76 @@
 use std::io::{self, BufRead, Write};
 
-pub enum Done {
-    Yes,
-    Cancelled,
+type Act = Box<dyn Fn() -> Result<(), String>>;
+
+pub struct Action {
+    pub id: String,
+    pub label: String,
+    pub confirm: Option<String>,
+    pub follow: Option<&'static str>,
+    act: Act,
 }
 
-pub fn serve<T>(
-    mut offers: Vec<T>,
-    label: impl Fn(&T) -> String,
-    mut act: impl FnMut(&T, &mut Vec<T>) -> Result<Done, String>,
-) -> Result<(), String> {
-    while let Some(index) = pick(&offers.iter().map(&label).collect::<Vec<_>>())? {
-        let offer = offers.remove(index);
-        let kept = match act(&offer, &mut offers) {
-            Ok(Done::Yes) => false,
-            Ok(Done::Cancelled) => {
-                println!("Cancelled, nothing changed.");
-                true
+impl Action {
+    pub fn new(
+        id: impl Into<String>,
+        label: impl Into<String>,
+        act: impl Fn() -> Result<(), String> + 'static,
+    ) -> Action {
+        Action {
+            id: id.into(),
+            label: label.into(),
+            confirm: None,
+            follow: None,
+            act: Box::new(act),
+        }
+    }
+
+    pub fn confirm(mut self, question: impl Into<String>) -> Action {
+        self.confirm = Some(question.into());
+        self
+    }
+
+    pub fn follow(mut self, app: &'static str) -> Action {
+        self.follow = Some(app);
+        self
+    }
+
+    pub fn run(&self) -> Result<(), String> {
+        println!("\n{}: {}", self.id, self.label);
+        (self.act)()
+    }
+}
+
+pub fn serve(mut actions: Vec<Action>, follow: impl Fn(&str)) -> Result<(), String> {
+    while let Some(index) = pick(&actions)? {
+        let action = &actions[index];
+        if let Some(question) = &action.confirm
+            && !confirm(question)?
+        {
+            println!("Cancelled, nothing changed.");
+            continue;
+        }
+        match action.run() {
+            Ok(()) => {
+                if let Some(app) = action.follow {
+                    follow(app);
+                }
+                actions.remove(index);
             }
-            Err(error) => {
-                println!("Failed: {error}");
-                true
-            }
-        };
-        if kept {
-            offers.insert(index.min(offers.len()), offer);
+            Err(error) => println!("Failed: {error}"),
         }
     }
     Ok(())
 }
 
-pub fn pick(labels: &[String]) -> Result<Option<usize>, String> {
-    if labels.is_empty() {
+fn pick(actions: &[Action]) -> Result<Option<usize>, String> {
+    if actions.is_empty() {
         println!("\nNothing to do.");
         return Ok(None);
     }
     println!("\nActions");
-    for (index, label) in labels.iter().enumerate() {
-        println!("  {}. {label}", index + 1);
+    for (index, action) in actions.iter().enumerate() {
+        println!("  {}. {} [{}]", index + 1, action.label, action.id);
     }
     loop {
         let answer = ask("Pick an action, or press Enter to quit: ")?;
@@ -45,13 +78,13 @@ pub fn pick(labels: &[String]) -> Result<Option<usize>, String> {
             return Ok(None);
         }
         match answer.parse::<usize>() {
-            Ok(number) if (1..=labels.len()).contains(&number) => return Ok(Some(number - 1)),
-            _ => println!("Type a number from 1 to {}.", labels.len()),
+            Ok(number) if (1..=actions.len()).contains(&number) => return Ok(Some(number - 1)),
+            _ => println!("Type a number from 1 to {}.", actions.len()),
         }
     }
 }
 
-pub fn ask(question: &str) -> Result<String, String> {
+fn ask(question: &str) -> Result<String, String> {
     print!("{question}");
     io::stdout().flush().map_err(|error| error.to_string())?;
     let mut line = String::new();
@@ -62,7 +95,7 @@ pub fn ask(question: &str) -> Result<String, String> {
     Ok(line.trim().to_string())
 }
 
-pub fn confirm(question: &str) -> Result<bool, String> {
+fn confirm(question: &str) -> Result<bool, String> {
     let answer = ask(&format!("{question} [y/N] "))?;
     Ok(matches!(
         answer.to_lowercase().as_str(),
