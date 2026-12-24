@@ -453,6 +453,7 @@ dependencies = [
 name = "common"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "serde_json",
  "tempfile",
  "tiny_http",
@@ -3813,6 +3814,7 @@ dependencies = [
  "jiff",
  "roxmltree",
  "rusqlite",
+ "serde",
  "serde_json",
  "tempfile",
  "zip",

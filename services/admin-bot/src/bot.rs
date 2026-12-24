@@ -2,6 +2,7 @@ use crate::Live;
 use crate::grabs::Button;
 use crate::trash::Jellyfin;
 use common::trash::Answer;
+use jiff::Timestamp;
 use serenity::all::{
     ComponentInteraction, Context, CreateInteractionResponse, CreateInteractionResponseFollowup,
     CreateInteractionResponseMessage, EditInteractionResponse, EventHandler, Interaction, Ready,
@@ -81,10 +82,11 @@ impl Handler {
                 let message = press.message.id.to_string();
                 let grabs = Arc::clone(&self.grabs);
                 tokio::task::spawn_blocking(move || {
-                    grabs
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .press(&message, button)
+                    grabs.lock().unwrap_or_else(PoisonError::into_inner).press(
+                        &message,
+                        button,
+                        Timestamp::now().as_second(),
+                    )
                 })
                 .await?
             }

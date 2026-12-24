@@ -118,7 +118,7 @@ fn show_board(report: &mut Report, board: &Value, goals: &BTreeMap<String, Goal>
                 "name": name,
                 "displayName": tracker["display_name"],
                 "accountRatio": tracker["account"]["ratio"],
-                "paused": tracker["account"]["paused"],
+                "underFloor": tracker["account"]["under_floor"],
                 "floor": tracker["account"]["floor"],
                 "seedCount": tracker["seeds"],
                 "seedingGoal": {
@@ -255,7 +255,7 @@ torrent|g|alpha
             "trackers": [{
                 "name": "alpha",
                 "display_name": "Alpha",
-                "account": {"ratio": 1.1, "floor": 2.0, "paused": true},
+                "account": {"ratio": 1.1, "floor": 2.0, "under_floor": true},
                 "seeds": 12,
                 "history": [{"day": "2026-12-04"}],
             }],
@@ -270,7 +270,7 @@ torrent|g|alpha
                 "name": "alpha",
                 "displayName": "Alpha",
                 "accountRatio": 1.1,
-                "paused": true,
+                "underFloor": true,
                 "floor": 2.0,
                 "seedCount": 12,
                 "seedingGoal": {"hours": 48.0, "ratio": 1.0},

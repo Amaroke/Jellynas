@@ -1,4 +1,5 @@
-use common::http::{self, Reply};
+use common::http;
+use common::qbittorrent::Client;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::cell::Cell;
@@ -8,7 +9,6 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug, PartialEq)]
 pub enum Fail {
-    Throttled { wait: f64, disabled: bool },
     OutOfCalls,
     Refused(String),
     Other(String),
@@ -17,9 +17,6 @@ pub enum Fail {
 impl fmt::Display for Fail {
     fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Fail::Throttled { wait, .. } => {
-                write!(formatter, "Prowlarr asks to wait {wait} seconds")
-            }
             Fail::OutOfCalls => write!(formatter, "no call to the tracker left in this run"),
             Fail::Refused(why) | Fail::Other(why) => write!(formatter, "{why}"),
         }
@@ -81,13 +78,6 @@ pub trait Qbt {
 }
 
 pub trait Indexers {
-    fn hold(
-        &self,
-        indexer: &str,
-        paused: bool,
-        profile: &str,
-        restore: Option<i64>,
-    ) -> Result<Option<i64>, Fail>;
     fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail>;
 }
 
@@ -96,97 +86,11 @@ pub trait Tracker {
     fn account(&self) -> Result<Account, Fail>;
 }
 
-pub struct QBittorrent {
-    url: String,
-    username: String,
-    password: String,
-    agent: ureq::Agent,
-    cookie: std::cell::RefCell<Option<String>>,
-}
-
-impl QBittorrent {
-    pub fn new(url: &str, username: &str, password: &str) -> Result<Self, String> {
-        Ok(QBittorrent {
-            url: url.trim_end_matches('/').into(),
-            username: username.into(),
-            password: password.into(),
-            agent: http::agent(30),
-            cookie: std::cell::RefCell::new(None),
-        })
-    }
-
-    fn login(&self) -> Result<(), String> {
-        let body = http::form(&[
-            ("username", self.username.clone()),
-            ("password", self.password.clone()),
-        ]);
-        let reply = http::call(
-            &self.agent,
-            "POST",
-            &format!("{}/api/v2/auth/login", self.url),
-            &[],
-            Some((http::FORM, body)),
-        )?;
-        let accepted = reply.status == 204 || (reply.ok() && reply.text().trim() == "Ok.");
-        match (accepted, reply.qbittorrent_session()) {
-            (true, Some(cookie)) => {
-                *self.cookie.borrow_mut() = Some(cookie);
-                Ok(())
-            }
-            (true, None) => Ok(()),
-            _ => {
-                *self.cookie.borrow_mut() = None;
-                Err("qBittorrent refused the login, check QBITTORRENT_USER and QBITTORRENT_PASSWORD".into())
-            }
-        }
-    }
-
-    fn open(&self, path: &str, body: Option<(&str, Vec<u8>)>) -> Result<Reply, String> {
-        let headers: Vec<(&str, String)> = self
-            .cookie
-            .borrow()
-            .iter()
-            .map(|cookie| ("cookie", cookie.clone()))
-            .collect();
-        let method = if body.is_some() { "POST" } else { "GET" };
-        http::call(
-            &self.agent,
-            method,
-            &format!("{}{path}", self.url),
-            &headers,
-            body,
-        )
-    }
-
-    fn send(&self, path: &str, body: Option<(&str, Vec<u8>)>) -> Result<Vec<u8>, String> {
-        if self.cookie.borrow().is_none() {
-            self.login()?;
-        }
-        let mut reply = self.open(path, body.clone())?;
-        if reply.status == 403 {
-            self.login()?;
-            reply = self.open(path, body)?;
-        }
-        if !reply.ok() {
-            return Err(format!("qBittorrent answered {} to {path}", reply.status));
-        }
-        Ok(reply.body)
-    }
-
-    fn post(&self, path: &str, fields: &[(&str, String)]) -> Result<Vec<u8>, String> {
-        self.send(path, Some((http::FORM, http::form(fields))))
-    }
-
-    fn json<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<T, String> {
-        serde_json::from_slice(&self.send(path, None)?).map_err(|error| error.to_string())
-    }
-}
-
 fn joined(hashes: &[String]) -> String {
     hashes.join("|")
 }
 
-impl Qbt for QBittorrent {
+impl Qbt for Client {
     fn torrents(&self) -> Result<Vec<Torrent>, String> {
         self.json("/api/v2/torrents/info")
     }
@@ -199,12 +103,10 @@ impl Qbt for QBittorrent {
                 ("deleteFiles", delete_files.to_string()),
             ],
         )
-        .map(|_| ())
     }
 
     fn start(&self, hashes: &[String]) -> Result<(), String> {
         self.post("/api/v2/torrents/start", &[("hashes", joined(hashes))])
-            .map(|_| ())
     }
 
     fn set_category(&self, hashes: &[String], category: &str) -> Result<(), String> {
@@ -212,7 +114,6 @@ impl Qbt for QBittorrent {
             "/api/v2/torrents/setCategory",
             &[("hashes", joined(hashes)), ("category", category.into())],
         )
-        .map(|_| ())
     }
 
     fn categories(&self) -> Result<Vec<String>, String> {
@@ -225,7 +126,6 @@ impl Qbt for QBittorrent {
             "/api/v2/torrents/createCategory",
             &[("category", name.into()), ("savePath", path.into())],
         )
-        .map(|_| ())
     }
 
     fn add_tags(&self, hashes: &[String], tag: &str) -> Result<(), String> {
@@ -233,7 +133,6 @@ impl Qbt for QBittorrent {
             "/api/v2/torrents/addTags",
             &[("hashes", joined(hashes)), ("tags", tag.into())],
         )
-        .map(|_| ())
     }
 
     fn remove_tags(&self, hashes: &[String], tag: &str) -> Result<(), String> {
@@ -241,7 +140,6 @@ impl Qbt for QBittorrent {
             "/api/v2/torrents/removeTags",
             &[("hashes", joined(hashes)), ("tags", tag.into())],
         )
-        .map(|_| ())
     }
 
     fn tags(&self) -> Result<Vec<String>, String> {
@@ -250,7 +148,6 @@ impl Qbt for QBittorrent {
 
     fn delete_tags(&self, names: &[String]) -> Result<(), String> {
         self.post("/api/v2/torrents/deleteTags", &[("tags", names.join(","))])
-            .map(|_| ())
     }
 
     fn trackers(&self, hash: &str) -> Result<Vec<String>, String> {
@@ -274,7 +171,6 @@ impl Qbt for QBittorrent {
             "/api/v2/torrents/setAutoManagement",
             &[("hashes", joined(hashes)), ("enable", "false".into())],
         )
-        .map(|_| ())
     }
 
     fn reset_share_limits(&self, hashes: &[String]) -> Result<(), String> {
@@ -289,7 +185,6 @@ impl Qbt for QBittorrent {
                 ("shareLimitsMode", "Default".into()),
             ],
         )
-        .map(|_| ())
     }
 
     fn preferences(&self) -> Result<Value, String> {
@@ -301,17 +196,6 @@ impl Qbt for QBittorrent {
             "/api/v2/app/setPreferences",
             &[("json", preferences.to_string())],
         )
-        .map(|_| ())
-    }
-}
-
-pub fn wait_of(header: Option<&str>) -> f64 {
-    match header
-        .map(str::trim)
-        .and_then(|value| value.parse::<u64>().ok())
-    {
-        Some(seconds) => seconds.max(60) as f64,
-        None => 3600.0,
     }
 }
 
@@ -367,12 +251,6 @@ impl Prowlarr {
         );
         self.last.set(Some(Instant::now()));
         let reply = sent?;
-        if reply.status == 429 {
-            return Err(Fail::Throttled {
-                wait: wait_of(reply.header("retry-after")),
-                disabled: reply.text().contains("disabled"),
-            });
-        }
         if !reply.ok() {
             return Err(Fail::Other(format!("Prowlarr answered {}", reply.status)));
         }
@@ -385,74 +263,7 @@ impl Prowlarr {
     }
 }
 
-fn next_profile(
-    paused: bool,
-    before: i64,
-    held_id: i64,
-    restore: Option<i64>,
-    others: &[i64],
-) -> Option<i64> {
-    if paused == (before == held_id) {
-        return None;
-    }
-    if paused {
-        return Some(held_id);
-    }
-    let back = restore.unwrap_or(held_id);
-    Some(
-        Some(back)
-            .filter(|id| others.contains(id))
-            .or(others.first().copied())
-            .unwrap_or(back),
-    )
-}
-
 impl Indexers for Prowlarr {
-    fn hold(
-        &self,
-        indexer: &str,
-        paused: bool,
-        profile: &str,
-        restore: Option<i64>,
-    ) -> Result<Option<i64>, Fail> {
-        let profiles = self.api("/appprofile", "GET", None)?;
-        let profiles = profiles.as_array().cloned().unwrap_or_default();
-        let held = match profiles.iter().find(|p| p["name"] == profile) {
-            Some(found) => found.clone(),
-            None if !paused => return Ok(None),
-            None => self.api(
-                "/appprofile",
-                "POST",
-                Some(json!({
-                    "name": profile,
-                    "enableRss": false,
-                    "enableAutomaticSearch": false,
-                    "enableInteractiveSearch": false,
-                    "minimumSeeders": 1,
-                })),
-            )?,
-        };
-        let held_id = held["id"].as_i64().unwrap_or_default();
-        let mut definition = self.api(&format!("/indexer/{indexer}"), "GET", None)?;
-        let before = definition["appProfileId"].as_i64().unwrap_or_default();
-        let others: Vec<i64> = profiles
-            .iter()
-            .filter_map(|p| p["id"].as_i64())
-            .filter(|id| *id != held_id)
-            .collect();
-        let Some(next) = next_profile(paused, before, held_id, restore, &others) else {
-            return Ok(None);
-        };
-        if !paused && others.is_empty() {
-            return Err(Fail::Other(format!(
-                "Prowlarr has no sync profile other than {profile}"
-            )));
-        }
-        definition["appProfileId"] = json!(next);
-        self.api(&format!("/indexer/{indexer}"), "PUT", Some(definition))?;
-        Ok(Some(before))
-    }
-
     fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail> {
         let mut definition = self.api(&format!("/indexer/{indexer}"), "GET", None)?;
         if definition["priority"].as_i64() == Some(priority) {
@@ -634,23 +445,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_tracker_is_held_on_the_paused_profile() {
-        assert_eq!(Some(2), next_profile(true, 1, 2, None, &[1]));
-        assert_eq!(None, next_profile(true, 2, 2, None, &[1]));
-    }
-
-    #[test]
-    fn a_tracker_held_by_ratio_goes_back_to_its_profile() {
-        assert_eq!(Some(3), next_profile(false, 2, 2, Some(3), &[1, 3]));
-        assert_eq!(Some(1), next_profile(false, 2, 2, Some(9), &[1, 3]));
-    }
-
-    #[test]
-    fn a_paused_tracker_without_a_former_profile_opens_on_the_first_other() {
-        assert_eq!(Some(1), next_profile(false, 2, 2, None, &[1, 3]));
-    }
-
-    #[test]
     fn a_tracker_profile_becomes_an_account() {
         let profile = json!({
             "transfer": {"uploaded": {"total": 300}, "downloaded": {"total": 150}},
@@ -718,12 +512,5 @@ mod tests {
             _ => Ok(Account::default()),
         };
         assert_eq!(Err(Fail::Other("down".into())), first_accepted(&[], down));
-    }
-
-    #[test]
-    fn retry_after_waits_a_minute_at_least_and_an_hour_without_it() {
-        assert_eq!(60.0, wait_of(Some("5")));
-        assert_eq!(120.0, wait_of(Some("120")));
-        assert_eq!(3600.0, wait_of(None));
     }
 }
