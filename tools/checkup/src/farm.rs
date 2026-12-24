@@ -1,4 +1,4 @@
-use crate::menu::{self, Done};
+use crate::menu::Action;
 use crate::nas::{self, list};
 use crate::report::{self, Report};
 use crate::table;
@@ -27,26 +27,29 @@ fn word(on: bool) -> &'static str {
     if on { "on" } else { "off" }
 }
 
-pub fn run() -> Result<(), String> {
-    println!("Reading Farm on the NAS…");
-    let report = parse(&nas::run(&nas::check("farm"))?);
-    show(&report);
-    menu::serve(offers(&report), Offer::label, |offer, offers| {
-        let Offer::Flip(name, on) = offer;
-        if !menu::confirm(&format!("Turn {name} from {} to {}?", word(*on), word(!on)))? {
-            return Ok(Done::Cancelled);
-        }
-        match flip(name, !on)?["switches"][name].as_bool() {
-            Some(now) => {
-                println!("{name} is now {}.", word(now));
-                offers.push(Offer::Flip(name.clone(), now));
-            }
-            None => println!(
-                "Sent, but ratio did not say whether {name} is on. Run the Farm check again to see it."
-            ),
-        }
-        Ok(Done::Yes)
-    })
+pub fn show(text: &str) {
+    print(&parse(text));
+}
+
+pub fn actions(text: &str) -> Vec<Action> {
+    offers(&parse(text))
+        .into_iter()
+        .map(|offer| {
+            let label = offer.label();
+            let Offer::Flip(name, on) = offer;
+            let question = format!("Turn {name} from {} to {}?", word(on), word(!on));
+            Action::new(format!("farm:{name}"), label, move || {
+                match flip(&name, !on)?["switches"][&name].as_bool() {
+                    Some(now) => println!("{name} is now {}.", word(now)),
+                    None => println!(
+                        "Sent, but ratio did not say whether {name} is on. Run the Farm check again to see it."
+                    ),
+                }
+                Ok(())
+            })
+            .confirm(question)
+        })
+        .collect()
 }
 
 fn parse(text: &str) -> Report {
@@ -123,7 +126,7 @@ fn risk_rows(at_risk: &Value) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn show(report: &Report) {
+fn print(report: &Report) {
     report.header("Farm");
     println!("Updated: {}", table::known(&report.facts()["updatedAt"]));
     table::print_known(

@@ -1,4 +1,4 @@
-use crate::menu::{self, Done};
+use crate::menu::Action;
 use crate::nas::{self, list};
 use crate::report::{self, banner};
 use crate::table;
@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 
 const MEDIA: &str = "/api/v1/media?filter=partial&take=500&sort=mediaAdded";
 const SERIES: &str = "/api/v3/series";
+const SHOWN: &str =
+    "[.[] | {id, title, tvdbId, seasons: [.seasons[] | {seasonNumber, monitored, statistics}]}]";
 const COMMAND: &str = "/api/v3/command";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -104,26 +106,35 @@ fn names(targets: &[(u64, u64, String)]) -> String {
     }
 }
 
-pub fn run() -> Result<(), String> {
-    println!("Reading Seerr on the NAS…");
-    let snapshot = parse(&nas::run(&script())?);
-    show(&snapshot);
-    menu::serve(offers(&snapshot), Offer::label, |offer, _| {
-        match offer {
-            Offer::Search(targets) => search(targets)?,
-            Offer::Monitor(targets) => monitor(targets)?,
-        }
-        Ok(Done::Yes)
-    })
+pub fn show(text: &str) {
+    print(&parse(text));
 }
 
-fn script() -> String {
+pub fn actions(text: &str) -> Vec<Action> {
+    offers(&parse(text))
+        .into_iter()
+        .map(|offer| {
+            let label = offer.label();
+            match offer {
+                Offer::Search(targets) => {
+                    Action::new("seerr:search", label, move || search(&targets))
+                }
+                Offer::Monitor(targets) => {
+                    Action::new("seerr:monitor", label, move || monitor(&targets))
+                }
+            }
+            .follow("sonarr")
+        })
+        .collect()
+}
+
+pub fn script() -> String {
     format!(
         "{}{}{}{}",
         nas::mark("media"),
         nas::going_on(&nas::api_call("seerr", "GET", MEDIA, None)),
         nas::mark("series"),
-        nas::going_on(&nas::api_call("sonarr", "GET", SERIES, None)),
+        nas::read("sonarr", SERIES, SHOWN),
     )
 }
 
@@ -330,7 +341,7 @@ fn problems(snapshot: &Snapshot) -> Vec<String> {
     found
 }
 
-fn show(snapshot: &Snapshot) {
+fn print(snapshot: &Snapshot) {
     banner("Seerr", "", None);
     println!("Partially available shows: {}", snapshot.shows);
     let rows = snapshot.gaps.as_ref().map(|gaps| {

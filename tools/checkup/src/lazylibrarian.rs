@@ -1,4 +1,4 @@
-use crate::menu::{self, Done};
+use crate::menu::Action;
 use crate::nas::{self, list};
 use crate::report::{self, Report};
 use crate::table;
@@ -28,17 +28,23 @@ impl Offer {
     }
 }
 
-pub fn run() -> Result<(), String> {
-    println!("Reading LazyLibrarian on the NAS…");
-    let report = parse(&nas::run(&nas::check("lazylibrarian"))?);
-    show(&report);
-    menu::serve(offers(&report), Offer::label, |offer, offers| {
-        act(offer)?;
-        if *offer == Offer::Force {
-            offers.clear();
-        }
-        Ok(Done::Yes)
-    })
+pub fn show(text: &str) {
+    print(&parse(text));
+}
+
+pub fn actions(text: &str) -> Vec<Action> {
+    offers(&parse(text))
+        .into_iter()
+        .map(|offer| {
+            let id = match offer {
+                Offer::Books(_) => "books",
+                Offer::Force => "all",
+            };
+            Action::new(format!("lazylibrarian:{id}"), offer.label(), move || {
+                act(&offer)
+            })
+        })
+        .collect()
 }
 
 fn parse(text: &str) -> Report {
@@ -82,7 +88,7 @@ fn offers(report: &Report) -> Vec<Offer> {
     vec![Offer::Books(books), Offer::Force]
 }
 
-fn show(report: &Report) {
+fn print(report: &Report) {
     report.header("LazyLibrarian");
     let rows = report.fact("authors").map(|authors| {
         list(&authors["items"])

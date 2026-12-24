@@ -3,6 +3,8 @@ use crate::table;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+const LONG: usize = 500;
+
 pub struct Report {
     value: Value,
     expected: Vec<String>,
@@ -112,12 +114,33 @@ pub fn unknown(problems: &[String]) -> Vec<String> {
         .collect()
 }
 
+fn shown(problems: &[String]) -> Vec<String> {
+    let mut found: Vec<(&String, usize)> = vec![];
+    for problem in problems {
+        match found.iter_mut().find(|(seen, _)| *seen == problem) {
+            Some((_, count)) => *count += 1,
+            None => found.push((problem, 1)),
+        }
+    }
+    found
+        .into_iter()
+        .map(|(problem, count)| {
+            let text = table::cut(problem, LONG);
+            if count > 1 {
+                format!("({count} times) {text}")
+            } else {
+                text
+            }
+        })
+        .collect()
+}
+
 pub fn show_problems(problems: &[String]) {
     println!("\nProblems");
     if problems.is_empty() {
         println!("  none");
     }
-    for problem in problems {
+    for problem in shown(problems) {
         println!("  {problem}");
     }
 }
@@ -128,6 +151,16 @@ mod tests {
     use serde_json::json;
 
     const FACTS: [(&str, &str); 2] = [("missing", "missing movies"), ("queue", "queue")];
+
+    #[test]
+    fn a_repeated_problem_is_shown_once_with_its_count_and_cut() {
+        let long = "x".repeat(900);
+        let found = shown(&["a".into(), long.clone(), "b".into(), long]);
+        assert_eq!(3, found.len());
+        assert_eq!(("a", "b"), (found[0].as_str(), found[2].as_str()));
+        assert!(found[1].starts_with("(2 times) xxx"));
+        assert_eq!(LONG + "(2 times) ".len(), found[1].chars().count());
+    }
 
     #[test]
     fn a_problem_is_shown_whole() {

@@ -97,6 +97,10 @@ Seeding goal.
 or `FAIL` line per promise: the VPN kill switch, the network zones, the logins,
 the read-only mounts, the rights of each container. It cuts the VPN for a few seconds, so run it only when the Admin asks.
 
+`tools/checkup` starts no container to read Radarr and Sonarr, which would take
+about 20 seconds per call: on the NAS, it hands their key from `.env` to `curl` in the
+`cross-seed` container, so the key never leaves the NAS either.
+
 ## Calling an API
 
 `check.sh api` sends one request with the key of the app and prints the reply,

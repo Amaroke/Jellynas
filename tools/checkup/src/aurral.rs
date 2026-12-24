@@ -1,4 +1,4 @@
-use crate::menu::{self, Done};
+use crate::menu::Action;
 use crate::nas::{self, CLONE, list};
 use crate::report::{self, Report};
 use crate::table;
@@ -33,11 +33,30 @@ impl Offer {
     }
 }
 
-pub fn run() -> Result<(), String> {
-    println!("Reading Aurral on the NAS…");
-    let report = parse(&nas::run(&nas::check("aurral"))?);
-    show(&report);
-    menu::serve(offers(&report), Offer::label, |offer, _| act(offer))
+pub fn show(text: &str) {
+    print(&parse(text));
+}
+
+pub fn actions(text: &str) -> Vec<Action> {
+    offers(&parse(text))
+        .into_iter()
+        .map(|offer| {
+            let id = match offer {
+                Offer::Repair(_) => "repair",
+                Offer::Clean(_) => "clean-slskd",
+                Offer::Missing(_) => "missing",
+                Offer::Upgrades(_) => "flac",
+            };
+            let clean = matches!(offer, Offer::Clean(_));
+            let label = offer.label();
+            let action = Action::new(format!("aurral:{id}"), label.clone(), move || act(&offer));
+            if clean {
+                action.confirm(format!("{label}?"))
+            } else {
+                action
+            }
+        })
+        .collect()
 }
 
 fn parse(text: &str) -> Report {
@@ -111,7 +130,7 @@ fn titled(title: &str, fact: Option<&Value>) -> String {
     })
 }
 
-fn show(report: &Report) {
+fn print(report: &Report) {
     report.header("Aurral");
     match report.fact("status") {
         Some(status) => {
@@ -176,21 +195,16 @@ fn show(report: &Report) {
     report::show_problems(&report.problems());
 }
 
-fn act(offer: &Offer) -> Result<Done, String> {
+fn act(offer: &Offer) -> Result<(), String> {
     let script = match offer {
         Offer::Repair(_) => format!("cd {CLONE}\nsh scripts/check.sh repair-aurral < /dev/null\n"),
-        Offer::Clean(count) => {
-            if !menu::confirm(&format!("Delete the {count} files slskd left?"))? {
-                return Ok(Done::Cancelled);
-            }
-            format!("cd {CLONE}\nsh scripts/check.sh clean-slskd < /dev/null\n")
-        }
+        Offer::Clean(_) => format!("cd {CLONE}\nsh scripts/check.sh clean-slskd < /dev/null\n"),
         Offer::Missing(_) => nas::api_call("aurral", "POST", "/playlists/research-missing", None),
         Offer::Upgrades(_) => nas::api_call("aurral", "POST", "/playlists/quality-upgrades", None),
     };
     let out = nas::reply(&nas::run(&script)?);
     println!("Done. The NAS answered:\n{}", out.trim());
-    Ok(Done::Yes)
+    Ok(())
 }
 
 #[cfg(test)]
