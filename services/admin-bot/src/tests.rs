@@ -486,6 +486,28 @@ fn a_grab_gone_without_a_trace_is_closed_after_an_hour() {
 }
 
 #[test]
+fn a_gone_grab_back_in_the_queue_starts_again_in_its_message() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    scene.queue("radarr", vec![]);
+    scene.refresh(NOW + HOUR + 60);
+    assert!(scene.text(0).contains("Retiré"));
+    scene.world.0.borrow_mut().calls.clear();
+    scene
+        .world
+        .0
+        .borrow_mut()
+        .torrents
+        .insert("aa".into(), "stoppedDL".into());
+    scene.queue("radarr", vec![movie(2, "aa", false)]);
+    scene.refresh(NOW + 2 * HOUR);
+    assert!(scene.text(0).contains("Lancé"));
+    assert_eq!(1, scene.world.0.borrow().messages.len());
+    assert_eq!(vec!["start aa"], scene.world.0.borrow().calls);
+}
+
+#[test]
 fn the_messages_survive_a_restart() {
     let folder = TempDir::new().unwrap();
     let world = Fake::default();

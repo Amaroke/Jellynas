@@ -308,13 +308,13 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
     ) -> Result<(), String> {
         let body = message::body(&info, &stage);
         let message = match self.state.grabs.get(hash) {
-            Some(loose)
-                if loose.app == App::Qbittorrent
-                    && app != App::Qbittorrent
-                    && loose.stage.open() =>
+            Some(known)
+                if app != App::Qbittorrent
+                    && (known.stage == Stage::Gone
+                        || known.app == App::Qbittorrent && known.stage.open()) =>
             {
-                self.posts.edit(&loose.message, &body)?;
-                loose.message.clone()
+                self.posts.edit(&known.message, &body)?;
+                known.message.clone()
             }
             _ => self.posts.post(&body)?,
         };
@@ -456,7 +456,9 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         for (hash, (app, records)) in &grouped {
             let running = states.get(hash).map(|state| !stopped(state));
             let tracked = self.state.grabs.get_mut(hash);
-            let Some(entry) = tracked.filter(|entry| entry.app != App::Qbittorrent) else {
+            let known =
+                tracked.filter(|entry| entry.app != App::Qbittorrent && entry.stage != Stage::Gone);
+            let Some(entry) = known else {
                 let arrived = self.arrive(hash, *app, records, running == Some(true), &farm, now);
                 if let Err(error) = arrived {
                     println!("Cannot take the grab {hash}: {error}");
