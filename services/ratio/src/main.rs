@@ -9,7 +9,8 @@ mod state;
 mod trackers;
 mod unblock;
 
-use clients::{Indexers, Profile, Prowlarr, QBittorrent, Qbt, Tracker};
+use clients::{Indexers, Profile, Prowlarr, Qbt, Tracker};
+use common::qbittorrent::Client;
 use credit::Sources;
 use farm::{TRACKER_CALLS, Torrents};
 use links::{Disk, Links, TORRENTS};
@@ -120,11 +121,10 @@ fn run_once(
             standing.received.clear();
             standing.uploaded.clear();
         }
-        let account = ledger::read_account(site, *tracker, standing, now);
+        let account = ledger::read_account(site, *tracker);
         if let Some(read) = &account {
             standing.shown_account = Some(read.clone());
         }
-        farm::weigh_floor(site, standing, account.as_ref());
         accounts.push(account);
     }
     let mut torrents = listed(qbt)?;
@@ -138,7 +138,6 @@ fn run_once(
         *account = ledger::count_by_hand(state, settings, &torrents, site, totals);
         let standing = state.trackers.entry(site.name.clone()).or_default();
         standing.shown_account = account.clone();
-        farm::weigh_floor(site, standing, account.as_ref());
     }
     if let Some(sources) = sources {
         credit::pass(
@@ -146,13 +145,6 @@ fn run_once(
         );
     }
     for (site, account) in settings.sites.iter().zip(&accounts) {
-        let standing = state.trackers.entry(site.name.clone()).or_default();
-        let hold = standing.paused;
-        if let Err(error) = farm::use_prowlarr(standing, |standing| {
-            farm::hold(prowlarr, site, standing, hold)
-        }) {
-            println!("Cannot reach Prowlarr: {error}");
-        }
         let answers = account.is_some() && !site.by_hand();
         unblock::lift(apps, site, answers, now);
     }
@@ -163,11 +155,7 @@ fn run_once(
             site.floor,
             standing.priority,
         );
-        if let Err(error) = farm::use_prowlarr(standing, |standing| {
-            priority::rank(prowlarr, site, standing, wanted)
-        }) {
-            println!("Cannot reach Prowlarr: {error}");
-        }
+        priority::rank(prowlarr, site, standing, wanted);
     }
     if now - state.filed_at >= FILING {
         farm::file_library(qbt, disk, settings, state, &mut torrents)?;
@@ -329,11 +317,11 @@ fn main() {
     let proxy = env::var("HTTPS_PROXY").ok();
     let clients = (|| -> Result<_, String> {
         Ok((
-            QBittorrent::new(
+            Client::new(
                 "http://gluetun:8080",
                 &read("QBITTORRENT_USER"),
                 &read("QBITTORRENT_PASSWORD"),
-            )?,
+            ),
             Prowlarr::new(PROWLARR_URL, &read("PROWLARR_API_KEY"), proxy.as_deref())?,
             settings
                 .sites
@@ -372,8 +360,7 @@ fn main() {
         accounts,
         requesters,
     });
-    let first = settings.sites.first().map(|site| site.name.as_str());
-    let mut state = state::load_state(Path::new(STATE), first).unwrap_or_else(|error| {
+    let mut state = state::load_state(Path::new(STATE)).unwrap_or_else(|error| {
         eprintln!("{error}");
         std::process::exit(1);
     });
@@ -501,15 +488,8 @@ mod tests {
         assert_eq!(1, board["trackers"][0]["seeds"]);
         assert_eq!(1.0, board["trackers"][1]["account"]["ratio"]);
         assert_eq!(0, board["trackers"][1]["seeds"]);
-        assert!(!state.trackers["alpha"].paused);
-        assert!(state.trackers["beta"].paused);
-        assert_eq!(
-            vec![
-                ("3".to_string(), false, None),
-                ("9".to_string(), true, None)
-            ],
-            *prowlarr.holds.borrow()
-        );
+        assert_eq!(false, board["trackers"][0]["account"]["under_floor"]);
+        assert_eq!(true, board["trackers"][1]["account"]["under_floor"]);
         assert_eq!(
             vec![("3".to_string(), 8), ("9".to_string(), priority::LAST)],
             *prowlarr.ranks.borrow()
@@ -546,16 +526,17 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_profile_read_keeps_the_last_account_on_the_board() {
+    fn a_failed_profile_read_keeps_the_last_account_and_the_last_priority() {
         let qbt = FakeQbt::default();
         let read = reading(300, 100);
         let mut state = State::default();
         let settings = settings();
         let controls = snapshot(&settings);
+        let prowlarr = FakeProwlarr::default();
         let run = |tracker: &FakeTracker, state: &mut State, now: f64| {
             run_once(
                 &qbt,
-                &FakeProwlarr::default(),
+                &prowlarr,
                 &[],
                 &[tracker],
                 &FakeDisk::default(),
@@ -570,7 +551,8 @@ mod tests {
         run(&read, &mut state, 1_800_000_000.0);
         let board = run(&FakeTracker::default(), &mut state, 1_800_000_060.0);
         assert_eq!(3.0, board["trackers"][0]["account"]["ratio"]);
-        assert!(state.trackers["alpha"].paused);
+        assert_eq!(8, board["trackers"][0]["priority"]);
+        assert_eq!(vec![("3".to_string(), 8)], *prowlarr.ranks.borrow());
     }
 
     #[test]
@@ -603,7 +585,7 @@ mod tests {
         let board = run(&settings, &controls, &mut state);
         assert_eq!(true, board["trackers"][0]["by_hand"]);
         assert_eq!(Value::Null, board["trackers"][0]["account"]["ratio"]);
-        assert!(state.trackers["alpha"].paused);
+        assert_eq!(priority::LAST, board["trackers"][0]["priority"]);
         let entry = json!({"uploaded_gb": 300, "downloaded_gb": 100});
         controls.change("totals:alpha", &entry).unwrap();
         let entered = controls.snapshot();
@@ -612,11 +594,11 @@ mod tests {
         assert_eq!(3.0, waiting["trackers"][0]["account"]["ratio"]);
         let board = run(&settings, &controls, &mut state);
         assert_eq!(3.0, board["trackers"][0]["account"]["ratio"]);
-        assert!(!state.trackers["alpha"].paused);
+        assert_eq!(8, board["trackers"][0]["priority"]);
         assert!(app.tested.borrow().is_empty());
         settings.sites[0].key = "key".into();
         let board = run(&settings, &controls, &mut state);
         assert_eq!(Value::Null, board["trackers"][0]["account"]["ratio"]);
-        assert!(state.trackers["alpha"].paused);
+        assert_eq!(8, board["trackers"][0]["priority"]);
     }
 }

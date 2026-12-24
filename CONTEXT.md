@@ -128,9 +128,9 @@ covers.
 _Avoid_: changelog, release notes
 
 **Upgrade**:
-A better release of a movie or episode the Library already holds, searched one at a
-time and grabbed by Radarr or Sonarr. One from a private tracker waits stopped until the
-Admin approves it on Discord, one from Nyaa starts at once.
+A better release of a season or movie under the cutoff the Library already holds,
+searched one at a time and grabbed by Radarr or Sonarr. One from a private tracker waits
+stopped until the Admin approves it on Discord, one from Nyaa starts at once.
 _Avoid_: replacement, better version
 
 **Grab message**:
@@ -198,14 +198,14 @@ _Avoid_: real ratio, tracker ratio
 
 **Ratio floor**:
 The Account ratio, `RATIO_FLOOR` of `.env`, 2 by default, the same for every
-Tracker, under which the NAS spends no download
-on the Tracker, not even for the Library, and pauses its indexers in Prowlarr.
+Tracker, under which a Tracker goes last in Prowlarr. It never stops a download.
 _Avoid_: margin, buffer
 
 **Indexer priority**:
 The priority Prowlarr gives the indexers of a Tracker, which ratio sets from
 its Account ratio: 25 divided by the ratio, between 2 and 50. Nyaa stays first
-at 1, and a Tracker under its Ratio floor goes last at 50.
+at 1, and a Tracker under its Ratio floor goes last at 50. It stays as it was while
+the Account ratio cannot be read.
 _Avoid_: score, rank
 
 **Origin**:

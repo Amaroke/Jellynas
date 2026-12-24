@@ -112,17 +112,17 @@ fn record_history(state: &mut State, torrents: &Torrents, fresh: &BTreeSet<Strin
     }
 }
 
-fn record_zen(state: &mut State, torrents: &Torrents) {
+fn record_farm_time(state: &mut State, torrents: &Torrents) {
     let hashes: Vec<String> = state.transfers.keys().cloned().collect();
     for hash in hashes {
         let Some(t) = torrents.get(&hash) else {
             continue;
         };
         let seeding = t.seeding_time;
-        match state.zen.get_mut(&hash) {
+        match state.farm_time.get_mut(&hash) {
             None => {
                 if t.category == FARM {
-                    state.zen.insert(hash, (seeding, 0));
+                    state.farm_time.insert(hash, (seeding, 0));
                 }
             }
             Some(entry) => {
@@ -168,11 +168,13 @@ pub fn record(
             .transfers
             .retain(|hash, _| torrents.contains_key(hash));
         state.history.retain(|hash, _| torrents.contains_key(hash));
-        state.zen.retain(|hash, _| torrents.contains_key(hash));
+        state
+            .farm_time
+            .retain(|hash, _| torrents.contains_key(hash));
     }
     record_origins(qbt, state, settings, torrents);
     record_history(state, torrents, &fresh, now);
-    record_zen(state, torrents);
+    record_farm_time(state, torrents);
 }
 
 type Origin = (String, Option<String>);
@@ -187,7 +189,11 @@ fn figures_by_origin(state: &State) -> Vec<(Origin, Value)> {
             .and_then(|samples| samples.first())
             .map(|(_, d, u)| (*d, *u))
             .unwrap_or((*downloaded, *uploaded));
-        let zen = state.zen.get(hash).map(|(_, total)| *total).unwrap_or(0);
+        let farm_time = state
+            .farm_time
+            .get(hash)
+            .map(|(_, total)| *total)
+            .unwrap_or(0);
         let (origin, tracker) = state
             .origins
             .get(hash)
@@ -203,7 +209,7 @@ fn figures_by_origin(state: &State) -> Vec<(Origin, Value)> {
             *uploaded as f64,
             (downloaded - before_down) as f64,
             (uploaded - before_up) as f64,
-            zen as f64,
+            farm_time as f64,
         ];
         let total = totals.entry(key).or_insert([0.0; 6]);
         for (sum, value) in total.iter_mut().zip(line) {
@@ -213,7 +219,7 @@ fn figures_by_origin(state: &State) -> Vec<(Origin, Value)> {
     order
         .into_iter()
         .map(|key| {
-            let [count, down, up, week_down, week_up, zen] = totals[&key];
+            let [count, down, up, week_down, week_up, farm_time] = totals[&key];
             let figures = json!({
                 "torrents": count as i64,
                 "downloaded_gb": gigabytes(down),
@@ -222,7 +228,7 @@ fn figures_by_origin(state: &State) -> Vec<(Origin, Value)> {
                 "week_downloaded_gb": gigabytes(week_down),
                 "week_uploaded_gb": gigabytes(week_up),
                 "week_ratio": share(week_up, week_down),
-                "farm_days": (zen / DAY * 10.0).round() / 10.0,
+                "farm_days": (farm_time / DAY * 10.0).round() / 10.0,
             });
             (key, figures)
         })
@@ -272,33 +278,17 @@ pub fn report(state: &mut State, now: f64) {
     }
 }
 
-pub fn read_account(
-    site: &Site,
-    tracker: &dyn Tracker,
-    standing: &mut Standing,
-    now: f64,
-) -> Option<Account> {
-    let account = match tracker.account() {
-        Ok(account) => account,
+pub fn read_account(site: &Site, tracker: &dyn Tracker) -> Option<Account> {
+    match tracker.account() {
+        Ok(account) => Some(account),
         Err(error) => {
             println!(
-                "Cannot read the profile of {}, ratio spends no download on it: {error}",
+                "Cannot read the profile of {}, its Indexer priority stays: {error}",
                 site.display
             );
-            return None;
+            None
         }
-    };
-    if standing
-        .account
-        .last()
-        .is_none_or(|(at, ..)| now - at >= DAY)
-    {
-        standing
-            .account
-            .push((now, account.uploaded, account.downloaded));
     }
-    standing.account.retain(|(at, ..)| *at >= now - WEEK - DAY);
-    Some(account)
 }
 
 fn entered(totals: &Totals, uploaded: i64, downloaded: i64) -> Account {
@@ -365,30 +355,6 @@ fn with_account(entry: &mut Day, uploaded: f64, downloaded: f64, floor: f64) {
     entry.downloaded_gb = Some(gigabytes(downloaded));
 }
 
-fn backfill(standing: &mut Standing, floor: f64, today: &str) {
-    let first = standing
-        .daily
-        .first()
-        .map(|e| e.day.clone())
-        .unwrap_or(today.into());
-    let mut older: BTreeMap<String, Day> = BTreeMap::new();
-    for (at, uploaded, downloaded) in &standing.account {
-        let day = day_of(*at).to_string();
-        if day < first {
-            let mut entry = Day {
-                day: day.clone(),
-                floor,
-                ..Day::default()
-            };
-            with_account(&mut entry, *uploaded as f64, *downloaded as f64, floor);
-            older.insert(day, entry);
-        }
-    }
-    let mut daily: Vec<Day> = older.into_values().collect();
-    daily.append(&mut standing.daily);
-    standing.daily = daily;
-}
-
 fn base_of(samples: &mut Vec<(f64, f64)>, now: f64, value: f64) -> f64 {
     samples.push((now, value));
     let before: Vec<(f64, f64)> = samples
@@ -414,7 +380,6 @@ pub fn record_day(
 ) {
     let today = day_of(now);
     let today_text = today.to_string();
-    backfill(standing, floor, &today_text);
     let current = match standing.daily.last() {
         Some(last) if last.day == today_text => standing.daily.pop(),
         _ => None,
@@ -439,15 +404,15 @@ pub fn record_day(
     standing.daily.retain(|e| e.day >= oldest);
 }
 
-fn account_board(account: Option<&Account>, standing: &Standing, floor: f64) -> Value {
+fn account_board(account: Option<&Account>, floor: f64) -> Value {
     let Some(a) = account else {
-        return json!({"ratio": null, "floor": floor, "paused": true, "allowed": null});
+        return json!({"ratio": null, "floor": floor, "under_floor": null, "allowed": null});
     };
     let (up, down) = (a.uploaded as f64, a.downloaded as f64);
     json!({
         "ratio": share(up, down),
         "floor": floor,
-        "paused": standing.paused,
+        "under_floor": under_floor(a, floor),
         "allowed": a.allowed,
         "uploaded_gb": gigabytes(up),
         "downloaded_gb": gigabytes(down),
@@ -476,7 +441,7 @@ fn tracker_board(site: &Site, standing: &Standing, seeds: Option<usize>) -> Valu
         "name": site.name,
         "display_name": site.display,
         "by_hand": site.by_hand(),
-        "account": account_board(account, standing, site.floor),
+        "account": account_board(account, site.floor),
         "priority": standing.priority,
         "history": standing.daily,
         "seeds": seeds,
@@ -501,11 +466,7 @@ pub fn show_entries(board: &mut Value, settings: &Settings, controls: &Snapshot,
 
 pub fn show_entry(tracker: &mut Value, site: &Site, totals: &Totals) {
     let account = entered(totals, 0, 0);
-    let standing = Standing {
-        paused: under_floor(site, Some(&account)),
-        ..Standing::default()
-    };
-    tracker["account"] = account_board(Some(&account), &standing, site.floor);
+    tracker["account"] = account_board(Some(&account), site.floor);
 }
 
 pub fn board_of(
@@ -589,7 +550,7 @@ mod tests {
             ("farm".to_string(), "other".to_string()),
             state.origins["f"]
         );
-        assert_eq!((3600, 0), state.zen["f"]);
+        assert_eq!((3600, 0), state.farm_time["f"]);
     }
 
     #[test]
@@ -680,9 +641,13 @@ mod tests {
     #[test]
     fn the_account_tells_the_ratio_and_the_floor() {
         let held = account(300 * GB as i64, 100 * GB as i64);
-        let board = account_board(Some(&held), &Standing::default(), 2.0);
+        let board = account_board(Some(&held), 2.0);
         assert_eq!(json!(3.0), board["ratio"]);
         assert_eq!(json!(2.0), board["floor"]);
+        assert_eq!(json!(false), board["under_floor"]);
+        let board = account_board(Some(&held), 4.0);
+        assert_eq!(json!(true), board["under_floor"]);
+        assert_eq!(Value::Null, account_board(None, 2.0)["under_floor"]);
     }
 
     #[test]
