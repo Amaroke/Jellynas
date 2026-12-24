@@ -1,4 +1,4 @@
-use crate::grabs::{App, Button, Farm, Grabs, Sources};
+use crate::grabs::{App, Button, Grabs, Sources};
 use common::discord::Posts;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -27,7 +27,6 @@ struct World {
     edits: Vec<(String, Value)>,
     wanted: BTreeMap<(&'static str, &'static str), u64>,
     since: BTreeMap<&'static str, Vec<Value>>,
-    forced: bool,
 }
 
 #[derive(Clone, Default)]
@@ -127,11 +126,8 @@ impl Sources for Fake {
             .collect())
     }
 
-    fn farm(&self) -> Farm {
-        Farm {
-            ratios: vec![("Alpha".into(), 2.35)],
-            forced: self.0.borrow().forced,
-        }
+    fn ratios(&self) -> Vec<(String, f64)> {
+        vec![("Alpha".into(), 2.35)]
     }
 
     fn wanted(&self, app: App, list: &str) -> Result<u64, String> {
@@ -223,12 +219,6 @@ struct Scene {
 
 impl Scene {
     fn new() -> Scene {
-        let mut scene = Scene::first_run();
-        scene.refresh(NOW - HOUR);
-        scene
-    }
-
-    fn first_run() -> Scene {
         let folder = TempDir::new().unwrap();
         let world = Fake::default();
         let path = folder.path().join("state.json");
@@ -325,31 +315,6 @@ fn an_upgrade_waits_stopped_for_the_admin() {
 }
 
 #[test]
-fn a_forced_upgrade_starts_without_the_admin() {
-    let mut scene = Scene::new();
-    scene.world.0.borrow_mut().forced = true;
-    scene.world.0.borrow_mut().files.insert(7, current());
-    scene.queue("radarr", vec![movie(1, "aa", true)]);
-    scene.refresh(NOW);
-    assert_eq!(vec!["start aa"], scene.calls());
-    assert_eq!(vec!["pause"], scene.buttons(0));
-}
-
-#[test]
-fn a_waiting_upgrade_starts_once_the_upgrades_are_forced() {
-    let mut scene = Scene::new();
-    scene.world.0.borrow_mut().files.insert(7, current());
-    scene.queue("radarr", vec![movie(1, "aa", true)]);
-    scene.refresh(NOW);
-    assert!(scene.calls().is_empty());
-    scene.world.0.borrow_mut().forced = true;
-    scene.refresh(NOW + 60);
-    assert_eq!(vec!["start aa"], scene.calls());
-    assert_eq!(vec!["pause"], scene.buttons(0));
-    assert_eq!(PURPLE, scene.color(0));
-}
-
-#[test]
 fn a_nyaa_upgrade_starts_without_the_admin() {
     let mut scene = Scene::new();
     scene.queue("sonarr", vec![episode(1, "bb", 3, 30)]);
@@ -392,7 +357,7 @@ fn launch_starts_the_torrent_and_offers_a_pause() {
     let mut scene = Scene::new();
     scene.queue("radarr", vec![movie(1, "aa", true)]);
     scene.refresh(NOW);
-    scene.grabs.press("1", Button::Launch).unwrap();
+    scene.grabs.press("1", Button::Launch, NOW).unwrap();
     assert_eq!(vec!["start aa"], scene.calls());
     assert_eq!(vec!["pause"], scene.buttons(0));
 }
@@ -402,7 +367,7 @@ fn refuse_removes_every_record_with_a_blocklist() {
     let mut scene = Scene::new();
     scene.queue("radarr", vec![movie(1, "aa", true)]);
     scene.refresh(NOW);
-    scene.grabs.press("1", Button::Refuse).unwrap();
+    scene.grabs.press("1", Button::Refuse, NOW).unwrap();
     assert_eq!(vec!["remove radarr 1"], scene.calls());
     assert!(scene.buttons(0).is_empty());
     assert!(scene.text(0).contains("Refusé"));
@@ -415,12 +380,75 @@ fn pause_stops_and_resume_starts_again() {
     let mut scene = Scene::new();
     scene.queue("radarr", vec![movie(1, "aa", false)]);
     scene.refresh(NOW);
-    scene.grabs.press("1", Button::Pause).unwrap();
+    scene.grabs.press("1", Button::Pause, NOW).unwrap();
     assert_eq!(vec!["resume"], scene.buttons(0));
     assert!(scene.text(0).contains("En pause"));
-    scene.grabs.press("1", Button::Resume).unwrap();
+    scene.grabs.press("1", Button::Resume, NOW).unwrap();
     assert_eq!(vec!["start aa", "stop aa", "start aa"], scene.calls());
     assert_eq!(vec!["pause"], scene.buttons(0));
+}
+
+fn stop_behind_the_bot(scene: &Scene, hash: &str) {
+    let mut world = scene.world.0.borrow_mut();
+    world.torrents.insert(hash.into(), "stoppedDL".into());
+}
+
+#[test]
+fn a_start_that_did_not_take_is_sent_again() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    stop_behind_the_bot(&scene, "aa");
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["start aa", "start aa"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    assert_eq!(0, scene.edits());
+}
+
+#[test]
+fn a_start_that_never_takes_ends_paused() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    stop_behind_the_bot(&scene, "aa");
+    scene.refresh(NOW + HOUR);
+    assert_eq!(vec!["start aa"], scene.calls());
+    assert_eq!(vec!["resume"], scene.buttons(0));
+}
+
+#[test]
+fn a_launch_that_did_not_take_is_sent_again() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Launch, NOW).unwrap();
+    stop_behind_the_bot(&scene, "aa");
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["start aa", "start aa"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+}
+
+#[test]
+fn a_resume_outside_the_queues_that_did_not_take_is_sent_again() {
+    let mut scene = Scene::new();
+    loose(&scene, "cc", "stoppedDL");
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Resume, NOW).unwrap();
+    stop_behind_the_bot(&scene, "cc");
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["start cc", "start cc"], scene.calls());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+}
+
+#[test]
+fn a_torrent_the_admin_paused_stays_paused() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    scene.grabs.press("1", Button::Pause, NOW + 10).unwrap();
+    scene.refresh(NOW + 30);
+    assert_eq!(vec!["start aa", "stop aa"], scene.calls());
+    assert_eq!(vec!["resume"], scene.buttons(0));
 }
 
 #[test]
@@ -528,14 +556,14 @@ fn the_messages_survive_a_restart() {
     again.refresh(NOW + 30).unwrap();
     assert_eq!(1, world.0.borrow().messages.len());
     assert!(world.0.borrow().calls.is_empty());
-    again.press("1", Button::Launch).unwrap();
+    again.press("1", Button::Launch, NOW).unwrap();
     assert_eq!(vec!["start aa"], world.0.borrow().calls);
 }
 
 #[test]
 fn a_press_on_an_unknown_message_fails() {
     let mut scene = Scene::new();
-    assert!(scene.grabs.press("9", Button::Launch).is_err());
+    assert!(scene.grabs.press("9", Button::Launch, NOW).is_err());
 }
 
 #[test]
@@ -623,39 +651,6 @@ fn the_message_follows_what_qbittorrent_does() {
 }
 
 #[test]
-fn the_first_run_leaves_the_stopped_torrents_stopped() {
-    let mut scene = Scene::first_run();
-    scene.queue("radarr", vec![movie(1, "aa", false)]);
-    scene.refresh(NOW);
-    assert!(scene.calls().is_empty());
-    assert_eq!(vec!["resume"], scene.buttons(0));
-    scene.queue("radarr", vec![movie(1, "aa", false), movie(2, "bb", false)]);
-    scene.refresh(NOW + 30);
-    assert_eq!(vec!["start bb"], scene.calls());
-}
-
-#[test]
-fn a_state_saved_before_counts_as_a_first_run_done() {
-    let folder = TempDir::new().unwrap();
-    let world = Fake::default();
-    let path = folder.path().join("state.json");
-    std::fs::write(&path, r#"{"grabs": {}}"#).unwrap();
-    let mut grabs = Grabs::open(world.clone(), world.clone(), path).unwrap();
-    world
-        .0
-        .borrow_mut()
-        .queues
-        .insert("radarr", vec![movie(1, "aa", false)]);
-    world
-        .0
-        .borrow_mut()
-        .torrents
-        .insert("aa".into(), "stoppedDL".into());
-    grabs.refresh(NOW).unwrap();
-    assert_eq!(vec!["start aa"], world.0.borrow().calls);
-}
-
-#[test]
 fn the_current_files_of_a_season_pack_add_up() {
     let mut scene = Scene::new();
     let mut episodes = vec![];
@@ -700,7 +695,7 @@ fn a_resumed_torrent_outside_the_queues_keeps_its_message_once_finished() {
     let mut scene = Scene::new();
     loose(&scene, "cc", "stoppedDL");
     scene.refresh(NOW);
-    scene.grabs.press("1", Button::Resume).unwrap();
+    scene.grabs.press("1", Button::Resume, NOW).unwrap();
     assert_eq!(vec!["start cc"], scene.calls());
     assert_eq!(vec!["pause"], scene.buttons(0));
     scene
@@ -791,14 +786,27 @@ fn the_report_counts_the_library_in_silence() {
 }
 
 #[test]
-fn the_report_is_posted_every_half_hour() {
+fn the_report_is_posted_every_eight_hours() {
     let mut scene = Scene::new();
     library(&scene);
     scene.grabs.report(NOW).unwrap();
-    scene.grabs.report(NOW + HOUR / 2 - 1).unwrap();
+    scene.grabs.report(NOW + 8 * HOUR - 1).unwrap();
     assert_eq!(1, scene.count());
-    scene.grabs.report(NOW + HOUR / 2).unwrap();
+    scene.grabs.report(NOW + 8 * HOUR).unwrap();
     assert_eq!(2, scene.count());
+}
+
+#[test]
+fn a_report_posted_under_the_former_half_hours_does_not_hold_the_next_one() {
+    let folder = TempDir::new().unwrap();
+    let world = Fake::default();
+    let path = folder.path().join("state.json");
+    let state = json!({"grabs": {}, "reported": NOW / 1800, "primed": true, "style": 1});
+    std::fs::write(&path, state.to_string()).unwrap();
+    let mut grabs = Grabs::open(world.clone(), world.clone(), path).unwrap();
+    grabs.report(NOW).unwrap();
+    grabs.report(NOW + 30).unwrap();
+    assert_eq!(1, world.0.borrow().messages.len());
 }
 
 fn scored(mut record: Value, score: i64) -> Value {
@@ -907,7 +915,7 @@ fn a_finished_torrent_outside_the_queues_that_shows_in_a_queue_gets_a_new_messag
     let mut scene = Scene::new();
     loose(&scene, "cc", "stoppedDL");
     scene.refresh(NOW);
-    scene.grabs.press("1", Button::Resume).unwrap();
+    scene.grabs.press("1", Button::Resume, NOW).unwrap();
     scene
         .world
         .0
@@ -974,7 +982,7 @@ fn each_stage_has_its_color() {
     scene.queue("radarr", vec![movie(1, "aa", false)]);
     scene.refresh(NOW);
     assert_eq!(PURPLE, scene.color(0));
-    scene.grabs.press("1", Button::Pause).unwrap();
+    scene.grabs.press("1", Button::Pause, NOW).unwrap();
     assert_eq!(BLUE, scene.color(0));
     scene.queue("radarr", vec![]);
     scene.world.0.borrow_mut().history.insert(
@@ -992,31 +1000,6 @@ fn a_waiting_upgrade_is_blue_and_a_refused_one_grey() {
     scene.queue("radarr", vec![movie(1, "aa", true)]);
     scene.refresh(NOW);
     assert_eq!(BLUE, scene.color(0));
-    scene.grabs.press("1", Button::Refuse).unwrap();
+    scene.grabs.press("1", Button::Refuse, NOW).unwrap();
     assert_eq!(GREY, scene.color(0));
-}
-
-#[test]
-fn the_messages_of_an_older_style_are_restyled_once() {
-    let mut scene = Scene::new();
-    scene.queue("radarr", vec![movie(1, "aa", false)]);
-    scene.refresh(NOW);
-    scene.queue("radarr", vec![]);
-    scene.world.0.borrow_mut().history.insert(
-        "aa".into(),
-        vec![json!({"eventType": "downloadFolderImported"})],
-    );
-    scene.refresh(NOW + 30);
-    let path = scene._folder.path().join("state.json");
-    let mut state: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    state.as_object_mut().unwrap().remove("style");
-    std::fs::write(&path, state.to_string()).unwrap();
-    scene.world.0.borrow_mut().messages[0] = json!({"content": "✅ Importé"});
-    let edits = scene.edits();
-    scene.grabs = Grabs::open(scene.world.clone(), scene.world.clone(), path).unwrap();
-    scene.refresh(NOW + 60);
-    assert_eq!(edits + 1, scene.edits());
-    assert_eq!(GREEN, scene.color(0));
-    scene.refresh(NOW + 90);
-    assert_eq!(edits + 1, scene.edits());
 }

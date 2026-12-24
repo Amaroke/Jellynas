@@ -21,9 +21,9 @@ services:
       SONARR_API_KEY: ${SONARR_API_KEY}
       QBITTORRENT_USER: ${QBITTORRENT_USER}
       QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD}
-      GRABS_BOT_TOKEN: ${GRABS_BOT_TOKEN:-${TWITCH_DROPS_BOT_TOKEN:-}}
-      GRABS_BOT_CHANNEL_ID: ${GRABS_BOT_CHANNEL_ID}
-      GRABS_BOT_ADMIN_ID: ${GRABS_BOT_ADMIN_ID:-${TWITCH_DROPS_BOT_ADMIN_ID:-}}
+      ADMIN_BOT_TOKEN: ${ADMIN_BOT_TOKEN:-${TWITCH_DROPS_BOT_TOKEN:-}}
+      ADMIN_BOT_CHANNEL_ID: ${ADMIN_BOT_CHANNEL_ID}
+      ADMIN_BOT_ADMIN_ID: ${ADMIN_BOT_ADMIN_ID:-${TWITCH_DROPS_BOT_ADMIN_ID:-}}
     labels:
       kuma.admin-bot.http.name: Admin bot
       kuma.admin-bot.http.url: http://admin-bot:8000/health
@@ -35,7 +35,7 @@ services:
       dashboard.switchable: "true"
       cd.doco.deployment.autostart: "false"
     volumes:
-      - ${APPDATA_ROOT}/grabs-bot:/state
+      - ${APPDATA_ROOT}/admin-bot:/state
     healthcheck:
       test:
         - "CMD"

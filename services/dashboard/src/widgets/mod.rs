@@ -269,7 +269,6 @@ mod tests {
         assert_eq!(vec!["off"], allowed("indexer", "on"));
         assert_eq!(vec!["on"], allowed("client", "off"));
         assert_eq!(vec!["off", "retry"], allowed("indexer", "failing"));
-        assert_eq!(Vec::<&str>::new(), allowed("indexer", "paused"));
         assert_eq!(Vec::<&str>::new(), allowed("client", "unknown"));
         assert_eq!(vec!["retry"], allowed("proxy", "failing"));
         assert_eq!(Vec::<&str>::new(), allowed("proxy", "on"));

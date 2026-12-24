@@ -1,6 +1,6 @@
-use crate::clients::{Fail, Indexers, Qbt, Torrent};
+use crate::clients::{Account, Qbt, Torrent};
 use crate::links::Disk;
-use crate::state::{Settings, Standing, State};
+use crate::state::{Settings, State};
 use crate::trackers::Site;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,7 +26,6 @@ const SEEDING: [&str; 4] = ["uploading", "stalledUP", "queuedUP", "forcedUP"];
 pub const NYAA: &str = "nyaa";
 pub const OTHER: &str = "other";
 pub const UNKNOWN: &str = "unknown";
-const PAUSED_PROFILE: &str = "Paused";
 const LIBRARY_SETTLE: i64 = 86400;
 const PUBLIC_SEEDING: i64 = 7 * 86400;
 const PUBLIC_SETTLE: i64 = 3600;
@@ -128,82 +127,8 @@ pub fn prepare(qbt: &dyn Qbt, settings: &Settings) -> Result<(), String> {
     Ok(())
 }
 
-pub fn use_prowlarr(
-    standing: &mut Standing,
-    step: impl FnOnce(&mut Standing) -> Result<(), Fail>,
-) -> Result<(), Fail> {
-    match step(standing) {
-        Err(Fail::Throttled { wait, disabled }) => {
-            let why = if disabled {
-                "has disabled the indexer after failures"
-            } else {
-                "asks to slow down"
-            };
-            println!(
-                "Prowlarr {why}, ratio leaves it alone for {} minutes",
-                wait / 60.0
-            );
-            Ok(())
-        }
-        other => other,
-    }
-}
-
-pub fn under_floor(site: &Site, account: Option<&crate::clients::Account>) -> bool {
-    account.is_none_or(|a| (a.uploaded as f64) < site.floor * a.downloaded as f64)
-}
-
-pub fn weigh_floor(
-    site: &Site,
-    standing: &mut Standing,
-    account: Option<&crate::clients::Account>,
-) {
-    let paused = under_floor(site, account);
-    if paused && !standing.paused {
-        println!(
-            "Paused: the Account ratio of {} is unknown or under {}, ratio spends no download on it",
-            site.display, site.floor
-        );
-    }
-    if standing.paused && !paused {
-        println!(
-            "Resumed: the Account ratio of {} is back over {}",
-            site.display, site.floor
-        );
-    }
-    standing.paused = paused;
-}
-
-pub fn hold(
-    prowlarr: &dyn Indexers,
-    site: &Site,
-    standing: &mut Standing,
-    wanted: bool,
-) -> Result<(), Fail> {
-    if standing.held == Some(wanted) || site.indexers.is_empty() {
-        return Ok(());
-    }
-    for indexer in &site.indexers {
-        let restore = standing.restore.get(indexer).copied();
-        match prowlarr.hold(indexer, wanted, PAUSED_PROFILE, restore) {
-            Ok(Some(before)) if wanted => {
-                standing.restore.insert(indexer.clone(), before);
-            }
-            Ok(_) => {
-                standing.restore.remove(indexer);
-            }
-            Err(throttled @ Fail::Throttled { .. }) => return Err(throttled),
-            Err(error) => {
-                let verb = if wanted { "hold" } else { "release" };
-                println!("Cannot {verb} {} in Prowlarr: {error}", site.display);
-                return Ok(());
-            }
-        }
-    }
-    standing.held = Some(wanted);
-    let how = if wanted { "held" } else { "open again" };
-    println!("{} is {how} for Radarr and Sonarr", site.display);
-    Ok(())
+pub fn under_floor(account: &Account, floor: f64) -> bool {
+    (account.uploaded as f64) < floor * account.downloaded as f64
 }
 
 fn into_farm(qbt: &dyn Qbt, t: &mut Torrent) -> Result<(), String> {
@@ -362,7 +287,7 @@ pub fn tag(qbt: &dyn Qbt, torrents: &Torrents) -> Result<(), String> {
 #[cfg(test)]
 pub mod fakes {
     use super::*;
-    use crate::clients::{Account, Tracker};
+    use crate::clients::{Fail, Indexers, Tracker};
     use crate::state::GB;
     use std::cell::RefCell;
     use std::collections::HashMap;
@@ -444,42 +369,12 @@ pub mod fakes {
 
     #[derive(Default)]
     pub struct FakeProwlarr {
-        pub throttle: bool,
-        pub holds: RefCell<Vec<(String, bool, Option<i64>)>>,
         pub ranks: RefCell<Vec<(String, i64)>>,
         pub refuse: bool,
-        pub already_paused: bool,
     }
 
     impl Indexers for FakeProwlarr {
-        fn hold(
-            &self,
-            indexer: &str,
-            paused: bool,
-            _profile: &str,
-            restore: Option<i64>,
-        ) -> Result<Option<i64>, Fail> {
-            if self.throttle {
-                return Err(Fail::Throttled {
-                    wait: 120.0,
-                    disabled: false,
-                });
-            }
-            self.holds
-                .borrow_mut()
-                .push((indexer.into(), paused, restore));
-            if self.already_paused && paused {
-                return Ok(None);
-            }
-            Ok(Some(1))
-        }
         fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail> {
-            if self.throttle {
-                return Err(Fail::Throttled {
-                    wait: 120.0,
-                    disabled: false,
-                });
-            }
             if self.refuse {
                 return Err(Fail::Other("refused".into()));
             }
@@ -547,23 +442,6 @@ mod tests {
 
     fn by_hash(list: Vec<Torrent>) -> Torrents {
         list.into_iter().map(|t| (t.hash.clone(), t)).collect()
-    }
-
-    #[test]
-    fn a_throttled_prowlarr_is_left_alone() {
-        let prowlarr = FakeProwlarr {
-            throttle: true,
-            ..FakeProwlarr::default()
-        };
-        let mut standing = Standing {
-            paused: true,
-            ..Standing::default()
-        };
-        use_prowlarr(&mut standing, |standing| {
-            hold(&prowlarr, &settings().sites[0], standing, true)
-        })
-        .unwrap();
-        assert!(prowlarr.holds.borrow().is_empty());
     }
 
     #[test]
@@ -636,60 +514,6 @@ mod tests {
         let mut torrents = by_hash(vec![private, ours]);
         clean_public(&qbt, &settings(), &State::default(), &mut torrents).unwrap();
         assert!(qbt.calls().is_empty());
-    }
-
-    #[test]
-    fn the_floor_pauses_and_the_hold_moves_the_tracker_in_prowlarr() {
-        let site = &settings().sites[0];
-        let mut standing = Standing::default();
-        let account = crate::clients::Account {
-            uploaded: 150,
-            downloaded: 100,
-            ..Default::default()
-        };
-        weigh_floor(site, &mut standing, Some(&account));
-        assert!(standing.paused);
-        let prowlarr = FakeProwlarr::default();
-        hold(&prowlarr, site, &mut standing, true).unwrap();
-        assert_eq!(
-            vec![("3".to_string(), true, None)],
-            *prowlarr.holds.borrow()
-        );
-        assert_eq!(Some(true), standing.held);
-        assert_eq!(1, standing.restore["3"]);
-        hold(&prowlarr, site, &mut standing, true).unwrap();
-        assert_eq!(1, prowlarr.holds.borrow().len());
-        let account = crate::clients::Account {
-            uploaded: 250,
-            downloaded: 100,
-            ..Default::default()
-        };
-        weigh_floor(site, &mut standing, Some(&account));
-        assert!(!standing.paused);
-    }
-
-    #[test]
-    fn a_tracker_already_paused_is_still_opened_again() {
-        let site = &settings().sites[0];
-        let prowlarr = FakeProwlarr {
-            already_paused: true,
-            ..FakeProwlarr::default()
-        };
-        let mut standing = Standing {
-            restore: [("3".to_string(), 1)].into(),
-            ..Standing::default()
-        };
-        hold(&prowlarr, site, &mut standing, true).unwrap();
-        assert!(standing.restore.is_empty());
-        hold(&prowlarr, site, &mut standing, false).unwrap();
-        assert_eq!(
-            vec![
-                ("3".to_string(), true, Some(1)),
-                ("3".to_string(), false, None)
-            ],
-            *prowlarr.holds.borrow()
-        );
-        assert_eq!(Some(false), standing.held);
     }
 
     #[test]

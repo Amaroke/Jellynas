@@ -228,6 +228,6 @@ Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
 | Seerr            | `seerr/settings.json`, then `seerr/db/db.sqlite3`                                                                                                 |
 | slskd            | `services/slskd/compose.yaml`. `slskd/slskd.yml` is empty and `slskd/data/` holds searches and transfers                                          |
 | Sonarr           | `sonarr/config.xml`, then `sonarr/sonarr.db`                                                                                                      |
-| Admin bot        | `grabs-bot/state.json`, its state                                                                                                                 |
+| Admin bot        | `admin-bot/state.json`, its state                                                                                                                 |
 | Twitch drops bot | `twitch-drops-bot/state.json`, its state                                                                                                          |
 | Uptime Kuma      | Tables `monitor`, `notification` and `setting` of `uptime-kuma/kuma.db`. AutoKuma makes the monitors from the `kuma.` labels of the compose files |

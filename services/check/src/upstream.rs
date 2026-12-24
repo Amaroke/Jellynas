@@ -4,8 +4,6 @@ use crate::report::{Report, Severity};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
-const PAUSED: &str = "Paused";
-
 pub fn containers(report: &mut Report, input: &Input, names: &[&str]) {
     let mut states = json!({});
     for name in names {
@@ -63,7 +61,7 @@ pub fn prowlarr(report: &mut Report, api: &impl Api, now: Timestamp) {
                 format!("{name} is disabled in Prowlarr"),
             );
         }
-        if !searches && profile_name != PAUSED {
+        if !searches {
             report.flag(
                 Severity::High,
                 "prowlarr",
@@ -162,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn an_indexer_on_a_profile_without_search_is_flagged_unless_ratio_paused_it() {
+    fn an_indexer_on_a_profile_without_search_is_flagged() {
         let api = Fake::new(&[
             (
                 "/api/v1/indexer",
@@ -183,7 +181,7 @@ mod tests {
         ]);
         let mut report = Report::default();
         prowlarr(&mut report, &api, now());
-        assert!(!report.flagged(Severity::High, "Alpha"));
+        assert!(report.flagged(Severity::High, "Alpha sits on the sync profile Paused"));
         assert!(report.flagged(Severity::High, "Other sits on the sync profile Manual"));
         assert_eq!(report.facts["prowlarr"][0]["profile"], "Paused");
     }

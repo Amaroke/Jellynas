@@ -75,7 +75,7 @@ mkdir -p "$BACKUP_ROOT" \
   "$DATA_ROOT"/media/{movies,shows}/.recycle \
   "$APPDATA_ROOT"/{seerr,lldap,authelia,aurral,recyclarr,cross-seed} \
   "$APPDATA_ROOT"/{ratio,discord-posts,slskd,policy,dashboard} \
-  "$APPDATA_ROOT"/{twitch-drops-bot,grabs-bot}
+  "$APPDATA_ROOT"/{twitch-drops-bot,admin-bot}
 touch "$APPDATA_ROOT"/authelia/db.sqlite3
 chown -R "$PUID:$PGID" "$DATA_ROOT" "$APPDATA_ROOT"
 chgrp -R "$PGID" "$BACKUP_ROOT"
@@ -236,7 +236,7 @@ In lldap, as `admin` with `LLDAP_ADMIN_PASSWORD`. Emails end in `jellynas.invali
 | Ratio         | One `TRACKER_N_` block per tracker. In Prowlarr each tracker gets `vpn`, no seed goal, a query limit at a quarter of the allowance. In Radarr and Sonarr a second qBittorrent client per tracker, "Initial State" Stopped, set on its indexer           |
 | Credit        | `LLDAP_RATIO_PASSWORD` and `SEERR_API_KEY`                                                                                                                                                                                                              |
 | Twitch drops  | Miner: dashboard password first, Twitch sign-in, games linked. Bot: its own Discord application, `TWITCH_DROPS_BOT_TOKEN`, `TWITCH_DROPS_BOT_CHANNEL_ID`, `TWITCH_DROPS_BOT_ADMIN_ID`, `TWITCH_DROPS_MINER_PASSWORD`                                    |
-| Upgrades      | `GRABS_BOT_CHANNEL_ID`. Token and admin id fall back on those of the Twitch drops bot. Let the bot into the channel of the Seerr webhook, for the deletions asked                                                                                       |
+| Upgrades      | `ADMIN_BOT_CHANNEL_ID`. Token and admin id fall back on those of the Twitch drops bot. Let the bot into the channel of the Seerr webhook, for the deletions asked                                                                                       |
 | UPS           | `TRUENAS_API_KEY`, `UPS_VENDOR_ID` from `lsusb`, `UPS_SHUTDOWN_CHARGE`                                                                                                                                                                                  |
 | Discord       | One `DISCORD_<CHANNEL>_WEBHOOK_ID` and `_TOKEN` pair per channel, and `friends.toml`, see [discord-posts.md](discord-posts.md)                                                                                                                          |
 
