@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 const PAGE: usize = 200;
-const HISTORY: usize = 20;
+const HISTORY: usize = 1000;
 
 pub struct Arr {
     pub url: String,
@@ -28,6 +28,13 @@ pub fn queue_path(app: App, page: usize) -> String {
         App::Qbittorrent => "",
     };
     format!("/api/v3/queue?page={page}&pageSize={PAGE}&{include}")
+}
+
+fn history_path(hash: &str) -> String {
+    format!(
+        "/api/v3/history?page=1&pageSize={HISTORY}&sortKey=date&sortDirection=descending&downloadId={}",
+        encode(&hash.to_uppercase())
+    )
 }
 
 pub fn ratios_of(board: &Value) -> Vec<(String, f64)> {
@@ -127,10 +134,7 @@ impl Sources for Http {
     }
 
     fn history(&self, app: App, hash: &str) -> Result<Vec<Value>, String> {
-        let path = format!(
-            "/api/v3/history?page=1&pageSize={HISTORY}&sortKey=date&sortDirection=descending&downloadId={}",
-            encode(&hash.to_uppercase())
-        );
+        let path = history_path(hash);
         let found = self.get_arr(app, &path)?;
         Ok(found["records"].as_array().cloned().unwrap_or_default())
     }
@@ -230,6 +234,14 @@ mod tests {
             queue_path(App::Radarr, 2)
         );
         assert!(queue_path(App::Sonarr, 1).ends_with("includeSeries=true&includeEpisode=true"));
+    }
+
+    #[test]
+    fn the_history_of_a_long_pack_is_read_whole() {
+        assert_eq!(
+            "/api/v3/history?page=1&pageSize=1000&sortKey=date&sortDirection=descending&downloadId=AB",
+            history_path("ab")
+        );
     }
 
     #[test]
