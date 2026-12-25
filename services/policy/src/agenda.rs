@@ -8,7 +8,7 @@ const HOUSEKEEPING_AT: Time = time(1, 0, 0, 0);
 const RETRY: i64 = 30;
 const TRASH_EVERY: Duration = Duration::from_secs(60);
 const NAMES_EVERY: Duration = Duration::from_secs(5 * 60);
-const UPGRADE_EVERY: Duration = Duration::from_secs(10 * 60);
+const UPGRADE_EVERY: Duration = Duration::from_secs(5 * 60);
 const SHELVING_EVERY: Duration = Duration::from_secs(15 * 60);
 const LONGEST_NAP: Duration = Duration::from_secs(60);
 
@@ -215,7 +215,7 @@ mod tests {
         for (task, wait) in [
             (Often::Trash, 60),
             (Often::Names, 300),
-            (Often::Upgrade, 600),
+            (Often::Upgrade, 300),
             (Often::Shelve, 900),
         ] {
             assert!(agenda.is_turn(task, start));

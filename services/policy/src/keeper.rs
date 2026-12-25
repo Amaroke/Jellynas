@@ -284,13 +284,12 @@ impl Keeper<'_> {
             }
         }
         let reserved = keep_nyaa(self.apps);
-        if reserved && self.agenda.is_turn(Often::Upgrade, Instant::now()) {
-            match upgrades::search(
-                arr_of(self.apps, "Radarr"),
-                arr_of(self.apps, "Sonarr"),
-                &mut book,
-            ) {
-                Ok(Some(name)) => println!("Upgrade: searched {name}"),
+        if let Some(sonarr) = arr_of(self.apps, "Sonarr")
+            && reserved
+            && self.agenda.is_turn(Often::Upgrade, Instant::now())
+        {
+            match upgrades::search(sonarr, &mut book) {
+                Ok(Some(done)) => println!("Upgrade: {done}"),
                 Ok(None) => {}
                 Err(error) => eprintln!("Cannot search an Upgrade: {error}"),
             }

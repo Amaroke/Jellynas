@@ -15,12 +15,23 @@ pub struct Http {
     pub header: Option<(&'static str, String)>,
 }
 
+const PATIENCE: u64 = 30;
+const SEARCH_PATIENCE: u64 = 150;
+
+fn patience(path: &str) -> u64 {
+    if path.starts_with("/release?") {
+        SEARCH_PATIENCE
+    } else {
+        PATIENCE
+    }
+}
+
 impl Http {
     fn request(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Reply, String> {
         let headers: Vec<(&str, String)> = self.header.iter().cloned().collect();
         let body = body.map(|body| (http::JSON, body.to_string().into_bytes()));
         let url = format!("{}{path}", self.base);
-        let reply = http::call(&http::agent(30), method, &url, &headers, body)?;
+        let reply = http::call(&http::agent(patience(path)), method, &url, &headers, body)?;
         match reply.status {
             400.. => Err(format!("http status: {}", reply.status)),
             _ => Ok(reply),
