@@ -181,17 +181,25 @@ fn blocked(records: &[Value]) -> Option<String> {
     })
 }
 
+fn imported(event: &Value) -> bool {
+    matches!(
+        event["eventType"].as_str(),
+        Some("downloadFolderImported" | "movieFileImported")
+    )
+}
+
 fn closing(events: &[Value]) -> Option<Stage> {
     events
         .iter()
         .find_map(|event| match event["eventType"].as_str()? {
-            "downloadFolderImported" | "movieFileImported" => Some(Stage::Imported),
+            _ if imported(event) => Some(Stage::Imported),
             "downloadFailed" => Some(Stage::Failed(
                 event["data"]["message"]
                     .as_str()
                     .unwrap_or("téléchargement échoué")
                     .to_string(),
             )),
+            "downloadIgnored" if events.iter().any(imported) => Some(Stage::Imported),
             "downloadIgnored" => Some(Stage::Gone),
             _ => None,
         })

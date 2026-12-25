@@ -276,6 +276,13 @@ impl Keeper<'_> {
         let path = Path::new(UPGRADES_STATE);
         let mut book = upgrades::load(path);
         name_files(&mut book.named);
+        if let Some(sonarr) = arr_of(self.apps, "Sonarr") {
+            match upgrades::clear(sonarr) {
+                Ok(0) => {}
+                Ok(count) => println!("Took {count} imported episodes off the queue of Sonarr"),
+                Err(error) => eprintln!("Cannot clear the queue of Sonarr: {error}"),
+            }
+        }
         let reserved = keep_nyaa(self.apps);
         if reserved && self.agenda.is_turn(Often::Upgrade, Instant::now()) {
             match upgrades::search(

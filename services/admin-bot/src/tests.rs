@@ -489,6 +489,23 @@ fn an_imported_grab_keeps_its_message_in_green() {
 }
 
 #[test]
+fn a_pack_imported_in_part_then_taken_off_the_queue_is_imported() {
+    let mut scene = Scene::new();
+    scene.queue("sonarr", vec![episode(1, "bb", 3, 30)]);
+    scene.refresh(NOW);
+    scene.queue("sonarr", vec![]);
+    scene.world.0.borrow_mut().history.insert(
+        "bb".into(),
+        vec![
+            json!({"eventType": "downloadIgnored"}),
+            json!({"eventType": "downloadFolderImported"}),
+        ],
+    );
+    scene.refresh(NOW + 30);
+    assert!(scene.text(0).contains("Importé"), "{}", scene.text(0));
+}
+
+#[test]
 fn a_failed_download_says_why() {
     let mut scene = Scene::new();
     scene.queue("radarr", vec![movie(1, "aa", false)]);
