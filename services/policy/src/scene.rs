@@ -118,7 +118,7 @@ pub struct File {
     pub anime: bool,
 }
 
-const MIB_A_MINUTE: (f64, f64) = (10.0, 60.0);
+const MIB_A_MINUTE: (f64, f64) = (8.0, 90.0);
 
 fn title_words(stream: &Value) -> Vec<String> {
     tag(stream, "title")
@@ -692,16 +692,16 @@ mod tests {
     }
 
     #[test]
-    fn the_size_must_stay_between_10_and_60_mib_a_minute() {
+    fn the_size_must_stay_between_8_and_90_mib_a_minute() {
         let file = multi(video("h264", 1920, 1080));
         let at = |mib: i64| File {
             size: mib * 100 * MIB,
             ..FILM
         };
-        assert!(compliant(&file, at(10)));
-        assert!(compliant(&file, at(60)));
-        assert!(!compliant(&file, at(9)));
-        assert!(!compliant(&file, at(61)));
+        assert!(compliant(&file, at(8)));
+        assert!(compliant(&file, at(90)));
+        assert!(!compliant(&file, at(7)));
+        assert!(!compliant(&file, at(91)));
         let mut timeless = file.clone();
         timeless["runTime"] = json!(null);
         assert!(!compliant(&timeless, FILM));
