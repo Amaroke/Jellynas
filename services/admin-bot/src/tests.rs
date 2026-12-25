@@ -667,6 +667,26 @@ fn the_current_files_of_a_season_pack_add_up() {
     assert!(text.contains("9.8 Go"), "{text}");
 }
 
+#[test]
+fn an_episode_repeated_in_the_queue_counts_once() {
+    let mut scene = Scene::new();
+    let mut episodes = vec![];
+    for copy in 0..5 {
+        for number in [1, 2] {
+            let file = 10 + number;
+            scene.world.0.borrow_mut().files.insert(file, current());
+            let mut record = episode(copy * 10 + number, "bb", number, file);
+            record["indexer"] = json!("Alpha (Prowlarr)");
+            episodes.push(record);
+        }
+    }
+    scene.queue("sonarr", episodes);
+    scene.refresh(NOW);
+    let text = scene.text(0);
+    assert!(text.contains("Frieren S01 (2 épisodes)"), "{text}");
+    assert!(text.contains("8.4 Go"), "{text}");
+}
+
 fn loose(scene: &Scene, hash: &str, state: &str) {
     let mut world = scene.world.0.borrow_mut();
     world.torrents.insert(hash.into(), state.into());

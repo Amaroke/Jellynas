@@ -119,6 +119,17 @@ fn ids(records: &[Value]) -> Vec<i64> {
         .collect()
 }
 
+fn repeats(records: &[Value], record: &Value) -> bool {
+    let number = |record: &Value| {
+        let episode = &record["episode"];
+        Some((
+            episode["seasonNumber"].as_i64()?,
+            episode["episodeNumber"].as_i64()?,
+        ))
+    };
+    number(record).is_some_and(|found| records.iter().any(|known| number(known) == Some(found)))
+}
+
 fn has_file(record: &Value) -> bool {
     record["movie"]["movieFileId"].as_i64().unwrap_or(0) > 0
         || record["episode"]["hasFile"].as_bool().unwrap_or(false)
@@ -441,7 +452,10 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         for app in [App::Radarr, App::Sonarr] {
             for record in self.sources.queue(app)? {
                 if let Some(hash) = hash_of(&record) {
-                    grouped.entry(hash).or_insert((app, vec![])).1.push(record);
+                    let records = &mut grouped.entry(hash).or_insert((app, vec![])).1;
+                    if !repeats(records, &record) {
+                        records.push(record);
+                    }
                 }
             }
         }
