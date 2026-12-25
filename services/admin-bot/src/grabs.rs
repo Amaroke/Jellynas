@@ -217,13 +217,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .map_err(|error| format!("Cannot write {}: {error}", self.path.display()))
     }
 
-    fn info(
-        &self,
-        grabbed: Option<&Value>,
-        app: App,
-        records: &[Value],
-        ratios: &[(String, f64)],
-    ) -> Result<Info, String> {
+    fn info(&self, app: App, records: &[Value], ratios: &[(String, f64)]) -> Result<Info, String> {
         let first = &records[0];
         let upgrade = records.iter().all(has_file);
         let mut current: Option<Release> = None;
@@ -249,10 +243,6 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .fold(0.0, f64::max);
         let mut proposed = Release::of(first);
         proposed.size = size as u64;
-        if upgrade {
-            let score = grabbed.and_then(|event| event["customFormatScore"].as_i64());
-            proposed.score = score.or(proposed.score);
-        }
         Ok(Info {
             title: title(app, records),
             upgrade,
@@ -279,7 +269,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             .history(app, hash)?
             .into_iter()
             .find(|event| event["eventType"].as_str() == Some("grabbed"));
-        let info = self.info(grabbed.as_ref(), app, records, ratios)?;
+        let info = self.info(app, records, ratios)?;
         let title = grabbed
             .as_ref()
             .and_then(|event| event["sourceTitle"].as_str());
@@ -351,7 +341,6 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             release: name,
             proposed: Release {
                 quality: category.to_string(),
-                score: None,
                 languages: vec![],
                 size: torrent["size"].as_f64().unwrap_or_default() as u64,
             },

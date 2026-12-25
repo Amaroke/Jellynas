@@ -21,7 +21,6 @@ const GREY: u32 = 0x95A5A6;
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Release {
     pub quality: String,
-    pub score: Option<i64>,
     pub languages: Vec<String>,
     pub size: u64,
 }
@@ -33,7 +32,6 @@ impl Release {
                 .as_str()
                 .unwrap_or("?")
                 .to_string(),
-            score: value["customFormatScore"].as_i64(),
             languages: value["languages"]
                 .as_array()
                 .into_iter()
@@ -47,9 +45,6 @@ impl Release {
 
     fn line(&self) -> String {
         let mut parts = vec![self.quality.clone()];
-        if let Some(score) = self.score {
-            parts.push(format!("score {score}"));
-        }
         if !self.languages.is_empty() {
             parts.push(self.languages.join(", "));
         }
@@ -240,7 +235,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_release_without_a_score_or_size_keeps_its_quality() {
+    fn a_release_without_a_size_keeps_its_quality() {
         let release = Release::of(&json!({"quality": {"quality": {"name": "HDTV-720p"}}}));
         assert_eq!("HDTV-720p", release.line());
     }
