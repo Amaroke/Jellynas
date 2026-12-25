@@ -10,6 +10,8 @@ const MOVIE: u8 = 0;
 const SHOW: u8 = 1;
 const GOOD_EPISODE: &str = "Existing file meets cutoff";
 const FULL_HD: i64 = 1080;
+const IMPORTED: &str = "Episode file already imported";
+const NO_BETTER: [&str; 2] = ["Not a Custom Format upgrade", "Not an upgrade"];
 
 type Spot = (u8, i64, i64);
 
@@ -224,6 +226,41 @@ fn next<'a, 'b>(items: &'a [Item<'b>], last: Spot) -> Result<Option<(&'a Item<'b
         }
     }
     Ok(None)
+}
+
+fn reasons(record: &Value) -> Vec<String> {
+    list(record["statusMessages"].clone())
+        .iter()
+        .flat_map(|status| list(status["messages"].clone()))
+        .filter_map(|reason| reason.as_str().map(str::to_string))
+        .collect()
+}
+
+fn imported_as_far_as_useful(record: &Value) -> bool {
+    let reasons = reasons(record);
+    let imported = |reason: &String| reason.starts_with(IMPORTED);
+    record["trackedDownloadState"] == json!("importBlocked")
+        && reasons.iter().any(imported)
+        && reasons.iter().all(|reason| {
+            imported(reason) || NO_BETTER.iter().any(|start| reason.starts_with(start))
+        })
+}
+
+pub fn clear(sonarr: &dyn Api) -> Result<usize, String> {
+    let queue = sonarr.get("/queue?pageSize=1000")?;
+    let ids: Vec<i64> = list(queue["records"].clone())
+        .iter()
+        .filter(|record| imported_as_far_as_useful(record))
+        .filter_map(|record| record["id"].as_i64())
+        .collect();
+    if !ids.is_empty() {
+        sonarr.send(
+            "DELETE",
+            "/queue/bulk?removeFromClient=false&blocklist=false&skipRedownload=true",
+            &json!({"ids": ids}),
+        )?;
+    }
+    Ok(ids.len())
 }
 
 pub fn search(
@@ -541,5 +578,47 @@ mod tests {
         let mut pages = mixed("standard", json!([]), json!([]));
         pages.remove("/release?seriesId=1&seasonNumber=1");
         assert_eq!(vec!["POST /command"], sent(pages).0);
+    }
+
+    fn queued(id: i64, hash: &str, state: &str, reasons: &[&str]) -> Value {
+        let messages: Vec<Value> = reasons
+            .iter()
+            .map(|reason| json!({"title": "file", "messages": [reason]}))
+            .chain([json!({"title": "One or more episodes were not imported", "messages": []})])
+            .collect();
+        json!({"id": id, "downloadId": hash, "trackedDownloadState": state,
+               "statusMessages": messages})
+    }
+
+    #[test]
+    fn a_pack_whose_better_episodes_are_imported_leaves_the_queue() {
+        let done = "Episode file already imported at 12/25/2026 18:50:07";
+        let kept = "Not a Custom Format upgrade for existing episode file(s). New: [x265] (2805)";
+        let fake = Fake::new(BTreeMap::from([(
+            "/queue?pageSize=1000".to_string(),
+            json!({"records": [
+                queued(1, "a", "importBlocked", &[done, kept]),
+                queued(2, "a", "importBlocked", &[done, kept]),
+                queued(3, "b", "importBlocked", &[done, "Unable to parse file"]),
+                queued(4, "c", "importBlocked", &[kept]),
+                queued(5, "d", "downloading", &[done]),
+            ]}),
+        )]));
+        assert_eq!(Ok(2), clear(&fake));
+        assert_eq!(
+            vec!["DELETE /queue/bulk?removeFromClient=false&blocklist=false&skipRedownload=true"],
+            fake.paths()
+        );
+        assert_eq!(json!({"ids": [1, 2]}), fake.body(0));
+    }
+
+    #[test]
+    fn an_empty_queue_is_left_alone() {
+        let fake = Fake::new(BTreeMap::from([(
+            "/queue?pageSize=1000".to_string(),
+            json!({"records": []}),
+        )]));
+        assert_eq!(Ok(0), clear(&fake));
+        assert!(fake.paths().is_empty());
     }
 }
