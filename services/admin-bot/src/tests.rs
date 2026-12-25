@@ -301,9 +301,7 @@ fn an_upgrade_waits_stopped_for_the_admin() {
     for part in [
         "En attente",
         "WEBDL-1080p",
-        "1200",
         "Bluray-1080p",
-        "5400",
         "Français, Anglais",
         "9.8 Go",
         "Alpha (Prowlarr)",
@@ -312,6 +310,7 @@ fn an_upgrade_waits_stopped_for_the_admin() {
     ] {
         assert!(text.contains(part), "{part} in {text}");
     }
+    assert!(!text.contains("score"), "{text}");
 }
 
 #[test]
@@ -891,7 +890,12 @@ fn a_nyaa_grab_seen_first_outside_the_queues_starts_once_in_the_queue() {
     assert_eq!(1, scene.count());
     assert_eq!(vec!["pause"], scene.buttons(0));
     let text = scene.text(0);
-    for part in ["Nyaa.si (Prowlarr)", "5400", "1200", "Frieren"] {
+    for part in [
+        "Nyaa.si (Prowlarr)",
+        "Bluray-1080p",
+        "WEBDL-1080p",
+        "Frieren",
+    ] {
         assert!(text.contains(part), "{part} in {text}");
     }
 }
@@ -929,20 +933,6 @@ fn a_finished_torrent_outside_the_queues_that_shows_in_a_queue_gets_a_new_messag
     assert_eq!(edits, scene.edits());
     assert_eq!(2, scene.count());
     assert!(scene.text(1).contains("Dune (2021)"));
-}
-
-#[test]
-fn the_score_of_an_upgrade_is_the_one_of_its_grab() {
-    let mut scene = Scene::new();
-    scene.world.0.borrow_mut().history.insert(
-        "aa".into(),
-        vec![json!({"eventType": "grabbed", "customFormatScore": 3100})],
-    );
-    scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
-    scene.refresh(NOW);
-    assert!(scene.calls().is_empty());
-    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
-    assert!(scene.text(0).contains("3100"), "{}", scene.text(0));
 }
 
 fn grabbed_as(scene: &Scene, hash: &str, title: &str) {
