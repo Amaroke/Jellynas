@@ -104,7 +104,9 @@ async fn run() -> Result<(), String> {
     let channel = Channel::new(discord::API, &token, id("ADMIN_BOT_CHANNEL_ID")?);
     let admin = UserId::new(id("ADMIN_BOT_ADMIN_ID")?);
     let path = PathBuf::from("/state/state.json");
-    let grabs = Arc::new(Mutex::new(Grabs::open(sources()?, channel, path)?));
+    let mut grabs = Grabs::open(sources()?, channel, path)?;
+    grabs.auto = env::var("AUTO_LAUNCH").is_ok_and(|value| value == "true");
+    let grabs = Arc::new(Mutex::new(grabs));
     let last = Arc::new(AtomicI64::new(Timestamp::now().as_second()));
     serve(Arc::clone(&last))?;
     let handler = Handler {

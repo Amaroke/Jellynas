@@ -15,6 +15,7 @@ services:
     mem_limit: 128m
     environment:
       TZ: ${TZ}
+      AUTO_LAUNCH: "true"
       JELLYFIN_URL: https://jellyfin.${DOMAIN}:${CADDY_HTTPS_PORT:-443}
       JELLYFIN_API_KEY: ${JELLYFIN_API_KEY}
       RADARR_API_KEY: ${RADARR_API_KEY}

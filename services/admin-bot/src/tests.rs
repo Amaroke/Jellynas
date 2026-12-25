@@ -314,6 +314,23 @@ fn an_upgrade_waits_stopped_for_the_admin() {
 }
 
 #[test]
+fn an_upgrade_starts_with_its_message_when_the_launch_is_automatic() {
+    let mut scene = Scene::new();
+    scene.grabs.auto = true;
+    scene.world.0.borrow_mut().files.insert(7, current());
+    scene.queue("radarr", vec![movie(1, "aa", true)]);
+    scene.refresh(NOW);
+    assert_eq!(vec!["start aa"], scene.calls());
+    assert_eq!(1, scene.count());
+    assert_eq!(vec!["pause"], scene.buttons(0));
+    let text = scene.text(0);
+    assert!(
+        text.contains("Lancé") && text.contains("Bluray-1080p"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_nyaa_upgrade_starts_without_the_admin() {
     let mut scene = Scene::new();
     scene.queue("sonarr", vec![episode(1, "bb", 3, 30)]);
