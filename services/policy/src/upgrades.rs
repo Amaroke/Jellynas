@@ -8,6 +8,8 @@ use std::path::Path;
 const ANIME_TURN: u64 = 3;
 const MOVIE: u8 = 0;
 const SHOW: u8 = 1;
+const GOOD_EPISODE: &str = "Existing file meets cutoff";
+const FULL_HD: i64 = 1080;
 
 type Spot = (u8, i64, i64);
 
@@ -58,6 +60,18 @@ fn below(file: &Value, score: i64) -> bool {
         || file["customFormatScore"]
             .as_i64()
             .is_some_and(|found| found < score)
+}
+
+fn refused_for_a_good_episode(release: &Value) -> bool {
+    let rejections = list(release["rejections"].clone());
+    release["fullSeason"] == json!(true)
+        && release["quality"]["quality"]["resolution"] == json!(FULL_HD)
+        && !rejections.is_empty()
+        && rejections.iter().all(|reason| {
+            reason
+                .as_str()
+                .is_some_and(|reason| reason.starts_with(GOOD_EPISODE))
+        })
 }
 
 fn items(api: &dyn Api, kind: u8) -> Result<Vec<Item<'_>>, String> {
@@ -129,6 +143,55 @@ impl Item<'_> {
         }
     }
 
+    fn mixed(&self, season: i64) -> Result<bool, String> {
+        if self.kind == MOVIE || self.is_anime() {
+            return Ok(false);
+        }
+        let files = list(
+            self.api
+                .get(&format!("/episodefile?seriesId={}", self.id))?,
+        );
+        Ok(files
+            .iter()
+            .any(|file| file["seasonNumber"] == json!(season) && !below(file, self.score)))
+    }
+
+    fn pack(&self, season: i64) -> Result<Option<Value>, String> {
+        if !self.mixed(season)? {
+            return Ok(None);
+        }
+        let of = format!("seriesId={}&seasonNumber={season}", self.id);
+        let grabs = list(
+            self.api
+                .get(&format!("/history/series?{of}&eventType=grabbed"))?,
+        );
+        if grabs
+            .iter()
+            .any(|grab| grab["data"]["releaseType"] == json!("SeasonPack"))
+        {
+            return Ok(None);
+        }
+        let releases = list(self.api.get(&format!("/release?{of}"))?);
+        if releases
+            .iter()
+            .any(|release| release["rejected"] == json!(false))
+        {
+            return Ok(None);
+        }
+        Ok(releases
+            .iter()
+            .filter(|release| refused_for_a_good_episode(release))
+            .min_by_key(|release| release["releaseWeight"].as_i64().unwrap_or(i64::MAX))
+            .map(|release| json!({"guid": release["guid"], "indexerId": release["indexerId"]})))
+    }
+
+    fn grab_pack(&self, season: i64) -> Result<bool, String> {
+        match self.pack(season)? {
+            Some(pack) => self.api.send("POST", "/release", &pack).map(|()| true),
+            None => Ok(false),
+        }
+    }
+
     fn name(&self, part: i64) -> String {
         let title = self.value["title"].as_str().unwrap_or_default();
         if self.kind == MOVIE {
@@ -185,7 +248,13 @@ pub fn search(
     }
     let name = match picked {
         Some((item, part)) => {
-            item.api.send("POST", "/command", &item.command(part))?;
+            let grabbed = item.grab_pack(part).unwrap_or_else(|error| {
+                eprintln!("Cannot grab a pack of {}: {error}", item.name(part));
+                false
+            });
+            if !grabbed {
+                item.api.send("POST", "/command", &item.command(part))?;
+            }
             let spot = (item.kind, item.id, part);
             if item.is_anime() {
                 book.anime = spot;
@@ -387,5 +456,90 @@ mod tests {
         save(&path, &book).unwrap();
         assert!(!std::fs::read_to_string(&path).unwrap().contains("todo"));
         assert_eq!(vec!["Show 1 S02"], turns(&pages, &mut load(&path), 1));
+    }
+
+    const MEETS: &str = "Existing file meets cutoff: 1080p (WEBDL-1080p, Bluray-1080p)";
+
+    fn release(weight: i64, resolution: i64, full: bool, rejections: &[&str]) -> Value {
+        json!({"guid": format!("guid {weight}"), "indexerId": 3, "releaseWeight": weight,
+               "quality": {"quality": {"resolution": resolution}}, "fullSeason": full,
+               "rejected": !rejections.is_empty(), "rejections": rejections})
+    }
+
+    fn mixed(kind: &str, releases: Value, history: Value) -> BTreeMap<String, Value> {
+        let mut pages = sonarr(&[(1, kind)]);
+        pages.insert(
+            "/episodefile?seriesId=1".into(),
+            json!([
+                {"id": 1, "seasonNumber": 1, "qualityCutoffNotMet": true, "customFormatScore": -9900},
+                {"id": 2, "seasonNumber": 1, "qualityCutoffNotMet": false, "customFormatScore": 101000},
+            ]),
+        );
+        pages.insert(
+            "/episode?seriesId=1".into(),
+            json!([episode(1, 1, 1), episode(2, 1, 2)]),
+        );
+        pages.insert("/release?seriesId=1&seasonNumber=1".into(), releases);
+        pages.insert(
+            "/history/series?seriesId=1&seasonNumber=1&eventType=grabbed".into(),
+            history,
+        );
+        pages
+    }
+
+    fn sent(pages: BTreeMap<String, Value>) -> (Vec<String>, Value) {
+        let fake = Fake::new(pages);
+        let name = search(None, Some(&fake), &mut Book::default()).unwrap();
+        assert_eq!(Some("Show 1 S01".into()), name);
+        (fake.paths(), fake.body(0))
+    }
+
+    #[test]
+    fn a_pack_refused_for_one_good_episode_is_grabbed() {
+        let releases = json!([
+            release(5, 1080, true, &[MEETS]),
+            release(4, 1080, true, &[MEETS]),
+            release(3, 720, true, &[MEETS]),
+            release(2, 1080, false, &[MEETS]),
+            release(
+                1,
+                1080,
+                true,
+                &["30.6 GB is larger than maximum allowed", MEETS]
+            ),
+        ]);
+        assert_eq!(
+            (
+                vec!["POST /release".to_string()],
+                json!({"guid": "guid 4", "indexerId": 3})
+            ),
+            sent(mixed("standard", releases, json!([])))
+        );
+    }
+
+    #[test]
+    fn a_mixed_season_is_searched_as_usual_without_a_pack_to_take() {
+        let pack = || release(4, 1080, true, &[MEETS]);
+        let grabbed = json!([{"data": {"releaseType": "SeasonPack"}}]);
+        let single = json!([{"data": {"releaseType": "SingleEpisode"}}]);
+        for pages in [
+            mixed("standard", json!([]), json!([])),
+            mixed("standard", json!([pack()]), grabbed),
+            mixed(
+                "standard",
+                json!([pack(), release(9, 1080, false, &[])]),
+                single,
+            ),
+            mixed("anime", json!([pack()]), json!([])),
+        ] {
+            assert_eq!(vec!["POST /command"], sent(pages).0);
+        }
+    }
+
+    #[test]
+    fn a_mixed_season_whose_releases_cannot_be_read_is_searched_as_usual() {
+        let mut pages = mixed("standard", json!([]), json!([]));
+        pages.remove("/release?seriesId=1&seasonNumber=1");
+        assert_eq!(vec!["POST /command"], sent(pages).0);
     }
 }
