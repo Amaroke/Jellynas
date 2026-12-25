@@ -129,8 +129,9 @@ _Avoid_: changelog, release notes
 
 **Upgrade**:
 A better release of a season or movie under the cutoff the Library already holds,
-searched one at a time and grabbed by Radarr or Sonarr. One from a private tracker waits
-stopped until the Admin approves it on Discord, one from Nyaa starts at once.
+searched one at a time and grabbed by Radarr or Sonarr. It starts at once
+with its Grab message. Without `AUTO_LAUNCH`, one from a private tracker waits stopped
+until the Admin approves it on Discord.
 _Avoid_: replacement, better version
 
 **Grab message**:

@@ -99,6 +99,7 @@ pub struct Grabs<S, P> {
     posts: P,
     path: PathBuf,
     state: State,
+    pub auto: bool,
 }
 
 fn stopped(state: &str) -> bool {
@@ -208,6 +209,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
             posts,
             path,
             state,
+            auto: false,
         })
     }
 
@@ -278,7 +280,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         {
             println!("Cannot rename {}: {error}", info.release);
         }
-        let validation = info.upgrade && !info.indexer.starts_with(NYAA);
+        let validation = !self.auto && info.upgrade && !info.indexer.starts_with(NYAA);
         let stage = if running {
             Stage::Running
         } else if validation {
