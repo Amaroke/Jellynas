@@ -14,7 +14,7 @@ const NO_BETTER: [&str; 2] = ["Not a Custom Format upgrade", "Not an upgrade"];
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 #[serde(default)]
 pub struct Book {
-    #[serde(rename = "judged-8-to-90")]
+    #[serde(rename = "judged-10-to-60")]
     pub named: BTreeMap<String, i64>,
     last: (i64, i64),
 }
