@@ -55,23 +55,14 @@ pub fn parse(health: &Value) -> Vec<Issue> {
         .collect()
 }
 
-fn lasting() -> String {
-    let minutes = LASTING.as_secs() / 60;
-    match minutes {
-        60 => "1 hour".into(),
-        _ if minutes.is_multiple_of(60) => format!("{} hours", minutes / 60),
-        _ => format!("{minutes} minutes"),
-    }
-}
-
 pub fn message(app: &str, news: &News) -> Value {
     let (title, issue, color) = match news {
         News::Lasting(issue) => (
-            format!("{} for {}", issue.source, lasting()),
+            format!("{} depuis 2 heures", issue.source),
             issue,
             if issue.error { RED } else { ORANGE },
         ),
-        News::Gone(issue) => (format!("{} resolved", issue.source), issue, GREEN),
+        News::Gone(issue) => (format!("{} résolu", issue.source), issue, GREEN),
     };
     json!({
         "username": app,
@@ -297,7 +288,7 @@ mod tests {
         let posted = discord.body(0);
         assert_eq!(json!("Sonarr"), posted["username"]);
         let embed = &posted["embeds"][0];
-        assert_eq!(json!("IndexerStatusCheck for 2 hours"), embed["title"]);
+        assert_eq!(json!("IndexerStatusCheck depuis 2 heures"), embed["title"]);
         assert_eq!(
             json!("Indexers unavailable due to failures: BETA (Prowlarr)"),
             embed["description"]
@@ -321,7 +312,7 @@ mod tests {
     fn a_resolved_issue_is_green() {
         let posted = message("Prowlarr", &News::Gone(issue("ALPHA")));
         assert_eq!(
-            json!("IndexerStatusCheck resolved"),
+            json!("IndexerStatusCheck résolu"),
             posted["embeds"][0]["title"]
         );
         assert_eq!(json!(GREEN), posted["embeds"][0]["color"]);

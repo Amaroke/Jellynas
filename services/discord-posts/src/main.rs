@@ -3,6 +3,7 @@ mod issues;
 mod message;
 mod notice;
 mod publish;
+mod store;
 
 use arrivals::Arrivals;
 use common::discord::{API, USER_AGENT};
@@ -14,7 +15,6 @@ use publish::{Discord, Entry, LIMIT, Outcome, PATCH_CHANNEL, Publisher};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{env, process, thread};
@@ -26,10 +26,6 @@ const SUMMARY_AT: Time = Time::constant(0, 0, 0, 0);
 const PUBLISH_AT: Time = Time::constant(0, 30, 0, 0);
 const ARRIVALS_EVERY: Duration = Duration::from_secs(600);
 const TRIES: u32 = 5;
-const ACTION_RUNNING: &str = "Publication en cours";
-const ACTIONS: [(&str, &str, &str); 1] =
-    [("discord", "Messages Discord", "Liens, tutos et patch notes")];
-const ACTIONS_PAGE: &str = include_str!("actions.html");
 
 struct Webhook {
     agent: ureq::Agent,
@@ -94,14 +90,12 @@ struct App {
     discord: Box<dyn Discord + Send + Sync>,
     running: Mutex<()>,
     issues: Mutex<()>,
-    wake: Mutex<Sender<()>>,
 }
 
 struct Reply {
     status: u16,
     kind: &'static str,
     body: String,
-    location: Option<String>,
 }
 
 impl Reply {
@@ -110,7 +104,6 @@ impl Reply {
             status,
             kind: "application/json",
             body: value.to_string(),
-            location: None,
         }
     }
 
@@ -119,7 +112,6 @@ impl Reply {
             status,
             kind: "text/plain",
             body: String::new(),
-            location: None,
         }
     }
 }
@@ -181,35 +173,20 @@ impl App {
                 &json!({"error": "DISCORD_NEWS_WEBHOOK_ID and DISCORD_NEWS_WEBHOOK_TOKEN are not set in .env"}),
             );
         };
-        match self
-            .discord
-            .send("POST", &format!("{hook}?wait=true"), Some(&message))
-        {
-            Ok((200..300, _)) => {
+        match store::post(self.discord.as_ref(), &hook, &message) {
+            Ok(_) => {
                 println!("Posted a notice in news: {}", message["content"]);
                 Reply::json(200, &message)
             }
-            Ok((status, reply)) => Reply::json(
-                502,
-                &json!({"error": format!("Discord answered {status}: {reply}")}),
-            ),
             Err(error) => Reply::json(502, &json!({"error": error})),
         }
     }
 
     fn board(&self) -> Board<'_> {
         let folder = self.state.parent().map(PathBuf::from).unwrap_or_default();
-        let part = |part: &str| {
-            self.env
-                .get(&format!("DISCORD_ISSUES_WEBHOOK_{part}"))
-                .map(|value| value.trim().to_string())
-                .filter(|value| !value.is_empty())
-        };
         Board {
             github: self.github.clone(),
-            hook: part("ID")
-                .zip(part("TOKEN"))
-                .map(|(id, token)| format!("{}/{id}/{token}", self.api)),
+            hook: self.publisher().webhook("issues"),
             state: folder.join("issues.json"),
             people: folder.join("friends.toml"),
             http: self.discord.as_ref(),
@@ -232,9 +209,7 @@ impl App {
                 domain.clone().unwrap_or_default()
             ),
             key: domain.and(read("JELLYFIN_API_KEY")),
-            hook: read("DISCORD_ARRIVALS_WEBHOOK_ID")
-                .zip(read("DISCORD_ARRIVALS_WEBHOOK_TOKEN"))
-                .map(|(id, token)| format!("{}/{id}/{token}", self.api)),
+            hook: self.publisher().webhook("arrivals"),
             state: folder.join("arrivals.json"),
             http: self.discord.as_ref(),
         }
@@ -306,7 +281,7 @@ impl App {
         json!({"limit": LIMIT, "channels": channels})
     }
 
-    fn route(&self, method: &str, url: &str, accept: &str) -> Reply {
+    fn route(&self, method: &str, url: &str) -> Reply {
         let (path, query) = url.split_once('?').unwrap_or((url, ""));
         let param = |name: &str| {
             query
@@ -316,34 +291,6 @@ impl App {
                 .map(|(_, value)| decode(value))
         };
         match (method, path) {
-            ("GET", "/actions.json") => {
-                let actions: Vec<Value> = ACTIONS
-                    .iter()
-                    .map(|(key, label, hint)| json!({"key": key, "label": label, "hint": hint}))
-                    .collect();
-                Reply::json(200, &json!({"actions": actions}))
-            }
-            ("GET", "/actions") => Reply {
-                status: 200,
-                kind: "text/html; charset=utf-8",
-                body: actions_page(param("done").as_deref().unwrap_or("")),
-                location: None,
-            },
-            ("POST", "/actions/discord") => {
-                let _ = self
-                    .wake
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .send(());
-                if accept.contains("application/json") {
-                    Reply::empty(202)
-                } else {
-                    Reply {
-                        location: Some("/actions?done=discord".into()),
-                        ..Reply::empty(303)
-                    }
-                }
-            }
             ("GET", "/api/posts") => Reply::json(200, &self.posts()),
             ("POST", "/api/publish") => {
                 let only = param("channel");
@@ -403,25 +350,6 @@ fn decode(value: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn action_card(key: &str, label: &str, hint: &str, done: &str) -> String {
-    let (state, text) = if done == key {
-        (" running", ACTION_RUNNING)
-    } else {
-        ("", hint)
-    };
-    format!(
-        r#"<form method="post" action="/actions/{key}"><button class="{key}{state}"><span class="label">{label}</span><span class="value">Actualiser</span><span class="sub">{text}</span></button></form>"#
-    )
-}
-
-fn actions_page(done: &str) -> String {
-    let cards: String = ACTIONS
-        .iter()
-        .map(|(key, label, hint)| action_card(key, label, hint, done))
-        .collect();
-    ACTIONS_PAGE.replace("{cards}", &cards)
-}
-
 fn wait_until(time: Time) -> Duration {
     let now = ZonedDateTime::now();
     now.duration_until(&next_at(&now, time))
@@ -448,12 +376,6 @@ fn serve(app: Arc<App>) -> Result<(), String> {
         for mut request in server.incoming_requests() {
             let app = Arc::clone(&app);
             thread::spawn(move || {
-                let accept = request
-                    .headers()
-                    .iter()
-                    .find(|header| header.field.equiv("Accept"))
-                    .map(|header| header.value.to_string())
-                    .unwrap_or_default();
                 let reply = if request.method().as_str() == "POST" && request.url() == "/api/notice"
                 {
                     let mut text = String::new();
@@ -463,42 +385,19 @@ fn serve(app: Arc<App>) -> Result<(), String> {
                     );
                     app.notice(&text)
                 } else {
-                    app.route(request.method().as_str(), request.url(), &accept)
+                    app.route(request.method().as_str(), request.url())
                 };
-                let mut response = tiny_http::Response::from_string(reply.body)
+                let response = tiny_http::Response::from_string(reply.body)
                     .with_status_code(reply.status)
                     .with_header(
                         tiny_http::Header::from_bytes("Content-Type", reply.kind)
                             .expect("valid header"),
                     );
-                if reply.kind.starts_with("text/html") {
-                    response.add_header(
-                        tiny_http::Header::from_bytes(
-                            "Content-Security-Policy",
-                            "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
-                        )
-                        .expect("valid header"),
-                    );
-                }
-                if let Some(location) = reply.location
-                    && let Ok(header) = tiny_http::Header::from_bytes("Location", location)
-                {
-                    response.add_header(header);
-                }
                 let _ = request.respond(response);
             });
         }
     });
     Ok(())
-}
-
-fn daily(app: &App, wake: &Receiver<()>) {
-    loop {
-        if let Err(RecvTimeoutError::Disconnected) = wake.recv_timeout(wait_until(PUBLISH_AT)) {
-            return;
-        }
-        app.publish(None, false);
-    }
 }
 
 fn run() -> Result<(), String> {
@@ -508,7 +407,6 @@ fn run() -> Result<(), String> {
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
         .ok_or("APPDATA_ROOT is empty")?;
-    let (sender, receiver) = mpsc::channel();
     let app = Arc::new(App {
         folder: PathBuf::from(
             env.get("DISCORD_POSTS_FOLDER")
@@ -524,7 +422,6 @@ fn run() -> Result<(), String> {
         discord: Box::new(Webhook::new()),
         running: Mutex::new(()),
         issues: Mutex::new(()),
-        wake: Mutex::new(sender),
     });
     serve(Arc::clone(&app))?;
     let hourly = Arc::clone(&app);
@@ -548,8 +445,10 @@ fn run() -> Result<(), String> {
             thread::sleep(ARRIVALS_EVERY);
         }
     });
-    daily(&app, &receiver);
-    Ok(())
+    loop {
+        thread::sleep(wait_until(PUBLISH_AT));
+        app.publish(None, false);
+    }
 }
 
 fn main() {
@@ -618,8 +517,7 @@ mod tests {
         }
     }
 
-    fn app(folder: &TempDir) -> (App, Receiver<()>) {
-        let (sender, receiver) = mpsc::channel();
+    fn app(folder: &TempDir) -> App {
         for (file, text) in [
             ("links/01-links.md", "links"),
             (
@@ -635,7 +533,7 @@ mod tests {
             ("DISCORD_PATCH_WEBHOOK_ID".to_string(), "1".to_string()),
             ("DISCORD_PATCH_WEBHOOK_TOKEN".to_string(), "a".to_string()),
         ]);
-        let app = App {
+        App {
             folder: folder.path().into(),
             state: folder.path().join("state.json"),
             api: "https://discord".into(),
@@ -644,9 +542,7 @@ mod tests {
             discord: Box::new(Fake::default()),
             running: Mutex::new(()),
             issues: Mutex::new(()),
-            wake: Mutex::new(sender),
-        };
-        (app, receiver)
+        }
     }
 
     fn body(reply: &Reply) -> Value {
@@ -691,66 +587,19 @@ mod tests {
     }
 
     #[test]
-    fn the_page_offers_the_button_in_post() {
-        let folder = TempDir::new().unwrap();
-        let (app, wake) = app(&folder);
-        let reply = app.route("GET", "/actions", "");
-        assert!(
-            reply
-                .body
-                .contains(r#"<form method="post" action="/actions/discord">"#)
-        );
-        assert!(wake.try_recv().is_err());
-    }
-
-    #[test]
-    fn the_discord_button_wakes_the_publication() {
-        let folder = TempDir::new().unwrap();
-        let (app, wake) = app(&folder);
-        let reply = app.route("POST", "/actions/discord", "text/html");
-        assert_eq!(
-            (303, Some("/actions?done=discord".to_string())),
-            (reply.status, reply.location)
-        );
-        assert!(wake.try_recv().is_ok());
-        let page = app.route("GET", "/actions?done=discord", "").body;
-        assert!(page.contains(r#"class="discord running""#));
-        assert!(page.contains(ACTION_RUNNING));
-    }
-
-    #[test]
-    fn a_json_client_gets_a_status_instead_of_the_page() {
-        let folder = TempDir::new().unwrap();
-        let (app, wake) = app(&folder);
-        assert_eq!(
-            202,
-            app.route("POST", "/actions/discord", "application/json")
-                .status
-        );
-        assert!(wake.try_recv().is_ok());
-    }
-
-    #[test]
-    fn the_actions_are_listed_as_json() {
-        let folder = TempDir::new().unwrap();
-        let (app, _wake) = app(&folder);
-        let found = body(&app.route("GET", "/actions.json", ""));
-        assert_eq!(json!("discord"), found["actions"][0]["key"]);
-        assert_eq!(json!("Messages Discord"), found["actions"][0]["label"]);
-    }
-
-    #[test]
     fn an_unknown_route_is_refused() {
         let folder = TempDir::new().unwrap();
-        let (app, _wake) = app(&folder);
-        assert_eq!(404, app.route("POST", "/actions/other", "").status);
+        let app = app(&folder);
+        for (method, url) in [("GET", "/actions"), ("POST", "/actions/discord")] {
+            assert_eq!(404, app.route(method, url).status, "{method} {url}");
+        }
     }
 
     #[test]
     fn the_api_lists_what_a_run_would_do_per_channel() {
         let folder = TempDir::new().unwrap();
-        let (app, _wake) = app(&folder);
-        let found = body(&app.route("GET", "/api/posts", ""));
+        let app = app(&folder);
+        let found = body(&app.route("GET", "/api/posts"));
         assert_eq!(json!(LIMIT), found["limit"]);
         assert_eq!(
             json!({
@@ -769,14 +618,14 @@ mod tests {
     #[test]
     fn the_api_publishes_and_reports_each_message() {
         let folder = TempDir::new().unwrap();
-        let (app, _wake) = app(&folder);
-        let results = body(&app.route("POST", "/api/publish", ""))["results"].clone();
+        let app = app(&folder);
+        let results = body(&app.route("POST", "/api/publish"))["results"].clone();
         assert_eq!(json!("failed"), results[0]["outcome"]);
         assert_eq!(
             json!({"channel": "patch", "file": "patch/2026-11-02.md", "outcome": "posted"}),
             results[1]
         );
-        let found = body(&app.route("GET", "/api/posts", ""));
+        let found = body(&app.route("GET", "/api/posts"));
         assert_eq!(json!("1"), found["channels"][1]["posts"][0]["message"]);
         assert_eq!(json!("edit"), found["channels"][1]["posts"][0]["action"]);
     }
@@ -784,10 +633,9 @@ mod tests {
     #[test]
     fn the_api_publishes_a_single_channel() {
         let folder = TempDir::new().unwrap();
-        let (app, _wake) = app(&folder);
+        let app = app(&folder);
         let results =
-            body(&app.route("POST", "/api/publish?channel=patch&force=true", ""))["results"]
-                .clone();
+            body(&app.route("POST", "/api/publish?channel=patch&force=true"))["results"].clone();
         assert_eq!(1, results.as_array().unwrap().len());
         assert_eq!(json!("posted"), results[0]["outcome"]);
     }
@@ -795,18 +643,17 @@ mod tests {
     #[test]
     fn the_api_refuses_an_unknown_channel() {
         let folder = TempDir::new().unwrap();
-        let (app, _wake) = app(&folder);
+        let app = app(&folder);
         assert_eq!(
             404,
-            app.route("POST", "/api/publish?channel=..%2F.env", "")
-                .status
+            app.route("POST", "/api/publish?channel=..%2F.env").status
         );
     }
 
     #[test]
     fn a_notice_is_posted_in_news_with_the_tag_of_the_friend() {
         let folder = TempDir::new().unwrap();
-        let (mut app, _wake) = app(&folder);
+        let mut app = app(&folder);
         app.env.insert("DISCORD_NEWS_WEBHOOK_ID".into(), "9".into());
         app.env
             .insert("DISCORD_NEWS_WEBHOOK_TOKEN".into(), "n".into());
@@ -826,7 +673,7 @@ mod tests {
     #[test]
     fn a_notice_without_the_news_webhook_fails() {
         let folder = TempDir::new().unwrap();
-        let (app, _wake) = app(&folder);
+        let app = app(&folder);
         let reply = app.notice(r#"{"kind": "disabled", "account": "erin"}"#);
         assert_eq!(503, reply.status);
         assert!(
@@ -840,7 +687,7 @@ mod tests {
     #[test]
     fn a_notice_that_cannot_be_read_is_refused() {
         let folder = TempDir::new().unwrap();
-        let (app, _wake) = app(&folder);
+        let app = app(&folder);
         assert_eq!(400, app.notice("{").status);
         assert_eq!(
             400,

@@ -129,7 +129,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
         list.push_str(&format!("et {hidden} autres\n"));
     }
     format!(
-        "{RULES}\n\n{list}\n-# Entre parenthèses : total gagné / total dépensé\n-# Calculated <t:{passed}:R>, next calculation <t:{next}:t>"
+        "{RULES}\n\n{list}\n-# Entre parenthèses : total gagné / total dépensé\n-# Calculé <t:{passed}:R>, prochain calcul <t:{next}:t>"
     )
 }
 
@@ -167,7 +167,8 @@ mod tests {
             ],
             lines[2..4]
         );
-        assert!(!text.contains("Amaroke") && text.contains("<t:1:R>") && text.contains("<t:2:t>"));
+        assert!(!text.contains("Amaroke"));
+        assert!(text.ends_with("-# Calculé <t:1:R>, prochain calcul <t:2:t>"));
     }
 
     #[test]

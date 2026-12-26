@@ -21,12 +21,6 @@ pub fn reserve(arr: &Arr, api: &impl Api, only: bool) -> Result<usize, String> {
     let (tag, added) = own_tag(arr, api, &tags, TAG)?;
     changed += added + refuse(arr, api, &tag)?;
     changed += mark(arr, api, &items, TAG, &tag, &anime)?;
-    for old in tags.as_array().into_iter().flatten() {
-        let label = old["label"].as_str().unwrap_or_default();
-        if label.starts_with(&format!("{TAG}-")) {
-            changed += mark(arr, api, &items, label, &old["id"], &[])?;
-        }
-    }
     Ok(changed)
 }
 
@@ -289,17 +283,8 @@ mod tests {
     }
 
     #[test]
-    fn the_former_rule_of_a_series_goes() {
-        let mut pages = pages("/series", json!([series(2, "anime", json!([4, 9, 10]))]));
-        pages.insert(
-            "/tag".into(),
-            json!([
-                {"id": 4, "label": "anime"},
-                {"id": 8, "label": "private"},
-                {"id": 9, "label": "nyaa-only"},
-                {"id": 10, "label": "nyaa-only-2"},
-            ]),
-        );
+    fn the_former_profile_of_a_series_goes() {
+        let mut pages = pages("/series", json!([series(2, "anime", json!([4, 9]))]));
         pages.insert(
             "/releaseprofile".into(),
             json!([
@@ -308,15 +293,8 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(2), reserve(&sonarr(), &fake, true));
-        assert_eq!(
-            vec!["DELETE /releaseprofile/6", "PUT /series/editor"],
-            fake.paths()
-        );
-        assert_eq!(
-            json!({"seriesIds": [2], "tags": [10], "applyTags": "remove"}),
-            fake.body(1)
-        );
+        assert_eq!(Ok(1), reserve(&sonarr(), &fake, true));
+        assert_eq!(vec!["DELETE /releaseprofile/6"], fake.paths());
     }
 
     #[test]

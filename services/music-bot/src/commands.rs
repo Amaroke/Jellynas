@@ -26,6 +26,8 @@ const MIX: [(Kind, usize); 4] = [
     (Kind::Playlist, 5),
 ];
 
+const SILENT: &str = "Aurral ne répond pas, réessaie.";
+
 pub type Answered = Result<(), Box<serenity::Error>>;
 
 pub fn list() -> Vec<CreateCommand> {
@@ -34,7 +36,7 @@ pub fn list() -> Vec<CreateCommand> {
             .required(required)
             .set_autocomplete(true)
     };
-    let percent = CreateCommandOption::new(CommandOptionType::Integer, "percent", "From 0 to 100")
+    let percent = CreateCommandOption::new(CommandOptionType::Integer, "percent", "De 0 à 100")
         .required(true)
         .min_int_value(0)
         .max_int_value(100);
@@ -42,23 +44,26 @@ pub fn list() -> Vec<CreateCommand> {
     vec![
         command(
             "play",
-            "Play a search or a link, or the whole Library in Shuffle",
+            "Joue une recherche ou un lien, ou toute la musique en aléatoire",
         )
-        .add_option(search("Search or link, empty for the Shuffle", false)),
-        command("artist", "Add the tracks of an artist, in random order")
-            .add_option(search("Artist to search or link", true)),
-        command("album", "Add an album, in order")
-            .add_option(search("Album to search or link", true)),
-        command("playlist", "Add a playlist or a flow of Aurral, in order")
-            .add_option(search("Playlist or flow to search, or link", true)),
-        command("skip", "Skip the track playing"),
-        command("pause", "Pause or resume the track playing"),
+        .add_option(search("Recherche ou lien, vide pour l'aléatoire", false)),
+        command("artist", "Ajoute les titres d'un artiste, dans le désordre")
+            .add_option(search("Artiste à chercher ou lien", true)),
+        command("album", "Ajoute un album, dans l'ordre")
+            .add_option(search("Album à chercher ou lien", true)),
+        command(
+            "playlist",
+            "Ajoute une playlist ou un flow d'Aurral, dans l'ordre",
+        )
+        .add_option(search("Playlist ou flow à chercher, ou lien", true)),
+        command("skip", "Passe le titre en cours"),
+        command("pause", "Met en pause ou reprend le titre en cours"),
         command(
             "stop",
-            "Empty the Queue, end the Shuffle and leave the voice channel",
+            "Vide la file d'attente, arrête l'aléatoire et quitte le salon vocal",
         ),
-        command("volume", "Set the volume of the music bot").add_option(percent),
-        command("queue", "Show the track playing and the Queue"),
+        command("volume", "Règle le volume du bot musique").add_option(percent),
+        command("queue", "Montre le titre en cours et la file d'attente"),
     ]
 }
 
@@ -79,25 +84,18 @@ fn mismatch(wanted: Option<Kind>, link: &Link) -> Option<String> {
     let found = link
         .kind()
         .filter(|found| wanted.is_some_and(|wanted| wanted != *found))?;
-    let name = found.name();
-    Some(match found {
-        Kind::Song => "This link is a track. Use `/play`.".into(),
-        Kind::Artist | Kind::Album => format!("This link is an {name}. Use `/{name}` or `/play`."),
-        Kind::Playlist => format!("This link is a {name}. Use `/{name}` or `/play`."),
-    })
+    let commands = match found {
+        Kind::Song => "`/play`".into(),
+        _ => format!("`/{}` ou `/play`", found.name()),
+    };
+    Some(format!("Ce lien est {}. Utilise {commands}.", found.noun()))
 }
 
 fn mix(hits: Vec<Hit>, typed: &str) -> Vec<Hit> {
     let mut hits: Vec<Hit> = hits
         .into_iter()
         .filter_map(|hit| {
-            let label = match Kind::of(&hit.id)? {
-                Kind::Song => "Track",
-                Kind::Artist => "Artist",
-                Kind::Album => "Album",
-                Kind::Playlist => "Playlist",
-            };
-            let label = format!("{label}: {}", hit.label);
+            let label = format!("{} : {}", Kind::of(&hit.id)?.label(), hit.label);
             Some(Hit { label, ..hit })
         })
         .collect();
@@ -204,7 +202,7 @@ pub async fn command(bot: &Arc<Bot>, context: &Context, command: &CommandInterac
     }
     if name == "stop" {
         command
-            .create_response(context, message("Stopped."))
+            .create_response(context, message("Musique arrêtée."))
             .await?;
         bot.halt().await;
         return Ok(());
@@ -234,13 +232,13 @@ async fn propose(
     let hits = match search(bot, None, typed).await {
         Ok(hits) if !hits.is_empty() => hits,
         Ok(_) => {
-            let edit = reply(&format!("Nothing in Aurral matches {typed}."));
+            let edit = reply(&format!("Rien dans Aurral ne correspond à {typed}."));
             command.edit_response(context, edit).await?;
             return Ok(());
         }
         Err(error) => {
             eprintln!("Cannot search {typed}: {error}");
-            let edit = reply("Aurral does not answer, try again.");
+            let edit = reply(SILENT);
             command.edit_response(context, edit).await?;
             return Ok(());
         }
@@ -254,20 +252,20 @@ async fn propose(
         .collect();
     let id = format!("{MENU}{}", command.id);
     let menu = CreateSelectMenu::new(&id, CreateSelectMenuKind::String { options })
-        .placeholder("What to play");
+        .placeholder("Que veux-tu écouter ?");
     let user = command.user.id;
     bot.menus
         .lock()
         .await
         .insert(id.clone(), Menu { user, hits });
-    let edit = reply(&format!("Found for **{typed}**:"))
+    let edit = reply(&format!("Résultats pour **{typed}** :"))
         .components(vec![CreateActionRow::SelectMenu(menu)]);
     let shown = command.edit_response(context, edit).await;
     if shown.is_ok() {
         tokio::time::sleep(MENU_LIFE).await;
     }
     if bot.menus.lock().await.remove(&id).is_some() && shown.is_ok() {
-        let edit = reply("Nothing was chosen.").components(vec![]);
+        let edit = reply("Aucun choix n'a été fait.").components(vec![]);
         command.edit_response(context, edit).await?;
     }
     shown?;
@@ -279,9 +277,9 @@ async fn choose(bot: &Arc<Bot>, context: &Context, press: &ComponentInteraction)
     let owner = bot.menus.lock().await.get(id).map(|menu| menu.user);
     let who = caller(bot, context, press.member.as_ref());
     let refusal = match owner {
-        None => Some("This menu is over, search again.".into()),
+        None => Some("Ce menu a expiré, relance la recherche.".into()),
         Some(owner) if owner != press.user.id => {
-            Some("Only the DJ who searched can choose.".into())
+            Some("Seule la personne qui a cherché peut choisir.".into())
         }
         _ => refusal_to_play(bot, &who).await,
     };
@@ -325,7 +323,7 @@ async fn look_up(bot: &Bot, kind: Option<Kind>, wanted: &str) -> Result<(Kind, F
         let unread = |error| {
             failed(
                 error,
-                "Cannot read this link. It may be private or gone, or its site does not answer.",
+                "Ce lien est illisible. Il est peut-être privé ou supprimé, ou son site ne répond pas.",
             )
         };
         let whole = matches!(kind, Some(Kind::Album | Kind::Playlist));
@@ -354,9 +352,9 @@ async fn look_up(bot: &Bot, kind: Option<Kind>, wanted: &str) -> Result<(Kind, F
     let (aurral, query) = (bot.aurral.clone(), wanted.to_string());
     blocking(move || aurral.open(kind, &query))
         .await
-        .map_err(|error| failed(error, "Aurral does not answer, try again."))?
+        .map_err(|error| failed(error, SILENT))?
         .map(|found| (kind, found))
-        .ok_or_else(|| format!("No {} of Aurral matches {wanted}.", kind.name()))
+        .ok_or_else(|| format!("Aurral n'a pas trouvé {} pour {wanted}.", kind.noun()))
 }
 
 async fn add(
@@ -367,14 +365,14 @@ async fn add(
     found: Option<(Kind, Found)>,
 ) -> Result<String, String> {
     if let Some((_, found)) = found.as_ref().filter(|(_, found)| found.tracks.is_empty()) {
-        return Err(format!("{} has no track to play.", found.name));
+        return Err(format!("{} n'a aucun titre à jouer.", found.name));
     }
     let who = caller(bot, context, member);
     if let Some(refusal) = refusal_to_play(bot, &who).await {
         return Err(refusal);
     }
     let Some(channel) = who.channel else {
-        return Err("Join a voice channel first.".into());
+        return Err("Rejoins d'abord un salon vocal.".into());
     };
     bot.join(channel).await?;
     let answer = {
@@ -384,14 +382,14 @@ async fn add(
                 let count = found.tracks.len();
                 state.player.add(found.tracks, kind == Kind::Artist);
                 match count {
-                    1 => format!("Added **{}**.", found.name),
-                    _ => format!("Added **{}**, {count} tracks.", found.name),
+                    1 => format!("**{}** ajouté.", found.name),
+                    _ => format!("**{}** ajouté, {count} titres.", found.name),
                 }
             }
             None if state.player.start_shuffle() => {
-                "Without a search, I play the whole Library in Shuffle.".into()
+                "Sans recherche, je joue toute la musique en aléatoire.".into()
             }
-            None => "Shuffle is already on.".into(),
+            None => "L'aléatoire est déjà activé.".into(),
         }
     };
     tokio::spawn(bot.clone().play_next());
@@ -405,16 +403,20 @@ async fn queue(bot: &Bot) -> String {
     let player = &state.player;
     let mut lines = vec![];
     if let Some(current) = &player.current {
-        lines.push(format!("Now: **{}**", current.label()));
+        lines.push(format!("En cours : **{}**", current.label()));
     }
     for (number, track) in (1..=QUEUE_SHOWN).zip(&player.queue) {
         lines.push(format!("{number}. {}", track.label()));
     }
     if player.queue.len() > QUEUE_SHOWN {
-        lines.push(format!("And {} more.", player.queue.len() - QUEUE_SHOWN));
+        lines.push(format!("Et {} de plus.", player.queue.len() - QUEUE_SHOWN));
     }
-    let shuffle = if player.shuffle { "on" } else { "off" };
-    lines.push(format!("Shuffle: {shuffle}."));
+    let shuffle = if player.shuffle {
+        "activé"
+    } else {
+        "désactivé"
+    };
+    lines.push(format!("Aléatoire : {shuffle}."));
     lines.join("\n")
 }
 
@@ -491,11 +493,18 @@ mod tests {
         assert_eq!(None, mismatch(None, &album));
         assert_eq!(None, mismatch(Some(Kind::Album), &album));
         assert_eq!(
-            Some("This link is an album. Use `/album` or `/play`.".into()),
+            Some("Ce lien est un album. Utilise `/album` ou `/play`.".into()),
             mismatch(Some(Kind::Artist), &album)
         );
         assert_eq!(
-            Some("This link is a track. Use `/play`.".into()),
+            Some("Ce lien est une playlist. Utilise `/playlist` ou `/play`.".into()),
+            mismatch(
+                Some(Kind::Artist),
+                &Link::Deezer(Kind::Playlist, "1".into())
+            )
+        );
+        assert_eq!(
+            Some("Ce lien est un titre. Utilise `/play`.".into()),
             mismatch(Some(Kind::Album), &Link::Video("a".into()))
         );
     }
@@ -512,7 +521,7 @@ mod tests {
             "air",
         );
         let labels: Vec<&str> = found.iter().map(|hit| hit.label.as_str()).collect();
-        assert_eq!(vec!["Artist: Air", "Track: Air Bag"], labels);
+        assert_eq!(vec!["Artiste : Air", "Titre : Air Bag"], labels);
     }
 
     #[test]
@@ -530,6 +539,10 @@ mod tests {
             ]),
             json!(names)
         );
+        for text in commands.as_array().unwrap() {
+            let size = text["description"].as_str().unwrap().chars().count();
+            assert!((1..=100).contains(&size), "{text}");
+        }
         for (index, required) in [false, true, true, true].into_iter().enumerate() {
             let search = &commands[index]["options"][0];
             assert_eq!(

@@ -9,14 +9,14 @@ const VOICE_STATUS_SIZE: usize = 500;
 const ACTIVITY_SIZE: usize = 128;
 
 pub fn dj_refusal(dj: bool) -> Option<String> {
-    (!dj).then(|| format!("Only a member with the {ROLE} role can command the music bot."))
+    (!dj).then(|| format!("Il faut le rôle {ROLE} pour commander le bot musique."))
 }
 
 pub fn play_refusal(dj: bool, user: Option<u64>, bot: Option<u64>, busy: bool) -> Option<String> {
     dj_refusal(dj).or_else(|| match (user, bot) {
-        (None, _) => Some("Join a voice channel first.".into()),
+        (None, _) => Some("Rejoins d'abord un salon vocal.".into()),
         (Some(user), Some(bot)) if user != bot && busy => {
-            Some("The music bot is playing in another voice channel.".into())
+            Some("Le bot musique joue déjà dans un autre salon vocal.".into())
         }
         _ => None,
     })
@@ -24,8 +24,8 @@ pub fn play_refusal(dj: bool, user: Option<u64>, bot: Option<u64>, busy: bool) -
 
 pub fn control_refusal(dj: bool, user: Option<u64>, bot: Option<u64>) -> Option<String> {
     dj_refusal(dj).or_else(|| match bot {
-        None => Some("The music bot is not in a voice channel.".into()),
-        _ if user != bot => Some("Join the voice channel of the music bot first.".into()),
+        None => Some("Le bot musique n'est dans aucun salon vocal.".into()),
+        _ if user != bot => Some("Rejoins d'abord le salon vocal du bot musique.".into()),
         _ => None,
     })
 }
@@ -74,7 +74,10 @@ mod tests {
 
     #[test]
     fn play_needs_a_voice_channel() {
-        assert!(play_refusal(true, None, None, false).is_some());
+        assert_eq!(
+            Some("Rejoins d'abord un salon vocal.".into()),
+            play_refusal(true, None, None, false)
+        );
     }
 
     #[test]

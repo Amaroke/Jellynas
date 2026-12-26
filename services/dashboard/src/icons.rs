@@ -1,4 +1,5 @@
 use crate::cards::icon_file;
+use common::files;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -54,10 +55,8 @@ impl Icons {
         }
         match self.fetch(&format!("{CDN}/{extension}/{file}")) {
             Ok(bytes) => {
-                let written = self.dir.join(format!("{file}.tmp"));
-                let saved = fs::create_dir_all(&self.dir)
-                    .and_then(|()| fs::write(&written, &bytes))
-                    .and_then(|()| fs::rename(&written, &path));
+                let saved =
+                    fs::create_dir_all(&self.dir).and_then(|()| files::replace(&path, &bytes));
                 if let Err(error) = saved {
                     eprintln!("Cannot cache the icon {file}: {error}");
                 }

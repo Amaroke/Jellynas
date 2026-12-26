@@ -34,6 +34,36 @@ impl Account {
     }
 }
 
+#[derive(Debug, Default, PartialEq)]
+pub struct Shelves<Id> {
+    pub public: Vec<Id>,
+    pub private: Vec<(String, Id)>,
+}
+
+impl<Id: Clone + Ord> Shelves<Id> {
+    pub fn keep_admins(&mut self, accounts: &[Account]) {
+        self.private.retain(|(owner, _)| {
+            accounts
+                .iter()
+                .any(|account| account.admin && account.id == *owner)
+        });
+    }
+
+    pub fn of(&self, user: &str) -> Vec<Id> {
+        let user = user.to_lowercase();
+        let mut ids = self.public.clone();
+        ids.extend(
+            self.private
+                .iter()
+                .filter(|(owner, _)| *owner == user)
+                .map(|(_, id)| id.clone()),
+        );
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+}
+
 pub fn owner(path: &str) -> Option<&str> {
     path.strip_prefix(PRIVATE_ROOT)?
         .strip_prefix('/')

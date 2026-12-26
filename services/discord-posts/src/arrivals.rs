@@ -1,9 +1,9 @@
 use crate::publish::Discord;
+use crate::store;
 use jiff::ZonedDateTime;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
-use std::fs;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
@@ -250,10 +250,7 @@ impl State {
 
 impl Arrivals<'_> {
     fn load(&self) -> State {
-        let saved = fs::read(&self.state)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .unwrap_or_default();
+        let saved = Value::Object(store::load(&self.state));
         let object = |name: &str| saved[name].as_object().cloned().unwrap_or_default();
         State {
             fresh: !saved["seen"].is_array(),
@@ -270,18 +267,14 @@ impl Arrivals<'_> {
     }
 
     fn save(&self, state: &State) -> Result<(), String> {
-        if let Some(parent) = self.state.parent() {
-            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        }
         let mut seen: Vec<&String> = state.seen.iter().collect();
         seen.sort();
-        let text = serde_json::to_string_pretty(&json!({
-            "seen": seen,
-            "pending": state.pending,
-            "shows": state.shows,
-        }))
-        .map_err(|error| error.to_string())?;
-        common::files::replace(&self.state, text + "\n").map_err(|error| error.to_string())
+        let saved = Map::from_iter([
+            ("seen".to_string(), json!(seen)),
+            ("pending".to_string(), json!(state.pending)),
+            ("shows".to_string(), json!(state.shows)),
+        ]);
+        store::save(&self.state, &saved)
     }
 
     fn fetch(&self, key: &str) -> Result<Vec<Item>, String> {
@@ -324,16 +317,6 @@ impl Arrivals<'_> {
         })
     }
 
-    fn post(&self, hook: &str, body: &Value) -> Result<String, String> {
-        let (status, reply) = self
-            .http
-            .send("POST", &format!("{hook}?wait=true"), Some(body))?;
-        match (status, reply["id"].as_str()) {
-            (200..300, Some(id)) => Ok(id.to_string()),
-            _ => Err(format!("Discord answered {status} to the post: {reply}")),
-        }
-    }
-
     fn show(
         &self,
         hook: &str,
@@ -369,11 +352,17 @@ impl Arrivals<'_> {
                         .send("PATCH", &format!("{hook}/messages/{id}"), Some(&body))?;
                 match status {
                     200..300 => (id, "Edited the Arrival of"),
-                    404 => (self.post(hook, &body)?, "Posted again the Arrival of"),
+                    404 => (
+                        store::post(self.http, hook, &body)?,
+                        "Posted again the Arrival of",
+                    ),
                     _ => return Err(format!("Discord answered {status} to the edit: {reply}")),
                 }
             }
-            None => (self.post(hook, &body)?, "Posted the Arrival of"),
+            None => (
+                store::post(self.http, hook, &body)?,
+                "Posted the Arrival of",
+            ),
         };
         let saved: Vec<Value> = episodes.iter().map(Episode::json).collect();
         state.shows.insert(
@@ -441,7 +430,11 @@ impl Arrivals<'_> {
         let result = (|| {
             for movie in movies {
                 if let Some(hook) = &self.hook {
-                    self.post(hook, &self.body(&movie.id, &movie.name, "🎬 Film"))?;
+                    store::post(
+                        self.http,
+                        hook,
+                        &self.body(&movie.id, &movie.name, "🎬 Film"),
+                    )?;
                     log.push(format!("Posted the Arrival of {}", movie.name));
                 }
                 state.record(movie);

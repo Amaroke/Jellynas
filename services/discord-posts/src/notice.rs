@@ -1,3 +1,4 @@
+use crate::message;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -15,43 +16,24 @@ fn tag(
     })
 }
 
-const MONTHS: [&str; 12] = [
-    "janvier",
-    "février",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-];
-
-fn french(date: &str) -> Option<String> {
-    let mut parts = date.split('-').map(str::parse::<usize>);
-    let (Some(Ok(year)), Some(Ok(month)), Some(Ok(day)), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return None;
-    };
-    let month = MONTHS.get(month.checked_sub(1)?)?;
-    (1..=31)
-        .contains(&day)
-        .then(|| format!("{day} {month} {year}"))
-}
-
 fn gigabytes(asked: &Value) -> Option<String> {
     let size = asked["credit_gb"].as_f64().filter(|size| *size >= 0.05)?;
     Some(format!("{size:.1}").replace('.', ","))
 }
 
-fn admin(people: &HashMap<String, HashMap<String, String>>) -> Option<String> {
-    people
-        .get("admin")
-        .and_then(|admins| admins.values().min().cloned())
+fn mention_admin(
+    people: &HashMap<String, HashMap<String, String>>,
+    unnamed: &str,
+    tagged: &mut Vec<String>,
+) -> String {
+    let id = people.get("admin").and_then(|admins| admins.values().min());
+    match id {
+        Some(id) => {
+            tagged.insert(0, id.clone());
+            format!("<@{id}>")
+        }
+        None => unnamed.to_string(),
+    }
 }
 
 pub fn message(
@@ -71,12 +53,7 @@ pub fn message(
     let mut tagged: Vec<String> = id.into_iter().collect();
     let content = match text("kind").as_str() {
         "disabled" => {
-            let admin = admin(people);
-            let to = admin
-                .as_ref()
-                .map(|id| format!("<@{id}>"))
-                .unwrap_or("l'Admin".into());
-            tagged.splice(0..0, admin);
+            let to = mention_admin(people, "l'Admin", &mut tagged);
             let handed = gigabytes(asked)
                 .map(|size| {
                     format!(
@@ -89,24 +66,17 @@ pub fn message(
             )
         }
         "warning" => {
-            let day = french(&text("date")).ok_or("the warning gives no valid date")?;
-            let admin = admin(people);
-            let to = admin
-                .as_ref()
-                .map(|id| format!("<@{id}>"))
-                .unwrap_or("l'Admin".into());
-            tagged.splice(0..0, admin);
+            let day = text("date")
+                .parse()
+                .map(message::french)
+                .map_err(|_| "the warning gives no valid date")?;
+            let to = mention_admin(people, "l'Admin", &mut tagged);
             format!(
                 "{who}, ton compte Jellynas sera supprimé le {day} faute de connexion. Demande à {to} si tu veux le garder."
             )
         }
         "unused" => {
-            let admin = admin(people);
-            let to = admin
-                .as_ref()
-                .map(|id| format!("<@{id}>"))
-                .unwrap_or("Admin".into());
-            tagged.splice(0..0, admin);
+            let to = mention_admin(people, "Admin", &mut tagged);
             let handed = gigabytes(asked)
                 .map(|size| format!(" Son crédit de {size} Go te revient."))
                 .unwrap_or_default();
@@ -117,24 +87,14 @@ pub fn message(
         "removed" => {
             let handed = gigabytes(asked)
                 .map(|size| {
-                    let admin = admin(people);
-                    let to = admin
-                        .as_ref()
-                        .map(|id| format!("<@{id}>"))
-                        .unwrap_or("l'Admin".into());
-                    tagged.splice(0..0, admin);
+                    let to = mention_admin(people, "l'Admin", &mut tagged);
                     format!(" Ton crédit de {size} Go revient à {to}.")
                 })
                 .unwrap_or_default();
             format!("{who}, ton compte Jellynas est désactivé et supprimé.{handed}")
         }
         "delete" => {
-            let admin = admin(people);
-            let to = admin
-                .as_ref()
-                .map(|id| format!("<@{id}>"))
-                .unwrap_or("Admin".into());
-            tagged.splice(0..0, admin);
+            let to = mention_admin(people, "Admin", &mut tagged);
             format!(
                 "{to}, le compte de {who} est inactif depuis trois mois. Tu peux le supprimer de lldap, Jellyfin, Seerr, Aurral, Kavita, ratio et friends.toml."
             )

@@ -6,7 +6,7 @@ use crate::icons::Icons;
 use crate::shutdown::{self, Shutdown};
 use crate::speeds::Speeds;
 use crate::stats::{self, History, Sample};
-use crate::widgets::{self, Board, Client, Panel};
+use crate::widgets::{self, Board, Client, Panel, Reading};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -626,7 +626,18 @@ impl App {
             return Outcome::Refused;
         }
         let sent = self.client.switch_link(&widget, kind, id, action);
-        let reading = self.client.widget(&widget);
+        let what = format!("{action} the {kind} {} of {service}", link.name);
+        self.answered(service, &widget, sent, &what)
+    }
+
+    fn answered(
+        &self,
+        service: &str,
+        widget: &str,
+        sent: Result<(), String>,
+        what: &str,
+    ) -> Outcome {
+        let reading = self.client.widget(widget);
         self.board.send_modify(|board| {
             self.answers.fetch_add(1, Ordering::SeqCst);
             let mut changed = (**board).clone();
@@ -637,93 +648,56 @@ impl App {
         match sent {
             Ok(()) => Outcome::Done,
             Err(error) => {
-                eprintln!(
-                    "Cannot {action} the {kind} {} of {service}: {error}",
-                    link.name
-                );
+                eprintln!("Cannot {what}: {error}");
                 Outcome::Failed
             }
         }
+    }
+
+    fn seerr_listing(&self, listed: impl Fn(&Reading) -> bool) -> Option<String> {
+        let service = self
+            .snapshot
+            .borrow()
+            .iter()
+            .find(|service| service.card.widget.as_deref() == Some("seerr"))
+            .map(|service| service.card.service.clone())?;
+        self.board
+            .borrow()
+            .widgets
+            .get(&service)
+            .and_then(|panel| panel.reading.as_ref())
+            .is_some_and(listed)
+            .then_some(service)
     }
 
     pub fn answer_request(&self, id: u64, action: &str) -> Outcome {
         if action != "approve" && action != "decline" {
             return Outcome::Invalid;
         }
-        let services = self.snapshot.borrow().clone();
-        let Some(service) = services
-            .iter()
-            .find(|service| service.card.widget.as_deref() == Some("seerr"))
-        else {
+        let listed = |reading: &Reading| reading.rows.iter().any(|row| row.id == Some(id));
+        let Some(service) = self.seerr_listing(listed) else {
             return Outcome::Unknown;
         };
-        let name = service.card.service.clone();
-        let listed = self
-            .board
-            .borrow()
-            .widgets
-            .get(&name)
-            .and_then(|panel| panel.reading.as_ref())
-            .is_some_and(|reading| reading.rows.iter().any(|row| row.id == Some(id)));
-        if !listed {
-            return Outcome::Unknown;
-        }
         let sent = self.client.answer_request(id, action);
-        let reading = self.client.widget("seerr");
-        self.board.send_modify(|board| {
-            self.answers.fetch_add(1, Ordering::SeqCst);
-            let mut changed = (**board).clone();
-            let panel = widgets::settle(changed.widgets.get(&name), reading, now());
-            changed.widgets.insert(name.clone(), panel);
-            *board = Arc::new(changed);
-        });
-        match sent {
-            Ok(()) => Outcome::Done,
-            Err(error) => {
-                eprintln!("Cannot {action} the request {id}: {error}");
-                Outcome::Failed
-            }
-        }
+        self.answered(
+            &service,
+            "seerr",
+            sent,
+            &format!("{action} the request {id}"),
+        )
     }
 
     pub fn answer_trash(&self, target: &str, action: &str) -> Outcome {
         if action != "approve" && action != "decline" {
             return Outcome::Invalid;
         }
-        let services = self.snapshot.borrow().clone();
-        let Some(service) = services
-            .iter()
-            .find(|service| service.card.widget.as_deref() == Some("seerr"))
-        else {
+        let listed = |reading: &Reading| reading.trash.iter().any(|kept| kept.target == target);
+        let Some(service) = self.seerr_listing(listed) else {
             return Outcome::Unknown;
         };
-        let name = service.card.service.clone();
-        let listed = self
-            .board
-            .borrow()
-            .widgets
-            .get(&name)
-            .and_then(|panel| panel.reading.as_ref())
-            .is_some_and(|reading| reading.trash.iter().any(|kept| kept.target == target));
-        if !listed {
-            return Outcome::Unknown;
-        }
         let sent = self.client.answer_trash(target, action);
-        let reading = self.client.widget("seerr");
-        self.board.send_modify(|board| {
-            self.answers.fetch_add(1, Ordering::SeqCst);
-            let mut changed = (**board).clone();
-            let panel = widgets::settle(changed.widgets.get(&name), reading, now());
-            changed.widgets.insert(name.clone(), panel);
-            *board = Arc::new(changed);
-        });
-        match sent {
-            Ok(()) => Outcome::Done,
-            Err(error) => {
-                eprintln!("Cannot {action} the deletion of {target}: {error}");
-                Outcome::Failed
-            }
-        }
+        let what = format!("{action} the deletion of {target}");
+        self.answered(&service, "seerr", sent, &what)
     }
 
     fn farm_sides(panel: Option<&Panel<Value>>) -> farm_post::Sides {
