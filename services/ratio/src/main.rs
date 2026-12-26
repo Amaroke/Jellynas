@@ -1,3 +1,4 @@
+mod api;
 mod clients;
 mod credit;
 mod farm;
@@ -12,7 +13,7 @@ mod unblock;
 use clients::{Indexers, Profile, Prowlarr, Qbt, Tracker};
 use common::qbittorrent::Client;
 use credit::Sources;
-use farm::{TRACKER_CALLS, Torrents};
+use farm::Torrents;
 use links::{Disk, Links, TORRENTS};
 use serde_json::{Value, json};
 use sources::{Library, Lldap};
@@ -70,17 +71,17 @@ fn settings_from_env() -> Settings {
     }
 }
 
-fn credit_clients() -> Result<Option<(Lldap, Library)>, String> {
+fn credit_clients() -> Option<(Lldap, Library)> {
     let (password, seerr) = (read("LLDAP_RATIO_PASSWORD"), read("SEERR_API_KEY"));
     if password.is_empty() || seerr.is_empty() {
-        return Ok(None);
+        return None;
     }
     let library = Library::new(
         (RADARR_URL, &read("RADARR_API_KEY")),
         (SONARR_URL, &read("SONARR_API_KEY")),
         (&read("SEERR_URL"), &seerr),
-    )?;
-    Ok(Some((Lldap::new("http://lldap:17170", &password), library)))
+    );
+    Some((Lldap::new("http://lldap:17170", &password), library))
 }
 
 fn listed(qbt: &dyn Qbt) -> Result<Torrents, String> {
@@ -114,7 +115,6 @@ fn run_once(
             accounts.push(None);
             continue;
         }
-        tracker.allow(TRACKER_CALLS);
         let standing = state.trackers.entry(site.name.clone()).or_default();
         if standing.tally.take().is_some() {
             standing.shown_account = None;
@@ -128,8 +128,7 @@ fn run_once(
         accounts.push(account);
     }
     let mut torrents = listed(qbt)?;
-    ledger::record(qbt, state, &torrents, settings, now);
-    ledger::report(state, now);
+    ledger::record(qbt, state, &torrents, settings);
     for (site, account) in settings.sites.iter().zip(&mut accounts) {
         if !site.by_hand() {
             continue;
@@ -171,7 +170,8 @@ fn run_once(
         let standing = state.trackers.entry(site.name.clone()).or_default();
         ledger::record_day(standing, site.floor, seeds, account.as_ref(), now);
     }
-    Ok(ledger::board_of(state, settings, controls, &torrents, now))
+    let read = Some((&torrents, now));
+    Ok(ledger::board_of(state, settings, controls, read))
 }
 
 enum Order {
@@ -315,25 +315,21 @@ fn serve(shared: Arc<Shared>) -> Result<(), String> {
 fn main() {
     let settings = settings_from_env();
     let proxy = env::var("HTTPS_PROXY").ok();
-    let clients = (|| -> Result<_, String> {
-        Ok((
-            Client::new(
-                "http://gluetun:8080",
-                &read("QBITTORRENT_USER"),
-                &read("QBITTORRENT_PASSWORD"),
-            ),
-            Prowlarr::new(PROWLARR_URL, &read("PROWLARR_API_KEY"), proxy.as_deref())?,
-            settings
-                .sites
-                .iter()
-                .map(|site| Profile::new(&site.display, &site.url, &site.key, proxy.as_deref()))
-                .collect::<Result<Vec<_>, _>>()?,
-        ))
-    })();
-    let (qbt, prowlarr, profiles) = clients.unwrap_or_else(|error| {
-        eprintln!("Cannot set up the clients: {error}");
-        std::process::exit(1);
-    });
+    let qbt = Client::new(
+        "http://gluetun:8080",
+        &read("QBITTORRENT_USER"),
+        &read("QBITTORRENT_PASSWORD"),
+    );
+    let prowlarr = Prowlarr::new(PROWLARR_URL, &read("PROWLARR_API_KEY"));
+    let profiles: Vec<Profile> = settings
+        .sites
+        .iter()
+        .map(|site| Profile::new(&site.display, &site.url, &site.key, proxy.as_deref()))
+        .collect::<Result<_, _>>()
+        .unwrap_or_else(|error| {
+            eprintln!("Cannot set up the clients: {error}");
+            std::process::exit(1);
+        });
     let servarrs: Vec<Servarr> = [
         ("Prowlarr", PROWLARR_URL, "PROWLARR_API_KEY"),
         ("Radarr", RADARR_URL, "RADARR_API_KEY"),
@@ -342,17 +338,10 @@ fn main() {
     .into_iter()
     .filter(|(_, _, key)| !read(key).is_empty())
     .map(|(name, url, key)| Servarr::new(name, url, &read(key)))
-    .collect::<Result<_, _>>()
-    .unwrap_or_else(|error| {
-        eprintln!("Cannot set up the clients: {error}");
-        std::process::exit(1);
-    });
+    .collect();
     let apps: Vec<&dyn Apps> = servarrs.iter().map(|app| app as &dyn Apps).collect();
     let trackers: Vec<&dyn Tracker> = profiles.iter().map(|p| p as &dyn Tracker).collect();
-    let credit = credit_clients().unwrap_or_else(|error| {
-        eprintln!("Cannot set up the clients: {error}");
-        std::process::exit(1);
-    });
+    let credit = credit_clients();
     if credit.is_none() {
         println!("No LLDAP_RATIO_PASSWORD or SEERR_API_KEY in .env, the Credit stays off");
     }
@@ -368,7 +357,7 @@ fn main() {
     let snapshot = controls.snapshot();
     let (wake, woken): (Sender<Order>, Receiver<Order>) = mpsc::channel();
     let shared = Arc::new(Shared {
-        board: Mutex::new(ledger::waiting_board(&state, &settings, &snapshot)),
+        board: Mutex::new(ledger::board_of(&state, &settings, &snapshot, None)),
         controls: Mutex::new(controls),
         settings: settings.clone(),
         wake: Mutex::new(wake),
@@ -410,7 +399,7 @@ fn main() {
             }
             Err(error) => {
                 println!("Cannot run the Farm: {error}");
-                let waiting = ledger::waiting_board(&state, &settings, &snapshot);
+                let waiting = ledger::board_of(&state, &settings, &snapshot, None);
                 let mut board = shared.board.lock().expect("board lock");
                 board["trackers"] = waiting["trackers"].clone();
                 board["credit"] = waiting["credit"].clone();
@@ -589,7 +578,7 @@ mod tests {
         let entry = json!({"uploaded_gb": 300, "downloaded_gb": 100});
         controls.change("totals:alpha", &entry).unwrap();
         let entered = controls.snapshot();
-        let mut waiting = ledger::waiting_board(&state, &settings, &entered);
+        let mut waiting = ledger::board_of(&state, &settings, &entered, None);
         ledger::show_entries(&mut waiting, &settings, &entered, &state);
         assert_eq!(3.0, waiting["trackers"][0]["account"]["ratio"]);
         let board = run(&settings, &controls, &mut state);

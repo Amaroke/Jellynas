@@ -147,14 +147,6 @@
 	import lan sonarr sonarr:8989
 	import lan slskd gluetun:5030
 	import lan lazylibrarian lazylibrarian:5299
-	@actions {
-		host actions.lan.{$DOMAIN}
-		remote_ip {$LAN_SUBNET}
-		path /actions*
-	}
-	handle @actions {
-		reverse_proxy discord-posts:8000
-	}
 	@twitchdropsmask {
 		host twitch-drops-miner.lan.{$DOMAIN}
 		remote_ip {$LAN_SUBNET}

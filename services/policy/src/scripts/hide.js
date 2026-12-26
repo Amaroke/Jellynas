@@ -1,12 +1,9 @@
 (() => {
+  const { text, headers, itemId, dialog, menuEntry } = jellynas;
   const prefix = "hidden-";
   const empty = "Rien n'est masqué.";
   const address = () =>
     `${ApiClient.serverAddress()}/DisplayPreferences/jellynas-hidden?userId=${ApiClient.getCurrentUserId()}&client=jellynas`;
-  const headers = () => ({
-    Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"`,
-    "Content-Type": "application/json",
-  });
   const read = async () => {
     const response = await fetch(address(), { headers: headers() });
     if (!response.ok) throw new Error(response.status);
@@ -24,12 +21,6 @@
     });
     if (!response.ok) throw new Error(response.status);
   };
-  const text = (tag, content, className) => {
-    const element = document.createElement(tag);
-    element.textContent = content;
-    if (className) element.className = className;
-    return element;
-  };
   const open = async () => {
     let entries;
     try {
@@ -41,10 +32,11 @@
       return;
     }
     entries.sort((a, b) => a[1].localeCompare(b[1]));
-    const dialog = text("div", "", "hiddenItemsDialog");
-    const box = text("div", "", "hiddenItemsBox");
-    box.append(text("h2", "Masqués"));
-    const list = text("div", "", "hiddenItemsList");
+    const { list } = dialog(
+      "hiddenItems",
+      "Masqués",
+      "Un élément réaffiché revient partout d'ici une minute.",
+    );
     if (!entries.length) list.append(text("p", empty));
     for (const [key, name] of entries) {
       const row = text("div", "", "hiddenItemsRow");
@@ -64,23 +56,6 @@
       row.append(text("span", name), show);
       list.append(row);
     }
-    const close = text("button", "Fermer", "emby-button raised button-submit");
-    close.type = "button";
-    close.addEventListener("click", () => dialog.remove());
-    box.append(
-      list,
-      text(
-        "p",
-        "Un élément réaffiché revient partout d'ici une minute.",
-        "hiddenItemsNote",
-      ),
-      close,
-    );
-    dialog.append(box);
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.remove();
-    });
-    document.body.append(dialog);
   };
   const ask = async (id, name) => {
     try {
@@ -125,8 +100,6 @@
       played.after(hide);
     }
   };
-  const itemId = () =>
-    new URLSearchParams(location.hash.split("?")[1] || "").get("id");
   const detail = (page) => {
     const buttons = page.querySelector(".mainDetailButtons");
     const model = buttons && buttons.querySelector(".btnMoreCommands");
@@ -179,27 +152,11 @@
       if (!box.querySelector("a")) box.classList.add("hide");
     }
   };
-  const menu = () => {
-    const home = document.querySelector(".lnkHomePreferences");
-    if (!home || home.parentElement.querySelector(".lnkHiddenItems")) return;
-    const link = home.cloneNode(true);
-    link.classList.replace("lnkHomePreferences", "lnkHiddenItems");
-    link.removeAttribute("href");
-    link.style.cursor = "pointer";
-    link.querySelector(".listItemIcon").className =
-      "material-icons listItemIcon listItemIcon-transparent visibility_off";
-    link.querySelector(".listItemBodyText").textContent = "Masqués";
-    link.addEventListener("click", (event) => {
-      event.preventDefault();
-      open();
-    });
-    home.after(link);
-  };
   const watch = () => {
     for (const page of document.querySelectorAll("#itemDetailPage:not(.hide)"))
       detail(page);
     tags();
-    menu();
+    menuEntry("lnkHiddenItems", "visibility_off", "Masqués", open);
     cards();
   };
   new MutationObserver(watch).observe(document.body, {

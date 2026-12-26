@@ -1,5 +1,6 @@
 mod saga;
 
+use common::{health, http};
 use saga::{Details, Kind, Library, Saga};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -16,6 +17,24 @@ const SESSION_KEPT: Duration = Duration::from_secs(10 * 60);
 const INDEX: &str = include_str!("../web/index.html");
 const SCRIPT: &str = include_str!("../web/app.js");
 const STYLE: &str = include_str!("../web/style.css");
+const FONTS: [(&str, &[u8]); 4] = [
+    (
+        "big-shoulders-display-latin.woff2",
+        include_bytes!("../web/fonts/big-shoulders-display-latin.woff2"),
+    ),
+    (
+        "big-shoulders-display-latin-ext.woff2",
+        include_bytes!("../web/fonts/big-shoulders-display-latin-ext.woff2"),
+    ),
+    (
+        "noto-sans-latin.woff2",
+        include_bytes!("../web/fonts/noto-sans-latin.woff2"),
+    ),
+    (
+        "noto-sans-latin-ext.woff2",
+        include_bytes!("../web/fonts/noto-sans-latin-ext.woff2"),
+    ),
+];
 
 struct Client {
     base: String,
@@ -28,22 +47,19 @@ impl Client {
         Client {
             base,
             header,
-            agent: ureq::Agent::config_builder()
-                .timeout_global(Some(Duration::from_secs(30)))
-                .build()
-                .into(),
+            agent: http::agent(30),
         }
     }
 
     fn get(&self, path: &str) -> Result<Value, String> {
-        self.agent
-            .get(format!("{}{path}", self.base))
-            .header(self.header.0, &self.header.1)
-            .call()
-            .map_err(|error| format!("{path}: {error}"))?
-            .body_mut()
-            .read_json()
-            .map_err(|error| format!("{path}: {error}"))
+        let url = format!("{}{path}", self.base);
+        let headers = std::slice::from_ref(&self.header);
+        let reply = http::call(&self.agent, "GET", &url, headers, None)
+            .map_err(|error| format!("{path}: {error}"))?;
+        if !reply.ok() {
+            return Err(format!("{path}: HTTP {}", reply.status));
+        }
+        serde_json::from_slice(&reply.body).map_err(|error| format!("{path}: {error}"))
     }
 }
 
@@ -116,11 +132,9 @@ impl Sources {
     }
 
     fn signed_in(&self, token: &str) -> bool {
-        self.agent
-            .get(format!("{}/Users/Me", self.jellyfin.base))
-            .header("Authorization", format!("MediaBrowser Token=\"{token}\""))
-            .call()
-            .is_ok()
+        let url = format!("{}/Users/Me", self.jellyfin.base);
+        let headers = [("Authorization", format!("MediaBrowser Token=\"{token}\""))];
+        http::call(&self.agent, "GET", &url, &headers, None).is_ok_and(|reply| reply.ok())
     }
 }
 
@@ -211,6 +225,7 @@ impl Sessions {
 pub enum Route<'a> {
     Redirect,
     Page(&'static str, &'static str),
+    Font(&'static [u8]),
     List,
     One(&'a str),
     Missing,
@@ -227,10 +242,18 @@ pub fn route(path: &str) -> Route<'_> {
         "/app.js" => Route::Page("text/javascript; charset=utf-8", SCRIPT),
         "/style.css" => Route::Page("text/css; charset=utf-8", STYLE),
         "/api/sagas" => Route::List,
-        _ => match rest.strip_prefix("/api/sagas/") {
-            Some(id) if !id.is_empty() && !id.contains('/') => Route::One(id),
-            _ => Route::Missing,
-        },
+        _ => {
+            if let Some(name) = rest.strip_prefix("/fonts/") {
+                return FONTS
+                    .iter()
+                    .find(|(known, _)| *known == name)
+                    .map_or(Route::Missing, |(_, font)| Route::Font(font));
+            }
+            match rest.strip_prefix("/api/sagas/") {
+                Some(id) if !id.is_empty() && !id.contains('/') => Route::One(id),
+                _ => Route::Missing,
+            }
+        }
     }
 }
 
@@ -246,6 +269,14 @@ fn answer(
     match route {
         Route::Redirect => {
             let response = Response::empty(301).with_header(header("Location", "/sagas/"));
+            let _ = request.respond(response);
+            return;
+        }
+        Route::Font(font) => {
+            let response = Response::from_data(font)
+                .with_header(header("Content-Type", "font/woff2"))
+                .with_header(header("Cache-Control", "public, max-age=604800"))
+                .with_header(header("X-Content-Type-Options", "nosniff"));
             let _ = request.respond(response);
             return;
         }
@@ -289,20 +320,14 @@ fn answer(
     }
 }
 
-fn health() -> ! {
-    let ok = ureq::get(format!("http://127.0.0.1:{PORT}{PREFIX}/"))
-        .call()
-        .is_ok();
-    process::exit(if ok { 0 } else { 1 })
-}
-
 fn read(name: &str) -> Option<String> {
     env::var(name).ok().filter(|value| !value.is_empty())
 }
 
 fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
-        health();
+        let ok = health::answers(PORT, &format!("{PREFIX}/"));
+        process::exit(if ok { 0 } else { 1 });
     }
     let sagas = match saga::load() {
         Ok(sagas) => sagas,
@@ -327,10 +352,7 @@ fn main() {
             ("Authorization", format!("MediaBrowser Token=\"{key}\"")),
         ),
         seerr,
-        agent: ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(10)))
-            .build()
-            .into(),
+        agent: http::agent(10),
     });
     let sagas = Arc::new(sagas);
     let state = Arc::new(RwLock::new(State::default()));
@@ -370,6 +392,20 @@ mod tests {
             route("/sagas/style.css?v=2"),
             Route::Page(_, STYLE)
         ));
+    }
+
+    #[test]
+    fn the_page_loads_only_fonts_the_service_holds() {
+        for (name, font) in FONTS {
+            let path = format!("/sagas/fonts/{name}");
+            assert!(STYLE.contains(&path), "{name}");
+            assert!(matches!(route(&path), Route::Font(found) if found == font));
+        }
+        assert_eq!(FONTS.len(), STYLE.matches("@font-face").count());
+        assert!(matches!(route("/sagas/fonts/other.woff2"), Route::Missing));
+        for text in [INDEX, STYLE, SCRIPT] {
+            assert!(!text.contains("fonts.g"));
+        }
     }
 
     #[test]

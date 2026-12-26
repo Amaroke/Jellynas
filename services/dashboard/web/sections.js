@@ -28,15 +28,17 @@ function tag(tagName, attributes, ...children) {
   );
 }
 
-function note(panel) {
-  if (!panel || !panel.error) return null;
-  return panel.reading
-    ? tag(
-        "p",
-        { class: "note" },
-        `Stale since ${clock(panel.updated)}: ${panel.error}`,
-      )
-    : tag("p", { class: "note failed" }, `No data: ${panel.error}`);
+function note(panel, tagName = "p") {
+  if (!panel || !panel.error) return [];
+  return [
+    panel.reading
+      ? tag(
+          tagName,
+          { class: "note" },
+          `Stale since ${clock(panel.updated)}: ${panel.error}`,
+        )
+      : tag(tagName, { class: "note failed" }, `No data: ${panel.error}`),
+  ];
 }
 
 async function send(url, body) {
@@ -253,7 +255,8 @@ function farmBlock(panel) {
     return tag(
       "div",
       { class: "native" },
-      note(panel) || tag("p", { class: "empty" }, "Waiting for the Farm board"),
+      note(panel)[0] ||
+        tag("p", { class: "empty" }, "Waiting for the Farm board"),
     );
   const none = (board.trackers || []).length
     ? null
@@ -261,7 +264,7 @@ function farmBlock(panel) {
   return tag(
     "div",
     { class: "native farm" },
-    note(panel),
+    ...note(panel),
     ...failures(),
     none,
     tag(

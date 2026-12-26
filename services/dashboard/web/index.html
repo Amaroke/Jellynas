@@ -1072,14 +1072,8 @@
         errors.delete(service.service);
         busy.add(service.service);
         refresh();
-        const response = await fetch(
-          `/services/${encodeURIComponent(service.service)}/${action}`,
-          {
-            method: "POST",
-            headers: { "X-Dashboard": "1" },
-          },
-        ).catch(() => null);
-        if (!response || !response.ok) {
+        const url = `/services/${encodeURIComponent(service.service)}/${action}`;
+        if (!(await send(url))) {
           errors.set(
             service.service,
             `Cannot ${action === "restart" ? "restart" : `turn ${action}`} ${service.name}`,
@@ -1092,11 +1086,7 @@
       async function answer(id, action, base = "/seerr/requests") {
         answers.set(id, "pending");
         refresh();
-        const response = await fetch(`${base}/${id}/${action}`, {
-          method: "POST",
-          headers: { "X-Dashboard": "1" },
-        }).catch(() => null);
-        if (response && response.ok) answers.delete(id);
+        if (await send(`${base}/${id}/${action}`)) answers.delete(id);
         else
           answers.set(
             id,
@@ -1395,7 +1385,7 @@
         return tag(
           "div",
           { class: "native night" },
-          note(panel),
+          ...note(panel),
           element(
             "div",
             { class: "panel" },
@@ -1489,23 +1479,6 @@
             ),
           ),
         );
-      }
-
-      function trouble(found) {
-        if (!found || !found.error) return [];
-        return [
-          found.reading && found.updated
-            ? element(
-                "span",
-                { class: "note" },
-                `Stale since ${clock(found.updated)}: ${found.error}`,
-              )
-            : element(
-                "span",
-                { class: "note failed" },
-                `No data: ${found.error}`,
-              ),
-        ];
       }
 
       function details(found, kind) {
@@ -1646,7 +1619,7 @@
         return [
           ...(reading && reading.figures.length ? [figures(reading)] : []),
           ...details(found, kind),
-          ...trouble(found),
+          ...note(found, "span"),
         ];
       }
 
@@ -1704,11 +1677,8 @@
         const key = `${service.service} ${link.kind} ${link.id}`;
         switching.set(key, "pending");
         refresh();
-        const response = await fetch(
-          `/connections/${encodeURIComponent(service.service)}/${link.kind}/${link.id}/${action}`,
-          { method: "POST", headers: { "X-Dashboard": "1" } },
-        ).catch(() => null);
-        if (response && response.ok) switching.delete(key);
+        const url = `/connections/${encodeURIComponent(service.service)}/${link.kind}/${link.id}/${action}`;
+        if (await send(url)) switching.delete(key);
         else {
           const said = `Cannot ${action === "retry" ? "retry" : `turn ${action}`} ${link.name}`;
           switching.set(key, said);
@@ -2218,7 +2188,7 @@
             block(service.name, service, [
               ...shown,
               ...connections(service),
-              ...trouble(board.widgets[service.service]),
+              ...note(board.widgets[service.service], "span"),
             ]),
           );
         }
@@ -2272,7 +2242,7 @@
                 );
               })
             : []),
-          ...trouble(host),
+          ...note(host, "span"),
         );
       }
 

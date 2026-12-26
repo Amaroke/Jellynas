@@ -155,13 +155,6 @@ fn news(
     }
 }
 
-fn hiding_news(
-    last: &mut Option<String>,
-    outcome: Result<usize, String>,
-) -> Option<Result<String, String>> {
-    news("hidden items of Jellyfin", last, outcome)
-}
-
 fn tell(news: Option<Result<String, String>>) {
     match news {
         Some(Ok(news)) => println!("{news}"),
@@ -170,8 +163,10 @@ fn tell(news: Option<Result<String, String>>) {
     }
 }
 
+const HIDING: &str = "hidden items of Jellyfin";
+
 fn keep_hidden(api: Option<&Http>, last: &mut Option<String>) {
-    tell(api.and_then(|api| hiding_news(last, hiding::sync(api))));
+    tell(api.and_then(|api| news(HIDING, last, hiding::sync(api))));
 }
 
 pub struct Trash {
@@ -417,10 +412,10 @@ mod tests {
     #[test]
     fn hiding_speaks_only_when_something_changed() {
         let mut last = None;
-        assert_eq!(None, hiding_news(&mut last, Ok(0)));
+        assert_eq!(None, news(HIDING, &mut last, Ok(0)));
         assert_eq!(
             Some(Ok("hidden items of Jellyfin: made 2 changes".to_string())),
-            hiding_news(&mut last, Ok(2))
+            news(HIDING, &mut last, Ok(2))
         );
     }
 
@@ -430,10 +425,10 @@ mod tests {
         let told = Some(Err(
             "Cannot keep the hidden items of Jellyfin: down".to_string()
         ));
-        assert_eq!(told, hiding_news(&mut last, Err("down".into())));
-        assert_eq!(None, hiding_news(&mut last, Err("down".into())));
-        assert_eq!(None, hiding_news(&mut last, Ok(0)));
-        assert_eq!(told, hiding_news(&mut last, Err("down".into())));
+        assert_eq!(told, news(HIDING, &mut last, Err("down".into())));
+        assert_eq!(None, news(HIDING, &mut last, Err("down".into())));
+        assert_eq!(None, news(HIDING, &mut last, Ok(0)));
+        assert_eq!(told, news(HIDING, &mut last, Err("down".into())));
     }
 
     #[test]

@@ -1,3 +1,4 @@
+use jiff::civil::Date;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -6,6 +7,20 @@ use std::sync::LazyLock;
 pub const MAX_LENGTH: usize = 4096;
 pub const TITLE_LENGTH: usize = 256;
 pub const IMAGES_AT_MOST: usize = 4;
+const MONTHS: [&str; 12] = [
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+];
 
 static HEADER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\A---\r?\n((?s:.*?))\r?\n---\r?\n").expect("valid regex"));
@@ -22,6 +37,11 @@ pub struct Message {
     pub content: String,
     pub embed: Map<String, Value>,
     pub images: Vec<String>,
+}
+
+pub fn french(date: Date) -> String {
+    let month = MONTHS[date.month() as usize - 1];
+    format!("{} {month} {}", date.day(), date.year())
 }
 
 pub fn covers(source: &str) -> Option<u64> {

@@ -7,7 +7,6 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const BIN: &str = "Corbeille";
-const OLD_PROPOSALS: &str = "Propositions";
 const PROPOSED: &str = "trash-";
 const ANNOUNCED: &str = "announced-";
 const KINDS: &str = "Movie,Series";
@@ -222,10 +221,6 @@ fn shared_bin(
             make_bin(world, owner, &others, &[])?
         }
     };
-    for old in owner.named(OLD_PROPOSALS) {
-        delete_playlist(world, &old)?;
-        changed += 1;
-    }
     Ok((bin, changed))
 }
 
@@ -959,15 +954,6 @@ mod tests {
         );
         assert_eq!(json!(ADMIN), made["UserId"]);
         assert_eq!(format!("DELETE /Items/{SHARED}"), apps.jellyfin.paths()[1]);
-    }
-
-    #[test]
-    fn the_former_playlist_of_the_proposals_goes_away() {
-        let mut admin = person(ADMIN, "admin", true);
-        admin.lists.push(("proposals", OLD_PROPOSALS));
-        let apps = apps(vec![admin, person(LENA, "Lena", false)], vec![], vec![]);
-        sync(&apps.world()).unwrap();
-        assert_eq!("DELETE /Items/proposals", apps.jellyfin.paths()[0]);
     }
 
     fn with_bot(mut apps: Apps) -> Apps {

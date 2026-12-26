@@ -1,9 +1,6 @@
 (() => {
+  const { headers, itemId } = jellynas;
   const bin = "Corbeille";
-  const headers = () => ({
-    Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"`,
-    "Content-Type": "application/json",
-  });
   const call = async (method, path, body) => {
     const response = await fetch(`${ApiClient.serverAddress()}${path}`, {
       method,
@@ -47,8 +44,6 @@
         .map((item) => item.PlaylistItemId),
     };
   };
-  const itemId = () =>
-    new URLSearchParams(location.hash.split("?")[1] || "").get("id");
   const mark = (trash, on) => {
     trash.dataset.on = on ? "1" : "";
     trash.title = on ? "Retirer de la corbeille" : "Demander la suppression";

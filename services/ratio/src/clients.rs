@@ -1,3 +1,4 @@
+use crate::api::Api;
 use common::http;
 use common::qbittorrent::Client;
 use serde::Deserialize;
@@ -9,7 +10,6 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug, PartialEq)]
 pub enum Fail {
-    OutOfCalls,
     Refused(String),
     Other(String),
 }
@@ -17,7 +17,6 @@ pub enum Fail {
 impl fmt::Display for Fail {
     fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Fail::OutOfCalls => write!(formatter, "no call to the tracker left in this run"),
             Fail::Refused(why) | Fail::Other(why) => write!(formatter, "{why}"),
         }
     }
@@ -78,11 +77,10 @@ pub trait Qbt {
 }
 
 pub trait Indexers {
-    fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail>;
+    fn rank(&self, indexer: &str, priority: i64) -> Result<(), String>;
 }
 
 pub trait Tracker {
-    fn allow(&self, calls: u32);
     fn account(&self) -> Result<Account, Fail>;
 }
 
@@ -199,78 +197,40 @@ impl Qbt for Client {
     }
 }
 
+const SPACING: Duration = Duration::from_secs(2);
+
 pub struct Prowlarr {
-    url: String,
-    key: String,
-    spacing: Duration,
+    api: Api,
     last: Cell<Option<Instant>>,
-    inside: ureq::Agent,
-    outside: ureq::Agent,
 }
 
 impl Prowlarr {
-    pub fn new(url: &str, key: &str, proxy: Option<&str>) -> Result<Self, String> {
-        Ok(Prowlarr {
-            url: url.trim_end_matches('/').into(),
-            key: key.into(),
-            spacing: Duration::from_secs(2),
+    pub fn new(url: &str, key: &str) -> Self {
+        Prowlarr {
+            api: Api::new("Prowlarr", url, ("x-api-key", key.into()), 60),
             last: Cell::new(None),
-            inside: http::agent(60),
-            outside: http::agent_through(proxy, 60)?,
-        })
+        }
     }
 
-    fn open(
-        &self,
-        url: &str,
-        method: &str,
-        body: Option<Value>,
-        headers: &[(&str, String)],
-    ) -> Result<Vec<u8>, Fail> {
-        if !url.starts_with(&self.url) {
-            let reply = http::call(&self.outside, "GET", url, headers, None)?;
-            if !reply.ok() {
-                return Err(Fail::Other(format!("{url} answered {}", reply.status)));
-            }
-            return Ok(reply.body);
-        }
+    fn call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
         if let Some(last) = self.last.get() {
-            let since = last.elapsed();
-            if since < self.spacing {
-                thread::sleep(self.spacing - since);
-            }
+            thread::sleep(SPACING.saturating_sub(last.elapsed()));
         }
-        let mut all = vec![("x-api-key", self.key.clone())];
-        all.extend(headers.iter().cloned());
-        let sent = http::call(
-            &self.inside,
-            method,
-            url,
-            &all,
-            body.map(|body| ("application/json", body.to_string().into_bytes())),
-        );
+        let reply = self.api.call(method, path, body);
         self.last.set(Some(Instant::now()));
-        let reply = sent?;
-        if !reply.ok() {
-            return Err(Fail::Other(format!("Prowlarr answered {}", reply.status)));
-        }
-        Ok(reply.body)
-    }
-
-    fn api(&self, path: &str, method: &str, body: Option<Value>) -> Result<Value, Fail> {
-        let bytes = self.open(&format!("{}/api/v1{path}", self.url), method, body, &[])?;
-        serde_json::from_slice(&bytes).map_err(|error| Fail::Other(error.to_string()))
+        reply
     }
 }
 
 impl Indexers for Prowlarr {
-    fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail> {
-        let mut definition = self.api(&format!("/indexer/{indexer}"), "GET", None)?;
+    fn rank(&self, indexer: &str, priority: i64) -> Result<(), String> {
+        let path = format!("/api/v1/indexer/{indexer}");
+        let mut definition = self.call("GET", &path, None)?;
         if definition["priority"].as_i64() == Some(priority) {
             return Ok(());
         }
         definition["priority"] = json!(priority);
-        self.api(&format!("/indexer/{indexer}"), "PUT", Some(definition))?;
+        self.call("PUT", &path, Some(definition))?;
         Ok(())
     }
 }
@@ -281,7 +241,6 @@ pub struct Profile {
     profile_key: String,
     spacing: Duration,
     last: Cell<Option<Instant>>,
-    calls_left: Cell<Option<u32>>,
     path: Cell<Option<&'static str>>,
     agent: ureq::Agent,
 }
@@ -301,19 +260,12 @@ impl Profile {
             profile_key: profile_key.into(),
             spacing: Duration::from_secs(6),
             last: Cell::new(None),
-            calls_left: Cell::new(None),
             path: Cell::new(None),
             agent: http::agent_through(proxy, 30)?,
         })
     }
 
     fn get(&self, path: &str, key: &str) -> Result<Vec<u8>, Fail> {
-        if let Some(left) = self.calls_left.get() {
-            if left == 0 {
-                return Err(Fail::OutOfCalls);
-            }
-            self.calls_left.set(Some(left - 1));
-        }
         if let Some(last) = self.last.get() {
             let since = last.elapsed();
             if since < self.spacing {
@@ -349,10 +301,6 @@ impl Profile {
 }
 
 impl Tracker for Profile {
-    fn allow(&self, calls: u32) {
-        self.calls_left.set(Some(calls));
-    }
-
     fn account(&self) -> Result<Account, Fail> {
         let known = self.path.get();
         let (path, account) = first_accepted(known.as_slice(), |path| {

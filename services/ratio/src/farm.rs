@@ -6,7 +6,6 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const DAY: f64 = 86400.0;
-pub const WEEK: f64 = 7.0 * DAY;
 pub const FARM: &str = "farm";
 pub const CROSS_SEED: &str = "/data/torrents/cross-seed";
 pub const CATEGORIES: [(&str, &str); 5] = [
@@ -29,7 +28,6 @@ pub const UNKNOWN: &str = "unknown";
 const LIBRARY_SETTLE: i64 = 86400;
 const PUBLIC_SEEDING: i64 = 7 * 86400;
 const PUBLIC_SETTLE: i64 = 3600;
-pub const TRACKER_CALLS: u32 = 30;
 
 pub type Torrents = BTreeMap<String, Torrent>;
 
@@ -374,9 +372,9 @@ pub mod fakes {
     }
 
     impl Indexers for FakeProwlarr {
-        fn rank(&self, indexer: &str, priority: i64) -> Result<(), Fail> {
+        fn rank(&self, indexer: &str, priority: i64) -> Result<(), String> {
             if self.refuse {
-                return Err(Fail::Other("refused".into()));
+                return Err("refused".into());
             }
             self.ranks.borrow_mut().push((indexer.into(), priority));
             Ok(())
@@ -389,7 +387,6 @@ pub mod fakes {
     }
 
     impl Tracker for FakeTracker {
-        fn allow(&self, _calls: u32) {}
         fn account(&self) -> Result<Account, Fail> {
             self.account.clone().ok_or(Fail::Other("down".into()))
         }

@@ -1,4 +1,4 @@
-use common::http;
+use crate::api::Api;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -30,40 +30,6 @@ pub trait Requesters {
     fn grabs(&self, torrents: &[(String, String)]) -> Result<BTreeMap<String, Grab>, String>;
 }
 
-struct Api {
-    name: &'static str,
-    url: String,
-    header: (&'static str, String),
-    agent: ureq::Agent,
-}
-
-impl Api {
-    fn new(name: &'static str, url: &str, header: (&'static str, String)) -> Result<Api, String> {
-        Ok(Api {
-            name,
-            url: url.trim_end_matches('/').into(),
-            header,
-            agent: http::agent(60),
-        })
-    }
-
-    fn call(&self, path: &str, body: Option<Value>) -> Result<Value, String> {
-        let method = if body.is_some() { "POST" } else { "GET" };
-        let reply = http::call(
-            &self.agent,
-            method,
-            &format!("{}{path}", self.url),
-            std::slice::from_ref(&self.header),
-            body.map(|body| ("application/json", body.to_string().into_bytes())),
-        )
-        .map_err(|error| format!("{}: {error}", self.name))?;
-        if !reply.ok() {
-            return Err(format!("{} answered {}", self.name, reply.status));
-        }
-        serde_json::from_slice(&reply.body).map_err(|error| format!("{}: {error}", self.name))
-    }
-}
-
 pub struct Lldap {
     url: String,
     password: String,
@@ -82,12 +48,13 @@ impl Accounts for Lldap {
     fn members(&self) -> Result<Vec<Member>, String> {
         let api = |token: &str| {
             let header = ("authorization", format!("Bearer {token}"));
-            Api::new("lldap", &self.url, header)
+            Api::new("lldap", &self.url, header, 60)
         };
         let login = json!({"username": SERVICE_ACCOUNT, "password": self.password});
-        let reply = api("")?.call("/auth/simple/login", Some(login))?;
+        let reply = api("").call("POST", "/auth/simple/login", Some(login))?;
         let token = reply["token"].as_str().ok_or("lldap sent no token")?;
-        members_of(&api(token)?.call("/api/graphql", Some(json!({"query": MEMBERS})))?)
+        let query = json!({"query": MEMBERS});
+        members_of(&api(token).call("POST", "/api/graphql", Some(query))?)
     }
 }
 
@@ -120,17 +87,14 @@ pub struct Library {
 }
 
 impl Library {
-    pub fn new(
-        radarr: (&str, &str),
-        sonarr: (&str, &str),
-        seerr: (&str, &str),
-    ) -> Result<Library, String> {
-        let api = |name, (url, key): (&str, &str)| Api::new(name, url, ("x-api-key", key.into()));
-        Ok(Library {
-            radarr: api("Radarr", radarr)?,
-            sonarr: api("Sonarr", sonarr)?,
-            seerr: api("Seerr", seerr)?,
-        })
+    pub fn new(radarr: (&str, &str), sonarr: (&str, &str), seerr: (&str, &str)) -> Library {
+        let api =
+            |name, (url, key): (&str, &str)| Api::new(name, url, ("x-api-key", key.into()), 60);
+        Library {
+            radarr: api("Radarr", radarr),
+            sonarr: api("Sonarr", sonarr),
+            seerr: api("Seerr", seerr),
+        }
     }
 
     fn requests(&self) -> Result<Vec<Value>, String> {
@@ -138,7 +102,7 @@ impl Library {
         loop {
             let skip = found.len();
             let path = format!("/api/v1/request?take={PAGE}&skip={skip}&filter=all&sort=added");
-            let reply = self.seerr.call(&path, None)?;
+            let reply = self.seerr.call("GET", &path, None)?;
             let page = reply["results"]
                 .as_array()
                 .ok_or("Seerr sent no list of Requests")?;
@@ -165,7 +129,7 @@ impl Requesters for Library {
                     "/api/v3/history?page=1&pageSize=100&sortKey=date&sortDirection=descending&{included}=true&downloadId={}",
                     hash.to_uppercase()
                 );
-                Ok((hash.clone(), grab_of(&app.call(&path, None)?, &first)))
+                Ok((hash.clone(), grab_of(&app.call("GET", &path, None)?, &first)))
             })
             .collect()
     }
