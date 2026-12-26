@@ -8,6 +8,8 @@ mod trash;
 
 use bot::Handler;
 use common::discord::{self, Channel};
+use common::env::{id, required};
+use common::health;
 use common::qbittorrent::Client as Qbittorrent;
 use grabs::Grabs;
 use jiff::Timestamp;
@@ -26,23 +28,6 @@ const PORT: u16 = 8000;
 const STALE: i64 = 5 * 60;
 
 pub type Live = Mutex<Grabs<Http, Channel>>;
-
-fn required(name: &str) -> Result<String, String> {
-    let value = env::var(name).unwrap_or_default().trim().to_string();
-    if value.is_empty() {
-        Err(format!("{name} is empty in .env"))
-    } else {
-        Ok(value)
-    }
-}
-
-fn id(name: &str) -> Result<u64, String> {
-    required(name)?
-        .parse()
-        .ok()
-        .filter(|id| *id != 0)
-        .ok_or(format!("{name} must be an id of Discord"))
-}
 
 fn healthy(last: i64, now: i64) -> bool {
     now - last < STALE
@@ -125,16 +110,14 @@ async fn run() -> Result<(), String> {
     client.start().await.map_err(|error| error.to_string())
 }
 
-fn answers() -> bool {
-    ureq::get(format!("http://127.0.0.1:{PORT}/health"))
-        .call()
-        .is_ok()
-}
-
 #[tokio::main]
 async fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
-        process::exit(if answers() { 0 } else { 1 });
+        process::exit(if health::answers(PORT, "/health") {
+            0
+        } else {
+            1
+        });
     }
     if let Err(error) = run().await {
         eprintln!("{error}");

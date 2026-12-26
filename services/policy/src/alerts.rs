@@ -1,4 +1,5 @@
 use crate::api::{Api, report};
+use common::discord::WEBHOOKS;
 use serde_json::{Map, Value, json};
 
 pub const NAME: &str = "Discord alerts";
@@ -7,7 +8,7 @@ const OPTIONS: [&str; 2] = ["includeHealthWarnings", "includeManualGrabs"];
 const MASK: &str = "********";
 
 pub fn webhook(id: &str, token: &str) -> String {
-    format!("https://discord.com/api/webhooks/{id}/{token}")
+    format!("{WEBHOOKS}/{id}/{token}")
 }
 
 fn discord(connection: &&Value) -> bool {

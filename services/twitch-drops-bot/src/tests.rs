@@ -1,8 +1,8 @@
-use crate::channel::Channel;
 use crate::healthy;
 use crate::miner::Miner;
 use crate::offers::{Choice, Offers};
 use crate::page::Page;
+use common::discord::Channel;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, MutexGuard};

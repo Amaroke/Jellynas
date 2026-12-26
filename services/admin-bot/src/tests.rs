@@ -161,7 +161,7 @@ impl Posts for Fake {
         Ok(world.messages.len().to_string())
     }
 
-    fn edit(&self, message: &str, body: &Value) -> Result<(), String> {
+    fn edit(&self, message: &str, body: &Value) -> Result<bool, String> {
         if self.0.borrow().mute {
             return Err("Discord is unreachable".into());
         }
@@ -169,7 +169,7 @@ impl Posts for Fake {
         let index: usize = message.parse().unwrap();
         world.messages[index - 1] = body.clone();
         world.edits.push((message.into(), body.clone()));
-        Ok(())
+        Ok(true)
     }
 }
 

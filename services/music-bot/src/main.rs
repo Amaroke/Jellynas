@@ -12,6 +12,8 @@ mod youtube;
 
 use aurral::Aurral;
 use bot::{Bot, Handler};
+use common::env::{id, required};
+use common::health;
 use help::Help;
 use serenity::all::{Client, GatewayIntents, GuildId};
 use songbird::{SerenityInit, Songbird};
@@ -26,28 +28,9 @@ fn optional(name: &str) -> String {
     env::var(name).unwrap_or_default().trim().to_string()
 }
 
-fn required(name: &str) -> Result<String, String> {
-    let value = optional(name);
-    if value.is_empty() {
-        Err(format!("{name} is empty in .env"))
-    } else {
-        Ok(value)
-    }
-}
-
-fn healthy() -> bool {
-    ureq::get(format!("http://127.0.0.1:{PORT}/health"))
-        .call()
-        .is_ok()
-}
-
 async fn run() -> Result<(), String> {
     let token = required("DISCORD_TOKEN")?;
-    let guild = required("DISCORD_GUILD_ID")?
-        .parse()
-        .ok()
-        .filter(|id| *id != 0)
-        .ok_or("DISCORD_GUILD_ID must be the number of the Discord server")?;
+    let guild = id("DISCORD_GUILD_ID")?;
     let aurral = Aurral::new(
         &required("MUSIC_BOT_AURRAL_URL")?,
         &required("MUSIC_BOT_AURRAL_USERNAME")?,
@@ -93,7 +76,11 @@ fn install_crypto() {
 #[tokio::main]
 async fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
-        process::exit(if healthy() { 0 } else { 1 });
+        process::exit(if health::answers(PORT, "/health") {
+            0
+        } else {
+            1
+        });
     }
     install_crypto();
     if let Err(error) = run().await {

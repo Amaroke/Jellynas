@@ -1,3 +1,4 @@
+use common::docker::demux;
 use serde_json::Value;
 use std::io::{BufRead, BufReader};
 use std::time::Duration;
@@ -6,22 +7,6 @@ const LABELLED: &str = r#"{"label":["dashboard.section"]}"#;
 const WATCHED: &str = r#"{"type":["container"],"event":["create","start","restart","stop","die","destroy","pause","unpause","health_status"]}"#;
 
 const LOGS: u64 = 8 * 1024 * 1024;
-
-pub fn demux(body: &[u8]) -> String {
-    let framed = body.len() >= 8 && body[0] <= 2 && body[1..4] == [0, 0, 0];
-    if !framed {
-        return String::from_utf8_lossy(body).into_owned();
-    }
-    let mut text = Vec::new();
-    let mut rest = body;
-    while rest.len() >= 8 {
-        let size = u32::from_be_bytes([rest[4], rest[5], rest[6], rest[7]]) as usize;
-        let end = (8 + size).min(rest.len());
-        text.extend_from_slice(&rest[8..end]);
-        rest = &rest[end..];
-    }
-    String::from_utf8_lossy(&text).into_owned()
-}
 
 pub struct Docker {
     base: String,
@@ -118,38 +103,5 @@ impl Docker {
             .lines()
             .map_while(Result::ok)
             .filter_map(|line| serde_json::from_str(&line).ok()))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn logs_lose_their_stream_headers() {
-        let mut framed = vec![1, 0, 0, 0, 0, 0, 0, 6];
-        framed.extend(
-            b"hello
-",
-        );
-        framed.extend([2, 0, 0, 0, 0, 0, 0, 4]);
-        framed.extend(
-            b"bye
-",
-        );
-        assert_eq!(
-            "hello
-bye
-",
-            demux(&framed)
-        );
-        assert_eq!(
-            "plain tty
-",
-            demux(
-                b"plain tty
-"
-            )
-        );
     }
 }

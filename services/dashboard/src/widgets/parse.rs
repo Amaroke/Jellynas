@@ -1,5 +1,6 @@
 use super::format::{bytes, bytes_down_up, count, day, duration, epoch, percent, rate};
 use super::{Figure, Health, Link, Poster, Proposal, Reading, Row, Tracker, Uptime};
+use common::trash::{APPROVED, DECLINED};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
@@ -440,10 +441,10 @@ pub fn trash(shelves: &Value, images: &str) -> Vec<Proposal> {
         .flatten()
         .collect();
     let owner = shelves["bin"]["owner"].as_str();
-    let approved = |target: &str| {
+    let marked = |mark: &str, target: &str| {
         accounts.iter().any(|account| {
             account["id"].as_str() == owner
-                && account["prefs"][format!("approved-{target}")]
+                && account["prefs"][format!("{mark}{target}")]
                     .as_str()
                     .is_some_and(|name| !name.is_empty())
         })
@@ -481,8 +482,10 @@ pub fn trash(shelves: &Value, images: &str) -> Vec<Proposal> {
                 None => name.clone(),
             };
             let kind = if movie { "Movie" } else { "Series" };
-            let is_approved = approved(id);
-            let detail = if is_approved {
+            let approved = marked(APPROVED, id);
+            let detail = if marked(DECLINED, id) {
+                format!("{kind} \u{b7} declined, staying")
+            } else if approved {
                 format!("{kind} \u{b7} approved, leaving")
             } else if by.is_empty() {
                 format!("{kind} \u{b7} deletion asked")
@@ -495,7 +498,7 @@ pub fn trash(shelves: &Value, images: &str) -> Vec<Proposal> {
                 title,
                 detail,
                 image: artwork(images, id, 160),
-                approved: is_approved,
+                approved,
             })
         })
         .collect()
@@ -1432,11 +1435,12 @@ mod tests {
         let shelves = json!({
             "bin": {"id": "b", "owner": "a", "items": [
                 {"Id": "m1", "Name": "Heat", "Type": "Movie", "ProductionYear": 1995, "PlaylistItemId": "x"},
+                {"Id": "m2", "Name": "Ran", "Type": "Movie", "PlaylistItemId": "w"},
                 {"Id": "e1", "Name": "Secrets", "Type": "Episode", "SeriesId": "s1", "SeriesName": "Dark", "PlaylistItemId": "y"},
                 {"Id": "e2", "Name": "Lies", "Type": "Episode", "SeriesId": "s1", "SeriesName": "Dark", "PlaylistItemId": "z"}
             ]},
             "accounts": [
-                {"id": "a", "name": "admin", "admin": true, "prefs": {"approved-m1": "Heat"}},
+                {"id": "a", "name": "admin", "admin": true, "prefs": {"approved-m1": "Heat", "declined-m2": "yes"}},
                 {"id": "e", "name": "Lena", "admin": false, "prefs": {"trash-m1": "Heat", "trash-s1": "Dark"}},
                 {"id": "t", "name": "Renee", "admin": false, "prefs": {"trash-s1": "Dark"}}
             ]
@@ -1450,6 +1454,14 @@ mod tests {
                     detail: "Movie \u{b7} approved, leaving".into(),
                     image: Some("https://jf/Items/m1/Images/Primary?maxHeight=160".into()),
                     approved: true,
+                },
+                Proposal {
+                    target: "m2".into(),
+                    name: "Ran".into(),
+                    title: "Ran".into(),
+                    detail: "Movie \u{b7} declined, staying".into(),
+                    image: Some("https://jf/Items/m2/Images/Primary?maxHeight=160".into()),
+                    approved: false,
                 },
                 Proposal {
                     target: "s1".into(),
