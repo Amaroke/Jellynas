@@ -6,6 +6,7 @@ mod publish;
 mod store;
 
 use arrivals::Arrivals;
+use common::discord::{API, USER_AGENT};
 use common::http;
 use issues::Board;
 use jiff::civil::Time;
@@ -18,8 +19,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{env, process, thread};
 
-const API: &str = "https://discord.com/api/v10/webhooks";
-const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
 const FOLDER: &str = "/app/discord-posts";
 const PORT: u16 = 8000;
 const ISSUES_EVERY: Duration = Duration::from_secs(3600);
@@ -417,7 +416,7 @@ fn run() -> Result<(), String> {
         state: PathBuf::from(appdata)
             .join("discord-posts")
             .join("state.json"),
-        api: API.into(),
+        api: format!("{API}/webhooks"),
         github: issues::GITHUB.into(),
         env,
         discord: Box::new(Webhook::new()),

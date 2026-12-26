@@ -1,7 +1,7 @@
 use crate::api::Api;
 use crate::hiding::found;
 use crate::proposal::{self, Stage};
-use common::discord::Posts;
+use common::discord::{Posts, WEBHOOKS};
 use common::trash::{APPROVED, DECLINED, POSTED, is_item_id, preferences};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -34,7 +34,7 @@ pub fn channel(seerr: &dyn Api) -> Result<Option<String>, String> {
     Ok(settings["options"]["webhookUrl"]
         .as_str()
         .map(str::trim)
-        .filter(|url| url.starts_with("https://discord.com/api/webhooks/"))
+        .filter(|url| url.starts_with(&format!("{WEBHOOKS}/")))
         .map(String::from))
 }
 
@@ -312,9 +312,9 @@ fn conclude(
     stage: Stage,
 ) -> Result<(), String> {
     match (world.bot, message) {
-        (Some(bot), Some(message)) => {
-            bot.edit(message, &proposal::body(target, item, names, stage))
-        }
+        (Some(bot), Some(message)) => bot
+            .edit(message, &proposal::body(target, item, names, stage))
+            .map(drop),
         _ if stage == Stage::Approved => say(
             world,
             format!("Suppression acceptée : {item}. Il quitte Jellyfin."),
@@ -710,11 +710,11 @@ mod tests {
             Ok("77".into())
         }
 
-        fn edit(&self, message: &str, body: &Value) -> Result<(), String> {
+        fn edit(&self, message: &str, body: &Value) -> Result<bool, String> {
             self.edits
                 .borrow_mut()
                 .push((message.to_string(), body.clone()));
-            Ok(())
+            Ok(true)
         }
     }
 

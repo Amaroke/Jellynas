@@ -1,6 +1,4 @@
 mod bot;
-mod channel;
-mod http;
 mod message;
 mod miner;
 mod offers;
@@ -9,7 +7,9 @@ mod page;
 mod tests;
 
 use bot::Handler;
-use channel::Channel;
+use common::discord::{self, Channel};
+use common::env::{id, required};
+use common::health;
 use jiff::Timestamp;
 use miner::Miner;
 use offers::Offers;
@@ -22,27 +22,9 @@ use std::time::Duration;
 use std::{env, process, thread};
 use tiny_http::{Response, Server};
 
-const DISCORD: &str = "https://discord.com/api/v10";
 const INTERVAL: Duration = Duration::from_secs(60);
 const PORT: u16 = 8000;
 const STALE: i64 = 15 * 60;
-
-fn required(name: &str) -> Result<String, String> {
-    let value = env::var(name).unwrap_or_default().trim().to_string();
-    if value.is_empty() {
-        Err(format!("{name} is empty in .env"))
-    } else {
-        Ok(value)
-    }
-}
-
-fn id(name: &str) -> Result<u64, String> {
-    required(name)?
-        .parse()
-        .ok()
-        .filter(|id| *id != 0)
-        .ok_or(format!("{name} must be an id of Discord"))
-}
 
 fn healthy(last: i64, now: i64) -> bool {
     now - last < STALE
@@ -88,7 +70,7 @@ fn watch(offers: &Mutex<Offers>, last: &AtomicI64) {
 
 async fn run() -> Result<(), String> {
     let token = required("TWITCH_DROPS_BOT_TOKEN")?;
-    let channel = Channel::new(DISCORD, &token, id("TWITCH_DROPS_BOT_CHANNEL_ID")?);
+    let channel = Channel::new(discord::API, &token, id("TWITCH_DROPS_BOT_CHANNEL_ID")?);
     let admin = UserId::new(id("TWITCH_DROPS_BOT_ADMIN_ID")?);
     let url = required("TWITCH_DROPS_MINER_URL")?;
     let password = env::var("TWITCH_DROPS_MINER_PASSWORD").unwrap_or_default();
@@ -113,16 +95,14 @@ async fn run() -> Result<(), String> {
     client.start().await.map_err(|error| error.to_string())
 }
 
-fn answers() -> bool {
-    ureq::get(format!("http://127.0.0.1:{PORT}/health"))
-        .call()
-        .is_ok()
-}
-
 #[tokio::main]
 async fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
-        process::exit(if answers() { 0 } else { 1 });
+        process::exit(if health::answers(PORT, "/health") {
+            0
+        } else {
+            1
+        });
     }
     if let Err(error) = run().await {
         eprintln!("{error}");

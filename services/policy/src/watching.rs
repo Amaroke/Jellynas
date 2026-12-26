@@ -1,4 +1,5 @@
 use crate::accounts::Account;
+use crate::alerts::webhook;
 use crate::api::{Api, merged, report, rules, settle};
 use crate::jellyfin::TEST_ACCOUNT;
 use serde_json::{Map, Value, json};
@@ -34,7 +35,7 @@ pub struct Watching {
 impl Watching {
     pub fn new(id: &str, token: &str, server: &str) -> Self {
         Watching {
-            webhook: format!("https://discord.com/api/webhooks/{id}/{token}"),
+            webhook: webhook(id, token),
             server: server.into(),
         }
     }

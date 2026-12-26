@@ -1,4 +1,4 @@
-use crate::http::{self, Reply};
+use common::http::{self, Reply};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -53,7 +53,7 @@ pub fn key(game: &str) -> String {
 impl Miner {
     pub fn new(base: &str, password: &str) -> Miner {
         Miner {
-            agent: http::agent(),
+            agent: http::agent(30),
             base: base.trim_end_matches('/').into(),
             password: password.into(),
             cookie: String::new(),
@@ -61,7 +61,7 @@ impl Miner {
     }
 
     fn send(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Reply, String> {
-        http::send(
+        http::send_json(
             &self.agent,
             method,
             &format!("{}{path}", self.base),
@@ -74,10 +74,13 @@ impl Miner {
     fn login(&mut self) -> Result<(), String> {
         let body = json!({"password": self.password, "remember": true});
         let reply = self.send("POST", "/api/auth/login", Some(&body))?;
-        self.cookie = reply.cookie.filter(|_| reply.status == 200).ok_or(format!(
-            "HTTP {} from the login of Twitch Drops Miner, check TWITCH_DROPS_MINER_PASSWORD",
-            reply.status
-        ))?;
+        self.cookie = reply
+            .cookie(|_| true)
+            .filter(|_| reply.status == 200)
+            .ok_or(format!(
+                "HTTP {} from the login of Twitch Drops Miner, check TWITCH_DROPS_MINER_PASSWORD",
+                reply.status
+            ))?;
         Ok(())
     }
 
@@ -98,7 +101,7 @@ impl Miner {
                 reply.status
             ));
         }
-        serde_json::from_value(reply.body)
+        serde_json::from_value(reply.json_or_text())
             .map_err(|error| format!("Twitch Drops Miner answered {path} with {error}"))
     }
 

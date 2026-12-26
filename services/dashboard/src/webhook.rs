@@ -1,15 +1,14 @@
+use common::discord::{API, USER_AGENT};
 use common::http;
 use serde_json::Value;
 
-const API: &str = "https://discord.com/api/v10/webhooks";
 pub const SILENT: u64 = 4096;
-const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
 
 pub type Send<'a> = dyn Fn(&str, &str, Vec<u8>, &str) -> Result<(u16, Value), String> + 'a;
 
 pub fn url(id: &str, token: &str) -> Option<String> {
     let (id, token) = (id.trim(), token.trim());
-    (!id.is_empty() && !token.is_empty()).then(|| format!("{API}/{id}/{token}"))
+    (!id.is_empty() && !token.is_empty()).then(|| format!("{API}/webhooks/{id}/{token}"))
 }
 
 pub fn sender(
