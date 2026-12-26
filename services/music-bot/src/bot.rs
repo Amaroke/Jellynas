@@ -30,6 +30,7 @@ const ANNOUNCE: Duration = Duration::from_secs(5);
 const RETRY: Duration = Duration::from_secs(60);
 const FAILURES: u32 = 5;
 const VOLUME: f32 = 0.5;
+const NOTHING: &str = "Rien n'est en lecture.";
 pub const SHUFFLE: &str = "music-bot:shuffle";
 
 pub struct State {
@@ -131,9 +132,9 @@ fn buttons(idle: bool, queued: usize) -> Vec<CreateActionRow> {
     };
     vec![CreateActionRow::Buttons(vec![
         button(PAUSE, "Pause", '⏯', ButtonStyle::Secondary),
-        button("music-bot:skip", "Skip", '⏭', ButtonStyle::Primary),
-        button("music-bot:stop", "Stop", '⏹', ButtonStyle::Danger),
-        button(SHUFFLE, "Shuffle", '🔀', ButtonStyle::Secondary).disabled(idle || queued < 2),
+        button("music-bot:skip", "Suivant", '⏭', ButtonStyle::Primary),
+        button("music-bot:stop", "Arrêter", '⏹', ButtonStyle::Danger),
+        button(SHUFFLE, "Mélanger", '🔀', ButtonStyle::Secondary).disabled(idle || queued < 2),
     ])]
 }
 
@@ -190,7 +191,7 @@ impl Bot {
             Err(error) => {
                 eprintln!("Cannot join the voice channel: {error}");
                 let _ = self.songbird.remove(self.guild).await;
-                return Err("The music bot cannot join your voice channel.".into());
+                return Err("Le bot musique n'arrive pas à rejoindre ton salon vocal.".into());
             }
         };
         self.linked.store(true, Ordering::Relaxed);
@@ -358,7 +359,7 @@ impl Bot {
     pub async fn skip(self: &Arc<Self>) -> String {
         let mut state = self.state.lock().await;
         if !state.active() {
-            return "Nothing is playing.".into();
+            return NOTHING.into();
         }
         if state.playing.is_some() {
             state.failures = 0;
@@ -366,13 +367,13 @@ impl Bot {
         state.drop_track();
         drop(state);
         tokio::spawn(self.clone().play_next());
-        "Skipped.".into()
+        "Titre passé.".into()
     }
 
     pub async fn toggle_pause(&self) -> String {
         let mut state = self.state.lock().await;
         let Some(handle) = &state.playing else {
-            return "Nothing is playing.".into();
+            return NOTHING.into();
         };
         let paused = !state.paused;
         let _ = if paused {
@@ -381,7 +382,12 @@ impl Bot {
             handle.play()
         };
         state.paused = paused;
-        if paused { "Paused." } else { "Resumed." }.into()
+        if paused {
+            "Mis en pause."
+        } else {
+            "Lecture reprise."
+        }
+        .into()
     }
 
     pub async fn mix_queue(self: &Arc<Self>) {
@@ -396,7 +402,7 @@ impl Bot {
         if let Some(handle) = &state.playing {
             let _ = handle.set_volume(state.volume);
         }
-        format!("Volume at {percent}%.")
+        format!("Volume à {percent} %.")
     }
 
     pub async fn halt(&self) {
@@ -544,16 +550,16 @@ impl Bot {
         paused: bool,
     ) -> (CreateEmbed, Option<CreateAttachment>) {
         let Some(track) = track else {
-            let idle = CreateEmbedAuthor::new("Nothing is playing");
+            let idle = CreateEmbedAuthor::new("Rien n'est en lecture");
             return (CreateEmbed::new().author(idle), None);
         };
-        let state = if paused { "Paused" } else { "Now playing" };
-        let next = next.unwrap_or_else(|| "Nothing".into());
+        let state = if paused { "En pause" } else { "En lecture" };
+        let next = next.unwrap_or_else(|| "Rien".into());
         let embed = CreateEmbed::new()
             .author(CreateEmbedAuthor::new(state))
             .title(cut(&track.title, 256))
             .description(cut(&track.artist, 1024))
-            .field("Next", cut(&next, 1024), false);
+            .field("Ensuite", cut(&next, 1024), false);
         match &track.source {
             Source::Aurral { cover, .. } => {
                 let embed = embed.footer(CreateEmbedFooter::new(cut(&track.album, 1024)));
@@ -827,6 +833,21 @@ mod tests {
         assert_eq!(json!(false), shown(false, 2)[3].2);
         assert_eq!(json!(true), shown(false, 1)[3].2);
         assert_eq!(json!(true), shown(true, 2)[3].2);
+    }
+
+    #[test]
+    fn the_buttons_are_in_french() {
+        let rows = serde_json::to_value(buttons(false, 2)).unwrap();
+        let labels: Vec<&Value> = rows[0]["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|button| &button["label"])
+            .collect();
+        assert_eq!(
+            json!(["Pause", "Suivant", "Arrêter", "Mélanger"]),
+            json!(labels)
+        );
     }
 
     #[tokio::test]

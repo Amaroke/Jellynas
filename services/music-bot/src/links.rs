@@ -9,7 +9,7 @@ use std::time::Duration;
 const LIMIT: u64 = 16 * 1024 * 1024;
 const PAGE: usize = 1000;
 pub const POPULAR: usize = 50;
-const REFUSAL: &str = "The music bot plays YouTube, Spotify, Deezer and Aurral links to a track, an album, a playlist or an artist.";
+const REFUSAL: &str = "Le bot musique lit les liens YouTube, Spotify, Deezer et Aurral vers un titre, un album, une playlist ou un artiste.";
 
 static SPOTIFY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?s)<script id="__NEXT_DATA__"[^>]*>(.*?)</script>"#).expect("valid regex")
@@ -338,7 +338,7 @@ impl Links {
             .map(|artist| text(artist, "name"));
         let Some(name) = name else {
             return Ok(Found {
-                name: "This artist".into(),
+                name: "Cet artiste".into(),
                 tracks: vec![],
             });
         };
