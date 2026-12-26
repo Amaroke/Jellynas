@@ -206,7 +206,8 @@ In lldap, as `admin` with `LLDAP_ADMIN_PASSWORD`. Emails end in `jellynas.invali
   `flaresolverr` at `http://flaresolverr:8191/`, Http tag `vpn` at `gluetun:8888`. Each
   indexer gets `vpn`, plus `flaresolverr` behind Cloudflare, and no seed ratio nor seed
   time. Nyaa keeps "Nyaa" at the start of its name, priority 1, without `vpn`. Anime
-  only come from Nyaa.
+  only come from Nyaa, unless `NYAA_ONLY` is `false` in
+  `services/policy/compose.yaml`.
 
 ## 8. Radarr, Sonarr, Recyclarr, Seerr
 

@@ -73,10 +73,10 @@ impl App {
         }
     }
 
-    pub fn reserve(&self) -> Result<usize, String> {
+    pub fn reserve(&self, nyaa_only: bool) -> Result<usize, String> {
         match self {
-            App::Arr(arr, api, _) => nyaa::reserve(arr, api),
-            App::Seerr(api) => seerr::reserve(api),
+            App::Arr(arr, api, _) => nyaa::reserve(arr, api, nyaa_only),
+            App::Seerr(api) => seerr::reserve(api, nyaa_only),
             _ => Ok(0),
         }
     }
@@ -111,6 +111,10 @@ fn alerts_webhook(vars: impl Fn(&str) -> Option<String>) -> Option<String> {
         (Some(id), Some(token)) => Some(alerts::webhook(&id, &token)),
         _ => None,
     }
+}
+
+pub fn nyaa_only(vars: impl Fn(&str) -> Option<String>) -> bool {
+    vars("NYAA_ONLY").is_none_or(|value| value.trim() != "false")
 }
 
 pub fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
@@ -233,6 +237,14 @@ mod tests {
 
     fn secret(api: &Http) -> Option<&str> {
         api.header.as_ref().map(|(_, value)| value.as_str())
+    }
+
+    #[test]
+    fn the_anime_keep_to_nyaa_unless_told_otherwise() {
+        assert!(nyaa_only(vars(&[])));
+        assert!(nyaa_only(vars(&[("NYAA_ONLY", "")])));
+        assert!(nyaa_only(vars(&[("NYAA_ONLY", "true")])));
+        assert!(!nyaa_only(vars(&[("NYAA_ONLY", "false")])));
     }
 
     #[test]

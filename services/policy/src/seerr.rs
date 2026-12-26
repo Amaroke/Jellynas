@@ -66,11 +66,11 @@ fn scan(api: &impl Api) -> Result<usize, String> {
     Ok(changed)
 }
 
-pub fn reserve(api: &impl Api) -> Result<usize, String> {
+pub fn reserve(api: &impl Api, only: bool) -> Result<usize, String> {
     let mut changed = 0;
     for (kind, lists) in [
         ("radarr", &[("tags", true)] as &[(&str, bool)]),
-        ("sonarr", &[("tags", true), ("animeTags", false)]),
+        ("sonarr", &[("tags", true), ("animeTags", !only)]),
     ] {
         for server in api
             .get(&format!("/settings/{kind}"))?
@@ -101,7 +101,7 @@ pub fn reserve(api: &impl Api) -> Result<usize, String> {
             if drift {
                 let path = format!("/settings/{kind}/{id}");
                 api.send("PUT", &path, &Value::Object(whole))?;
-                println!("Seerr {kind}: set the tag {PRIVATE} of the Requests, none for the anime");
+                println!("Seerr {kind}: set the tag {PRIVATE} of the Requests");
                 changed += 1;
             }
         }
@@ -217,7 +217,7 @@ mod tests {
             json!({"id": 0, "name": "Sonarr", "tags": [2], "animeTags": []}),
             json!([{"id": 8, "label": "private"}]),
         );
-        assert_eq!(Ok(1), reserve(&fake));
+        assert_eq!(Ok(1), reserve(&fake, true));
         assert_eq!(vec!["PUT /settings/sonarr/0"], fake.paths());
         assert_eq!(
             json!({"name": "Sonarr", "tags": [2, 8], "animeTags": []}),
@@ -232,14 +232,25 @@ mod tests {
             json!({"id": 0, "tags": [8], "animeTags": [3, 8]}),
             json!([{"id": 8, "label": "private"}]),
         );
-        assert_eq!(Ok(1), reserve(&fake));
+        assert_eq!(Ok(1), reserve(&fake, true));
         assert_eq!(json!({"tags": [8], "animeTags": [3]}), fake.body(0));
+    }
+
+    #[test]
+    fn an_anime_request_gets_the_private_tag_once_the_rule_is_lifted() {
+        let fake = services(
+            json!({"id": 0, "tags": [8]}),
+            json!({"id": 0, "tags": [8], "animeTags": [3]}),
+            json!([{"id": 8, "label": "private"}]),
+        );
+        assert_eq!(Ok(1), reserve(&fake, false));
+        assert_eq!(json!({"tags": [8], "animeTags": [3, 8]}), fake.body(0));
     }
 
     #[test]
     fn a_request_gets_no_tag_before_the_app_has_it() {
         let fake = services(json!({"id": 0}), json!({"id": 0}), json!([]));
-        assert_eq!(Ok(0), reserve(&fake));
+        assert_eq!(Ok(0), reserve(&fake, true));
         assert!(fake.paths().is_empty());
     }
 
