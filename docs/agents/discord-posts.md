@@ -63,5 +63,4 @@ sudo sh scripts/check.sh api discord-posts GET /api/posts
 sudo sh scripts/check.sh api discord-posts POST '/api/publish?channel=links'
 ```
 
-The first names what would change and why a channel is stuck. The page
-`https://actions.lan.<DOMAIN>:<CADDY_HTTPS_PORT>/actions` has the same button.
+The first names what would change and why a channel is stuck.
