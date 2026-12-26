@@ -1,14 +1,9 @@
-#!/bin/sh
-set -eu
-
+# shellcheck shell=sh disable=SC2154
 usage() {
-  echo "Usage: nas.sh nas|farm" >&2
-  echo "       nas.sh clean-nas docker|temporary|recycled|backups..." >&2
+  echo "Usage: check.sh nas|farm" >&2
+  echo "       check.sh clean-nas docker|temporary|recycled|backups..." >&2
   exit 2
 }
-
-root=$(cd "$(dirname "$0")/.." && pwd)
-env_file=${CHECK_ENV_FILE:-$root/.env}
 
 clone() {
   git -c safe.directory="$root" -C "$root" "$@"
@@ -20,14 +15,6 @@ if [ -z "${CHECK_ANY_BRANCH:-}" ]; then
     exit 1
   fi
 fi
-
-compose() {
-  CLONE_ROOT=$root docker compose -f "$root/services/check/compose.yaml" --env-file "$env_file" "$@"
-}
-
-value() {
-  sed -n "s/^$1=//p" "$env_file" | tr -d "\"'"
-}
 
 sizes() {
   while IFS= read -r path; do

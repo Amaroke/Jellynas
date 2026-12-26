@@ -1,9 +1,11 @@
 use regex::Regex;
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
-pub type Services = BTreeMap<String, Vec<String>>;
+pub type Services = BTreeMap<String, Value>;
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -27,8 +29,58 @@ pub fn set<'a>(items: impl IntoIterator<Item = &'a str>) -> BTreeSet<String> {
     items.into_iter().map(str::to_string).collect()
 }
 
-pub fn has(lines: &[String], line: &str) -> bool {
-    lines.iter().any(|found| found == line)
+pub fn yaml(path: &Path) -> Value {
+    serde_saphyr::from_str(&read(path))
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+pub fn text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Bool(_) | Value::Number(_) => Some(value.to_string()),
+        _ => None,
+    }
+}
+
+pub fn texts(list: &Value) -> Vec<String> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(text)
+        .collect()
+}
+
+pub fn label(service: &Value, key: &str) -> Option<String> {
+    text(&service["labels"][key])
+}
+
+pub fn volumes(service: &Value) -> Vec<String> {
+    let listed = service["volumes"].as_array().map_or(0, Vec::len);
+    let found = texts(&service["volumes"]);
+    assert_eq!(listed, found.len(), "write each volume as source:target");
+    found
+}
+
+pub fn holds_docker_socket(service: &Value) -> bool {
+    volumes(service)
+        .iter()
+        .any(|volume| volume.starts_with("/var/run/docker.sock:"))
+}
+
+pub fn files() -> BTreeSet<String> {
+    let output = Command::new("git")
+        .args(["ls-files", "-z", "--cached", "--others"])
+        .arg("--exclude-standard")
+        .current_dir(root())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .split('\0')
+        .filter(|path| !path.is_empty() && root().join(path).is_file())
+        .map(str::to_string)
+        .collect()
 }
 
 pub fn doco_cd() -> PathBuf {
@@ -44,37 +96,16 @@ pub fn caddyfile() -> String {
 }
 
 pub fn included_compose_files() -> Vec<PathBuf> {
-    let text = read(&root().join("compose.yaml"));
-    re(r"(?m)^  - ([^ #]*compose\.yaml)$")
-        .captures_iter(&text)
-        .map(|found| root().join(&found[1]))
-        .collect()
+    let found: Vec<PathBuf> = texts(&yaml(&root().join("compose.yaml"))["include"])
+        .iter()
+        .map(|path| root().join(path))
+        .collect();
+    assert!(!found.is_empty());
+    found
 }
 
 pub fn service_blocks(path: &Path) -> Services {
-    let top = re(r"^([a-z_]+):");
-    let name = re(r"^  ([a-z0-9_-]+):$");
-    let mut services = Services::new();
-    let mut section = None;
-    let mut service: Option<String> = None;
-    for line in read(path).lines() {
-        if let Some(found) = top.captures(line) {
-            section = Some(found[1].to_string());
-            service = None;
-            continue;
-        }
-        if section.as_deref() == Some("services")
-            && let Some(found) = name.captures(line)
-        {
-            services.insert(found[1].to_string(), Vec::new());
-            service = Some(found[1].to_string());
-            continue;
-        }
-        if let Some(service) = &service {
-            services.get_mut(service).unwrap().push(line.to_string());
-        }
-    }
-    services
+    serde_json::from_value(yaml(path)["services"].take()).unwrap()
 }
 
 pub fn all_services() -> Services {
@@ -88,20 +119,4 @@ pub fn services_with_doco_cd() -> Services {
     let mut services = all_services();
     services.extend(service_blocks(&doco_cd()));
     services
-}
-
-pub fn section(lines: &[String], key: &str) -> Vec<String> {
-    let header = re(r"^    [a-z_]+:");
-    let mut found = Vec::new();
-    let mut inside = false;
-    for line in lines {
-        if header.is_match(line) {
-            inside = line.trim() == format!("{key}:");
-            continue;
-        }
-        if inside && line.starts_with("      ") {
-            found.push(line.clone());
-        }
-    }
-    found
 }

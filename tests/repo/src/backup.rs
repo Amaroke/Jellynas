@@ -1,5 +1,5 @@
-use crate::compose::{all_services, doco_cd, re, root, service_blocks, set};
-use std::path::PathBuf;
+use crate::compose::{all_services, doco_cd, label, re, service_blocks, set, text, texts, volumes};
+use serde_json::Value;
 
 const STOP_LABEL: &str = "docker-volume-backup.stop-during-backup";
 const KEEP_RUNNING: [&str; 6] = [
@@ -11,42 +11,18 @@ const KEEP_RUNNING: [&str; 6] = [
     "dashboard",
 ];
 
-fn backup_compose() -> PathBuf {
-    root().join("services/backup/compose.yaml")
+fn backup() -> Value {
+    all_services().remove("backup").unwrap()
 }
 
-fn backup() -> Vec<String> {
-    service_blocks(&backup_compose()).remove("backup").unwrap()
-}
-
-fn setting(lines: &[String], key: &str) -> Option<String> {
-    let pattern = re(&format!(r"^      {}:(?: (.*))?$", regex::escape(key)));
-    lines.iter().enumerate().find_map(|(index, line)| {
-        let found = pattern.captures(line)?;
-        let value = match found.get(1).map(|value| value.as_str()) {
-            Some(value) if !value.is_empty() => value.to_string(),
-            _ => lines[index + 1].trim().to_string(),
-        };
-        Some(value.trim_matches(['\'', '"']).to_string())
-    })
-}
-
-fn volumes(lines: &[String]) -> Vec<String> {
-    let volume = re(r"^      - (\$\{[A-Z_]+\}\S*)$");
-    lines
-        .iter()
-        .filter_map(|line| volume.captures(line).map(|found| found[1].to_string()))
-        .collect()
-}
-
-fn mounts_appdata(lines: &[String]) -> bool {
-    volumes(lines)
+fn mounts_appdata(service: &Value) -> bool {
+    volumes(service)
         .iter()
         .any(|volume| volume.starts_with("${APPDATA_ROOT}"))
 }
 
-fn backup_setting(key: &str) -> Option<String> {
-    setting(&backup(), key)
+pub fn backup_setting(key: &str) -> Option<String> {
+    text(&backup()["environment"][key])
 }
 
 pub fn backup_hour() -> u32 {
@@ -111,9 +87,9 @@ fn every_service_with_appdata_says_whether_it_stops() {
     let keep_running = set(KEEP_RUNNING);
     let mut undecided = Vec::new();
     let mut both = Vec::new();
-    for (service, lines) in all_services() {
-        let stops = setting(&lines, STOP_LABEL).as_deref() == Some("true");
-        if mounts_appdata(&lines) && !stops && !keep_running.contains(&service) {
+    for (service, found) in all_services() {
+        let stops = label(&found, STOP_LABEL).as_deref() == Some("true");
+        if mounts_appdata(&found) && !stops && !keep_running.contains(&service) {
             undecided.push(service.clone());
         }
         if stops && keep_running.contains(&service) {
@@ -126,10 +102,10 @@ fn every_service_with_appdata_says_whether_it_stops() {
 
 #[test]
 fn only_services_with_appdata_stop() {
-    for (service, lines) in all_services() {
-        if let Some(value) = setting(&lines, STOP_LABEL) {
+    for (service, found) in all_services() {
+        if let Some(value) = label(&found, STOP_LABEL) {
             assert_eq!("true", value, "{service}");
-            assert!(mounts_appdata(&lines), "{service}");
+            assert!(mounts_appdata(&found), "{service}");
         }
     }
 }
@@ -137,15 +113,16 @@ fn only_services_with_appdata_stop() {
 #[test]
 fn uptime_kuma_stops_with_the_services_it_watches() {
     let uptime_kuma = all_services().remove("uptime-kuma").unwrap();
-    assert_eq!(Some("true".to_string()), setting(&uptime_kuma, STOP_LABEL));
+    assert_eq!(Some("true".to_string()), label(&uptime_kuma, STOP_LABEL));
 }
 
 #[test]
 fn authelia_waits_for_lldap_when_the_backup_restarts_them() {
     let mut services = all_services();
     let lldap = services.remove("lldap").unwrap();
-    assert_eq!(Some("true".to_string()), setting(&lldap, STOP_LABEL));
-    let authelia = services.remove("authelia").unwrap().join(" ");
+    assert_eq!(Some("true".to_string()), label(&lldap, STOP_LABEL));
+    let entrypoint = &services["authelia"]["entrypoint"];
+    let authelia = texts(entrypoint).join(" ");
     assert!(authelia.contains("until wget -q --spider http://lldap:17170/health"));
     assert!(authelia.contains("exec /app/entrypoint.sh \"$$@\""));
 }
@@ -153,7 +130,7 @@ fn authelia_waits_for_lldap_when_the_backup_restarts_them() {
 #[test]
 fn doco_cd_waits_for_the_end_of_the_backup() {
     let doco_cd = service_blocks(&doco_cd()).remove("doco-cd").unwrap();
-    assert_eq!(Some("true".to_string()), setting(&doco_cd, STOP_LABEL));
+    assert_eq!(Some("true".to_string()), label(&doco_cd, STOP_LABEL));
 }
 
 #[test]

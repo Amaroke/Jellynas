@@ -124,63 +124,6 @@ pub fn read_only(service: &str, path: &str, probe: WriteProbe) -> Line {
     }
 }
 
-pub fn relative_mounts(data_root: &str, sources: &[String]) -> Vec<(String, String)> {
-    let mut found = Vec::new();
-    for source in sources.iter().filter(|source| !source.is_empty()) {
-        if data_root.starts_with(&format!("{source}/")) {
-            found.push(("/".to_string(), source.clone()));
-        }
-        if source == data_root {
-            found.push(("/".to_string(), source.clone()));
-        } else if let Some(relative) = source.strip_prefix(&format!("{data_root}/")) {
-            found.push((relative.to_string(), source.clone()));
-        }
-    }
-    found
-}
-
-fn under(relative: &str, path: &str) -> bool {
-    relative == path || relative.starts_with(&format!("{path}/"))
-}
-
-pub fn not_mounted(
-    service: &str,
-    subpath: &str,
-    promise: &str,
-    mounts: &[(String, String)],
-) -> Line {
-    let mounted: Vec<String> = mounts
-        .iter()
-        .filter(|(relative, _)| subpath.is_empty() || relative == "/" || under(relative, subpath))
-        .map(|(_, source)| source.clone())
-        .collect();
-    if mounted.is_empty() {
-        Line::pass(service, promise)
-    } else {
-        Line::fail(
-            service,
-            format!("mounts{}, expected that it {promise}", spaced(&mounted)),
-        )
-    }
-}
-
-pub fn mounts_only(service: &str, allowed: &[&str], mounts: &[(String, String)]) -> Line {
-    let stray: Vec<String> = mounts
-        .iter()
-        .filter(|(relative, _)| !allowed.iter().any(|path| under(relative, path)))
-        .map(|(_, source)| source.clone())
-        .collect();
-    let allowed = allowed.join(" ");
-    if stray.is_empty() {
-        Line::pass(service, format!("mounts only {allowed}"))
-    } else {
-        Line::fail(
-            service,
-            format!("mounts{}, expected only {allowed}", spaced(&stray)),
-        )
-    }
-}
-
 pub fn mounted_read_only(service: &str, target: &str, writable: Option<Option<bool>>) -> Line {
     match writable {
         None => Line::fail(
@@ -545,60 +488,6 @@ mod tests {
         assert_eq!(
             doco_cd("").promise,
             "container is missing, the NAS no longer follows main"
-        );
-    }
-
-    #[test]
-    fn maps_mounts_under_the_data_root() {
-        let sources = strings(&[
-            "/mnt/tank/data/media",
-            "/mnt/tank",
-            "/mnt/tank/data",
-            "/config",
-            "",
-        ]);
-        assert_eq!(
-            relative_mounts("/mnt/tank/data", &sources),
-            vec![
-                ("media".to_string(), "/mnt/tank/data/media".to_string()),
-                ("/".to_string(), "/mnt/tank".to_string()),
-                ("/".to_string(), "/mnt/tank/data".to_string()),
-            ]
-        );
-    }
-
-    #[test]
-    fn finds_forbidden_mounts() {
-        let mounts = vec![
-            ("torrents/x".to_string(), "/d/torrents/x".to_string()),
-            ("mediafiles".to_string(), "/d/mediafiles".to_string()),
-        ];
-        assert!(not_mounted("a", "media", "does not mount the media tree", &mounts).pass);
-        assert_eq!(
-            not_mounted("a", "torrents", "does not mount the torrents tree", &mounts).promise,
-            "mounts /d/torrents/x, expected that it does not mount the torrents tree"
-        );
-        assert_eq!(
-            not_mounted("a", "", "has no media mount", &mounts).promise,
-            "mounts /d/torrents/x /d/mediafiles, expected that it has no media mount"
-        );
-        let root = vec![("/".to_string(), "/d".to_string())];
-        assert!(!not_mounted("a", "media", "p", &root).pass);
-    }
-
-    #[test]
-    fn allows_only_the_listed_mounts() {
-        let mounts = vec![
-            ("media/books/x".to_string(), "/d/media/books/x".to_string()),
-            ("media/movies".to_string(), "/d/media/movies".to_string()),
-        ];
-        assert_eq!(
-            mounts_only("kavita", &["media/books", "media/manga"], &mounts).promise,
-            "mounts /d/media/movies, expected only media/books media/manga"
-        );
-        assert_eq!(
-            mounts_only("kavita", &["media"], &mounts),
-            Line::pass("kavita", "mounts only media")
         );
     }
 

@@ -1,29 +1,15 @@
-use crate::compose::{re, read, root};
-use std::fs;
-use std::path::{Path, PathBuf};
+use crate::compose::{files, re, read, root};
+use std::path::Path;
 
-const SKIPPED: [&str; 4] = [".git", "target", "node_modules", ".claude"];
 const CHECKED: [&str; 7] = ["md", "yaml", "yml", "json", "sh", "html", "js"];
 const NAMED: [&str; 2] = ["Caddyfile", ".env.example"];
 
-fn checked_files(dir: &Path, found: &mut Vec<PathBuf>) {
-    for entry in fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        let name = path.file_name().unwrap().to_string_lossy().to_string();
-        if path.is_dir() {
-            if !SKIPPED.contains(&name.as_str()) {
-                checked_files(&path, found);
-            }
-            continue;
-        }
-        let extension = path
-            .extension()
-            .map(|extension| extension.to_string_lossy().to_string())
-            .unwrap_or_default();
-        if CHECKED.contains(&extension.as_str()) || NAMED.contains(&name.as_str()) {
-            found.push(path);
-        }
-    }
+fn is_checked(path: &str) -> bool {
+    let path = Path::new(path);
+    let is_in = |known: &[&str], name: Option<&std::ffi::OsStr>| {
+        name.is_some_and(|name| known.iter().any(|known| name == *known))
+    };
+    is_in(&CHECKED, path.extension()) || is_in(&NAMED, path.file_name())
 }
 
 fn portless_addresses(text: &str) -> Vec<String> {
@@ -49,15 +35,13 @@ fn a_portless_address_is_caught() {
 
 #[test]
 fn every_address_behind_caddy_names_its_port() {
-    let mut files = Vec::new();
-    checked_files(&root(), &mut files);
-    let portless: Vec<String> = files
-        .iter()
+    let portless: Vec<String> = files()
+        .into_iter()
+        .filter(|path| is_checked(path))
         .flat_map(|path| {
-            let shown = path.strip_prefix(root()).unwrap().display().to_string();
-            portless_addresses(&read(path))
+            portless_addresses(&read(&root().join(&path)))
                 .into_iter()
-                .map(move |address| format!("{shown}: {address}"))
+                .map(move |address| format!("{path}: {address}"))
         })
         .collect();
     assert!(

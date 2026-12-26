@@ -1,24 +1,7 @@
-use crate::compose::{all_services, doco_cd, re, read, root, service_blocks};
+use crate::compose::{all_services, doco_cd, files, re, read, root, service_blocks};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
-
-fn files() -> BTreeSet<String> {
-    let output = Command::new("git")
-        .args(["ls-files", "-z", "--cached", "--others"])
-        .arg("--exclude-standard")
-        .current_dir(root())
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    String::from_utf8(output.stdout)
-        .unwrap()
-        .split('\0')
-        .filter(|path| !path.is_empty() && root().join(path).is_file())
-        .map(str::to_string)
-        .collect()
-}
 
 fn markdown() -> BTreeMap<String, String> {
     files()

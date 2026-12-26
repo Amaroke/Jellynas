@@ -1,7 +1,6 @@
-use crate::compose::{all_services, re, read, root, set};
+use crate::compose::{all_services, re, set, text};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 
 const WITHOUT_MONITOR: [&str; 1] = ["uptime-kuma"];
 const MONITOR_TYPES: [&str; 2] = ["http", "docker"];
@@ -20,55 +19,28 @@ struct Entity {
     settings: BTreeMap<String, String>,
 }
 
-fn uptime_kuma() -> PathBuf {
-    root().join("services/uptime-kuma/compose.yaml")
-}
-
-fn unquoted(value: &str) -> String {
-    let bytes = value.as_bytes();
-    if bytes.len() >= 2 && bytes[0] == bytes[bytes.len() - 1] && matches!(bytes[0], b'\'' | b'"') {
-        return value[1..value.len() - 1].to_string();
-    }
-    value.to_string()
-}
-
-fn labels(lines: &[String]) -> Vec<Label> {
-    let label = re(r"^      kuma\.([a-z0-9-]+)\.([a-z_]+)\.([a-z_]+):(?: (.*))?$");
-    let mut found: Vec<Label> = Vec::new();
-    let mut open = false;
-    for line in lines {
-        if let Some(captured) = label.captures(line) {
-            found.push(Label {
-                entity: captured[1].to_string(),
-                kind: captured[2].to_string(),
-                setting: captured[3].to_string(),
-                value: captured
-                    .get(4)
-                    .map_or("", |value| value.as_str())
-                    .to_string(),
-            });
-            open = true;
-        } else if open && line.starts_with("        ") {
-            let value = &mut found.last_mut().unwrap().value;
-            *value = if value.is_empty() || value == ">-" {
-                line.trim().to_string()
-            } else {
-                format!("{value} {}", line.trim())
-            };
-        } else {
-            open = false;
-        }
-    }
-    for label in &mut found {
-        label.value = unquoted(&label.value);
-    }
-    found
+fn labels(service: &Value) -> Vec<Label> {
+    service["labels"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(key, value)| {
+            let mut parts = key.strip_prefix("kuma.")?.splitn(3, '.');
+            let mut part = || parts.next().expect(key).to_string();
+            Some(Label {
+                entity: part(),
+                kind: part(),
+                setting: part(),
+                value: text(value).expect(key),
+            })
+        })
+        .collect()
 }
 
 fn all_labels() -> BTreeMap<String, Vec<Label>> {
     all_services()
         .into_iter()
-        .map(|(service, lines)| (service, labels(&lines)))
+        .map(|(name, service)| (name, labels(&service)))
         .collect()
 }
 
@@ -88,13 +60,11 @@ fn entities() -> BTreeMap<String, Entity> {
 }
 
 fn default_settings() -> BTreeMap<String, BTreeMap<String, String>> {
-    let text = read(&uptime_kuma());
-    let block = re(r"(?m)^      AUTOKUMA__DEFAULT_SETTINGS: \|-\n((?:        .*\n)+)")
-        .captures(&text)
-        .unwrap();
+    let autokuma = all_services().remove("autokuma").unwrap();
+    let lines = text(&autokuma["environment"]["AUTOKUMA__DEFAULT_SETTINGS"]).unwrap();
     let mut settings: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
-    for line in block[1].lines() {
-        let (key, value) = line.trim().split_once(": ").unwrap();
+    for line in lines.lines() {
+        let (key, value) = line.split_once(": ").unwrap();
         let (kind, setting) = key.split_once('.').unwrap();
         settings
             .entry(kind.to_string())

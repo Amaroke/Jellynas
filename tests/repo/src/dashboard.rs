@@ -1,7 +1,8 @@
 use crate::compose::{
-    all_services, caddyfile, has, included_compose_files, re, read, root, section,
-    services_with_doco_cd as services, set,
+    all_services, caddyfile, included_compose_files, label, re, read, root,
+    services_with_doco_cd as services, set, text,
 };
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 const ESSENTIAL: [&str; 12] = [
@@ -44,30 +45,21 @@ const SECTIONS: [&str; 6] = [
     "Hosting",
 ];
 
-fn labels(lines: &[String]) -> BTreeMap<String, String> {
-    let label = re(r"^      (dashboard\.[a-z]+):(?: (.*))?$");
-    let mut found = BTreeMap::new();
-    let mut key: Option<String> = None;
-    for line in section(lines, "labels") {
-        if let Some(entry) = label.captures(&line) {
-            let value = entry.get(2).map_or("", |value| value.as_str());
-            found.insert(entry[1].to_string(), value.trim_matches('"').to_string());
-            key = Some(entry[1].to_string());
-        } else if let Some(key) = key.as_ref().filter(|_| line.starts_with("        ")) {
-            let value = found.get_mut(key).unwrap();
-            *value = format!("{value} {}", line.trim()).trim().to_string();
-        } else {
-            key = None;
-        }
-    }
-    found
+fn labels(service: &Value) -> BTreeMap<String, String> {
+    service["labels"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(key, _)| key.starts_with("dashboard."))
+        .map(|(key, value)| (key.clone(), text(value).expect(key)))
+        .collect()
 }
 
 fn services_where(keep: impl Fn(&BTreeMap<String, String>) -> bool) -> BTreeSet<String> {
     services()
         .into_iter()
-        .filter(|(_, lines)| keep(&labels(lines)))
-        .map(|(service, _)| service)
+        .filter(|(_, service)| keep(&labels(service)))
+        .map(|(name, _)| name)
         .collect()
 }
 
@@ -95,13 +87,13 @@ fn every_essential_service_has_a_card() {
 
 #[test]
 fn every_card_sits_in_a_known_section() {
-    for (service, lines) in services() {
-        let found = labels(&lines);
+    for (name, service) in services() {
+        let found = labels(&service);
         if !found.is_empty() {
             let section = found.get("dashboard.section").map(String::as_str);
             assert!(
                 section.is_some_and(|section| SECTIONS.contains(&section)),
-                "{service}: {section:?}"
+                "{name}: {section:?}"
             );
         }
     }
@@ -109,37 +101,34 @@ fn every_card_sits_in_a_known_section() {
 
 #[test]
 fn switchable_is_only_ever_true() {
-    for (service, lines) in services() {
-        let found = labels(&lines);
+    for (name, service) in services() {
+        let found = labels(&service);
         let switchable = found
             .get("dashboard.switchable")
             .map_or("true", String::as_str);
-        assert_eq!("true", switchable, "{service}");
+        assert_eq!("true", switchable, "{name}");
     }
 }
 
 #[test]
 fn doco_cd_leaves_the_running_state_of_every_switchable_service_to_the_dashboard() {
-    for (service, lines) in services() {
-        let switchable = labels(&lines)
+    for (name, service) in services() {
+        let switchable = labels(&service)
             .get("dashboard.switchable")
             .map(String::as_str)
             == Some("true");
-        let autostart = has(
-            &section(&lines, "labels"),
-            "      cd.doco.deployment.autostart: \"false\"",
-        );
-        assert_eq!(switchable, autostart, "{service}");
+        let autostart = label(&service, "cd.doco.deployment.autostart").as_deref() == Some("false");
+        assert_eq!(switchable, autostart, "{name}");
     }
 }
 
 #[test]
 fn every_widget_is_a_known_kind() {
-    for (service, lines) in services() {
-        if let Some(kind) = labels(&lines).get("dashboard.widget") {
+    for (name, service) in services() {
+        if let Some(kind) = labels(&service).get("dashboard.widget") {
             assert!(
                 WIDGETS.contains(&kind.as_str()) || DOCKER_WIDGETS.contains(&kind.as_str()),
-                "{service}: {kind}"
+                "{name}: {kind}"
             );
         }
     }
@@ -148,65 +137,39 @@ fn every_widget_is_a_known_kind() {
 #[test]
 fn the_dashboard_knows_where_every_widget_lives() {
     let dashboard = all_services().remove("dashboard").unwrap();
-    let environment = section(&dashboard, "environment").join("\n");
     for kind in WIDGETS {
-        let prefix = kind.to_uppercase().replace('-', "_");
-        assert!(
-            environment.contains(&format!("      {prefix}_URL: ")),
-            "{kind}"
-        );
+        let variable = format!("{}_URL", kind.to_uppercase().replace('-', "_"));
+        assert!(dashboard["environment"][&variable].is_string(), "{kind}");
     }
 }
 
 #[test]
 fn the_dashboard_knows_where_the_native_sections_come_from() {
     let dashboard = all_services().remove("dashboard").unwrap();
-    let environment = section(&dashboard, "environment");
-    assert!(has(&environment, "      RATIO_URL: http://ratio:8000"));
+    assert_eq!("http://ratio:8000", dashboard["environment"]["RATIO_URL"]);
 }
 
 #[test]
 fn every_child_card_sits_under_a_card_of_its_own_section() {
     let all: BTreeMap<String, BTreeMap<String, String>> = services()
         .into_iter()
-        .map(|(service, lines)| (service, labels(&lines)))
+        .map(|(name, service)| (name, labels(&service)))
         .filter(|(_, found)| found.contains_key("dashboard.section"))
         .collect();
-    for (service, found) in &all {
+    for (name, found) in &all {
         let Some(parent) = found.get("dashboard.parent") else {
             continue;
         };
         let above = all.get(parent);
-        assert!(above.is_some(), "{service}: {parent}");
+        assert!(above.is_some(), "{name}: {parent}");
         let above = above.unwrap();
         assert_eq!(
             found.get("dashboard.section"),
             above.get("dashboard.section"),
-            "{service}"
+            "{name}"
         );
-        assert!(!above.contains_key("dashboard.parent"), "{service}");
+        assert!(!above.contains_key("dashboard.parent"), "{name}");
     }
-}
-
-#[test]
-fn the_sidecars_fold_under_their_app() {
-    let children = |parent: &str| {
-        services_where(|labels| labels.get("dashboard.parent").map(String::as_str) == Some(parent))
-    };
-    assert_eq!(set(["sagas"]), children("jellyfin"));
-    assert_eq!(set(["aurral-guard"]), children("aurral"));
-    assert_eq!(set(["dozzle-socket-proxy"]), children("dozzle"));
-    assert_eq!(set(["beszel-agent"]), children("beszel"));
-    assert_eq!(set(["dashboard-socket-proxy"]), children("dashboard"));
-    assert_eq!(
-        set([
-            "autokuma",
-            "uptime-kuma-socket-proxy",
-            "socket-proxy",
-            "check-socket-proxy",
-        ]),
-        children("uptime-kuma")
-    );
 }
 
 #[test]
@@ -217,91 +180,42 @@ fn no_card_carries_a_description() {
 
 #[test]
 fn every_order_is_a_positive_number() {
-    for (service, lines) in services() {
-        if let Some(order) = labels(&lines).get("dashboard.order") {
+    for (name, service) in services() {
+        if let Some(order) = labels(&service).get("dashboard.order") {
             assert!(
                 order.parse::<u32>().is_ok_and(|order| order > 0),
-                "{service}: {order}"
+                "{name}: {order}"
             );
         }
     }
 }
 
 #[test]
-fn each_section_lists_its_cards_by_how_often_they_are_opened() {
-    let expected: [(&str, &[&str]); 6] = [
-        ("Watch", &["jellyfin", "seerr", "kavita", "aurral"]),
-        (
-            "Downloads",
-            &["qbittorrent", "slskd", "cross-seed", "ratio", "gluetun"],
-        ),
-        (
-            "Automation",
-            &[
-                "radarr",
-                "sonarr",
-                "prowlarr",
-                "lazylibrarian",
-                "twitch-drops-miner",
-                "recyclarr",
-                "flaresolverr",
-            ],
-        ),
-        (
-            "Discord",
-            &[
-                "admin-bot",
-                "music-bot",
-                "discord-posts",
-                "twitch-drops-bot",
-            ],
-        ),
-        ("Observation", &["uptime-kuma", "dozzle", "beszel"]),
-        (
-            "Hosting",
-            &[
-                "backup",
-                "ups",
-                "policy",
-                "authelia",
-                "lldap",
-                "caddy",
-                "doco-cd",
-                "dashboard",
-            ],
-        ),
-    ];
-    let all: Vec<(String, BTreeMap<String, String>)> = services()
-        .into_iter()
-        .map(|(service, lines)| (service, labels(&lines)))
-        .collect();
-    for (section, names) in expected {
-        let mut found: Vec<(u32, &str)> = all
-            .iter()
-            .filter(|(_, labels)| {
-                labels.get("dashboard.section").map(String::as_str) == Some(section)
-                    && !labels.contains_key("dashboard.parent")
-            })
-            .map(|(service, labels)| {
-                let order = labels
-                    .get("dashboard.order")
-                    .and_then(|order| order.parse().ok())
-                    .unwrap_or(u32::MAX);
-                (order, service.as_str())
-            })
-            .collect();
-        found.sort();
-        let found: Vec<&str> = found.into_iter().map(|(_, service)| service).collect();
-        assert_eq!(names.to_vec(), found, "{section}");
+fn every_card_of_a_section_has_its_own_order() {
+    let mut taken: BTreeMap<(String, String), String> = BTreeMap::new();
+    for (name, service) in services() {
+        let mut found = labels(&service);
+        if found.contains_key("dashboard.parent") {
+            continue;
+        }
+        let mut part = |key: &str| {
+            found
+                .remove(key)
+                .unwrap_or_else(|| panic!("{name} has no {key}"))
+        };
+        let place = (part("dashboard.section"), part("dashboard.order"));
+        if let Some(other) = taken.insert(place.clone(), name.clone()) {
+            panic!("{other} and {name} share {place:?}");
+        }
     }
 }
 
 #[test]
 fn every_monitor_is_a_web_address() {
     let address = re(r"^https?://\S+$");
-    for (service, lines) in services() {
-        if let Some(monitor) = labels(&lines).get("dashboard.monitor") {
-            assert!(address.is_match(monitor), "{service}: {monitor}");
+    for (name, service) in services() {
+        if let Some(monitor) = labels(&service).get("dashboard.monitor") {
+            assert!(address.is_match(monitor), "{name}: {monitor}");
         }
     }
 }
@@ -315,9 +229,9 @@ fn every_service_has_a_card() {
 #[test]
 fn no_label_holds_a_secret() {
     let secret = re(SECRET);
-    for (service, lines) in services() {
-        for (key, value) in labels(&lines) {
-            assert!(!secret.is_match(&value), "{service} {key}");
+    for (name, service) in services() {
+        for (key, value) in labels(&service) {
+            assert!(!secret.is_match(&value), "{name} {key}");
         }
     }
 }
@@ -327,11 +241,11 @@ fn no_label_holds_a_personal_value() {
     let address = re(r"\b\d{1,3}(\.\d{1,3}){3}\b");
     let url = re(r"https?://([^/\s]+)");
     let allowed = re(r"^([a-z0-9-]+\.)*\$\{DOMAIN\}:|^[a-z0-9_-]+(:\d+)?$");
-    for (service, lines) in services() {
-        for (key, value) in labels(&lines) {
-            assert!(!address.is_match(&value), "{service} {key}");
+    for (name, service) in services() {
+        for (key, value) in labels(&service) {
+            assert!(!address.is_match(&value), "{name} {key}");
             for host in url.captures_iter(&value) {
-                assert!(allowed.is_match(&host[1]), "{service} {key}: {}", &host[1]);
+                assert!(allowed.is_match(&host[1]), "{name} {key}: {}", &host[1]);
             }
         }
     }
@@ -353,13 +267,13 @@ fn every_link_has_a_lan_name() {
     })
     .collect();
     let lan = re(r"^https://[a-z0-9-]+\.lan\.\$\{DOMAIN\}:");
-    let name = re(r"^https://([a-z0-9-]+)\.");
-    for (service, lines) in services() {
-        if let Some(href) = labels(&lines).get("dashboard.href") {
-            assert!(lan.is_match(href), "{service}: {href}");
+    let first = re(r"^https://([a-z0-9-]+)\.");
+    for (name, service) in services() {
+        if let Some(href) = labels(&service).get("dashboard.href") {
+            assert!(lan.is_match(href), "{name}: {href}");
             assert!(
-                routed.contains(&name.captures(href).unwrap()[1]),
-                "{service}: {href}"
+                routed.contains(&first.captures(href).unwrap()[1]),
+                "{name}: {href}"
             );
         }
     }

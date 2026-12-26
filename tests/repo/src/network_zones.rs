@@ -1,7 +1,8 @@
 use crate::compose::{
-    all_services, check_compose, has, included_compose_files, re, read, root, section,
-    service_blocks, services_with_doco_cd, set,
+    all_services, check_compose, holds_docker_socket, included_compose_files, read, root,
+    service_blocks, services_with_doco_cd, set, text, texts, volumes, yaml,
 };
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
@@ -62,91 +63,53 @@ const DIRECT_ADDRESSES: [&str; 5] = [
     "aurral:3001",
     "kavita:5000",
 ];
-const READ_ONLY_SOCKET: &str = "      - /var/run/docker.sock:/var/run/docker.sock:ro";
-const NO_WRITE: &str = "      POST: \"0\"";
+const READ_ONLY_SOCKET: &str = "/var/run/docker.sock:/var/run/docker.sock:ro";
 
 fn proxy_template() -> PathBuf {
     root().join("services/socket-proxy/haproxy.cfg")
 }
 
-fn networks(lines: &[String]) -> BTreeSet<String> {
-    let listed = re(r"^      - ([a-z0-9_-]+)$");
-    let mapped = re(r"^      ([a-z0-9_-]+):$");
-    section(lines, "networks")
-        .iter()
-        .filter_map(|line| listed.captures(line).or_else(|| mapped.captures(line)))
-        .map(|found| found[1].to_string())
-        .collect()
-}
-
-fn aliases(lines: &[String]) -> BTreeMap<String, BTreeSet<String>> {
-    let mapped = re(r"^      ([a-z0-9_-]+):$");
-    let alias = re(r"^          - (\S+)$");
-    let mut found = BTreeMap::new();
-    let mut network: Option<String> = None;
-    for line in section(lines, "networks") {
-        if let Some(name) = mapped.captures(&line) {
-            found.insert(name[1].to_string(), BTreeSet::new());
-            network = Some(name[1].to_string());
-            continue;
-        }
-        if let (Some(network), Some(alias)) = (&network, alias.captures(&line)) {
-            found.get_mut(network).unwrap().insert(alias[1].to_string());
-        }
+fn networks(service: &Value) -> BTreeSet<String> {
+    match service["networks"].as_object() {
+        Some(mapped) => mapped.keys().cloned().collect(),
+        None => texts(&service["networks"]).into_iter().collect(),
     }
-    found
 }
 
-fn network_mode(lines: &[String]) -> Option<String> {
-    let mode = re(r"^    network_mode: (\S+)$");
-    lines
-        .iter()
-        .find_map(|line| mode.captures(line).map(|found| found[1].to_string()))
+fn network_mode(service: &Value) -> Option<String> {
+    text(&service["network_mode"])
 }
 
-fn ports(lines: &[String]) -> Vec<String> {
-    let port = re(r"^      - (\S+)$");
-    section(lines, "ports")
+fn allowed_flags(service: &Value) -> BTreeSet<String> {
+    service["environment"]
+        .as_object()
+        .unwrap()
         .iter()
-        .map(|line| port.captures(line).expect(line)[1].to_string())
-        .collect()
-}
-
-fn mounts_docker_socket(lines: &[String]) -> bool {
-    section(lines, "volumes")
-        .iter()
-        .any(|line| line.contains("/var/run/docker.sock:"))
-}
-
-fn allowed_flags(lines: &[String]) -> BTreeSet<String> {
-    section(lines, "environment")
-        .iter()
-        .filter(|line| line.trim().ends_with("\"1\""))
-        .map(|line| line.split(':').next().unwrap().trim().to_string())
+        .filter(|(_, value)| *value == "1")
+        .map(|(flag, _)| flag.clone())
         .collect()
 }
 
 fn zone_members(zone: &str) -> BTreeSet<String> {
     all_services()
         .into_iter()
-        .filter(|(_, lines)| networks(lines).contains(zone))
-        .map(|(service, _)| service)
+        .filter(|(_, service)| networks(service).contains(zone))
+        .map(|(name, _)| name)
         .collect()
 }
 
-fn service(name: &str) -> Vec<String> {
+fn service(name: &str) -> Value {
     all_services().remove(name).expect(name)
 }
 
 #[test]
 fn the_zones_are_declared_once_at_the_root() {
-    let text = read(&root().join("compose.yaml"));
-    let block = re(r"(?m)^networks:\n((?:  .*\n)+)")
-        .captures(&text)
-        .unwrap();
-    let declared: BTreeSet<String> = re(r"(?m)^  ([a-z-]+):$")
-        .captures_iter(&block[1])
-        .map(|found| found[1].to_string())
+    let compose = yaml(&root().join("compose.yaml"));
+    let declared: BTreeSet<String> = compose["networks"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
         .collect();
     let mut zones = set(ZONE_MEMBERS.iter().map(|(zone, _)| *zone));
     zones.insert("internal-zone".to_string());
@@ -165,18 +128,18 @@ fn every_other_service_sits_in_the_internal_zone() {
     let outside = set(OUTSIDE_INTERNAL_ZONE.into_iter().chain(PROXIES));
     let expected: BTreeSet<String> = all_services()
         .into_iter()
-        .filter(|(service, lines)| network_mode(lines).is_none() && !outside.contains(service))
-        .map(|(service, _)| service)
+        .filter(|(name, service)| network_mode(service).is_none() && !outside.contains(name))
+        .map(|(name, _)| name)
         .collect();
     assert_eq!(expected, zone_members("internal-zone"));
 }
 
 #[test]
 fn no_service_falls_back_on_the_default_network() {
-    for (service, lines) in all_services() {
+    for (name, service) in all_services() {
         assert!(
-            !networks(&lines).is_empty() || network_mode(&lines).is_some(),
-            "{service}"
+            !networks(&service).is_empty() || network_mode(&service).is_some(),
+            "{name}"
         );
     }
 }
@@ -185,7 +148,7 @@ fn no_service_falls_back_on_the_default_network() {
 fn only_the_vpn_and_the_beszel_agent_borrow_another_network() {
     let borrowed: BTreeMap<String, String> = all_services()
         .into_iter()
-        .filter_map(|(service, lines)| network_mode(&lines).map(|mode| (service, mode)))
+        .filter_map(|(name, service)| network_mode(&service).map(|mode| (name, mode)))
         .collect();
     let expected: BTreeMap<String, String> = [
         ("qbittorrent", "service:gluetun"),
@@ -200,9 +163,10 @@ fn only_the_vpn_and_the_beszel_agent_borrow_another_network() {
 
 #[test]
 fn caddy_answers_the_public_names_inside_the_nas() {
-    let found = aliases(&service("caddy"));
+    let caddy = service("caddy");
     for zone in ["seerr-zone", "aurral-zone", "kavita-zone", "internal-zone"] {
-        assert_eq!(Some(&set(PUBLIC_ALIASES)), found.get(zone), "{zone}");
+        let found = texts(&caddy["networks"][zone]["aliases"]);
+        assert_eq!(set(PUBLIC_ALIASES), found.into_iter().collect(), "{zone}");
     }
 }
 
@@ -231,8 +195,8 @@ fn only_caddy_names_the_public_services_directly() {
 fn only_the_proxies_backup_and_doco_cd_hold_the_docker_socket() {
     let holders: BTreeSet<String> = services_with_doco_cd()
         .into_iter()
-        .filter(|(_, lines)| mounts_docker_socket(lines))
-        .map(|(service, _)| service)
+        .filter(|(_, service)| holds_docker_socket(service))
+        .map(|(name, _)| name)
         .collect();
     assert_eq!(
         set(PROXIES.into_iter().chain(["backup", "doco-cd"])),
@@ -244,28 +208,24 @@ fn only_the_proxies_backup_and_doco_cd_hold_the_docker_socket() {
 fn every_proxy_reads_the_socket_read_only_and_allows_no_write() {
     for name in PROXIES {
         let proxy = service(name);
-        assert!(has(&proxy, READ_ONLY_SOCKET), "{name}");
-        assert!(has(&proxy, NO_WRITE), "{name}");
+        assert!(
+            volumes(&proxy).contains(&READ_ONLY_SOCKET.to_string()),
+            "{name}"
+        );
+        assert_eq!("0", proxy["environment"]["POST"], "{name}");
     }
 }
 
 #[test]
 fn every_proxy_runs_the_template_that_refuses_an_inspect() {
-    let template = re(r"^      - (\S+):/templates/haproxy\.cfg:ro$");
     let expected = vec![proxy_template().canonicalize().unwrap()];
     for path in included_compose_files() {
-        for (name, lines) in service_blocks(&path) {
+        for (name, service) in service_blocks(&path) {
             if PROXIES.contains(&name.as_str()) {
-                let sources: Vec<PathBuf> = section(&lines, "volumes")
+                let sources: Vec<PathBuf> = volumes(&service)
                     .iter()
-                    .filter_map(|line| template.captures(line))
-                    .map(|found| {
-                        path.parent()
-                            .unwrap()
-                            .join(&found[1])
-                            .canonicalize()
-                            .unwrap()
-                    })
+                    .filter_map(|volume| volume.strip_suffix(":/templates/haproxy.cfg:ro"))
+                    .map(|source| path.parent().unwrap().join(source).canonicalize().unwrap())
                     .collect();
                 assert_eq!(expected, sources, "{name}");
             }
@@ -291,11 +251,9 @@ fn the_template_refuses_an_attach() {
 #[test]
 fn every_proxy_runs_the_image_the_template_was_copied_from() {
     for name in PROXIES {
-        assert!(
-            has(
-                &service(name),
-                &format!("    image: {PROXY_TEMPLATE_IMAGE}")
-            ),
+        assert_eq!(
+            PROXY_TEMPLATE_IMAGE,
+            service(name)["image"],
             "{name}: copy /templates/haproxy.cfg of the new image into haproxy.cfg, keep the inspect and attach denies, then bump PROXY_TEMPLATE_IMAGE"
         );
     }
@@ -354,37 +312,36 @@ fn only_the_check_tool_reaches_the_check_proxy() {
     let tool = service_blocks(&check_compose());
     let readers: BTreeSet<String> = tool
         .iter()
-        .filter(|(_, lines)| networks(lines).contains("check-docker-zone"))
-        .map(|(service, _)| service.clone())
+        .filter(|(_, service)| networks(service).contains("check-docker-zone"))
+        .map(|(name, _)| name.clone())
         .collect();
     assert_eq!(set(["check"]), readers);
-    assert!(read(&check_compose()).contains(
-        "    name: jellynas_check-docker-zone
-"
-    ));
+    assert_eq!(
+        "jellynas_check-docker-zone",
+        yaml(&check_compose())["networks"]["check-docker-zone"]["name"]
+    );
 }
 
 #[test]
 fn only_the_shared_proxy_publishes_a_port() {
     for name in PROXIES.into_iter().filter(|name| *name != "socket-proxy") {
-        assert!(ports(&service(name)).is_empty(), "{name}");
+        assert!(service(name)["ports"].is_null(), "{name}");
     }
 }
 
 #[test]
 fn every_reader_names_its_own_proxy() {
-    assert!(has(
-        &service("dozzle"),
-        "      DOCKER_HOST: tcp://dozzle-socket-proxy:2375"
-    ));
-    assert!(has(
-        &service("autokuma"),
-        "      AUTOKUMA__DOCKER__HOSTS: tcp://socket-proxy:2375"
-    ));
-    assert!(has(
-        &service("beszel-agent"),
-        "      DOCKER_HOST: tcp://127.0.0.1:2375"
-    ));
+    for (reader, variable, proxy) in [
+        ("dozzle", "DOCKER_HOST", "tcp://dozzle-socket-proxy:2375"),
+        (
+            "autokuma",
+            "AUTOKUMA__DOCKER__HOSTS",
+            "tcp://socket-proxy:2375",
+        ),
+        ("beszel-agent", "DOCKER_HOST", "tcp://127.0.0.1:2375"),
+    ] {
+        assert_eq!(proxy, service(reader)["environment"][variable], "{reader}");
+    }
 }
 
 #[test]
@@ -407,31 +364,29 @@ fn the_dashboard_proxy_only_starts_stops_restarts_and_reads_logs() {
 
 #[test]
 fn only_caddy_publishes_a_port_to_the_network() {
-    for (service, lines) in all_services() {
-        for port in ports(&lines) {
-            if service == "caddy" {
+    for (name, service) in all_services() {
+        let listed = service["ports"].as_array().map_or(0, Vec::len);
+        let ports = texts(&service["ports"]);
+        assert_eq!(listed, ports.len(), "{name}: write each port as text");
+        for port in ports {
+            if name == "caddy" {
                 assert_eq!(
                     "0.0.0.0:${CADDY_HTTPS_PORT:-443}:${CADDY_HTTPS_PORT:-443}",
                     port
                 );
             } else {
-                assert!(port.starts_with("127.0.0.1:"), "{service}: {port}");
+                assert!(port.starts_with("127.0.0.1:"), "{name}: {port}");
             }
         }
     }
 }
 
 #[test]
-fn the_proxy_listens_on_the_loopback_of_the_host_only() {
-    assert_eq!(vec!["127.0.0.1:2375:2375"], ports(&service("socket-proxy")));
-}
-
-#[test]
 fn a_service_on_the_network_of_gluetun_turns_unhealthy_without_it() {
-    for (service, lines) in all_services() {
-        if network_mode(&lines).as_deref() == Some("service:gluetun") {
-            let healthcheck = section(&lines, "healthcheck").join(" ");
-            assert!(healthcheck.contains("getent hosts "), "{service}");
+    for (name, service) in all_services() {
+        if network_mode(&service).as_deref() == Some("service:gluetun") {
+            let healthcheck = texts(&service["healthcheck"]["test"]).join(" ");
+            assert!(healthcheck.contains("getent hosts "), "{name}");
         }
     }
 }

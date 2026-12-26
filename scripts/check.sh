@@ -5,7 +5,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 env_file=${CHECK_ENV_FILE:-$root/.env}
 
 case "${1:-}" in
-  nas | farm | clean-nas) exec sh "$root/scripts/nas.sh" "$@" ;;
+  nas | farm | clean-nas) service= ;;
   repair-aurral | clean-slskd) service=repair ;;
   verify) service=verify ;;
   *) service=check ;;
@@ -26,6 +26,11 @@ devices() {
     fi
   done
 }
+
+if [ -z "$service" ]; then
+  . "$root/scripts/nas.sh"
+  exit
+fi
 
 install -d -o "$(value PUID)" -g "$(value PGID)" "$(value APPDATA_ROOT)/check"
 compose pull --quiet "$service"

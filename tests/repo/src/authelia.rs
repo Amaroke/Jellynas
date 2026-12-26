@@ -1,101 +1,84 @@
-use crate::compose::{re, read, root};
+use crate::compose::{re, root, text, texts, yaml};
+use serde_json::{Value, json};
 
 const KAVITA_COOKIE_DAYS: u64 = 7;
 const ACCESS_TOKEN_HOURS: u64 = 1;
 
-fn configuration() -> String {
-    read(&root().join("services/authelia/configuration.yml"))
+fn configuration() -> Value {
+    yaml(&root().join("services/authelia/configuration.yml"))
 }
 
-fn client(id: &str) -> Vec<String> {
-    let text = configuration();
-    let start = format!("      - client_id: {id}");
-    let mut lines = text.lines().skip_while(|line| *line != start);
-    let first = lines.next().unwrap_or_else(|| panic!("no client {id}"));
-    std::iter::once(first)
-        .chain(lines.take_while(|line| line.starts_with("        ")))
-        .map(str::to_string)
-        .collect()
+fn oidc() -> Value {
+    configuration()["identity_providers"]["oidc"].take()
 }
 
-fn list(lines: &[String], key: &str) -> Vec<String> {
-    let header = format!("        {key}:");
-    lines
-        .iter()
-        .skip_while(|line| **line != header)
-        .skip(1)
-        .take_while(|line| line.starts_with("          - "))
-        .map(|line| line.trim_start_matches("          - ").to_string())
-        .collect()
+fn client(id: &str) -> Value {
+    let oidc = oidc();
+    let mut clients = oidc["clients"].as_array().unwrap().iter();
+    clients
+        .find(|client| client["client_id"] == id)
+        .unwrap_or_else(|| panic!("no client {id}"))
+        .clone()
 }
 
-fn value(lines: &[String], key: &str) -> Option<String> {
-    let prefix = format!("        {key}: ");
-    lines
-        .iter()
-        .find_map(|line| line.strip_prefix(&prefix))
-        .map(|found| found.trim_matches(['\'', '"']).to_string())
-}
-
-fn lifespan(name: &str, token: &str) -> Option<u64> {
-    let text = configuration();
-    let block = re(&format!(
-        r"(?m)^        {}:\n((?:          .*\n)+)",
-        regex::escape(name)
-    ));
-    let found = block.captures(&text)?;
-    let line = re(&format!(
-        r"(?m)^          {}: (\d+)([hd])$",
-        regex::escape(token)
-    ));
-    let duration = line.captures(&found[1])?;
-    let amount: u64 = duration[1].parse().unwrap();
-    Some(if &duration[2] == "d" {
+fn hours(duration: &str) -> u64 {
+    let found = re(r"^(\d+)([hd])$").captures(duration).unwrap();
+    let amount: u64 = found[1].parse().unwrap();
+    if &found[2] == "d" {
         amount * 24
     } else {
         amount
-    })
+    }
 }
 
 #[test]
 fn kavita_asks_an_authorization_code_for_its_offline_access() {
     let kavita = client("kavita");
-    assert!(list(&kavita, "scopes").contains(&"offline_access".to_string()));
-    assert_eq!(list(&kavita, "response_types"), ["code"]);
+    assert!(texts(&kavita["scopes"]).contains(&"offline_access".to_string()));
+    assert_eq!(json!(["code"]), kavita["response_types"]);
 }
 
 #[test]
 fn the_refresh_token_of_kavita_outlives_its_session_cookie() {
-    let kavita = client("kavita");
-    let name = value(&kavita, "lifespan").expect("kavita has no lifespan");
-    let hours = lifespan(&name, "refresh_token").expect("no refresh_token lifespan");
+    let name = text(&client("kavita")["lifespan"]).expect("kavita has no lifespan");
+    let lifespan = &oidc()["lifespans"]["custom"][name.as_str()]["refresh_token"];
+    let hours = hours(&text(lifespan).expect("no refresh_token lifespan"));
     assert!(
         hours >= KAVITA_COOKIE_DAYS * 24 + ACCESS_TOKEN_HOURS,
         "{hours}h"
     );
 }
 
-fn block(text: &str, header: &str) -> String {
-    text.lines()
-        .skip_while(|line| *line != header)
-        .skip(1)
-        .take_while(|line| line.starts_with(' ') || line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n")
+fn names_a_group(rule: &Value) -> bool {
+    rule["subject"]
+        .as_str()
+        .is_some_and(|subject| subject.starts_with("group:jellynas_"))
 }
 
 #[test]
 fn an_account_outside_jellynas_users_signs_in_nowhere() {
-    let text = configuration();
-    let access = block(&text, "access_control:");
-    assert!(access.contains("  default_policy: deny"), "{access}");
-    for rule in access.split("    - domain:").skip(1) {
-        assert!(rule.contains("subject: \"group:jellynas_"), "{rule}");
+    let access = configuration()["access_control"].take();
+    assert_eq!("deny", access["default_policy"]);
+    let rules = access["rules"].as_array().unwrap();
+    assert!(!rules.is_empty());
+    for rule in rules {
+        assert!(names_a_group(rule), "{rule}");
     }
-    let policies = block(&text, "    authorization_policies:");
-    assert!(policies.contains("default_policy: deny"), "{policies}");
-    assert!(
-        policies.contains("subject: \"group:jellynas_users\""),
-        "{policies}"
-    );
+    let policies = oidc()["authorization_policies"].take();
+    let policies = policies.as_object().unwrap();
+    assert!(!policies.is_empty());
+    for (name, policy) in policies {
+        assert_eq!("deny", policy["default_policy"], "{name}");
+        for rule in policy["rules"].as_array().unwrap() {
+            assert!(names_a_group(rule), "{name}: {rule}");
+        }
+    }
+    for client in oidc()["clients"].as_array().unwrap() {
+        let policy = client["authorization_policy"].as_str();
+        assert!(
+            policy.is_some_and(|policy| policies.contains_key(policy)),
+            "{}",
+            client["client_id"]
+        );
+    }
 }

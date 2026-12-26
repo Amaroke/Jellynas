@@ -1,4 +1,4 @@
-use crate::compose::{caddyfile, root, service_blocks};
+use crate::compose::{all_services, caddyfile, volumes};
 
 fn public_site() -> String {
     let caddyfile = caddyfile();
@@ -58,12 +58,6 @@ fn the_lan_sites_write_no_access_log() {
 
 #[test]
 fn the_access_log_stays_on_the_appdata_of_caddy() {
-    let caddy = service_blocks(&root().join("services/caddy/compose.yaml"))
-        .remove("caddy")
-        .unwrap();
-    assert!(
-        caddy
-            .iter()
-            .any(|line| line.trim() == "- ${APPDATA_ROOT}/caddy/logs:/var/log/caddy")
-    );
+    let caddy = &all_services()["caddy"];
+    assert!(volumes(caddy).contains(&"${APPDATA_ROOT}/caddy/logs:/var/log/caddy".to_string()));
 }
