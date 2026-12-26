@@ -28,6 +28,20 @@ fn no_service_of_the_stack_builds_on_the_nas() {
 }
 
 #[test]
+fn the_images_build_with_the_rust_of_the_toolchain() {
+    let toolchain = read(&root().join("rust-toolchain.toml"));
+    let wanted = &re(r#"(?m)^channel = "(.+)"$"#)
+        .captures(&toolchain)
+        .unwrap()[1];
+    let dockerfile = read(&root().join("Dockerfile"));
+    let used: Vec<&str> = re(r"(?m)^FROM rust:([^-\s]+)")
+        .captures_iter(&dockerfile)
+        .map(|found| found.get(1).unwrap().as_str())
+        .collect();
+    assert_eq!(vec![wanted], used);
+}
+
+#[test]
 fn the_check_tool_builds_nowhere_on_the_nas() {
     let services = service_blocks(&check_compose());
     assert_eq!(Vec::<String>::new(), builders(&services));

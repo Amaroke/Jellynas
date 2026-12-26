@@ -439,14 +439,14 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         if entry.stage == stage {
             return Ok(());
         }
-        entry.stage = stage;
         self.posts
-            .edit(&entry.message, &message::body(&entry.info, &entry.stage))?;
-        println!("{} is now {:?}", entry.info.title, entry.stage);
+            .edit(&entry.message, &message::body(&entry.info, &stage))?;
+        println!("{} is now {stage:?}", entry.info.title);
+        entry.stage = stage;
         Ok(())
     }
 
-    pub fn refresh(&mut self, now: i64) -> Result<usize, String> {
+    pub fn refresh(&mut self, now: i64) -> Result<(), String> {
         let mut grouped: BTreeMap<String, (App, Vec<Value>)> = BTreeMap::new();
         for app in [App::Radarr, App::Sonarr] {
             for record in self.sources.queue(app)? {
@@ -512,13 +512,7 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         self.state
             .grabs
             .retain(|_, entry| entry.stage.open() || now - entry.seen < KEPT);
-        self.save()?;
-        Ok(self
-            .state
-            .grabs
-            .values()
-            .filter(|entry| entry.stage.open())
-            .count())
+        self.save()
     }
 
     pub fn press(&mut self, message: &str, button: Button, now: i64) -> Result<(), String> {

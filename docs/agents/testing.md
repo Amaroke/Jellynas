@@ -23,8 +23,7 @@ cargo test -p repo-tests docs
 They check that:
 
 - every relative link and anchor leads somewhere,
-- every service appears in `README.md` or in the pages of `docs/`, those of
-  `docs/agents` and `docs/adr` left out,
+- every service appears in `README.md` or in the pages of `docs/agents`,
 - every variable the docs name exists in `.env.example` or in the code. A name
   that ends with `_` stands for every variable that starts with it.
 

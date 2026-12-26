@@ -1,4 +1,5 @@
 use crate::message::{self, Message};
+use crate::store;
 use jiff::ZonedDateTime;
 use jiff::civil::Date;
 use serde_json::{Map, Value, json};
@@ -10,21 +11,6 @@ pub const PATCH_CHANNEL: &str = "patch";
 pub const LIMIT: usize = 3;
 const VIOLET: u32 = 0xA78BFA;
 const IMAGES: &str = "https://raw.githubusercontent.com/Amaroke/Jellynas/main/discord-posts";
-const MONTHS: [&str; 12] = [
-    "janvier",
-    "février",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-];
-
 pub trait Discord {
     fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<(u16, Value), String>;
 
@@ -225,19 +211,7 @@ impl Publisher<'_> {
     }
 
     pub fn saved(&self) -> Map<String, Value> {
-        fs::read(&self.state)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .and_then(|value| value.as_object().cloned())
-            .unwrap_or_default()
-    }
-
-    fn save(&self, saved: &Map<String, Value>) -> Result<(), String> {
-        if let Some(parent) = self.state.parent() {
-            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        }
-        let text = serde_json::to_string_pretty(saved).map_err(|error| error.to_string())?;
-        common::files::replace(&self.state, text + "\n").map_err(|error| error.to_string())
+        store::load(&self.state)
     }
 
     fn set(&self, key: &str, id: Option<&str>) -> Result<(), String> {
@@ -246,7 +220,7 @@ impl Publisher<'_> {
             Some(id) => saved.insert(key.into(), json!(id)),
             None => saved.remove(key),
         };
-        self.save(&saved)
+        store::save(&self.state, &saved)
     }
 
     pub fn message_id(&self, post: &Post) -> Option<String> {
@@ -293,14 +267,9 @@ impl Publisher<'_> {
         if !description.starts_with("- ") {
             return Err("a Patch note is the list of what changed, it starts with a - item".into());
         }
-        let month = MONTHS[usize::try_from(date.month() - 1).unwrap_or_default()];
         rendered.embed.insert(
             "title".into(),
-            json!(format!(
-                "Patch note du {} {month} {}",
-                date.day(),
-                date.year()
-            )),
+            json!(format!("Patch note du {}", message::french(date))),
         );
         rendered
             .embed
@@ -434,13 +403,8 @@ impl Publisher<'_> {
     }
 
     fn post(&self, hook: &str, post: &Post, body: &Value) -> Result<(), String> {
-        let (status, reply) =
-            self.discord
-                .send("POST", &format!("{hook}?wait=true"), Some(body))?;
-        match (status, reply["id"].as_str()) {
-            (200..300, Some(id)) => self.set(&post.key, Some(id)),
-            _ => Err(format!("Discord answered {status} to the post: {reply}")),
-        }
+        let id = store::post(self.discord, hook, body)?;
+        self.set(&post.key, Some(&id))
     }
 
     pub fn sync(&self, channel: &Channel, now: &ZonedDateTime, force: bool) -> Vec<Entry> {

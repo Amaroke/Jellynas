@@ -36,7 +36,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="/theme.css" />
+    <link rel="stylesheet" href="/assets/theme.css" />
     <link rel="stylesheet" href="/assets/sections.css" />
     <style>
       * {
@@ -2259,11 +2259,7 @@
           ),
           ...(host.reading
             ? host.reading.figures.map((figure) => {
-                const isNetwork = figure.label === "Network";
-                const isDiskUsage = figure.label.endsWith(" usage");
-                const isMainDisk =
-                  figure.label.endsWith(" disk") &&
-                  !figure.label.endsWith(" usage");
+                const isMainDisk = figure.label.endsWith(" disk");
                 const isUptime = figure.label === "Uptime";
                 return element(
                   "div",
@@ -2272,17 +2268,7 @@
                     title: figure.value,
                   },
                   element("b", {}, figure.value),
-                  element(
-                    "span",
-                    {},
-                    isNetwork
-                      ? "Network"
-                      : isDiskUsage
-                        ? figure.label
-                        : isMainDisk
-                          ? "Disk"
-                          : figure.label,
-                  ),
+                  element("span", {}, isMainDisk ? "Disk" : figure.label),
                 );
               })
             : []),

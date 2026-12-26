@@ -18,18 +18,6 @@ const WORDS = {
 const unsaved = new Map();
 const drafts = new Map();
 
-function number(value, digits) {
-  if (value === null || value === undefined) return "-";
-  return Number(value).toLocaleString("en-GB", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-}
-
-function size(value, digits = 1) {
-  return `${number(value, digits)} GB`;
-}
-
 function tag(tagName, attributes, ...children) {
   return element(
     tagName,

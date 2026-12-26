@@ -195,13 +195,6 @@ fn missing(report: &mut Report, api: &impl Api, kind: Kind) {
         json!({"total": page["totalRecords"], "items": items}),
     );
 }
-
-fn total(report: &mut Report, api: &impl Api, key: &str, path: &str) {
-    if let Some(page) = fetch(report, api, path) {
-        report.fact(key, page["totalRecords"].clone());
-    }
-}
-
 fn queue(report: &mut Report, api: &impl Api, kind: Kind) {
     let query = match kind {
         Kind::Radarr => "includeUnknownMovieItems=true",
@@ -386,23 +379,11 @@ pub fn check(report: &mut Report, api: &impl Api, kind: Kind, now: Timestamp, st
     }
     library(report, api, kind);
     missing(report, api, kind);
-    total(
-        report,
-        api,
-        "cutoffUnmet",
-        "/api/v3/wanted/cutoff?page=1&pageSize=1&monitored=true",
-    );
     queue(report, api, kind);
     failed(report, api, kind, now);
     indexers(report, api, kind, now, statuses);
     clients(report, api, kind);
     roots(report, api, kind);
-    total(
-        report,
-        api,
-        "blocklist",
-        "/api/v3/blocklist?page=1&pageSize=1",
-    );
 }
 
 #[cfg(test)]
@@ -434,10 +415,6 @@ mod tests {
                 json!({"totalRecords": 2, "records": [{"series": {"title": "VisionQuest"}}, {"series": {"title": "VisionQuest"}}]}),
             ),
             (
-                "/api/v3/wanted/cutoff?page=1&pageSize=1&monitored=true",
-                json!({"totalRecords": 4}),
-            ),
-            (
                 "/api/v3/queue?page=1&pageSize=200&includeUnknownSeriesItems=true",
                 json!({"records": []}),
             ),
@@ -460,10 +437,6 @@ mod tests {
                 "/api/v3/rootfolder",
                 json!([{"path": "/data/media/shows/", "accessible": true, "freeSpace": 2.0e12}]),
             ),
-            (
-                "/api/v3/blocklist?page=1&pageSize=1",
-                json!({"totalRecords": 0}),
-            ),
         ];
         pages.extend(extra.iter().cloned());
         Fake::new(&pages)
@@ -476,7 +449,6 @@ mod tests {
         assert_eq!(report.findings, vec![]);
         assert!(report.errors.is_empty());
         assert_eq!(report.facts["missing"]["items"]["VisionQuest"], 2);
-        assert_eq!(report.facts["cutoffUnmet"], 4);
         assert_eq!(report.facts["series"][0]["title"], "Arcane");
         assert_eq!(report.facts["series"][1]["episodesWanted"], 12);
         assert_eq!(report.facts["series"][1]["sizeGB"], 2.5);
