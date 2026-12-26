@@ -28,6 +28,20 @@ impl Kind {
         }
     }
 
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Artist => "Artiste",
+            Kind::Album => "Album",
+            Kind::Playlist => "Playlist",
+            Kind::Song => "Titre",
+        }
+    }
+
+    pub fn noun(self) -> String {
+        let ending = if self == Kind::Playlist { "e" } else { "" };
+        format!("un{ending} {}", self.label().to_lowercase())
+    }
+
     pub fn of(id: &str) -> Option<Kind> {
         match id.split_once(':').filter(|_| !id.contains(' '))?.0 {
             "artist" => Some(Kind::Artist),
