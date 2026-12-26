@@ -1,4 +1,4 @@
-use crate::accounts::{Account, owner};
+use crate::accounts::{Account, Shelves, owner};
 use crate::api::{Api, report, rules, settle};
 use serde_json::{Map, Value, json};
 
@@ -130,52 +130,22 @@ fn shelve(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     Ok(created)
 }
 
-#[derive(Debug, Default, PartialEq)]
-struct Shelves {
-    public: Vec<i64>,
-    private: Vec<(String, i64)>,
-}
-
-impl Shelves {
-    fn read(libraries: &Value) -> Self {
-        let mut shelves = Shelves::default();
-        for library in libraries.as_array().into_iter().flatten() {
-            let Some(id) = library["id"].as_i64() else {
-                continue;
-            };
-            let owners: Vec<&str> = folders(library).filter_map(owner).collect();
-            if owners.is_empty() {
-                shelves.public.push(id);
-            }
-            for name in owners {
-                shelves.private.push((name.to_string(), id));
-            }
+fn shelves(libraries: &Value) -> Shelves<i64> {
+    let mut shelves = Shelves::default();
+    for library in libraries.as_array().into_iter().flatten() {
+        let Some(id) = library["id"].as_i64() else {
+            continue;
+        };
+        let owners: Vec<&str> = folders(library).filter_map(owner).collect();
+        if owners.is_empty() {
+            shelves.public.push(id);
         }
-        shelves.public.sort_unstable();
-        shelves
+        for name in owners {
+            shelves.private.push((name.to_string(), id));
+        }
     }
-
-    fn keep_admins(&mut self, accounts: &[Account]) {
-        self.private.retain(|(owner, _)| {
-            accounts
-                .iter()
-                .any(|account| account.admin && account.id == *owner)
-        });
-    }
-
-    fn of(&self, user: &str) -> Vec<i64> {
-        let user = user.to_lowercase();
-        let mut ids = self.public.clone();
-        ids.extend(
-            self.private
-                .iter()
-                .filter(|(owner, _)| *owner == user)
-                .map(|(_, id)| *id),
-        );
-        ids.sort_unstable();
-        ids.dedup();
-        ids
-    }
+    shelves.public.sort_unstable();
+    shelves
 }
 
 fn granted(user: &Value) -> Vec<i64> {
@@ -194,7 +164,7 @@ fn unrestricted() -> Value {
 }
 
 fn grant(api: &impl Api, accounts: &[Account], libraries: &Value) -> Result<usize, String> {
-    let mut shelves = Shelves::read(libraries);
+    let mut shelves = shelves(libraries);
     shelves.keep_admins(accounts);
     let users = api.get("/users")?;
     let mut changed = 0;
@@ -277,7 +247,7 @@ pub fn enforce(api: &impl Api, accounts: &[Account], authority: &str) -> Result<
     let mut changed = shelve(api, accounts)?;
     let libraries = api.get("/library/libraries")?;
     let settings = api.get("/settings")?;
-    let wanted = server(&settings, authority, &Shelves::read(&libraries).public);
+    let wanted = server(&settings, authority, &shelves(&libraries).public);
     let changes = settle(api, "POST", "/settings", &settings, &wanted)?;
     changed += report("Kavita", "server", &[&changes]);
     changed += grant(api, accounts, &libraries)?;
@@ -419,7 +389,7 @@ mod tests {
 
     #[test]
     fn a_private_library_belongs_to_the_account_named_by_its_folder() {
-        let shelves = Shelves::read(&libraries());
+        let shelves = shelves(&libraries());
         assert_eq!(vec![1, 2], shelves.public);
         assert_eq!(vec![1, 2, 3], shelves.of("Lena_T"));
         assert_eq!(vec![1, 2], shelves.of("nora"));

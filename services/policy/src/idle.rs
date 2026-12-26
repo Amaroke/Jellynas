@@ -2,6 +2,7 @@ use crate::api::{Api, merged, rules};
 use crate::jellyfin::TEST_ACCOUNT;
 use jiff::ToSpan;
 use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -15,7 +16,8 @@ pub struct Member {
     pub created: Option<Date>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default)]
 pub struct Entry {
     pub disabled: Option<Date>,
     pub told: bool,
@@ -279,46 +281,11 @@ pub fn load(path: &Path) -> Result<State, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(State::new()),
         Err(error) => return Err(format!("{}: {error}", path.display())),
     };
-    let saved: Value =
-        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-    let day = |entry: &Value, key: &str| entry[key].as_str().and_then(|day| day.parse().ok());
-    Ok(saved
-        .as_object()
-        .ok_or(format!("{} holds no object", path.display()))?
-        .iter()
-        .map(|(id, entry)| {
-            let entry = Entry {
-                disabled: day(entry, "disabled"),
-                told: entry["told"] == json!(true),
-                warned: entry["warned"] == json!(true),
-                asked: entry["asked"] == json!(true),
-                enabled: day(entry, "enabled"),
-                handed: entry["handed"].as_f64(),
-                flagged: entry["flagged"] == json!(true),
-            };
-            (id.clone(), entry)
-        })
-        .collect())
+    serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 pub fn save(path: &Path, state: &State) -> Result<(), String> {
-    let day = |day: Option<Date>| day.map(|day| day.to_string());
-    let saved: serde_json::Map<String, Value> = state
-        .iter()
-        .map(|(id, entry)| {
-            let entry = json!({
-                "disabled": day(entry.disabled),
-                "told": entry.told,
-                "warned": entry.warned,
-                "asked": entry.asked,
-                "enabled": day(entry.enabled),
-                "handed": entry.handed,
-                "flagged": entry.flagged,
-            });
-            (id.clone(), entry)
-        })
-        .collect();
-    let text = serde_json::to_string_pretty(&saved).map_err(|error| error.to_string())?;
+    let text = serde_json::to_string_pretty(state).map_err(|error| error.to_string())?;
     common::files::replace(path, text + "\n")
         .map_err(|error| format!("{}: {error}", path.display()))
 }
@@ -356,6 +323,29 @@ mod saved {
         ]);
         save(&path, &state).unwrap();
         assert_eq!(Ok(state), load(&path));
+    }
+
+    #[test]
+    fn a_file_saved_before_is_still_read() {
+        let folder = tempfile::TempDir::new().unwrap();
+        let path = folder.path().join("idle.json");
+        let saved = r#"{
+  "nora": {"asked": false, "disabled": null, "enabled": "2027-01-05", "flagged": false, "handed": null, "told": false, "warned": false},
+  "zack": {"disabled": "2026-12-19", "handed": 12.5, "told": true}
+}"#;
+        std::fs::write(&path, saved).unwrap();
+        let state = load(&path).unwrap();
+        assert_eq!(Some(date(2027, 1, 5)), state["nora"].enabled);
+        assert_eq!(Some(date(2026, 12, 19)), state["zack"].disabled);
+        assert_eq!(Some(12.5), state["zack"].handed);
+        assert!(state["zack"].told && !state["zack"].asked);
+        save(&path, &state).unwrap();
+        let written: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(saved).unwrap()["nora"],
+            written["nora"]
+        );
     }
 
     #[test]
