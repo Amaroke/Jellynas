@@ -1,6 +1,7 @@
 use crate::logs::mask;
 use crate::report::Report;
 use common::http;
+use common::qbittorrent::Client;
 use serde_json::Value;
 
 pub trait Api {
@@ -66,33 +67,11 @@ impl Api for Http {
 }
 
 pub fn torrents(base: &str, user: &str, password: &str) -> Result<Value, String> {
-    let agent = agent();
-    let login = http::form(&[("username", user.into()), ("password", password.into())]);
-    let session = http::call(
-        &agent,
-        "POST",
-        &format!("{base}/api/v2/auth/login"),
-        &[],
-        Some((http::FORM, login)),
-    )
-    .map_err(clean)?
-    .qbittorrent_session()
-    .unwrap_or_default();
-    let reply = http::call(
-        &agent,
-        "GET",
-        &format!("{base}/api/v2/torrents/info"),
-        &[("cookie", session)],
-        None,
-    )
-    .map_err(clean)?;
-    if reply.status != 200 {
-        return Err(format!(
-            "HTTP {}, check QBITTORRENT_USER and QBITTORRENT_PASSWORD in .env",
-            reply.status
-        ));
-    }
-    serde_json::from_slice(&reply.body).map_err(clean)
+    Client::new(base, user, password)
+        .json("/api/v2/torrents/info")
+        .map_err(|error| {
+            clean(error.replace("QBITTORRENT_PASSWORD", "QBITTORRENT_PASSWORD in .env"))
+        })
 }
 
 pub fn reach(url: &str) -> Result<u16, String> {
@@ -101,6 +80,24 @@ pub fn reach(url: &str) -> Result<u16, String> {
         .call()
         .map(|response| response.status().as_u16())
         .map_err(clean)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_login_of_qbittorrent_points_at_the_env_file() {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.server_addr());
+        std::thread::spawn(move || {
+            for request in server.incoming_requests() {
+                let _ = request.respond(tiny_http::Response::from_string("Fails."));
+            }
+        });
+        let error = torrents(&base, "admin", "wrong").unwrap_err();
+        assert!(error.contains("QBITTORRENT_PASSWORD in .env"), "{error}");
+    }
 }
 
 #[cfg(test)]

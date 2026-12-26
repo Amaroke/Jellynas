@@ -1,25 +1,17 @@
-use crate::compose::{check_compose, re, read, root, section, service_blocks};
+use crate::compose::{Services, check_compose, read, root, service_blocks, text, volumes};
 use std::collections::BTreeSet;
 
-fn tool() -> crate::compose::Services {
+fn tool() -> Services {
     let mut services = service_blocks(&check_compose());
     services.remove("verify");
     services
-}
-
-fn mounts(lines: &[String]) -> Vec<String> {
-    let mount = re(r"^      - (\S+)$");
-    section(lines, "volumes")
-        .iter()
-        .filter_map(|line| mount.captures(line).map(|found| found[1].to_string()))
-        .collect()
 }
 
 #[test]
 fn the_check_tool_writes_only_where_the_repair_writes() {
     let services = tool();
     let writable = |service: &str| -> BTreeSet<String> {
-        mounts(&services[service])
+        volumes(&services[service])
             .into_iter()
             .filter(|mount| !mount.ends_with(":ro"))
             .collect()
@@ -34,15 +26,15 @@ fn the_check_tool_writes_only_where_the_repair_writes() {
 
 #[test]
 fn the_check_tool_reads_the_clone_read_only() {
-    for (service, lines) in tool() {
+    for (name, service) in tool() {
         assert!(
-            mounts(&lines).contains(&"../..:/clone:ro".to_string()),
-            "{service}"
+            volumes(&service).contains(&"../..:/clone:ro".to_string()),
+            "{name}"
         );
-        assert!(
-            section(&lines, "environment")
-                .contains(&"      CHECK_ANY_BRANCH: ${CHECK_ANY_BRANCH:-}".to_string()),
-            "{service}"
+        assert_eq!(
+            Some("${CHECK_ANY_BRANCH:-}".to_string()),
+            text(&service["environment"]["CHECK_ANY_BRANCH"]),
+            "{name}"
         );
     }
 }

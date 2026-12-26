@@ -12,10 +12,6 @@ use std::time::{Duration, Instant};
 use verdict::{Bindings, Line, WriteProbe};
 use web::Probe;
 
-const MEDIA: &str = "has no media mount";
-const MEDIA_TREE: &str = "does not mount the media tree";
-const TORRENTS: &str = "does not mount the torrents tree";
-
 struct Verify {
     env: Env,
     devices: BTreeMap<String, String>,
@@ -97,15 +93,8 @@ impl Verify {
         self.read_only("kavita", "/data/media/books");
         self.read_only("kavita", "/data/media/manga");
         self.read_only("kavita", "/data/media/private");
-        self.mounts_only("kavita", &["media/books", "media/manga", "media/private"]);
         self.report(verdict::doco_cd(&docker::status_of("doco-cd")));
-        self.not_mounted("caddy", "", MEDIA);
-        self.not_mounted("gluetun", "", MEDIA);
-        self.not_mounted("jellyfin", "torrents", TORRENTS);
-        self.not_mounted("qbittorrent", "media", MEDIA_TREE);
-        self.mounts_only("slskd", &["media/aurral", "torrents/soulseek"]);
         self.read_only("slskd", "/data/media/aurral");
-        self.not_mounted("music-bot", "", MEDIA);
         if self.enabled("slskd") {
             let line = verdict::slskd_port(
                 &self.env.value("SLSKD_LISTEN_PORT"),
@@ -113,35 +102,7 @@ impl Verify {
             );
             self.report(line);
         }
-        self.mounts_only("lazylibrarian", &["media/books", "media/manga", "torrents"]);
-        self.mounts_only("policy", &["media/books", "media/manga", "media/private"]);
-        for service in ["seerr", "lldap", "authelia"] {
-            self.not_mounted(service, "", MEDIA);
-        }
-        self.mounts_only("aurral", &["media/aurral", "torrents/soulseek"]);
-        for service in ["aurral-guard", "prowlarr", "flaresolverr", "recyclarr"] {
-            self.not_mounted(service, "", MEDIA);
-        }
-        self.not_mounted("cross-seed", "media", MEDIA_TREE);
-        for service in [
-            "ratio",
-            "discord-posts",
-            "twitch-drops-miner",
-            "twitch-drops-bot",
-            "ups",
-            "beszel",
-        ] {
-            self.not_mounted(service, "", MEDIA);
-        }
-        self.not_mounted("beszel-agent", "media", MEDIA_TREE);
-        self.not_mounted("beszel-agent", "torrents", TORRENTS);
-        for service in ["uptime-kuma", "autokuma", "dozzle"] {
-            self.not_mounted(service, "", MEDIA);
-        }
-        self.not_mounted("dashboard", "media", MEDIA_TREE);
         self.mounted_read_only("dashboard", "/backup");
-        self.not_mounted("dashboard", "torrents", TORRENTS);
-        self.not_mounted("backup", "", MEDIA);
         self.read_only("backup", "/backup/appdata");
         self.backup_root();
         self.containers_policy();
@@ -255,51 +216,6 @@ impl Verify {
             WriteProbe::Refused
         };
         self.report(verdict::read_only(service, path, probe));
-    }
-
-    fn data_mounts(&mut self, service: &str, promise: &str) -> Option<Vec<(String, String)>> {
-        if !self.enabled(service) {
-            return None;
-        }
-        let data_root = self.env.value("DATA_ROOT");
-        let data_root = verdict::trim_slash(&data_root).to_string();
-        if data_root.is_empty() {
-            self.report(Line::fail(
-                service,
-                format!("DATA_ROOT is empty, cannot check that it {promise}"),
-            ));
-            return None;
-        }
-        if !verdict::running(&docker::state(service)) {
-            self.report(Line::fail(
-                service,
-                format!("is not running, cannot check that it {promise}"),
-            ));
-            return None;
-        }
-        let sources: Vec<String> = docker::container(service, false)
-            .and_then(|id| docker::inspect(&id))
-            .map(|details| {
-                mounts(&details)
-                    .iter()
-                    .filter_map(|mount| mount["Source"].as_str().map(str::to_string))
-                    .collect()
-            })
-            .unwrap_or_default();
-        Some(verdict::relative_mounts(&data_root, &sources))
-    }
-
-    fn not_mounted(&mut self, service: &str, subpath: &str, promise: &str) {
-        if let Some(mounts) = self.data_mounts(service, promise) {
-            self.report(verdict::not_mounted(service, subpath, promise, &mounts));
-        }
-    }
-
-    fn mounts_only(&mut self, service: &str, allowed: &[&str]) {
-        let promise = format!("mounts only {}", allowed.join(" "));
-        if let Some(mounts) = self.data_mounts(service, &promise) {
-            self.report(verdict::mounts_only(service, allowed, &mounts));
-        }
     }
 
     fn mounted_read_only(&mut self, service: &str, target: &str) {

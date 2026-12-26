@@ -23,7 +23,8 @@
    `tests/repo/src/backup.rs`. What stays out of the archive is
    `BACKUP_EXCLUDE_REGEXP` in `services/backup/compose.yaml`.
 
-5. Its network zone, as `tests/repo/src/network_zones.rs` expects.
+5. Its network zone, as `tests/repo/src/network_zones.rs` expects, and its folders of
+   `DATA_ROOT` in `tests/repo/src/mounts.rs`, if it mounts any.
 6. Its row in the Dashboard.
 7. Its name in [redeploy.md](redeploy.md), with what it needs by hand, if anything.
 8. Its task in [scheduled-tasks.md](scheduled-tasks.md), if it runs on a clock.

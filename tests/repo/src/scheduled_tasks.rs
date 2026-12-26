@@ -1,5 +1,5 @@
-use crate::backup::backup_hour;
-use crate::compose::{re, read, root};
+use crate::backup::{backup_hour, backup_setting};
+use crate::compose::{re, read, root, text, yaml};
 
 fn table() -> Vec<Vec<String>> {
     read(&root().join("docs/agents/scheduled-tasks.md"))
@@ -25,6 +25,11 @@ fn times_of(task: &str) -> Vec<String> {
     found
 }
 
+fn daily(cron: &str) -> String {
+    let found = re(r"^(\d+) (\d+) \* \* \*$").captures(cron).unwrap();
+    format!("{}:{:0>2}", &found[2], &found[1])
+}
+
 fn clock(source: &str, pattern: &str) -> String {
     let found = re(pattern).captures(source).unwrap();
     format!("{}:{:0>2}", &found[1], &found[2])
@@ -32,14 +37,8 @@ fn clock(source: &str, pattern: &str) -> String {
 
 #[test]
 fn the_table_gives_the_time_of_the_backup() {
-    let text = read(&root().join("services/backup/compose.yaml"));
-    let found = re(r"BACKUP_CRON_EXPRESSION: (\d+) (\d+) \* \* \*")
-        .captures(&text)
-        .unwrap();
-    assert_eq!(
-        vec![format!("{}:{:0>2}", &found[2], &found[1])],
-        times_of("Backup of appdata")
-    );
+    let cron = backup_setting("BACKUP_CRON_EXPRESSION").unwrap();
+    assert_eq!(vec![daily(&cron)], times_of("Backup of appdata"));
 }
 
 #[test]
@@ -106,12 +105,7 @@ fn the_table_gives_the_loops_of_the_nyaa_tags_and_the_upgrades() {
 
 #[test]
 fn the_table_gives_the_time_of_the_sync_of_recyclarr() {
-    let text = read(&root().join("services/recyclarr/settings.yml"));
-    let found = re(r#"cron: "(\d+) (\d+) \* \* \*""#)
-        .captures(&text)
-        .unwrap();
-    assert_eq!(
-        vec![format!("{}:{:0>2}", &found[2], &found[1])],
-        times_of("Sync of Recyclarr")
-    );
+    let settings = yaml(&root().join("services/recyclarr/settings.yml"));
+    let cron = text(&settings["server"]["schedule"]["cron"]).unwrap();
+    assert_eq!(vec![daily(&cron)], times_of("Sync of Recyclarr"));
 }

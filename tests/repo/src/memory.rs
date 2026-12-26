@@ -1,10 +1,7 @@
-use crate::compose::{all_services, re};
+use crate::compose::{all_services, text};
 
 fn limit(service: &str) -> Option<String> {
-    let mem_limit = re(r"^    mem_limit: (\S+)$");
-    all_services()[service]
-        .iter()
-        .find_map(|line| mem_limit.captures(line).map(|found| found[1].to_string()))
+    text(&all_services()[service]["mem_limit"])
 }
 
 #[test]

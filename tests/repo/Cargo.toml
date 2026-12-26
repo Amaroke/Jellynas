@@ -6,4 +6,7 @@ publish.workspace = true
 
 [dev-dependencies]
 regex.workspace = true
+serde-saphyr = { version = "3.2", default-features = false, features = [
+  "deserialize",
+] }
 serde_json.workspace = true
