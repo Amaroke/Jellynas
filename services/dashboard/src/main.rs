@@ -14,37 +14,27 @@ mod webhook;
 mod widgets;
 
 use app::App;
+use common::health;
 use docker::Docker;
 use icons::Icons;
 use shutdown::Shutdown;
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 use std::{env, process, thread};
 
 const PORT: u16 = 8000;
 const STATE: &str = "/state";
 const WEB: &str = "/web";
 
-fn healthy() -> bool {
-    let address = SocketAddr::from(([127, 0, 0, 1], PORT));
-    let Ok(mut stream) = TcpStream::connect_timeout(&address, Duration::from_secs(5)) else {
-        return false;
-    };
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let mut answer = [0; 12];
-    stream
-        .write_all(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
-        .and_then(|()| stream.read_exact(&mut answer))
-        .is_ok_and(|()| answer.ends_with(b" 200"))
-}
-
 #[tokio::main]
 async fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
-        process::exit(if healthy() { 0 } else { 1 });
+        process::exit(if health::answers(PORT, "/healthz") {
+            0
+        } else {
+            1
+        });
     }
     let host =
         env::var("DOCKER_HOST").unwrap_or_else(|_| "tcp://dashboard-socket-proxy:2375".into());

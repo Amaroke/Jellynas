@@ -1,6 +1,6 @@
-use crate::channel::Channel;
 use crate::message::{self, Game};
 use crate::miner::{Miner, key};
+use common::discord::{Channel, Posts};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};

@@ -1,3 +1,5 @@
+use serde_json::{Value, json};
+
 pub const POSTED: &str = "posted-";
 pub const APPROVED: &str = "approved-";
 pub const DECLINED: &str = "declined-";
@@ -53,6 +55,26 @@ pub fn preferences(user: &str) -> String {
     format!("/DisplayPreferences/jellynas-trash?userId={user}&client=jellynas")
 }
 
+pub fn admin(users: &Value) -> Result<&str, String> {
+    users
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|user| user["Policy"]["IsAdministrator"] == json!(true))
+        .and_then(|user| user["Id"].as_str())
+        .ok_or("Jellyfin has no Admin to decide on the trash".into())
+}
+
+pub fn decide(prefs: &mut Value, answer: Answer, target: &str) {
+    if !prefs["CustomPrefs"].is_object() {
+        prefs["CustomPrefs"] = json!({});
+    }
+    if let Some(custom) = prefs["CustomPrefs"].as_object_mut() {
+        custom.remove(&format!("{}{target}", answer.opposite().mark()));
+        custom.insert(format!("{}{target}", answer.mark()), json!("yes"));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,6 +88,31 @@ mod tests {
             assert_eq!(Some((answer, MOVIE)), Answer::of(&button));
             assert!(button.len() <= 100);
         }
+    }
+
+    #[test]
+    fn a_decision_replaces_the_opposite_one_and_starts_from_nothing() {
+        let mut prefs = json!({"Id": "x"});
+        decide(&mut prefs, Answer::Decline, "m");
+        assert_eq!(
+            json!({"Id": "x", "CustomPrefs": {"declined-m": "yes"}}),
+            prefs
+        );
+        decide(&mut prefs, Answer::Approve, "m");
+        assert_eq!(
+            json!({"Id": "x", "CustomPrefs": {"approved-m": "yes"}}),
+            prefs
+        );
+    }
+
+    #[test]
+    fn the_first_admin_decides() {
+        let users = json!([
+            {"Id": "friend", "Policy": {"IsAdministrator": false}},
+            {"Id": "admin", "Policy": {"IsAdministrator": true}}
+        ]);
+        assert_eq!(Ok("admin"), admin(&users));
+        assert!(admin(&json!([])).is_err());
     }
 
     #[test]

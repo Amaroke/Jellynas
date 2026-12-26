@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 base64 = "0.23"
+common.workspace = true
 fastrand = "2"
 md5 = "0.8"
 regex.workspace = true

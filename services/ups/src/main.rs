@@ -3,6 +3,8 @@ mod night;
 mod truenas;
 mod watch;
 
+use common::discord::{API, USER_AGENT};
+use common::{health, http};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -10,8 +12,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{env, process, thread};
 use watch::{SHUTDOWN, Watch};
 
-const DISCORD: &str = "https://discord.com/api/v10/webhooks";
-const USER_AGENT: &str = "DiscordBot (https://github.com/Amaroke/Jellynas, 1.0)";
 const INTERVAL: Duration = Duration::from_secs(5);
 const PORT: u16 = 8000;
 
@@ -89,13 +89,19 @@ fn alert(agent: &ureq::Agent, hook: &str, text: &str, color: u32) -> Result<(), 
         "embeds": [{"description": text, "color": color}],
         "allowed_mentions": {"parse": []},
     });
-    agent
-        .post(format!("{DISCORD}/{hook}"))
-        .header("Content-Type", "application/json")
-        .header("User-Agent", USER_AGENT)
-        .send(body.to_string())
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    let url = format!("{API}/webhooks/{hook}");
+    let reply = http::send_json(
+        agent,
+        "POST",
+        &url,
+        &[("User-Agent", USER_AGENT)],
+        Some(&body),
+    )?;
+    if reply.ok() {
+        Ok(())
+    } else {
+        Err(format!("HTTP {} from Discord", reply.status))
+    }
 }
 
 fn answer(request: tiny_http::Request, code: u16, body: String, kind: &str) {
@@ -129,15 +135,13 @@ fn serve(watch: Arc<Mutex<Watch>>, server: tiny_http::Server, host: String, key:
     }
 }
 
-fn healthy() -> bool {
-    ureq::get(format!("http://127.0.0.1:{PORT}/health"))
-        .call()
-        .is_ok()
-}
-
 fn main() {
     if env::args().nth(1).as_deref() == Some("health") {
-        process::exit(if healthy() { 0 } else { 1 });
+        process::exit(if health::answers(PORT, "/health") {
+            0
+        } else {
+            1
+        });
     }
     let settings = settings(&env::vars().collect()).unwrap_or_else(|error| {
         eprintln!("{error}");
@@ -151,10 +155,7 @@ fn main() {
     let served = Arc::clone(&watch);
     let (host, key) = (settings.host.clone(), settings.key.clone());
     thread::spawn(move || serve(served, server, host, key));
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .build()
-        .into();
+    let agent = http::agent(30);
     println!(
         "Watching the UPS of vendor {}, shutdown at {} %",
         settings.vendor, settings.threshold

@@ -1,6 +1,7 @@
 use super::format::{count, date};
 use super::parse;
 use super::{Reading, Uptime};
+use common::trash::{Answer, admin, decide, preferences};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
@@ -483,10 +484,6 @@ impl Client {
         )])
     }
 
-    fn trash_prefs(user: &str) -> String {
-        format!("/DisplayPreferences/jellynas-trash?userId={user}&client=jellynas")
-    }
-
     pub fn shelves(&self) -> Result<Value, String> {
         let auth = self.jellyfin_auth()?;
         let users = self.fetch("JELLYFIN", "/Users", &auth)?;
@@ -511,7 +508,7 @@ impl Client {
                     bin = json!({"id": list, "owner": id});
                 }
             }
-            let prefs = self.fetch("JELLYFIN", &Self::trash_prefs(id), &auth)?;
+            let prefs = self.fetch("JELLYFIN", &preferences(id), &auth)?;
             accounts.push(json!({
                 "id": id,
                 "name": user["Name"],
@@ -535,45 +532,16 @@ impl Client {
     }
 
     pub fn answer_trash(&self, target: &str, action: &str) -> Result<(), String> {
+        let answer = if action == "approve" {
+            Answer::Approve
+        } else {
+            Answer::Decline
+        };
         let auth = self.jellyfin_auth()?;
-        let shelves = self.shelves()?;
-        let bin = &shelves["bin"];
-        let owner = bin["owner"].as_str().ok_or("the Admin has no Corbeille")?;
-        if action == "approve" {
-            let path = Self::trash_prefs(owner);
-            let mut prefs = self.fetch("JELLYFIN", &path, &auth)?;
-            if !prefs["CustomPrefs"].is_object() {
-                prefs["CustomPrefs"] = json!({});
-            }
-            let name = parse::trash(&shelves, "")
-                .into_iter()
-                .find(|proposal| proposal.target == target)
-                .map_or_else(|| target.to_string(), |proposal| proposal.name);
-            prefs["CustomPrefs"][format!("approved-{target}")] = json!(name);
-            return deliver(self.agent.post(self.url("JELLYFIN", &path)?), &auth, &prefs);
-        }
-        let list = bin["id"].as_str().ok_or("the Admin has no Corbeille")?;
-        let entries: Vec<&str> = bin["items"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|item| parse::target(item) == Some(target))
-            .filter_map(|item| item["PlaylistItemId"].as_str())
-            .collect();
-        if entries.is_empty() {
-            return Ok(());
-        }
-        let mut request = self.agent.delete(self.url(
-            "JELLYFIN",
-            &format!("/Playlists/{list}/Items?entryIds={}", entries.join(",")),
-        )?);
-        for (name, value) in &auth {
-            request = request.header(*name, value);
-        }
-        request
-            .call()
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        let path = preferences(admin(&self.fetch("JELLYFIN", "/Users", &auth)?)?);
+        let mut prefs = self.fetch("JELLYFIN", &path, &auth)?;
+        decide(&mut prefs, answer, target);
+        deliver(self.agent.post(self.url("JELLYFIN", &path)?), &auth, &prefs)
     }
 
     pub fn uptime(&self) -> Result<BTreeMap<String, Uptime>, String> {
@@ -764,11 +732,20 @@ impl Client {
 mod tests {
     use super::*;
 
-    fn client() -> Client {
+    type Saved = std::sync::Arc<Mutex<Vec<(String, Value)>>>;
+
+    fn client(prefs: Value) -> (Client, Saved) {
+        let saved = Saved::default();
+        let kept = saved.clone();
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let url = format!("http://{}", server.server_addr());
         std::thread::spawn(move || {
-            for request in server.incoming_requests() {
+            for mut request in server.incoming_requests() {
+                if *request.method() != tiny_http::Method::Get {
+                    let call = format!("{} {}", request.method(), request.url());
+                    let body = serde_json::from_reader(request.as_reader()).unwrap_or_default();
+                    kept.lock().unwrap().push((call, body));
+                }
                 let movie =
                     json!({"Id": "m1", "Name": "Heat", "Type": "Movie", "PlaylistItemId": "x"});
                 let page = match request.url() {
@@ -784,20 +761,40 @@ mod tests {
                     "/Playlists/b/Items?userId=e" | "/Playlists/b/Items?userId=t" => {
                         json!({"Items": [movie]})
                     }
-                    _ => json!({"CustomPrefs": {}}),
+                    _ => json!({"CustomPrefs": prefs}),
                 };
                 let _ = request.respond(tiny_http::Response::from_string(page.to_string()));
             }
         });
-        Client::new(HashMap::from([
+        let client = Client::new(HashMap::from([
             ("JELLYFIN_URL".to_string(), url),
             ("JELLYFIN_API_KEY".to_string(), "key".to_string()),
-        ]))
+        ]));
+        (client, saved)
+    }
+
+    #[test]
+    fn an_answer_is_left_to_policy_and_replaces_the_opposite_one() {
+        for (action, kept, dropped) in [
+            ("approve", "approved-m1", "declined-m1"),
+            ("decline", "declined-m1", "approved-m1"),
+        ] {
+            let (client, saved) = client(json!({"other": "yes", dropped: "yes"}));
+            client.answer_trash("m1", action).unwrap();
+            let saved = saved.lock().unwrap();
+            assert_eq!(1, saved.len());
+            assert_eq!(format!("POST {}", preferences("a")), saved[0].0);
+            assert_eq!(
+                json!({"CustomPrefs": {"other": "yes", kept: "yes"}}),
+                saved[0].1
+            );
+        }
     }
 
     #[test]
     fn a_title_the_admin_hides_is_still_listed_once() {
-        let shelves = client().shelves().unwrap();
+        let (client, _) = client(json!({}));
+        let shelves = client.shelves().unwrap();
         assert_eq!("a", shelves["bin"]["owner"]);
         assert_eq!(1, shelves["bin"]["items"].as_array().unwrap().len());
         assert_eq!(1, parse::trash(&shelves, "").len());

@@ -1,6 +1,6 @@
 use common::http;
-use common::trash::{Answer, POSTED, preferences};
-use serde_json::{Value, json};
+use common::trash::{Answer, POSTED, admin, decide, preferences};
+use serde_json::Value;
 
 pub struct Jellyfin {
     agent: ureq::Agent,
@@ -30,21 +30,12 @@ impl Jellyfin {
 
     pub fn answer(&self, answer: Answer, target: &str) -> Result<(), String> {
         let users = self.call("GET", "/Users", None)?;
-        let admin = users
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|user| user["Policy"]["IsAdministrator"] == json!(true))
-            .and_then(|user| user["Id"].as_str())
-            .ok_or("Jellyfin has no Admin to decide on the trash")?;
-        let path = preferences(admin);
+        let path = preferences(admin(&users)?);
         let mut prefs = self.call("GET", &path, None)?;
-        let custom = prefs["CustomPrefs"]
-            .as_object_mut()
-            .filter(|custom| custom.contains_key(&format!("{POSTED}{target}")))
-            .ok_or("this title is no longer proposed")?;
-        custom.remove(&format!("{}{target}", answer.opposite().mark()));
-        custom.insert(format!("{}{target}", answer.mark()), json!("yes"));
+        if prefs["CustomPrefs"][format!("{POSTED}{target}")].is_null() {
+            return Err("this title is no longer proposed".into());
+        }
+        decide(&mut prefs, answer, target);
         self.call("POST", &path, Some(&prefs)).map(|_| ())
     }
 }

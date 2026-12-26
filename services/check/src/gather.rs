@@ -1,5 +1,6 @@
 use crate::api::{agent, clean};
 use crate::input::Input;
+use common::docker::demux;
 use gix::status::UntrackedFiles;
 use jiff::{SignedDuration, Timestamp};
 use rusqlite::{Connection, OpenFlags};
@@ -87,26 +88,6 @@ pub fn containers(docker: &impl Docker, names: &[&str], input: &mut Input) -> Re
     Ok(())
 }
 
-pub fn demux(bytes: &[u8]) -> Vec<String> {
-    let framed = bytes.len() >= 8 && bytes[0] <= 2 && bytes[1..4] == [0, 0, 0];
-    let mut text = Vec::with_capacity(bytes.len());
-    if framed {
-        let mut rest = bytes;
-        while rest.len() >= 8 {
-            let size = u32::from_be_bytes([rest[4], rest[5], rest[6], rest[7]]) as usize;
-            let end = (8 + size).min(rest.len());
-            text.extend_from_slice(&rest[8..end]);
-            rest = &rest[end..];
-        }
-    } else {
-        text.extend_from_slice(bytes);
-    }
-    String::from_utf8_lossy(&text)
-        .lines()
-        .map(String::from)
-        .collect()
-}
-
 pub fn logs(
     docker: &impl Docker,
     names: &[&str],
@@ -119,7 +100,7 @@ pub fn logs(
         let path = format!("/containers/{name}/logs?stdout=1&stderr=1&timestamps=1&since={since}");
         match docker.get(&path) {
             Ok(bytes) => {
-                let lines = demux(&bytes);
+                let lines: Vec<String> = demux(&bytes).lines().map(String::from).collect();
                 if !lines.is_empty() {
                     input.logs.insert(name.to_string(), lines);
                 }
@@ -330,7 +311,7 @@ mod tests {
         bytes.extend(frame(1, "ready\n"));
         bytes.extend(frame(2, "2026-12-05T10:00:02.3Z [Warn] slow\n"));
         assert_eq!(
-            demux(&bytes),
+            demux(&bytes).lines().collect::<Vec<_>>(),
             vec![
                 "2026-12-05T10:00:00.1Z started",
                 "2026-12-05T10:00:01.2Z ready",
@@ -342,7 +323,9 @@ mod tests {
     #[test]
     fn reads_the_raw_logs_of_a_container_with_a_terminal() {
         assert_eq!(
-            demux(b"2026-12-05T10:00:00Z one\n2026-12-05T10:00:01Z two\n"),
+            demux(b"2026-12-05T10:00:00Z one\n2026-12-05T10:00:01Z two\n")
+                .lines()
+                .collect::<Vec<_>>(),
             vec!["2026-12-05T10:00:00Z one", "2026-12-05T10:00:01Z two"]
         );
     }
