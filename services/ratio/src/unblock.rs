@@ -1,6 +1,5 @@
-use crate::clients::Fail;
+use crate::api::Api;
 use crate::trackers::Site;
-use common::http;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -9,73 +8,60 @@ const FAILURE_CHECKS: [&str; 2] = ["IndexerStatusCheck", "IndexerLongTermStatusC
 
 pub trait Apps {
     fn name(&self) -> &str;
-    fn held(&self, indexers: &[String], now: f64) -> Result<Vec<Value>, Fail>;
-    fn test(&self, definition: &Value) -> Result<(), Fail>;
+    fn held(&self, indexers: &[String], now: f64) -> Result<Vec<Value>, String>;
+    fn test(&self, definition: &Value) -> Result<(), String>;
 }
 
 pub struct Servarr {
-    name: String,
-    url: String,
-    key: String,
+    api: Api,
     prowlarr: bool,
-    agent: ureq::Agent,
 }
 
 impl Servarr {
-    pub fn new(name: &str, url: &str, key: &str) -> Result<Self, String> {
-        Ok(Servarr {
-            name: name.into(),
-            url: url.trim_end_matches('/').into(),
-            key: key.into(),
-            prowlarr: url.trim_end_matches('/') == PROWLARR_URL,
-            agent: http::agent(120),
-        })
+    pub fn new(name: &str, url: &str, key: &str) -> Self {
+        Servarr {
+            api: Api::new(name, url, ("x-api-key", key.into()), 120),
+            prowlarr: url == PROWLARR_URL,
+        }
     }
 
-    fn api(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, Fail> {
-        let version = if self.prowlarr { "v1" } else { "v3" };
-        let reply = http::call(
-            &self.agent,
-            method,
-            &format!("{}/api/{version}{path}", self.url),
-            &[("x-api-key", self.key.clone())],
-            body.map(|body| ("application/json", body.to_string().into_bytes())),
-        )?;
-        if !reply.ok() {
-            return Err(Fail::Other(format!(
-                "{} answered {} to {path}",
-                self.name, reply.status
-            )));
-        }
-        if reply.body.is_empty() {
-            return Ok(Value::Null);
-        }
-        serde_json::from_slice(&reply.body).map_err(|error| Fail::Other(error.to_string()))
+    fn get(&self, path: &str) -> Result<Value, String> {
+        self.api.call("GET", &self.path(path), None)
+    }
+
+    fn post(&self, path: &str, body: Value) -> Result<(), String> {
+        self.api
+            .send("POST", &self.path(path), Some(body))
+            .map(drop)
+    }
+
+    fn path(&self, path: &str) -> String {
+        format!("/api/{}{path}", if self.prowlarr { "v1" } else { "v3" })
     }
 }
 
 impl Apps for Servarr {
     fn name(&self) -> &str {
-        &self.name
+        self.api.name()
     }
 
-    fn held(&self, indexers: &[String], now: f64) -> Result<Vec<Value>, Fail> {
+    fn held(&self, indexers: &[String], now: f64) -> Result<Vec<Value>, String> {
         if self.prowlarr {
-            let status = self.api("GET", "/indexerstatus", None)?;
+            let status = self.get("/indexerstatus")?;
             return held_by_prowlarr(&status, indexers, now)
                 .iter()
-                .map(|id| self.api("GET", &format!("/indexer/{id}"), None))
+                .map(|id| self.get(&format!("/indexer/{id}")))
                 .collect();
         }
-        let listed = self.api("GET", "/indexer", None)?;
-        let health = self.api("GET", "/health", None)?;
+        let listed = self.get("/indexer")?;
+        let health = self.get("/health")?;
         Ok(held_by_arr(&listed, &health, indexers))
     }
 
-    fn test(&self, definition: &Value) -> Result<(), Fail> {
-        self.api("POST", "/indexer/test", Some(definition.clone()))?;
+    fn test(&self, definition: &Value) -> Result<(), String> {
+        self.post("/indexer/test", definition.clone())?;
         if !self.prowlarr {
-            self.api("POST", "/command", Some(json!({"name": "CheckHealth"})))?;
+            self.post("/command", json!({"name": "CheckHealth"}))?;
         }
         Ok(())
     }
@@ -179,10 +165,10 @@ pub mod fakes {
         fn name(&self) -> &str {
             "Radarr"
         }
-        fn held(&self, _indexers: &[String], _now: f64) -> Result<Vec<Value>, Fail> {
+        fn held(&self, _indexers: &[String], _now: f64) -> Result<Vec<Value>, String> {
             Ok(self.held.clone())
         }
-        fn test(&self, definition: &Value) -> Result<(), Fail> {
+        fn test(&self, definition: &Value) -> Result<(), String> {
             self.tested
                 .borrow_mut()
                 .push(definition["name"].as_str().unwrap_or_default().into());
