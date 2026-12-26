@@ -1,4 +1,5 @@
 use crate::publish::Discord;
+use crate::store;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -142,34 +143,6 @@ impl Board<'_> {
         ))
     }
 
-    fn saved(&self) -> Map<String, Value> {
-        fs::read(&self.state)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .and_then(|value| value.as_object().cloned())
-            .unwrap_or_default()
-    }
-
-    fn save(&self, saved: &Map<String, Value>) -> Result<(), String> {
-        if let Some(parent) = self.state.parent() {
-            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        }
-        let text = serde_json::to_string_pretty(saved).map_err(|error| error.to_string())?;
-        common::files::replace(&self.state, text + "\n").map_err(|error| error.to_string())
-    }
-
-    fn send(&self, method: &str, url: &str, body: &Value) -> Result<(u16, Value), String> {
-        self.http.send(method, url, Some(body))
-    }
-
-    fn post(&self, hook: &str, body: &Value) -> Result<String, String> {
-        let (status, reply) = self.send("POST", &format!("{hook}?wait=true"), body)?;
-        match (status, reply["id"].as_str()) {
-            (200..300, Some(id)) => Ok(id.to_string()),
-            _ => Err(format!("Discord answered {status} to the post: {reply}")),
-        }
-    }
-
     fn hook(&self) -> Result<&str, String> {
         self.hook.as_deref().ok_or(
             "DISCORD_ISSUES_WEBHOOK_ID and DISCORD_ISSUES_WEBHOOK_TOKEN are not set in .env".into(),
@@ -178,12 +151,12 @@ impl Board<'_> {
 
     pub fn summary(&self, day: &str) -> Result<Vec<String>, String> {
         let hook = self.hook()?;
-        let mut saved = self.saved();
+        let mut saved = store::load(&self.state);
         let mut log = Vec::new();
         if saved.get("day").and_then(Value::as_str) != Some(day) {
             let open = self.fetch()?;
             let body = list_body(&open, &self.friends());
-            let id = self.post(hook, &body)?;
+            let id = store::post(self.http, hook, &body)?;
             let mut stale = stale(&saved);
             if let Some(old) = saved.get("message").and_then(Value::as_str) {
                 stale.push(old.to_string());
@@ -192,7 +165,7 @@ impl Board<'_> {
             saved.insert("day".into(), json!(day));
             saved.insert("stale".into(), json!(stale));
             saved.remove("list");
-            self.save(&saved)?;
+            store::save(&self.state, &saved)?;
             log.push(format!("Posted the list of issues of {day}"));
         }
         for id in stale(&saved) {
@@ -207,7 +180,7 @@ impl Board<'_> {
                 .filter(|kept| kept != &id)
                 .collect();
             saved.insert("stale".into(), json!(left));
-            self.save(&saved)?;
+            store::save(&self.state, &saved)?;
             log.push(format!("Deleted the list of issues {id}"));
         }
         Ok(log)
@@ -221,13 +194,13 @@ impl Board<'_> {
             "content": format!("{who}, ta demande {text} : [#{} {}](<{}>)", issue.number, issue.title, issue.url),
             "allowed_mentions": {"parse": [], "users": id.into_iter().collect::<Vec<_>>()},
         });
-        self.post(hook, &body).map(|_| ())
+        store::post(self.http, hook, &body).map(|_| ())
     }
 
     pub fn run(&self) -> Result<Vec<String>, String> {
         let hook = self.hook()?;
         let open = self.fetch()?;
-        let mut saved = self.saved();
+        let mut saved = store::load(&self.state);
         let mut log = Vec::new();
         let mut known: Map<String, Value> = saved
             .get("issues")
@@ -248,7 +221,7 @@ impl Board<'_> {
                 json!({"title": issue.title, "url": issue.url, "friend": issue.friend}),
             );
             saved.insert("issues".into(), Value::Object(known.clone()));
-            self.save(&saved)?;
+            store::save(&self.state, &saved)?;
         }
         let gone: Vec<(String, Value)> = known
             .iter()
@@ -279,7 +252,7 @@ impl Board<'_> {
             }
             known.remove(&key);
             saved.insert("issues".into(), Value::Object(known.clone()));
-            self.save(&saved)?;
+            store::save(&self.state, &saved)?;
         }
         Ok(log)
     }
@@ -667,7 +640,7 @@ mod tests {
         let setup = Setup::new();
         setup.fake.open(1, ADMIN_LABEL, "");
         assert_eq!(vec!["POST list".to_string()], setup.summary("2026-12-10"));
-        let first = setup.board().saved()["message"].clone();
+        let first = store::load(&setup.board().state)["message"].clone();
         assert_eq!(
             vec![
                 "POST list".to_string(),
@@ -675,7 +648,7 @@ mod tests {
             ],
             setup.summary("2026-12-11")
         );
-        assert_ne!(first, setup.board().saved()["message"]);
+        assert_ne!(first, store::load(&setup.board().state)["message"]);
     }
 
     #[test]
@@ -689,10 +662,10 @@ mod tests {
     fn a_failed_summary_keeps_the_old_one_and_is_tried_again_the_same_day() {
         let setup = Setup::new();
         setup.summary("2026-12-10");
-        let first = setup.board().saved()["message"].clone();
+        let first = store::load(&setup.board().state)["message"].clone();
         setup.answer("POST", 500);
         assert!(setup.board().summary("2026-12-11").is_err());
-        assert_eq!(first, setup.board().saved()["message"]);
+        assert_eq!(first, store::load(&setup.board().state)["message"]);
         setup.heal();
         assert_eq!(2, setup.summary("2026-12-11").len());
     }
@@ -701,19 +674,19 @@ mod tests {
     fn an_old_summary_that_resists_is_deleted_later() {
         let setup = Setup::new();
         setup.summary("2026-12-10");
-        let first = setup.board().saved()["message"]
+        let first = store::load(&setup.board().state)["message"]
             .as_str()
             .unwrap()
             .to_string();
         setup.answer("DELETE", 500);
         assert!(setup.board().summary("2026-12-11").is_err());
-        assert_eq!(json!([first]), setup.board().saved()["stale"]);
+        assert_eq!(json!([first]), store::load(&setup.board().state)["stale"]);
         setup.heal();
         assert_eq!(
             vec![format!("DELETE /messages/{first}")],
             setup.summary("2026-12-11")
         );
-        assert_eq!(json!([]), setup.board().saved()["stale"]);
+        assert_eq!(json!([]), store::load(&setup.board().state)["stale"]);
     }
 
     #[test]
@@ -734,7 +707,7 @@ mod tests {
         setup.summary("2026-12-10");
         setup.answer("DELETE", 404);
         assert_eq!(2, setup.summary("2026-12-11").len());
-        assert_eq!(json!([]), setup.board().saved()["stale"]);
+        assert_eq!(json!([]), store::load(&setup.board().state)["stale"]);
     }
 
     #[test]

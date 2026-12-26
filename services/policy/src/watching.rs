@@ -2,6 +2,8 @@ use crate::accounts::Account;
 use crate::alerts::webhook;
 use crate::api::{Api, merged, report, rules, settle};
 use crate::jellyfin::TEST_ACCOUNT;
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use serde_json::{Map, Value, json};
 
 const PLUGIN_ID: &str = "71552a5a5c5c4350a2aeebe451a30173";
@@ -39,29 +41,6 @@ impl Watching {
             server: server.into(),
         }
     }
-}
-
-pub fn base64(text: &str) -> String {
-    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    for chunk in text.as_bytes().chunks(3) {
-        let bytes = [
-            chunk[0],
-            *chunk.get(1).unwrap_or(&0),
-            *chunk.get(2).unwrap_or(&0),
-        ];
-        let joined = u32::from(bytes[0]) << 16 | u32::from(bytes[1]) << 8 | u32::from(bytes[2]);
-        for index in 0..4 {
-            if index <= chunk.len() {
-                out.push(char::from(
-                    ALPHABET[(joined >> (18 - 6 * index) & 63) as usize],
-                ));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
 }
 
 fn guid(text: &str) -> String {
@@ -123,7 +102,7 @@ pub fn destination(current: &Value, friends: Vec<String>, watching: &Watching) -
             "TrimWhitespace": false,
             "SkipEmptyMessageBody": false,
             "EnableWebhook": enabled,
-            "Template": base64(TEMPLATE),
+            "Template": BASE64_STANDARD.encode(TEMPLATE),
             "UserFilter": kept_order(&current["UserFilter"], friends),
             "AvatarUrl": "",
             "Username": "",
@@ -213,36 +192,6 @@ mod tests {
         ])
     }
 
-    fn decode(text: &str) -> String {
-        const ALPHABET: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        let bits: Vec<u32> = text
-            .bytes()
-            .filter(|byte| *byte != b'=')
-            .map(|byte| ALPHABET.find(char::from(byte)).unwrap() as u32)
-            .collect();
-        let mut bytes = vec![];
-        for chunk in bits.chunks(4) {
-            let joined = chunk
-                .iter()
-                .enumerate()
-                .fold(0, |all, (index, bit)| all | bit << (18 - 6 * index));
-            for index in 0..chunk.len() - 1 {
-                bytes.push((joined >> (16 - 8 * index) & 255) as u8);
-            }
-        }
-        String::from_utf8(bytes).unwrap()
-    }
-
-    #[test]
-    fn base64_pads_like_the_plugin_expects() {
-        assert_eq!("", base64(""));
-        assert_eq!("Zg==", base64("f"));
-        assert_eq!("Zm8=", base64("fo"));
-        assert_eq!("Zm9v", base64("foo"));
-        assert_eq!("w6k=", base64("é"));
-        assert_eq!(TEMPLATE, decode(&base64(TEMPLATE)));
-    }
-
     #[test]
     fn only_the_friends_are_followed() {
         assert_eq!(vec![NORA, RENEE], friends(&users(), &admins()));
@@ -312,7 +261,10 @@ mod tests {
         }
         assert_eq!(json!(""), discord["Username"]);
         assert_eq!(json!(""), discord["AvatarUrl"]);
-        assert_eq!(TEMPLATE, decode(discord["Template"].as_str().unwrap()));
+        let template = BASE64_STANDARD
+            .decode(discord["Template"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(TEMPLATE.as_bytes(), template);
         assert!(!TEMPLATE.contains("flags"));
     }
 

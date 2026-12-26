@@ -23,13 +23,6 @@ pub struct Day {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
-#[serde(default)]
-pub struct Report {
-    pub at: f64,
-    pub origins: Vec<Value>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct Totals {
     pub uploaded_gb: f64,
     pub downloaded_gb: f64,
@@ -60,13 +53,8 @@ pub struct Standing {
 #[serde(default)]
 pub struct State {
     pub transfers: BTreeMap<String, (i64, i64)>,
-    pub free: BTreeMap<String, f64>,
     pub filed_at: f64,
     pub origins: BTreeMap<String, (String, String)>,
-    pub history: BTreeMap<String, Vec<(f64, i64, i64)>>,
-    #[serde(rename = "zen")]
-    pub farm_time: BTreeMap<String, (i64, i64)>,
-    pub report: Report,
     pub trackers: BTreeMap<String, Standing>,
     pub credit: crate::credit::Credit,
 }
@@ -308,19 +296,22 @@ mod tests {
     }
 
     #[test]
-    fn a_state_that_still_holds_the_pauses_loads_without_them() {
+    fn a_state_that_still_holds_the_dead_records_loads_without_them() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("state.json");
         fs::write(
             &path,
-            r#"{"zen": {"a": [5, 6]}, "trackers": {"alpha": {"paused": true, "held": true, "restore": {"3": 1}, "account": [[1700000000.0, 300, 100, 1500.0]], "priority": 13, "daily": [{"day": "2026-12-01", "zen": 1500.0}]}}}"#,
+            r#"{"zen": {"a": [5, 6]}, "free": {"a": 1.0}, "history": {"a": [[1.0, 2, 3]]}, "report": {"at": 1.0, "origins": [{}]}, "transfers": {"a": [2, 3]}, "origins": {"a": ["farm", "alpha"]}, "trackers": {"alpha": {"paused": true, "held": true, "restore": {"3": 1}, "account": [[1700000000.0, 300, 100, 1500.0]], "priority": 13, "daily": [{"day": "2026-12-01", "zen": 1500.0}]}}}"#,
         )
         .unwrap();
         let state = load_state(&path).unwrap();
-        assert_eq!((5, 6), state.farm_time["a"]);
+        assert_eq!((2, 3), state.transfers["a"]);
+        assert_eq!("alpha", state.origins["a"].1);
         assert_eq!(Some(13), state.trackers["alpha"].priority);
         assert_eq!("2026-12-01", state.trackers["alpha"].daily[0].day);
-        assert_eq!(json!([5, 6]), json!(state)["zen"]["a"]);
+        for gone in ["zen", "free", "history", "report"] {
+            assert_eq!(None, json!(state).get(gone), "{gone}");
+        }
     }
 
     #[test]
