@@ -107,10 +107,10 @@ fn arr_of<'a>(apps: &'a [App], name: &str) -> Option<&'a dyn Api> {
     })
 }
 
-fn keep_nyaa(apps: &[App]) -> bool {
+fn keep_nyaa(apps: &[App], nyaa_only: bool) -> bool {
     let mut kept = true;
     for app in apps {
-        if let Err(error) = app.reserve() {
+        if let Err(error) = app.reserve(nyaa_only) {
             eprintln!("Cannot keep the anime of {} to Nyaa: {error}", app.name());
             kept = false;
         }
@@ -262,6 +262,7 @@ pub fn trash_of(apps: &[App], token: Option<String>) -> Option<Trash> {
 pub struct Keeper<'a> {
     pub apps: &'a [App],
     pub directory: Option<Directory>,
+    pub nyaa_only: bool,
     pub jellyfin: Option<&'a Http>,
     pub discord: Http,
     pub trash: Option<Trash>,
@@ -283,7 +284,7 @@ impl Keeper<'_> {
                 Err(error) => eprintln!("Cannot clear the queue of Sonarr: {error}"),
             }
         }
-        let reserved = keep_nyaa(self.apps);
+        let reserved = keep_nyaa(self.apps, self.nyaa_only);
         if let Some(sonarr) = arr_of(self.apps, "Sonarr")
             && reserved
             && self.agenda.is_turn(Often::Upgrade, Instant::now())

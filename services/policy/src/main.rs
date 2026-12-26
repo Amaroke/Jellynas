@@ -100,6 +100,7 @@ fn main() {
     let mut keeper = Keeper {
         apps: &apps,
         directory,
+        nyaa_only: apps::nyaa_only(|name| env::var(name).ok()),
         jellyfin,
         discord: Http {
             base: DISCORD_POSTS.into(),

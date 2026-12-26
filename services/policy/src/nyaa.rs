@@ -7,14 +7,14 @@ pub const PRIVATE: &str = "private";
 const PUBLIC: &str = "Nyaa";
 const PREFIX: &str = "Nyaa only: no ";
 
-pub fn reserve(arr: &Arr, api: &impl Api) -> Result<usize, String> {
+pub fn reserve(arr: &Arr, api: &impl Api, only: bool) -> Result<usize, String> {
     let (anime, mut changed) = mark_anime(arr, api)?;
     let tags = api.get("/tag")?;
     let (list, _, _) = arr.rename;
     let items = api.get(list)?.as_array().cloned().unwrap_or_default();
     let anime: Vec<Value> = items
         .iter()
-        .filter(|item| has(item, &anime))
+        .filter(|item| only && has(item, &anime))
         .map(|item| item["id"].clone())
         .collect();
     changed += open_private(arr, api, &tags, &items, &anime)?;
@@ -198,7 +198,7 @@ mod tests {
         let mut pages = pages("/series", json!([]));
         pages.insert("/releaseprofile".into(), json!([]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), reserve(&sonarr(), &fake));
+        assert_eq!(Ok(1), reserve(&sonarr(), &fake, true));
         assert_eq!(vec!["POST /releaseprofile"], fake.paths());
         let mut wanted = profile(5, "Alpha (Prowlarr)", 3);
         wanted.as_object_mut().unwrap().remove("id");
@@ -212,7 +212,7 @@ mod tests {
         changed["enabled"] = json!(false);
         pages.insert("/releaseprofile".into(), json!([changed]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), reserve(&sonarr(), &fake));
+        assert_eq!(Ok(1), reserve(&sonarr(), &fake, true));
         assert_eq!(vec!["PUT /releaseprofile/5"], fake.paths());
         assert_eq!(profile(5, "Alpha (Prowlarr)", 3), fake.body(0));
     }
@@ -229,7 +229,7 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), reserve(&sonarr(), &fake));
+        assert_eq!(Ok(1), reserve(&sonarr(), &fake, true));
         assert_eq!(vec!["DELETE /releaseprofile/6"], fake.paths());
     }
 
@@ -247,7 +247,7 @@ mod tests {
                 series(3, "standard", json!([8])),
             ]),
         ));
-        assert_eq!(Ok(2), reserve(&sonarr(), &fake));
+        assert_eq!(Ok(2), reserve(&sonarr(), &fake, true));
         assert_eq!(
             vec!["PUT /series/editor", "PUT /series/editor"],
             fake.paths()
@@ -273,7 +273,7 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(2), reserve(&sonarr(), &fake));
+        assert_eq!(Ok(2), reserve(&sonarr(), &fake, true));
         assert_eq!(
             vec!["PUT /series/editor", "PUT /indexer/bulk"],
             fake.paths()
@@ -308,7 +308,7 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(2), reserve(&sonarr(), &fake));
+        assert_eq!(Ok(2), reserve(&sonarr(), &fake, true));
         assert_eq!(
             vec!["DELETE /releaseprofile/6", "PUT /series/editor"],
             fake.paths()
@@ -333,10 +333,34 @@ mod tests {
             json!([{"id": 1, "name": "MULTi 1080p"}, {"id": 2, "name": "Anime 1080p"}]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), reserve(&radarr(), &fake));
+        assert_eq!(Ok(1), reserve(&radarr(), &fake, true));
         assert_eq!(
             json!({"movieIds": [1], "tags": [9], "applyTags": "add"}),
             fake.body(0)
+        );
+    }
+
+    #[test]
+    fn a_lifted_rule_opens_the_private_trackers_to_the_anime() {
+        let fake = Fake::new(pages(
+            "/series",
+            json!([
+                series(2, "anime", json!([4, 9])),
+                series(3, "standard", json!([8])),
+            ]),
+        ));
+        assert_eq!(Ok(2), reserve(&sonarr(), &fake, false));
+        assert_eq!(
+            vec!["PUT /series/editor", "PUT /series/editor"],
+            fake.paths()
+        );
+        assert_eq!(
+            json!({"seriesIds": [2], "tags": [8], "applyTags": "add"}),
+            fake.body(0)
+        );
+        assert_eq!(
+            json!({"seriesIds": [2], "tags": [9], "applyTags": "remove"}),
+            fake.body(1)
         );
     }
 }
