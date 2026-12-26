@@ -14,8 +14,10 @@ Key ADRs referenced here:
 
 ## Asking the Admin
 
-When you need a choice or an approval from the Admin, offer buttons
-(AskUserQuestion) rather than a question in text.
+For a choice with important consequences (data loss, cost, security,
+architecture, hard to undo) or an approval, offer the Admin buttons
+(AskUserQuestion) rather than a question in text. Decide the rest yourself and
+say what you chose.
 
 ## Privacy
 

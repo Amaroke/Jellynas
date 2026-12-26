@@ -16,7 +16,7 @@ step 2a without asking what to write.
 
 ## 1. Start from main
 
-Follow the Git section of `CLAUDE.md`: fetch, fast-forward `main`, and cut a
+Follow [ADR 0002](../../../docs/adr/0002-git-workflow.md): fetch, fast-forward `main`, and cut a
 branch named after the change, such as `patch-note-2026-11-27`. A Discord
 message has no issue: its branch is named after the change and its pull request
 has no `Closes` line. Done when the branch holds the latest `main`.
@@ -36,7 +36,7 @@ has no `Closes` line. Done when the branch holds the latest `main`.
 
    Keep the ones merged after the `mergedAt` of the covered pull request.
 
-3. Leave out Renovate, Dependabot, and Radarr, and anything a Friend does not notice:
+3. Leave out Renovate and Dependabot, and anything a Friend does not notice:
    CI, tests, docs for the Admin, internal tooling, services only the Admin
    uses. Keep new or removed services, new features, fixes of what the Friends
    use, and changes of addresses, apps or rules. Read the body of a pull
@@ -80,8 +80,8 @@ Apply their changes and show it again, until they approve it.
 
 ## 5. Open the pull request
 
-Commit, push, and open a pull request to `main`, as the Finishing a change
-section of `CLAUDE.md` sets out. A Patch note lists in the body the pull
+Commit, push, and open a pull request to `main`, as
+[ADR 0002](../../../docs/adr/0002-git-workflow.md) sets out. A Patch note lists in the body the pull
 requests it covers and the ones it leaves out. Give the Admin its link, without
 offering to review it: they approved the message in step 4. Never merge it:
 merging deploys.

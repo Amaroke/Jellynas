@@ -86,17 +86,10 @@ fn size(bytes: u64) -> String {
     format!("{:.1} GB", bytes as f64 / 1e9)
 }
 
-fn resume(hashes: &[String], first: bool) -> String {
+fn resume(hashes: &[String]) -> String {
     let hashes = hashes.join("|");
-    let top = if first {
-        format!(
-            " --next -sS --fail-with-body -b \"\" -d \"hashes={hashes}\" http://gluetun:8080/api/v2/torrents/topPrio"
-        )
-    } else {
-        String::new()
-    };
     format!(
-        "docker exec cross-seed sh -c 'curl --fail-early {LOGIN} --next -sS --fail-with-body -b \"\" -d \"hashes={hashes}\" http://gluetun:8080/api/v2/torrents/start{top}'\n"
+        "docker exec cross-seed sh -c 'curl --fail-early {LOGIN} --next -sS --fail-with-body -b \"\" -d \"hashes={hashes}\" http://gluetun:8080/api/v2/torrents/start'\n"
     )
 }
 
@@ -104,9 +97,9 @@ pub fn actions(text: &str) -> Vec<Action> {
     let Ok(paused) = parse(text) else {
         return vec![];
     };
-    let action = |id: &str, label: String, hashes: Vec<String>, first: bool| {
+    let action = |id: &str, label: String, hashes: Vec<String>| {
         Action::new(format!("downloads:{id}"), label, move || {
-            nas::run(&resume(&hashes, first))?;
+            nas::run(&resume(&hashes))?;
             println!("Resumed.");
             Ok(())
         })
@@ -127,15 +120,13 @@ pub fn actions(text: &str) -> Vec<Action> {
                 size(bytes)
             ),
             every,
-            false,
         ));
     }
     found.extend(paused.groups.into_iter().map(|group| {
         action(
             &group.id,
-            format!("Resume {} first ({})", group.title, size(group.bytes)),
+            format!("Resume {} ({})", group.title, size(group.bytes)),
             group.hashes,
-            true,
         )
     }));
     found
@@ -219,12 +210,12 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_resume_is_never_hidden_by_the_next_call() {
-        let script = resume(&["aa".into(), "bb".into()], true);
+    fn a_refused_resume_is_never_hidden_by_the_login() {
+        let script = resume(&["aa".into(), "bb".into()]);
         assert!(script.contains("curl --fail-early "));
-        assert_eq!(2, script.matches("--fail-with-body").count());
-        assert_eq!(2, script.matches("hashes=aa|bb").count());
-        assert!(!resume(&["aa".into()], false).contains("topPrio"));
+        assert_eq!(1, script.matches("--fail-with-body").count());
+        assert_eq!(1, script.matches("hashes=aa|bb").count());
+        assert!(!script.contains("topPrio"));
     }
 
     #[test]

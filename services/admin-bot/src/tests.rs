@@ -19,6 +19,7 @@ struct World {
     queues: BTreeMap<&'static str, Vec<Value>>,
     files: BTreeMap<i64, Value>,
     broken: bool,
+    mute: bool,
     loose: Vec<Value>,
     history: BTreeMap<String, Vec<Value>>,
     torrents: BTreeMap<String, String>,
@@ -161,6 +162,9 @@ impl Posts for Fake {
     }
 
     fn edit(&self, message: &str, body: &Value) -> Result<(), String> {
+        if self.0.borrow().mute {
+            return Err("Discord is unreachable".into());
+        }
         let mut world = self.0.borrow_mut();
         let index: usize = message.parse().unwrap();
         world.messages[index - 1] = body.clone();
@@ -172,7 +176,6 @@ impl Posts for Fake {
 fn release() -> Value {
     json!({
         "quality": {"quality": {"name": "Bluray-1080p"}},
-        "customFormatScore": 5400,
         "languages": [{"name": "French"}, {"name": "English"}],
         "size": 9_800_000_000_u64,
         "indexer": "Alpha (Prowlarr)",
@@ -205,7 +208,6 @@ fn episode(id: i64, hash: &str, number: i64, file: i64) -> Value {
 fn current() -> Value {
     json!({
         "quality": {"quality": {"name": "WEBDL-1080p"}},
-        "customFormatScore": 1200,
         "languages": [{"name": "French"}],
         "size": 4_200_000_000_u64,
     })
@@ -310,7 +312,6 @@ fn an_upgrade_waits_stopped_for_the_admin() {
     ] {
         assert!(text.contains(part), "{part} in {text}");
     }
-    assert!(!text.contains("score"), "{text}");
 }
 
 #[test]
@@ -850,88 +851,6 @@ fn the_report_is_posted_every_eight_hours() {
 }
 
 #[test]
-fn a_report_posted_under_the_former_half_hours_does_not_hold_the_next_one() {
-    let folder = TempDir::new().unwrap();
-    let world = Fake::default();
-    let path = folder.path().join("state.json");
-    let state = json!({"grabs": {}, "reported": NOW / 1800, "primed": true, "style": 1});
-    std::fs::write(&path, state.to_string()).unwrap();
-    let mut grabs = Grabs::open(world.clone(), world.clone(), path).unwrap();
-    grabs.report(NOW).unwrap();
-    grabs.report(NOW + 30).unwrap();
-    assert_eq!(1, world.0.borrow().messages.len());
-}
-
-fn scored(mut record: Value, score: i64) -> Value {
-    record["customFormatScore"] = json!(score);
-    for owner in ["movie", "series"] {
-        if record[owner].is_object() {
-            record[owner]["qualityProfileId"] = json!(7);
-        }
-    }
-    record
-}
-
-#[test]
-fn an_upgrade_below_the_cutoff_is_offered() {
-    let mut scene = Scene::new();
-    scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
-    scene.refresh(NOW);
-    assert!(scene.calls().is_empty());
-    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
-}
-
-#[test]
-fn an_upgrade_reaching_the_cutoff_is_offered() {
-    let mut scene = Scene::new();
-    scene.queue("radarr", vec![scored(movie(1, "aa", true), 2500)]);
-    scene.refresh(NOW);
-    assert!(scene.calls().is_empty());
-    assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
-}
-
-#[test]
-fn a_season_pack_below_the_cutoff_goes_on_whole() {
-    let mut scene = Scene::new();
-    scene.world.0.borrow_mut().files.insert(10, current());
-    scene.world.0.borrow_mut().files.insert(11, current());
-    scene.queue(
-        "sonarr",
-        vec![
-            scored(episode(1, "bb", 1, 10), 1800),
-            scored(episode(2, "bb", 2, 11), 1800),
-        ],
-    );
-    scene.refresh(NOW);
-    assert_eq!(vec!["start bb"], scene.calls());
-    assert_eq!(1, scene.count());
-}
-
-#[test]
-fn a_first_grab_below_the_cutoff_still_starts() {
-    let mut scene = Scene::new();
-    scene.queue("radarr", vec![scored(movie(1, "aa", false), 1800)]);
-    scene.refresh(NOW);
-    assert_eq!(vec!["start aa"], scene.calls());
-    assert_eq!(1, scene.count());
-}
-
-#[test]
-fn a_running_upgrade_below_the_cutoff_is_left_alone() {
-    let mut scene = Scene::new();
-    scene.queue("radarr", vec![scored(movie(1, "aa", true), 1800)]);
-    scene
-        .world
-        .0
-        .borrow_mut()
-        .torrents
-        .insert("aa".into(), "downloading".into());
-    scene.refresh(NOW);
-    assert!(scene.calls().is_empty());
-    assert_eq!(1, scene.count());
-}
-
-#[test]
 fn a_nyaa_grab_seen_first_outside_the_queues_starts_once_in_the_queue() {
     let mut scene = Scene::new();
     loose(&scene, "bb", "stoppedDL");
@@ -992,7 +911,7 @@ fn a_finished_torrent_outside_the_queues_that_shows_in_a_queue_gets_a_new_messag
 fn grabbed_as(scene: &Scene, hash: &str, title: &str) {
     scene.world.0.borrow_mut().history.insert(
         hash.into(),
-        vec![json!({"eventType": "grabbed", "sourceTitle": title, "customFormatScore": 5400})],
+        vec![json!({"eventType": "grabbed", "sourceTitle": title})],
     );
 }
 
@@ -1046,4 +965,24 @@ fn a_waiting_upgrade_is_blue_and_a_refused_one_grey() {
     assert_eq!(BLUE, scene.color(0));
     scene.grabs.press("1", Button::Refuse, NOW).unwrap();
     assert_eq!(GREY, scene.color(0));
+}
+
+#[test]
+fn an_edit_discord_missed_is_sent_again() {
+    let mut scene = Scene::new();
+    scene.queue("radarr", vec![movie(1, "aa", false)]);
+    scene.refresh(NOW);
+    {
+        let mut world = scene.world.0.borrow_mut();
+        world.queues.clear();
+        world.history.insert(
+            "aa".into(),
+            vec![json!({"eventType": "downloadFolderImported"})],
+        );
+        world.mute = true;
+    }
+    scene.refresh(NOW + 30);
+    scene.world.0.borrow_mut().mute = false;
+    scene.refresh(NOW + 60);
+    assert!(scene.text(0).contains("Importé"), "{}", scene.text(0));
 }

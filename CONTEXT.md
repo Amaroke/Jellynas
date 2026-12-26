@@ -61,8 +61,7 @@ by Jellyfin.
 _Avoid_: downloads folder
 
 **Automation stack**:
-The services that find, download, rename, subtitle and normalise media to file
-them into the Library.
+The services that find, download and rename media to file them into the Library.
 _Avoid_: arr, arr stack
 
 **Playback**:
@@ -277,11 +276,9 @@ reaches.
 _Avoid_: local URL, internal address
 
 **Network zone**:
-A Docker network that groups the services one exposed service may reach:
-Jellyfin with Caddy and lldap, Seerr with Caddy, Radarr and Sonarr, Aurral with
-Caddy and Lidarr, Authelia with Caddy, lldap, policy and ratio, each Docker
-socket proxy with its readers only, every other service in the internal zone. A
-zone only opens towards the exposed services, through their Public names.
+A Docker network that groups the services one exposed service may reach, so that
+a breach of one opens no other. `tests/repo/src/network_zones.rs` lists who sits
+in each zone.
 _Avoid_: VLAN, segment, subnet
 
 **Dashboard**:
@@ -300,6 +297,5 @@ the service has it.
 _Avoid_: config as code, desired state
 
 **Drift**:
-A Declared setting that the NAS no longer has, found by `check` and removed by
-`apply`.
+A Declared setting that the NAS no longer has, put back by `policy`.
 _Avoid_: diff, mismatch, deviation

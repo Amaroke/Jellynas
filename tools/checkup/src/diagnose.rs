@@ -1,4 +1,4 @@
-use crate::nas;
+use crate::{nas, table};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -74,13 +74,8 @@ fn script(app: &str) -> String {
     ]
     .concat()
 }
-
-fn cut(line: &str, wide: usize) -> String {
-    line.chars().take(wide).collect()
-}
-
 fn mask(line: &str) -> String {
-    cut(&SECRET.replace_all(line, "${1}***"), WIDE)
+    table::cut(&SECRET.replace_all(line, "${1}***"), WIDE)
 }
 
 fn kept(line: &str) -> bool {
@@ -119,7 +114,7 @@ fn state(state: &Value, container: &str) -> Vec<String> {
                 .unwrap_or("")
                 .trim()
                 .replace('\n', " ");
-            found.push(cut(
+            found.push(table::cut(
                 &mask(&format!("{} {output}", text(&check["ExitCode"]))),
                 HEALTH_WIDE,
             ));

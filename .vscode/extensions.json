@@ -1,8 +1,6 @@
 {
   "recommendations": [
     "davidanson.vscode-markdownlint",
-    "dnut.rewrap-revived",
-    "bierner.markdown-mermaid",
     "redhat.vscode-yaml",
     "ms-azuretools.vscode-containers",
     "exiasr.hadolint",
@@ -13,8 +11,8 @@
     "rust-lang.rust-analyzer",
     "tamasfe.even-better-toml",
     "editorconfig.editorconfig",
-    "hashicorp.hcl",
     "vadimcn.vscode-lldb",
-    "arahata.linter-actionlint"
+    "arahata.linter-actionlint",
+    "zizmor.zizmor-vscode"
   ]
 }

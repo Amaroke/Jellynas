@@ -195,7 +195,7 @@ pub fn jellyfin(counts: &Value, sessions: &Value, latest: &Value, images: &str) 
     Ok(found)
 }
 
-pub fn music_bot(status: &Value, images: &str) -> Parsed {
+pub fn music_bot(status: &Value) -> Parsed {
     let state = text(status, "state")?;
     let channel = text(status, "channel")?;
     let mut found = reading(vec![
@@ -211,9 +211,7 @@ pub fn music_bot(status: &Value, images: &str) -> Parsed {
             title: track,
             detail: format!("{state} in {channel}"),
             progress: None,
-            image: status["artwork"]
-                .as_str()
-                .and_then(|id| artwork(images, id, 160)),
+            image: None,
             id: None,
         }];
     }
@@ -1316,9 +1314,9 @@ mod tests {
     }
 
     #[test]
-    fn the_music_bot_shows_its_track_with_the_album_cover() {
-        let status = json!({"state": "Playing", "track": "Massive Attack - Teardrop", "queue": 4, "shuffle": "On", "channel": "Lounge", "artwork": "a1"});
-        let reading = music_bot(&status, IMAGES).unwrap();
+    fn the_music_bot_shows_its_track() {
+        let status = json!({"state": "Playing", "track": "Massive Attack - Teardrop", "queue": 4, "shuffle": "On", "channel": "Lounge"});
+        let reading = music_bot(&status).unwrap();
         assert_eq!(
             vec![
                 ("State", "Playing"),
@@ -1332,20 +1330,16 @@ mod tests {
             title: "Massive Attack - Teardrop".into(),
             detail: "Playing in Lounge".into(),
             progress: None,
-            image: Some(
-                "https://jellyfin.example.org/Items/a1/Images/Primary?maxHeight=160".into(),
-            ),
+            image: None,
             id: None,
         }];
         assert_eq!(expected, reading.rows);
-        let idle = json!({"state": "Idle", "track": "Nothing", "queue": 0, "shuffle": "Off", "channel": "None", "artwork": null});
-        let idle = music_bot(&idle, IMAGES).unwrap();
+        let idle = json!({"state": "Idle", "track": "Nothing", "queue": 0, "shuffle": "Off", "channel": "None"});
+        let idle = music_bot(&idle).unwrap();
         assert!(idle.rows.is_empty());
         assert_eq!(Some("Nothing playing".to_string()), idle.idle);
-        let between = json!({"state": "Playing", "track": "Nothing", "queue": 0, "shuffle": "Off", "channel": "Lounge", "artwork": null});
-        assert!(music_bot(&between, IMAGES).unwrap().rows.is_empty());
-        let odd = json!({"state": "Paused", "track": "Air - La femme d'argent", "queue": 0, "shuffle": "Off", "channel": "Lounge", "artwork": "../x?y"});
-        assert_eq!(None, music_bot(&odd, IMAGES).unwrap().rows[0].image);
+        let between = json!({"state": "Playing", "track": "Nothing", "queue": 0, "shuffle": "Off", "channel": "Lounge"});
+        assert!(music_bot(&between).unwrap().rows.is_empty());
     }
 
     #[test]

@@ -152,26 +152,6 @@ fn leftover(audio: &[u8], total: u64) -> usize {
     0
 }
 
-#[cfg(test)]
-fn problems(data: &[u8]) -> Vec<Problem> {
-    let start = id3_length(data).unwrap_or(0);
-    let flac = match parse(data, start) {
-        Ok(flac) => flac,
-        Err(problem) => return vec![problem],
-    };
-    let mut found = vec![];
-    if start > 0 {
-        found.push(Problem::Id3BeforeFlac);
-    }
-    if flac.blocks.iter().any(untyped) {
-        found.push(Problem::PictureWithoutType);
-    }
-    if leftover(&data[flac.audio..], samples(&flac.blocks[0].body)) > 0 {
-        found.push(Problem::FramesAfterAudio);
-    }
-    found
-}
-
 pub fn repaired(data: &[u8]) -> Option<Vec<u8>> {
     let start = id3_length(data).unwrap_or(0);
     let flac = parse(data, start).ok()?;
@@ -567,6 +547,13 @@ mod tests {
         out
     }
 
+    fn problems(data: &[u8]) -> Vec<Problem> {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("track.flac");
+        fs::write(&path, data).unwrap();
+        file_problems(&path).unwrap()
+    }
+
     #[test]
     fn a_clean_file_has_no_problem() {
         assert!(problems(&flac(b"image/jpeg")).is_empty());
@@ -691,7 +678,7 @@ mod tests {
         fs::write(&cache, old.to_string()).unwrap();
         assert_eq!(1, scan(&root, &cache).broken.len());
         let mut report = Report::default();
-        let input = crate::input::parse("");
+        let input = Input::default();
         let missing = root.join("missing/cache.json");
         check(&mut report, &Fake::new(&[]), &input, &root, &missing);
         assert!(report.flagged(Severity::High, "history of the checked tracks"));
@@ -701,6 +688,10 @@ mod tests {
     #[test]
     fn both_problems_are_repaired_at_once() {
         let broken = id3(&flac(b""));
+        assert_eq!(
+            vec![Problem::Id3BeforeFlac, Problem::PictureWithoutType],
+            problems(&broken)
+        );
         assert_eq!(Some(flac(b"image/jpeg")), repaired(&broken));
     }
 
@@ -716,6 +707,7 @@ mod tests {
         let mut short = b"fLaC".to_vec();
         short.extend_from_slice(&[0x80, 0, 0, 34, 1, 2]);
         assert_eq!(vec![Problem::Truncated], problems(&short));
+        assert_eq!(vec![Problem::Truncated], problems(&flac(b"")[..20]));
     }
 
     #[test]
@@ -739,33 +731,6 @@ mod tests {
     }
 
     #[test]
-    fn reading_a_file_finds_what_parsing_it_finds() {
-        let root = std::env::temp_dir().join(format!("check-aurral-read-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        let mut cut = flac(b"");
-        cut.truncate(20);
-        let cases = [
-            flac(b"image/jpeg"),
-            flac(b""),
-            id3(&flac(b"")),
-            id3(b"\xff\xfbAUDIO"),
-            cut,
-            song(),
-            [song(), silence(1, 100)].concat(),
-        ];
-        for (index, data) in cases.iter().enumerate() {
-            let path = root.join(format!("{index}.flac"));
-            fs::write(&path, data).unwrap();
-            assert_eq!(
-                problems(data),
-                file_problems(&path).unwrap(),
-                "case {index}"
-            );
-        }
-        fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
     fn failed_tracks_and_broken_files_are_flagged() {
         let root = std::env::temp_dir().join(format!("check-aurral-report-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
@@ -774,9 +739,13 @@ mod tests {
             "/playlists/status",
             json!({"worker": {"settings": {"paused": false}}, "slskd": {"configured": true}, "staticStats": {"failed": 1}}),
         )]);
-        let input = crate::input::parse(
-            "job|aurral|failed|j1|Artist|Song|Album||no match\njob|aurral|lossy|j2|Artist|Other|Album|mp3|\n",
-        );
+        let input = Input {
+            jobs: vec![
+                "failed|j1|Artist|Song|Album||no match".into(),
+                "lossy|j2|Artist|Other|Album|mp3|".into(),
+            ],
+            ..Input::default()
+        };
         let mut report = Report::default();
         check(&mut report, &api, &input, &root, &root.join("cache.json"));
         assert!(report.flagged(Severity::Medium, "1 tracks failed"));
@@ -788,13 +757,16 @@ mod tests {
 
     #[test]
     fn the_lossy_tracks_count_by_format_past_the_limit() {
-        let lines: String = (0..LIMIT + 5)
+        let jobs: Vec<String> = (0..LIMIT + 5)
             .map(|index| {
                 let format = if index % 3 == 0 { "m4a" } else { "mp3" };
-                format!("job|aurral|lossy|j{index}|Artist|Song {index}|Album|{format}|\n")
+                format!("lossy|j{index}|Artist|Song {index}|Album|{format}|")
             })
             .collect();
-        let found = lossy(&crate::input::parse(&lines));
+        let found = lossy(&Input {
+            jobs,
+            ..Input::default()
+        });
         assert_eq!(LIMIT, found["items"].as_array().map_or(0, Vec::len));
         let all = LIMIT as u64 + 5;
         let m4a = all.div_ceil(3);

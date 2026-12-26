@@ -170,8 +170,7 @@ fields you need. Secrets stay on the NAS:
 Besides the settings below:
 
 - `sudo docker logs -t --since 24h <container>` for logs.
-- `services/<app>/compose.yaml` and its page of `docs/` for how each
-  service is meant to be set up.
+- `services/<app>/compose.yaml` for how each service is meant to be set up.
 
 ### Reading a setting
 
@@ -203,7 +202,7 @@ The NAS has `sqlite3`, `xmllint`, `jq` and `python3` with `yaml` and `tomllib`.
 
 ### Where each service keeps its settings
 
-Paths are under `/mnt/tank/appdata`. Policy, Aurral guard, FlareSolverr, UPS and
+Paths are under `/mnt/tank/appdata`. Aurral guard, FlareSolverr, UPS and
 Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
 
 | Service          | Settings                                                                                                                                          |
@@ -213,7 +212,7 @@ Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
 | Beszel           | `beszel/config.yml`, written from `services/beszel/compose.yaml`, then tables `systems` and `alerts` of `beszel/data.db`                          |
 | Caddy            | `services/caddy/Caddyfile` in the repo. `caddy/data` and `caddy/config` hold certificates and state only, `caddy/logs` the access log             |
 | cross-seed       | `services/cross-seed/config.js` in the repo, mounted over the empty `cross-seed/config.js`. `cross-seed/cross-seed.db` holds its state            |
-| Dashboard        | `dashboard/speeds.json`, `farm-discord.json` and `shutdown.json`, its state                                                                       |
+| Dashboard        | `dashboard/speeds.json`, `farm-discord.json`, `credit-discord.json` and `shutdown.json`, its state                                                |
 | discord-posts    | `discord-posts/friends.toml`, then `state.json`, `arrivals.json` and `issues.json` for what it posted                                             |
 | Dozzle           | `services/dozzle/compose.yaml`. `dozzle/` holds its users and sessions only                                                                       |
 | Gluetun          | `services/gluetun/compose.yaml` and the `.env`. `gluetun/servers.json` is the server list of each VPN provider                                    |
@@ -221,6 +220,7 @@ Socket Proxy keep nothing there: their `compose.yaml` holds all their settings.
 | Kavita           | `kavita/appsettings.json`, then tables `ServerSetting` and `Library` of `kavita/kavita.db`. `ServerSetting.Key` is a number                       |
 | LazyLibrarian    | `lazylibrarian/config.ini`, then `lazylibrarian/lazylibrarian.db`. `check.sh api lazylibrarian` with `cmd=readCFG` also reads them                |
 | LLDAP            | `services/lldap/compose.yaml`. Tables `groups` and `memberships` of `lldap/users.db` for the groups. `lldap_config.toml` holds secrets only       |
+| Policy           | `services/policy/compose.yaml`. `policy/idle.json` and `policy/upgrades.json` hold its state                                                      |
 | Prowlarr         | `prowlarr/config.xml`, then `prowlarr/prowlarr.db`. `prowlarr/Definitions/` holds the indexer definitions                                         |
 | qBittorrent      | `qbittorrent/qBittorrent/qBittorrent.conf` and `categories.json`                                                                                  |
 | Radarr           | `radarr/config.xml`, then `radarr/radarr.db`                                                                                                      |

@@ -76,13 +76,13 @@ impl Offer {
                 "Search {} season{} missing episodes: {}",
                 targets.len(),
                 plural(targets.len()),
-                names(targets)
+                table::names(targets.iter().map(|(_, _, name)| name))
             ),
             Offer::Monitor(targets) => format!(
                 "Monitor and search {} requested season{}: {}",
                 targets.len(),
                 plural(targets.len()),
-                names(targets)
+                table::names(targets.iter().map(|(_, _, name)| name))
             ),
         }
     }
@@ -91,21 +91,6 @@ impl Offer {
 fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }
-
-fn names(targets: &[(u64, u64, String)]) -> String {
-    let shown: Vec<&str> = targets
-        .iter()
-        .take(3)
-        .map(|(_, _, name)| name.as_str())
-        .collect();
-    let more = targets.len().saturating_sub(3);
-    if more > 0 {
-        format!("{} and {more} more", shown.join(", "))
-    } else {
-        shown.join(", ")
-    }
-}
-
 pub fn show(text: &str) {
     print(&parse(text));
 }

@@ -12,8 +12,7 @@ les applis.
 
 - **Accueil** · "À suivre" reprend là où tu t'es arrêté, sur n'importe quel
   appareil
-- **Bibliothèques** · Films, Séries et Animés, plus une bibliothèque à ton nom
-  que toi seul vois
+- **Bibliothèques** · Films, Séries et Animés
 - **Recherche** · la loupe en haut, par titre ou par acteur
 - **Sous-titres et langue** · l'icône de bulle pendant la lecture
 
@@ -24,5 +23,6 @@ ton téléphone pour le voyage.
 
 ## 🔗 Les autres services
 
-En haut de Jellyfin, "Livres" ouvre Kavita, "Musiques" ouvre Aurral et "Faire
-une requête" ouvre Seerr.
+En haut de Jellyfin, "Sagas" montre dans quel ordre regarder les grandes sagas,
+"Livres" ouvre Kavita, "Musiques" ouvre Aurral et "Faire une requête" ouvre
+Seerr.
