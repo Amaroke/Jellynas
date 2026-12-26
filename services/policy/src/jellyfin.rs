@@ -1,4 +1,4 @@
-use crate::accounts::{Account, PRIVATE_ROOT, owner};
+use crate::accounts::{Account, PRIVATE_ROOT, Shelves, owner};
 use crate::api::{Api, drift, encode, keys, merged, report, rules, settle};
 use serde_json::{Map, Value, json};
 
@@ -6,6 +6,7 @@ pub const TEST_ACCOUNT: &str = "test";
 const LDAP_PLUGIN: &str = "/Plugins/958aad6637844d2ab89aa7b6fab6e25c/Configuration";
 const INJECTOR_PLUGIN: &str = "/Plugins/f5a34f7b2e8a4e6aa7223a216a81b374/Configuration";
 const BACK_TO_SHOW: &str = include_str!("scripts/back-to-show.js");
+const COMMON: &str = include_str!("scripts/common.js");
 const HIDE: &str = include_str!("scripts/hide.js");
 const TRASH: &str = include_str!("scripts/trash.js");
 const HISTORY: &str = include_str!("scripts/history.js");
@@ -15,61 +16,31 @@ const SKIPPER_PLUGIN: &str = "/Plugins/c83d86bba1e04c35a113e2101cf4ee6b/Configur
 const SKIPPER_TASK: &str = "IntroSkipperDetectSegmentsTask";
 const THEME: &str = "@import url(\"https://cdn.jsdelivr.net/gh/lscambo13/ElegantFin@v26.09.05/Theme/ElegantFin-theme-v26.09.05.css\");\n:root { --extraCardButtonsVisibility: block; --itemOriginalTitleVisibility: none; }\n.MuiToolbar-root > .MuiStack-root > a[target=\"_blank\"] { order: 1; }\n.MuiToolbar-root > .MuiStack-root > button { order: 2; }\n#itemDetailPage .detailSection:has(> .nextUpSection:not(.hide)) { grid-template-columns: auto 1fr 1fr 1fr; }\n#itemDetailPage .nextUpItems > .card { --sidePadding: 3.3vw; }\n.detailLogo:not(.hide) ~ .detailPageWrapperContainer .nameContainer > h3.itemName:not(:has(a[data-type=\"Season\"])) { display: none; }\n.btnBackToShow { width: auto !important; border-radius: 2em !important; }\n.btnBackToShow .detailButton-content { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 0.4em; padding: 0 0.8em; white-space: nowrap; }\n.btnBackToShow .detailButton-icon { margin: 0 !important; }\n.layout-mobile .btnBackToShow .detailButton-content { padding: 0; }\n.layout-mobile .backToShowLabel { display: none; }\n@media (max-width: 50em) { .btnBackToShow .detailButton-content { padding: 0; } .backToShowLabel { display: none; } }\n@media (orientation: portrait) { .layout-mobile .mainDetailButtons > .btnPlay { order: -1; } }\n.hiddenItemsDialog, .historyDialog { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.6); }\n.hiddenItemsBox, .historyBox { width: min(32em, 90vw); max-height: 80vh; overflow-y: auto; padding: 1.5em; border-radius: 1em; background: #1c1c1e; }\n.hiddenItemsBox h2, .historyBox h2 { margin-top: 0; }\n.hiddenItemsRow, .historyRow { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.5em 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }\n.hiddenItemsNote, .historyNote, .historyDate { opacity: 0.7; font-size: 90%; }\n.historyRow { color: inherit; text-decoration: none; }\n.historyDate { white-space: nowrap; }\n";
 
-#[derive(Debug, Default, PartialEq)]
-pub struct Shelves {
-    pub public: Vec<String>,
-    pub private: Vec<(String, String)>,
-}
-
-impl Shelves {
-    pub fn read(folders: &Value) -> Self {
-        let mut shelves = Shelves::default();
-        for folder in folders.as_array().into_iter().flatten() {
-            let Some(id) = folder["ItemId"].as_str() else {
-                continue;
-            };
-            if folder["CollectionType"].as_str() == Some("boxsets") {
-                continue;
-            }
-            let locations: Vec<&str> = folder["Locations"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect();
-            if !locations.iter().any(|path| path.starts_with(PRIVATE_ROOT)) {
-                shelves.public.push(id.to_string());
-                continue;
-            }
-            for owner in locations.iter().filter_map(|path| owner(path)) {
-                shelves.private.push((owner.to_string(), id.to_string()));
-            }
+pub fn shelves(folders: &Value) -> Shelves<String> {
+    let mut shelves = Shelves::default();
+    for folder in folders.as_array().into_iter().flatten() {
+        let Some(id) = folder["ItemId"].as_str() else {
+            continue;
+        };
+        if folder["CollectionType"].as_str() == Some("boxsets") {
+            continue;
         }
-        shelves.public.sort_unstable();
-        shelves
+        let locations: Vec<&str> = folder["Locations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        if !locations.iter().any(|path| path.starts_with(PRIVATE_ROOT)) {
+            shelves.public.push(id.to_string());
+            continue;
+        }
+        for owner in locations.iter().filter_map(|path| owner(path)) {
+            shelves.private.push((owner.to_string(), id.to_string()));
+        }
     }
-
-    pub fn keep_admins(&mut self, accounts: &[Account]) {
-        self.private.retain(|(owner, _)| {
-            accounts
-                .iter()
-                .any(|account| account.admin && account.id == *owner)
-        });
-    }
-
-    pub fn of(&self, user: &str) -> Vec<String> {
-        let user = user.to_lowercase();
-        let mut ids: Vec<String> = self.public.clone();
-        ids.extend(
-            self.private
-                .iter()
-                .filter(|(owner, _)| *owner == user)
-                .map(|(_, id)| id.clone()),
-        );
-        ids.sort_unstable();
-        ids.dedup();
-        ids
-    }
+    shelves.public.sort_unstable();
+    shelves
 }
 
 fn kept_order(current: &Value, wanted: &[String]) -> Value {
@@ -283,6 +254,17 @@ fn unbox(api: &impl Api) -> Result<usize, String> {
     Ok(deleted)
 }
 
+fn script(name: &str, text: &str) -> Value {
+    json!({
+        "Name": name,
+        "Script": text,
+        "Src": "",
+        "Module": false,
+        "Enabled": true,
+        "RequiresAuthentication": true,
+    })
+}
+
 pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
     vec![
         (
@@ -340,42 +322,14 @@ pub fn server() -> Vec<(&'static str, &'static str, Map<String, Value>)> {
             "scripts",
             INJECTOR_PLUGIN,
             rules(json!({
-                "CustomJavaScripts": [{
-                    "Name": "Back to show",
-                    "Script": BACK_TO_SHOW,
-                    "Src": "",
-                    "Module": false,
-                    "Enabled": true,
-                    "RequiresAuthentication": true,
-                }, {
-                    "Name": "Hide",
-                    "Script": HIDE,
-                    "Src": "",
-                    "Module": false,
-                    "Enabled": true,
-                    "RequiresAuthentication": true,
-                }, {
-                    "Name": "Trash",
-                    "Script": TRASH,
-                    "Src": "",
-                    "Module": false,
-                    "Enabled": true,
-                    "RequiresAuthentication": true,
-                }, {
-                    "Name": "History",
-                    "Script": HISTORY,
-                    "Src": "",
-                    "Module": false,
-                    "Enabled": true,
-                    "RequiresAuthentication": true,
-                }, {
-                    "Name": "Sagas",
-                    "Script": SAGAS,
-                    "Src": "",
-                    "Module": false,
-                    "Enabled": true,
-                    "RequiresAuthentication": true,
-                }],
+                "CustomJavaScripts": [
+                    script("Shared code", COMMON),
+                    script("Back to show", BACK_TO_SHOW),
+                    script("Hide", HIDE),
+                    script("Trash", TRASH),
+                    script("History", HISTORY),
+                    script("Sagas", SAGAS),
+                ],
             })),
         ),
     ]
@@ -559,7 +513,7 @@ fn excluded(current: &Value, ids: &[String]) -> Value {
 }
 
 pub fn tuck(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
-    let mut shelves = Shelves::read(&api.get("/Library/VirtualFolders")?);
+    let mut shelves = shelves(&api.get("/Library/VirtualFolders")?);
     shelves.keep_admins(accounts);
     let mut changed = 0;
     let users = api.get("/Users")?;
@@ -592,7 +546,11 @@ pub fn tuck(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     Ok(changed)
 }
 
-pub fn wanted_policy(user: &Value, disabled: bool, shelves: &Shelves) -> Map<String, Value> {
+pub fn wanted_policy(
+    user: &Value,
+    disabled: bool,
+    shelves: &Shelves<String>,
+) -> Map<String, Value> {
     let mut wanted = policy();
     let name = user["Name"].as_str().unwrap_or_default();
     wanted.extend(access(&user["Policy"], &shelves.of(name)));
@@ -618,10 +576,6 @@ fn preview(api: &impl Api) -> Result<usize, String> {
 }
 
 pub fn enforce(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
-    pass(api, accounts)
-}
-
-fn pass(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     let mut changed = 0;
     for (page, path, wanted) in server() {
         let changes = settle(api, "POST", path, &api.get(path)?, &wanted)?;
@@ -634,7 +588,7 @@ fn pass(api: &impl Api, accounts: &[Account]) -> Result<usize, String> {
     let folders = api.get("/Library/VirtualFolders")?;
     changed += fetch(api, &folders)?;
     changed += unbox(api)?;
-    let mut shelves = Shelves::read(&folders);
+    let mut shelves = shelves(&folders);
     shelves.keep_admins(accounts);
     let plugin = api.get(LDAP_PLUGIN)?;
     let defaults = settle(
@@ -709,7 +663,7 @@ mod tests {
         let mut policy = policy();
         policy.insert("IsAdministrator".into(), json!(admin));
         policy.insert("EnableContentDeletion".into(), json!(admin));
-        policy.extend(access(&json!({}), &Shelves::read(&libraries()).of(name)));
+        policy.extend(access(&json!({}), &shelves(&libraries()).of(name)));
         policy.extend(rules(overrides));
         let mut configuration = configuration();
         configuration.insert("SubtitleMode".into(), json!("Smart"));
@@ -795,7 +749,7 @@ mod tests {
         renee["Configuration"]["MyMediaExcludes"] = json!(["old"]);
         pages.insert("/Users".into(), json!([renee]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(
             vec!["POST /Users/Configuration?userId=id-renee"],
             fake.paths()
@@ -903,7 +857,7 @@ mod tests {
 
     #[test]
     fn a_private_library_belongs_to_the_account_named_by_its_folder() {
-        let shelves = Shelves::read(&libraries());
+        let shelves = shelves(&libraries());
         assert_eq!(vec![MOVIES.to_string()], shelves.public);
         assert_eq!(vec![MOVIES, LENA], shelves.of("lena_t"));
         assert_eq!(vec![MOVIES, OSCAR], shelves.of("Moss"));
@@ -912,7 +866,7 @@ mod tests {
 
     #[test]
     fn a_library_on_a_private_subfolder_belongs_to_the_account_of_that_folder() {
-        let shelves = Shelves::read(&json!([
+        let shelves = shelves(&json!([
             library("aa", "Films", "/data/media/movies"),
             library("bb", "Livres", "/data/media/private/lena_t/books/"),
         ]));
@@ -954,7 +908,7 @@ mod tests {
 
     #[test]
     fn a_library_at_the_private_root_itself_belongs_to_nobody() {
-        let shelves = Shelves::read(&json!([library("zz", "All", "/data/media/private")]));
+        let shelves = shelves(&json!([library("zz", "All", "/data/media/private")]));
         assert!(shelves.public.is_empty());
         assert!(shelves.private.is_empty());
     }
@@ -966,7 +920,7 @@ mod tests {
         admin["Policy"]["EnableAllFolders"] = json!(true);
         pages.insert("/Users".into(), json!([admin]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(json!(false), fake.body(0)["EnableAllFolders"]);
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
@@ -977,7 +931,7 @@ mod tests {
         let renee = user("renee", false, json!({"EnabledFolders": [MOVIES, LENA]}));
         pages.insert("/Users".into(), json!([renee]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
 
@@ -987,7 +941,7 @@ mod tests {
         pages.insert("/Users".into(), json!([user("lena_t", false, json!({}))]));
         let fake = Fake::new(pages);
         let accounts = [friend_account("lena_t", "Léna")];
-        assert_eq!(Ok(1), pass(&fake, &accounts));
+        assert_eq!(Ok(1), enforce(&fake, &accounts));
         assert_eq!(json!([MOVIES]), fake.body(0)["EnabledFolders"]);
     }
 
@@ -997,7 +951,7 @@ mod tests {
         let lena = user("lena_t", false, json!({"EnabledFolders": [LENA, MOVIES]}));
         pages.insert("/Users".into(), json!([lena]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(0), pass(&fake, &admins()));
+        assert_eq!(Ok(0), enforce(&fake, &admins()));
     }
 
     #[test]
@@ -1008,7 +962,7 @@ mod tests {
             json!({"EnableAllFolders": true, "EnabledFolders": [LENA], "LdapServer": "lldap"}),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(vec![format!("POST {LDAP_PLUGIN}")], fake.paths());
         assert_eq!(
             json!({"EnableAllFolders": false, "EnabledFolders": [MOVIES], "LdapServer": "lldap"}),
@@ -1048,7 +1002,7 @@ mod tests {
             account("otto", "Films"),
         ];
         let fake = Fake::new(in_line());
-        assert_eq!(Ok(2), pass(&fake, &accounts));
+        assert_eq!(Ok(2), enforce(&fake, &accounts));
         assert_eq!(
             vec![
                 "POST /Library/VirtualFolders?name=Ren%C3%A9e%20B&collectionType=mixed&refreshLibrary=true",
@@ -1066,7 +1020,7 @@ mod tests {
     fn a_friend_gets_no_private_library() {
         let accounts = [account("lena_t", "Léna"), friend_account("renee", "Renée")];
         let fake = Fake::new(in_line());
-        assert_eq!(Ok(0), pass(&fake, &accounts));
+        assert_eq!(Ok(0), enforce(&fake, &accounts));
         assert!(fake.paths().is_empty());
     }
 
@@ -1080,7 +1034,7 @@ mod tests {
             disabled: true,
             ..friend_account("renee", "Renee")
         });
-        assert_eq!(Ok(1), pass(&fake, &accounts));
+        assert_eq!(Ok(1), enforce(&fake, &accounts));
         assert_eq!(vec!["POST /Users/id-renee/Policy"], fake.paths());
         assert_eq!(json!(true), fake.body(0)["IsDisabled"]);
         assert_eq!(json!(false), fake.body(0)["EnableAllFolders"]);
@@ -1089,7 +1043,7 @@ mod tests {
     #[test]
     fn a_server_in_line_needs_nothing() {
         let fake = Fake::new(in_line());
-        assert_eq!(Ok(0), pass(&fake, &[account("lena_t", "Léna")]));
+        assert_eq!(Ok(0), enforce(&fake, &[account("lena_t", "Léna")]));
         assert!(fake.paths().is_empty());
     }
 
@@ -1104,7 +1058,7 @@ mod tests {
         fresh["Configuration"]["EnableNextEpisodeAutoPlay"] = json!(false);
         pages.insert("/Users".into(), json!([fresh]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(
             vec![
                 "POST /Users/id-nora/Policy",
@@ -1123,7 +1077,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut("/System/Configuration/encoding").unwrap()["EnableThrottling"] = json!(false);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(vec!["POST /System/Configuration/encoding"], fake.paths());
         assert_eq!(json!(true), fake.body(0)["EnableThrottling"]);
         assert_eq!(json!("kept"), fake.body(0)["Untouched"]);
@@ -1136,7 +1090,7 @@ mod tests {
         encoding["HardwareAccelerationType"] = json!("none");
         encoding["HardwareDecodingCodecs"] = json!(["h264", "vc1"]);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(vec!["POST /System/Configuration/encoding"], fake.paths());
         assert_eq!(json!("qsv"), fake.body(0)["HardwareAccelerationType"]);
         let codecs = fake.body(0)["HardwareDecodingCodecs"].clone();
@@ -1151,7 +1105,7 @@ mod tests {
         pages.get_mut("/System/Configuration").unwrap()["TrickplayOptions"] =
             json!({"EnableHwAcceleration": false, "EnableHwEncoding": false, "Interval": 10000});
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(vec!["POST /System/Configuration"], fake.paths());
         assert_eq!(
             json!({"EnableHwAcceleration": true, "EnableHwEncoding": true, "Interval": 10000}),
@@ -1165,7 +1119,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut("/System/Configuration/branding").unwrap()["CustomCss"] = json!("");
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(vec!["POST /System/Configuration/branding"], fake.paths());
         assert_eq!(json!(THEME), fake.body(0)["CustomCss"]);
     }
@@ -1178,10 +1132,24 @@ mod tests {
         added.push(json!({"Name": "Request button"}));
         pages.get_mut(INJECTOR_PLUGIN).unwrap()["CustomJavaScripts"] = json!(added);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(vec![format!("POST {INJECTOR_PLUGIN}")], fake.paths());
         assert_eq!(scripts, fake.body(0)["CustomJavaScripts"]);
-        assert_eq!(json!(BACK_TO_SHOW), scripts[0]["Script"]);
+        assert_eq!(json!(BACK_TO_SHOW), scripts[1]["Script"]);
+    }
+
+    #[test]
+    fn the_shared_code_comes_before_the_scripts_that_use_it() {
+        let scripts = &server()
+            .into_iter()
+            .find(|(page, _, _)| *page == "scripts")
+            .unwrap()
+            .2["CustomJavaScripts"];
+        assert_eq!(json!(COMMON), scripts[0]["Script"]);
+        assert!(COMMON.contains("window.jellynas = {"));
+        for text in [HIDE, TRASH, HISTORY] {
+            assert!(text.contains("} = jellynas;"));
+        }
     }
 
     #[test]
@@ -1197,7 +1165,7 @@ mod tests {
             .collect();
         pages.get_mut(INJECTOR_PLUGIN).unwrap()["CustomJavaScripts"] = json!(kept);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(vec![format!("POST {INJECTOR_PLUGIN}")], fake.paths());
         let history = fake.body(0)["CustomJavaScripts"]
             .as_array()
@@ -1220,7 +1188,7 @@ mod tests {
         );
         pages.insert("/Users".into(), json!([]));
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &[]));
+        assert_eq!(Ok(1), enforce(&fake, &[]));
         assert_eq!(
             vec![
                 "POST /Library/VirtualFolders/LibraryOptions",
@@ -1264,7 +1232,7 @@ mod tests {
             json!({"Items": [{"Id": "c1", "Name": "Iron Man - Saga"}, {"Id": "c2", "Name": "Shrek - Saga"}]}),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(2), pass(&fake, &admins()));
+        assert_eq!(Ok(2), enforce(&fake, &admins()));
         assert_eq!(vec!["DELETE /Items/c1", "DELETE /Items/c2"], fake.paths());
     }
 
@@ -1274,7 +1242,7 @@ mod tests {
         pages.get_mut("/Library/VirtualFolders").unwrap()[0]["LibraryOptions"]["AutomaticallyAddToCollection"] =
             json!(true);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(
             vec!["POST /Library/VirtualFolders/LibraryOptions"],
             fake.paths()
@@ -1295,7 +1263,7 @@ mod tests {
     fn the_collections_library_is_shared_with_nobody() {
         let mut folders = libraries();
         folders.as_array_mut().unwrap().push(json!({"ItemId": "cc", "Name": "Collections", "Locations": ["/config/data/collections"], "CollectionType": "boxsets"}));
-        assert_eq!(vec![MOVIES.to_string()], Shelves::read(&folders).public);
+        assert_eq!(vec![MOVIES.to_string()], shelves(&folders).public);
     }
 
     #[test]
@@ -1331,7 +1299,7 @@ mod tests {
         let mut pages = in_line();
         pages.get_mut(SKIPPER_PLUGIN).unwrap()["AnalyzeSeasonZero"] = json!(false);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(
             vec![
                 format!("POST {SKIPPER_PLUGIN}"),
@@ -1351,7 +1319,7 @@ mod tests {
         plugin["MaxParallelism"] = json!(2);
         plugin["ProcessThreads"] = json!(0);
         let fake = Fake::new(pages);
-        assert_eq!(Ok(1), pass(&fake, &admins()));
+        assert_eq!(Ok(1), enforce(&fake, &admins()));
         assert_eq!(vec![format!("POST {SKIPPER_PLUGIN}")], fake.paths());
         assert_eq!(json!(false), fake.body(0)["AutoDetectIntros"]);
         assert_eq!(json!(1), fake.body(0)["MaxParallelism"]);
@@ -1371,7 +1339,7 @@ mod tests {
             ]),
         );
         let fake = Fake::new(pages);
-        assert_eq!(Ok(4), pass(&fake, &admins()));
+        assert_eq!(Ok(4), enforce(&fake, &admins()));
         assert_eq!(
             vec![
                 "POST /ScheduledTasks/scan/Triggers",
@@ -1441,6 +1409,6 @@ mod tests {
         pages.get_mut(SKIPPER_PLUGIN).unwrap()["ScanRecap"] = json!(false);
         pages.insert("/ScheduledTasks".into(), json!([]));
         let fake = Fake::new(pages);
-        assert!(pass(&fake, &admins()).is_err());
+        assert!(enforce(&fake, &admins()).is_err());
     }
 }

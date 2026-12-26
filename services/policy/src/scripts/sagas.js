@@ -41,11 +41,10 @@
       model.after(button);
     }
   };
-  const watch = () => tab();
-  new MutationObserver(watch).observe(document.body, {
+  new MutationObserver(tab).observe(document.body, {
     childList: true,
     subtree: true,
   });
-  window.addEventListener("hashchange", watch);
-  watch();
+  window.addEventListener("hashchange", tab);
+  tab();
 })();

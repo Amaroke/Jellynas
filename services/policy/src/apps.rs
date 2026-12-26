@@ -57,8 +57,7 @@ impl App {
                 };
                 both(settings, alerts)
             }
-            App::Prowlarr(api, Some(_)) => alerts::retire("Prowlarr", api),
-            App::Prowlarr(_, None) => Ok(0),
+            App::Prowlarr(..) => Ok(0),
             App::Aurral(api) => aurral::enforce(api),
             App::Seerr(api) => seerr::enforce(api),
             App::LazyLibrarian(api) => lazylibrarian::enforce(api),
@@ -98,12 +97,14 @@ fn both(first: Result<usize, String>, second: Result<usize, String>) -> Result<u
     }
 }
 
+fn filled(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
 fn alerts_webhook(vars: impl Fn(&str) -> Option<String>) -> Option<String> {
-    let read = |name: &str| {
-        vars(name)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    };
+    let read = |name: &str| filled(vars(name));
     match (
         read("DISCORD_ALERTS_WEBHOOK_ID"),
         read("DISCORD_ALERTS_WEBHOOK_TOKEN"),
@@ -118,11 +119,7 @@ pub fn nyaa_only(vars: impl Fn(&str) -> Option<String>) -> bool {
 }
 
 pub fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
-    let read = |name: &str| {
-        vars(name)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    };
+    let read = |name: &str| filled(vars(name));
     let mut apps = vec![];
     let port = read("CADDY_HTTPS_PORT").unwrap_or_else(|| "443".into());
     let alerts = alerts_webhook(&vars);
@@ -211,15 +208,12 @@ pub fn apps(vars: impl Fn(&str) -> Option<String>) -> Vec<App> {
 }
 
 pub fn directory(vars: impl Fn(&str) -> Option<String>) -> Option<Directory> {
-    vars("LLDAP_POLICY_PASSWORD")
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .map(|password| Directory {
-            base: "http://lldap:17170".into(),
-            ldap: "lldap:3890".into(),
-            base_dn: "dc=jellynas".into(),
-            password,
-        })
+    filled(vars("LLDAP_POLICY_PASSWORD")).map(|password| Directory {
+        base: "http://lldap:17170".into(),
+        ldap: "lldap:3890".into(),
+        base_dn: "dc=jellynas".into(),
+        password,
+    })
 }
 
 #[cfg(test)]
@@ -340,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn prowlarr_without_the_alerts_webhook_keeps_nothing() {
+    fn prowlarr_has_no_settings_to_keep() {
         let found = apps(vars(&[("PROWLARR_API_KEY", "p"), ("RADARR_API_KEY", "r")]));
         let names: Vec<&str> = found.iter().map(App::name).collect();
         assert_eq!(vec!["Radarr", "Prowlarr"], names);
