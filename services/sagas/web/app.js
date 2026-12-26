@@ -10,6 +10,7 @@
   ];
   const orderKey = "sagas-order";
   let redraw = null;
+  let visits = 0;
 
   const credentials = () => {
     try {
@@ -54,7 +55,8 @@
       const response = await fetch(`/Items?${query}`, {
         headers: { Authorization: `MediaBrowser Token="${who.token}"` },
       });
-      if (!response.ok) continue;
+      if (response.status === 401) throw new Error("signin");
+      if (!response.ok) throw new Error(`${response.status}`);
       for (const item of (await response.json()).Items || [])
         found.set(item.Id, item.UserData || {});
     }
@@ -105,12 +107,13 @@
       year: "numeric",
     });
 
-  const meter = (done, total, tint) => {
+  const share = (done, total) => (total ? Math.round((done / total) * 100) : 0);
+
+  const meter = (done, total) => {
     const bar = element("div", "meter");
     const fill = element("span");
-    fill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+    fill.style.width = `${share(done, total)}%`;
     bar.append(fill);
-    if (tint) bar.style.setProperty("--tint", tint);
     return bar;
   };
 
@@ -145,8 +148,6 @@
     return made;
   };
 
-  const share = (done, total) => (total ? Math.round((done / total) * 100) : 0);
-
   const figures = (done, owned, total) => {
     const row = element("div", "figures");
     for (const [value, name] of [
@@ -160,7 +161,7 @@
     return row;
   };
 
-  const shelf = async (who) => {
+  const shelf = async (who, stale) => {
     document.title = "Sagas";
     const sagas = await api("sagas", who);
     const data = await userData(
@@ -170,6 +171,7 @@
       ]),
       who,
     );
+    if (stale()) return;
     app.replaceChildren();
     const intro = element("header", "intro");
     intro.append(
@@ -309,7 +311,7 @@
     if (state.total > 1 && state.watched > 0 && !state.seen) {
       const bar = element("span", "track");
       const fill = element("span");
-      fill.style.width = `${Math.round((state.watched / state.total) * 100)}%`;
+      fill.style.width = `${share(state.watched, state.total)}%`;
       bar.append(fill);
       frame.append(bar);
     }
@@ -361,52 +363,6 @@
     return parts;
   };
 
-  const lay = (road, stops, lit) => {
-    const width = road.clientWidth;
-    const narrow = width < 640;
-    const step = narrow ? 172 : 214;
-    const top = narrow ? 110 : 130;
-    const wide = narrow ? 76 : 112;
-    const sway = narrow ? width * 0.2 : Math.min(width * 0.26, 270);
-    const middle = width / 2;
-    const points = stops.map((_, index) => [
-      Math.round(middle + sway * Math.sin(index * 0.78)),
-      top + index * step,
-    ]);
-    const height = top + (stops.length - 1) * step + top;
-    road.style.height = `${height}px`;
-    const route = [[points[0][0], 0], ...points, [points.at(-1)[0], height]];
-    const parts = spline(route);
-    const whole = `M ${route[0]} ${parts.join(" ")}`;
-    const walked =
-      lit >= 0 ? `M ${route[0]} ${parts.slice(0, lit + 1).join(" ")}` : "";
-    const drawing = road.querySelector("svg");
-    drawing.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    drawing.replaceChildren(
-      svg("path", { d: whole, class: "edge" }),
-      svg("path", { d: whole, class: "asphalt" }),
-      svg("path", { d: whole, class: "dash" }),
-    );
-    if (walked)
-      drawing.append(
-        svg("path", { d: walked, class: "glow" }),
-        svg("path", { d: walked, class: "walked", pathLength: "1" }),
-      );
-    stops.forEach((box, index) => {
-      const [x, y] = points[index];
-      const right = x > middle + 4;
-      box.classList.toggle("flip", right);
-      box.style.left = `${x}px`;
-      box.style.top = `${y}px`;
-      box.style.setProperty("--tilt", `${index % 2 ? -1 : 1}`);
-      const room = right ? x - wide / 2 - 22 : width - x - wide / 2 - 22;
-      box.style.setProperty(
-        "--room",
-        `${Math.max(120, Math.min(300, room))}px`,
-      );
-    });
-  };
-
   const roadPaths = (drawing, route, lit, tint) => {
     const parts = spline(route);
     const whole = `M ${route[0]} ${parts.join(" ")}`;
@@ -424,6 +380,40 @@
       line.style.stroke = tint;
     }
     drawing.append(glow, line);
+  };
+
+  const lay = (road, stops, lit) => {
+    const width = road.clientWidth;
+    const narrow = width < 640;
+    const step = narrow ? 172 : 214;
+    const top = narrow ? 110 : 130;
+    const wide = narrow ? 76 : 112;
+    const sway = narrow ? width * 0.2 : Math.min(width * 0.26, 270);
+    const middle = width / 2;
+    const points = stops.map((_, index) => [
+      Math.round(middle + sway * Math.sin(index * 0.78)),
+      top + index * step,
+    ]);
+    const height = top + (stops.length - 1) * step + top;
+    road.style.height = `${height}px`;
+    const route = [[points[0][0], 0], ...points, [points.at(-1)[0], height]];
+    const drawing = road.querySelector("svg");
+    drawing.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    drawing.replaceChildren();
+    roadPaths(drawing, route, lit);
+    stops.forEach((box, index) => {
+      const [x, y] = points[index];
+      const right = x > middle + 4;
+      box.classList.toggle("flip", right);
+      box.style.left = `${x}px`;
+      box.style.top = `${y}px`;
+      box.style.setProperty("--tilt", `${index % 2 ? -1 : 1}`);
+      const room = right ? x - wide / 2 - 22 : width - x - wide / 2 - 22;
+      box.style.setProperty(
+        "--room",
+        `${Math.max(120, Math.min(300, room))}px`,
+      );
+    });
   };
 
   const layLanes = (road, entries, lanes, steps) => {
@@ -544,13 +534,14 @@
     return panel;
   };
 
-  const map = async (id, who) => {
+  const map = async (id, who, stale) => {
     const saga = await api(`sagas/${encodeURIComponent(id)}`, who);
     const steps = Object.values(saga.steps);
     const data = await userData(
       steps.flatMap((step) => [step.item, ...step.parts]).filter(Boolean),
       who,
     );
+    if (stale()) return;
     const states = new Map(
       steps.map((step) => [
         step.key,
@@ -830,6 +821,8 @@
   window.addEventListener("load", () => redraw && redraw());
 
   const show = () => {
+    const visit = ++visits;
+    const stale = () => visit !== visits;
     redraw = null;
     rebuild = null;
     clearInterval(ticking);
@@ -837,7 +830,9 @@
     const who = credentials();
     if (!who) return signIn();
     const id = location.hash.replace(/^#\/?/, "");
-    (id ? map(id, who) : shelf(who)).catch(fail);
+    (id ? map(id, who, stale) : shelf(who, stale)).catch((error) => {
+      if (!stale()) fail(error);
+    });
   };
   window.addEventListener("hashchange", show);
   show();
