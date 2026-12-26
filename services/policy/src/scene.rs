@@ -116,6 +116,8 @@ pub struct File {
     pub size: i64,
     pub french: bool,
     pub anime: bool,
+    pub planned: Option<f64>,
+    pub finale: bool,
 }
 
 const MIB_A_MINUTE: (f64, f64) = (10.0, 60.0);
@@ -166,13 +168,40 @@ fn quebec(stream: &Value) -> bool {
     })
 }
 
-fn minutes(media: &Value) -> Option<f64> {
-    let time = media["runTime"].as_str()?;
-    let mut parts = time.split(':');
-    let hours: f64 = parts.next()?.parse().ok()?;
-    let minutes: f64 = parts.next()?.parse().ok()?;
-    let seconds: f64 = parts.next()?.parse().ok()?;
-    Some(hours * 60.0 + minutes + seconds / 60.0).filter(|total| *total > 0.0)
+fn cover(stream: &Value) -> bool {
+    stream["disposition"]["attached_pic"].as_i64() == Some(1)
+}
+
+fn clock(time: &str) -> Option<f64> {
+    time.split(':')
+        .try_fold(0.0, |total, part| {
+            Some(total * 60.0 + part.parse::<f64>().ok()?)
+        })
+        .map(|seconds| seconds / 60.0)
+        .filter(|minutes| *minutes > 0.0)
+}
+
+fn minutes(media: &Value, streams: &[Value]) -> Option<f64> {
+    streams
+        .iter()
+        .find(|stream| stream["codec_type"].as_str() == Some("video") && !cover(stream))
+        .and_then(|picture| {
+            [picture["duration"].as_str(), tag(picture, "duration")]
+                .into_iter()
+                .flatten()
+                .find_map(clock)
+        })
+        .or_else(|| clock(media["runTime"].as_str()?))
+}
+
+const FAR: f64 = 10.0;
+
+fn lasts_as_planned(total: f64, file: File) -> bool {
+    file.planned.is_none_or(|planned| {
+        let longer = !file.finale && total > planned * 1.5;
+        let shorter = total < planned * 0.5;
+        (total - planned).abs() <= FAR || !(longer || shorter)
+    })
 }
 
 pub fn compliant(media: &Value, file: File) -> bool {
@@ -182,13 +211,11 @@ pub fn compliant(media: &Value, file: File) -> bool {
             .iter()
             .filter(move |stream| stream["codec_type"].as_str() == Some(kind))
     };
-    let picture = of("video")
-        .filter(|stream| stream["disposition"]["attached_pic"].as_i64() != Some(1))
-        .any(|stream| {
-            let wide = stream["width"].as_i64().unwrap_or_default() >= 1800;
-            let tall = stream["height"].as_i64().unwrap_or_default() >= 1000;
-            (wide || tall) && matches!(stream["codec_name"].as_str(), Some("h264" | "hevc"))
-        });
+    let picture = of("video").filter(|stream| !cover(stream)).any(|stream| {
+        let wide = stream["width"].as_i64().unwrap_or_default() >= 1800;
+        let tall = stream["height"].as_i64().unwrap_or_default() >= 1000;
+        (wide || tall) && matches!(stream["codec_name"].as_str(), Some("h264" | "hevc"))
+    });
     let audio: Vec<&Value> = of("audio").filter(|stream| !commentary(stream)).collect();
     let dubbed = audio
         .iter()
@@ -200,11 +227,11 @@ pub fn compliant(media: &Value, file: File) -> bool {
     } else {
         dubbed
     };
-    let sized = minutes(media).is_some_and(|total| {
+    let timed = minutes(media, &streams).is_some_and(|total| {
         let rate = file.size as f64 / 1_048_576.0 / total;
-        (MIB_A_MINUTE.0..=MIB_A_MINUTE.1).contains(&rate)
+        (MIB_A_MINUTE.0..=MIB_A_MINUTE.1).contains(&rate) && lasts_as_planned(total, file)
     });
-    picture && languages && sized
+    picture && languages && timed
 }
 
 fn named(name: &str, group: Option<&str>, missing: &[&str]) -> String {
@@ -241,6 +268,7 @@ struct Row {
     relative: Option<String>,
     info: Option<String>,
     group: Option<String>,
+    linked: bool,
     file: File,
 }
 
@@ -249,11 +277,15 @@ pub const MARK: &str = "JNOK";
 fn context(table: &str) -> Option<(&'static str, &'static str)> {
     match table {
         "EpisodeFiles" => Some((
-            "s.OriginalLanguage = 2, s.SeriesType = 2",
-            "LEFT JOIN Series s ON s.Id = f.SeriesId",
+            "s.OriginalLanguage = 2, s.SeriesType = 2, e.Planned, e.Finale, e.File IS NOT NULL",
+            "LEFT JOIN Series s ON s.Id = f.SeriesId \
+             LEFT JOIN (SELECT EpisodeFileId AS File, \
+             CASE WHEN MIN(Runtime) > 0 THEN CAST(SUM(Runtime) AS REAL) END AS Planned, \
+             MAX(FinaleType IS NOT NULL) AS Finale \
+             FROM Episodes GROUP BY EpisodeFileId) e ON e.File = f.Id",
         )),
         "MovieFiles" => Some((
-            "d.OriginalLanguage = 2, p.Name = 'Anime 1080p'",
+            "d.OriginalLanguage = 2, p.Name = 'Anime 1080p', NULL, NULL, 1",
             "LEFT JOIN Movies m ON m.Id = f.MovieId \
              LEFT JOIN MovieMetadata d ON d.Id = m.MovieMetadataId \
              LEFT JOIN QualityProfiles p ON p.Id = m.QualityProfileId",
@@ -269,6 +301,7 @@ pub fn fix(connection: &Connection, table: &str, after: i64) -> Result<(usize, i
     let fail = |error: rusqlite::Error| format!("{table}: {error}");
     let mut changes: Vec<(i64, Option<String>, String)> = vec![];
     let mut last = after;
+    let mut waiting = false;
     {
         let mut statement = connection
             .prepare(&format!(
@@ -286,17 +319,26 @@ pub fn fix(connection: &Connection, table: &str, after: i64) -> Result<(usize, i
                     relative: row.get(3)?,
                     info: row.get(4)?,
                     group: row.get(5)?,
+                    linked: row.get(11)?,
                     file: File {
                         size: row.get(6)?,
                         french: row.get::<_, Option<bool>>(7)?.unwrap_or_default(),
                         anime: row.get::<_, Option<bool>>(8)?.unwrap_or_default(),
+                        planned: row.get(9)?,
+                        finale: row.get::<_, Option<bool>>(10)?.unwrap_or_default(),
                     },
                 })
             })
             .map_err(fail)?;
         for row in rows {
             let row = row.map_err(fail)?;
-            last = last.max(row.id);
+            waiting |= !row.linked;
+            if !waiting {
+                last = row.id;
+            }
+            if !row.linked {
+                continue;
+            }
             let media = row
                 .info
                 .and_then(|info| serde_json::from_str::<Value>(&info).ok())
@@ -466,6 +508,8 @@ mod tests {
                  SeriesId INTEGER, Size INTEGER NOT NULL DEFAULT 0); \
                  CREATE TABLE Series (Id INTEGER PRIMARY KEY, OriginalLanguage INTEGER, \
                  SeriesType INTEGER); \
+                 CREATE TABLE Episodes (Id INTEGER PRIMARY KEY, EpisodeFileId INTEGER, \
+                 Runtime INTEGER NOT NULL, FinaleType TEXT); \
                  CREATE TABLE MovieFiles (Id INTEGER PRIMARY KEY, MovieId INTEGER, SceneName TEXT, \
                  OriginalFilePath TEXT, RelativePath TEXT, MediaInfo TEXT, ReleaseGroup TEXT, \
                  Size INTEGER NOT NULL DEFAULT 0); \
@@ -481,6 +525,12 @@ mod tests {
                     "INSERT INTO EpisodeFiles (Id, SceneName, OriginalFilePath, RelativePath, MediaInfo) \
                      VALUES (?1, ?2, ?3, ?4, ?5)",
                     (id, scene, original, relative, info.to_string()),
+                )
+                .unwrap();
+            connection
+                .execute(
+                    "INSERT INTO Episodes (EpisodeFileId, Runtime) VALUES (?1, 100)",
+                    [id],
                 )
                 .unwrap();
         }
@@ -664,6 +714,8 @@ mod tests {
         size: 3000 * MIB,
         french: false,
         anime: false,
+        planned: None,
+        finale: false,
     };
 
     #[test]
@@ -705,6 +757,55 @@ mod tests {
         let mut timeless = file.clone();
         timeless["runTime"] = json!(null);
         assert!(!compliant(&timeless, FILM));
+    }
+
+    fn lasting(container: &str, picture: &str) -> Value {
+        let mut found = multi(video("h264", 1920, 1080));
+        let mut streams = streams(&found);
+        streams[0]["tags"] = json!({"DURATION": picture});
+        found["rawStreamData"] = json!(json!({"streams": streams}).to_string());
+        found["runTime"] = json!(container);
+        found
+    }
+
+    fn planned(size: i64, planned: f64, finale: bool) -> File {
+        File {
+            size: size * MIB,
+            planned: Some(planned),
+            finale,
+            ..FILM
+        }
+    }
+
+    #[test]
+    fn a_file_far_from_the_time_of_its_episode_is_not_compliant() {
+        let of = |time: &str| lasting(time, "");
+        assert!(!compliant(&of("00:45:54"), planned(1400, 25.0, false)));
+        assert!(!compliant(&of("00:20:00"), planned(600, 45.0, false)));
+        assert!(compliant(&of("00:45:54"), planned(1400, 50.0, false)));
+        assert!(compliant(&of("00:22:50"), planned(700, 25.0, false)));
+        assert!(compliant(&of("00:03:06"), planned(90, 2.0, false)));
+        assert!(compliant(&of("00:03:06"), planned(90, 7.0, false)));
+    }
+
+    #[test]
+    fn a_finale_may_last_longer_but_not_less() {
+        let of = |time: &str| lasting(time, "");
+        assert!(compliant(&of("00:44:00"), planned(1100, 20.0, true)));
+        assert!(!compliant(&of("00:20:00"), planned(600, 45.0, true)));
+    }
+
+    #[test]
+    fn the_time_of_the_picture_wins_over_a_wrong_container() {
+        let file = lasting("01:41:22.2430000", "00:42:04.773000000");
+        assert!(compliant(&file, planned(890, 42.0, false)));
+        let unread = lasting("00:42:04", "N/A");
+        assert!(compliant(&unread, planned(890, 42.0, false)));
+        let mut seconds = lasting("01:41:22", "");
+        let mut streams = streams(&seconds);
+        streams[0]["duration"] = json!("2524.773");
+        seconds["rawStreamData"] = json!(json!({"streams": streams}).to_string());
+        assert!(compliant(&seconds, planned(890, 42.0, false)));
     }
 
     #[test]
@@ -901,6 +1002,65 @@ mod tests {
             scene_of(&connection, 2)
         );
         assert_eq!(0, fix(&connection, "EpisodeFiles", 0).unwrap().0);
+    }
+
+    fn anime_library(files: i64) -> Connection {
+        let info = film(vec![
+            video("h264", 1920, 1080),
+            stream("audio", "aac", "jpn", 0, ""),
+            stream("subtitle", "ass", "fre", 0, ""),
+        ]);
+        let rows: Vec<Fixture> = (1..=files)
+            .map(|id| (id, Some("Show VOSTFR"), None, "a.mkv", info.clone()))
+            .collect();
+        let connection = library(&rows);
+        connection
+            .execute_batch(&format!(
+                "INSERT INTO Series VALUES (3, 8, 2); \
+                 UPDATE EpisodeFiles SET SeriesId = 3, Size = {}",
+                3000 * MIB
+            ))
+            .unwrap();
+        connection
+    }
+
+    fn marked(connection: &Connection, id: i64) -> bool {
+        scene_of(connection, id).unwrap().ends_with(MARK)
+    }
+
+    #[test]
+    fn fix_compares_a_file_with_all_its_episodes() {
+        let connection = anime_library(5);
+        connection
+            .execute_batch(
+                "UPDATE Episodes SET Runtime = 50 WHERE EpisodeFileId IN (1, 2, 3); \
+                 UPDATE Episodes SET FinaleType = 'season' WHERE EpisodeFileId = 2; \
+                 INSERT INTO Episodes (EpisodeFileId, Runtime) VALUES (3, 50), (4, 0); \
+                 UPDATE Episodes SET Runtime = 0 WHERE EpisodeFileId = 5",
+            )
+            .unwrap();
+        fix(&connection, "EpisodeFiles", 0).unwrap();
+        assert_eq!(
+            vec![false, true, true, true, true],
+            (1..=5)
+                .map(|id| marked(&connection, id))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn fix_waits_for_the_episode_of_a_file() {
+        let connection = anime_library(3);
+        connection
+            .execute_batch("UPDATE Episodes SET EpisodeFileId = 0 WHERE EpisodeFileId = 2")
+            .unwrap();
+        assert_eq!((2, 1), fix(&connection, "EpisodeFiles", 0).unwrap());
+        assert!(!marked(&connection, 2));
+        connection
+            .execute_batch("UPDATE Episodes SET EpisodeFileId = 2 WHERE EpisodeFileId = 0")
+            .unwrap();
+        assert_eq!((1, 3), fix(&connection, "EpisodeFiles", 1).unwrap());
+        assert!(marked(&connection, 2));
     }
 
     #[test]
