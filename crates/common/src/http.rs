@@ -23,14 +23,6 @@ impl Reply {
     pub fn json_or_text(&self) -> Value {
         serde_json::from_slice(&self.body).unwrap_or_else(|_| Value::String(self.text()))
     }
-
-    pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(known, _)| known.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value.as_str())
-    }
-
     pub fn cookie(&self, wanted: impl Fn(&str) -> bool) -> Option<String> {
         self.headers
             .iter()
@@ -184,12 +176,7 @@ mod tests {
                 value("X-Api-Key"),
                 value("Content-Type")
             );
-            let retry = tiny_http::Header::from_bytes("Retry-After", "7").unwrap();
-            let _ = request.respond(
-                tiny_http::Response::from_string(text)
-                    .with_status_code(429)
-                    .with_header(retry),
-            );
+            let _ = request.respond(tiny_http::Response::from_string(text).with_status_code(429));
         });
         let headers = [("X-Api-Key", "key".to_string())];
         let body = Some((JSON, b"{}".to_vec()));
@@ -197,7 +184,6 @@ mod tests {
         assert_eq!(429, found.status);
         assert!(!found.ok());
         assert_eq!("PUT key application/json {}", found.text());
-        assert_eq!(Some("7"), found.header("retry-after"));
     }
 
     #[test]

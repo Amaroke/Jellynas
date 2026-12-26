@@ -69,7 +69,7 @@ fn watch(grabs: &Live, last: &AtomicI64) {
     loop {
         let mut live = grabs.lock().unwrap_or_else(PoisonError::into_inner);
         match live.refresh(Timestamp::now().as_second()) {
-            Ok(_) => last.store(Timestamp::now().as_second(), Ordering::Relaxed),
+            Ok(()) => last.store(Timestamp::now().as_second(), Ordering::Relaxed),
             Err(error) => println!("Cannot refresh: {error}"),
         }
         if let Err(error) = live.report(Timestamp::now().as_second()) {

@@ -174,7 +174,8 @@ In lldap, as `admin` with `LLDAP_ADMIN_PASSWORD`. Emails end in `jellynas.invali
   `/data/media/anime`. No artwork or metadata savers into the folders.
 - Plugins: LDAP Authentication, Session Cleaner, Intro Skipper
   (`https://intro-skipper.org/manifest.json`), JavaScript Injector (repository on
-  `n00bcodr/Jellyfin-JavaScript-Injector`), TheTVDB, Webhook. Restart.
+  `n00bcodr/Jellyfin-JavaScript-Injector`), Chapter Segments Provider, Fanart,
+  SmartLists, TheTVDB, Transcode Killer, Webhook. Restart.
 - LDAP: server `lldap`, port `3890`, no TLS, bind
   `uid=jellyfin,ou=people,dc=jellynas`, base `ou=people,dc=jellynas`, filter
   `(memberof=cn=jellynas_users,ou=groups,dc=jellynas)`, admin filter

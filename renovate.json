@@ -11,6 +11,9 @@
   "pre-commit": {
     "enabled": true
   },
+  "rust-toolchain": {
+    "enabled": false
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -103,7 +106,7 @@
     {
       "matchDatasources": ["docker"],
       "matchPackageNames": ["lscr.io/linuxserver/lazylibrarian"],
-      "versioning": "regex:^[0-9a-f]+-ls(?<major>\\d+)$"
+      "versioning": "regex:^[0-9a-f]+-ls(?<minor>\\d+)$"
     },
     {
       "matchDatasources": ["docker"],
@@ -130,6 +133,13 @@
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "groupName": "minor and patch updates",
       "minimumReleaseAge": "1 day"
+    },
+    {
+      "description": "The Renovate validator moves once a month",
+      "matchDatasources": ["npm"],
+      "matchPackageNames": ["renovate"],
+      "groupName": "the Renovate validator",
+      "schedule": ["* * 1 * *"]
     }
   ]
 }

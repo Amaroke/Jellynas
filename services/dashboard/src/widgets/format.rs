@@ -1,3 +1,5 @@
+use jiff::{Timestamp, civil::Date};
+
 pub fn count(value: u64) -> String {
     let digits = value.to_string();
     let mut grouped = String::new();
@@ -64,69 +66,21 @@ pub fn duration(seconds: u64) -> String {
     }
 }
 
-const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-fn civil(days: i64) -> (i64, i64, i64) {
-    let shifted = days + 719_468;
-    let era = shifted.div_euclid(146_097);
-    let of_era = shifted - era * 146_097;
-    let of_cycle = (of_era - of_era / 1460 + of_era / 36524 - of_era / 146_096) / 365;
-    let of_year = of_era - (365 * of_cycle + of_cycle / 4 - of_cycle / 100);
-    let shifted_month = (5 * of_year + 2) / 153;
-    let day = of_year - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
-    } else {
-        shifted_month - 9
-    };
-    let year = of_cycle + era * 400 + i64::from(month <= 2);
-    (year, month, day)
-}
-
 pub fn date(seconds: u64) -> String {
-    let (year, month, day) = civil((seconds / 86400) as i64);
-    format!("{year:04}-{month:02}-{day:02}")
+    Timestamp::from_second(seconds as i64)
+        .unwrap_or_default()
+        .strftime("%Y-%m-%d")
+        .to_string()
 }
 
 pub fn day(text: &str) -> Option<String> {
-    let days = (epoch(&format!("{}T00:00:00Z", text.get(..10)?))? / 86400) as i64;
-    let (_, month, day) = civil(days);
-    Some(format!(
-        "{} {day} {}",
-        WEEKDAYS[days.rem_euclid(7) as usize],
-        MONTHS[(month - 1) as usize]
-    ))
+    let date: Date = text.get(..10)?.parse().ok()?;
+    Some(date.strftime("%a %-d %b").to_string())
 }
 
 pub fn epoch(text: &str) -> Option<u64> {
-    let number = |range: std::ops::Range<usize>| text.get(range)?.parse::<i64>().ok();
-    let (year, month, day) = (number(0..4)?, number(5..7)?, number(8..10)?);
-    let (hour, minute, second) = (number(11..13)?, number(14..16)?, number(17..19)?);
-    let zone = text[19..].trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
-    let offset = match zone {
-        "Z" | "z" => 0,
-        _ => {
-            let sign = match zone.get(..1)? {
-                "+" => 1,
-                "-" => -1,
-                _ => return None,
-            };
-            let hours: i64 = zone.get(1..3)?.parse().ok()?;
-            let minutes: i64 = zone.get(4..6)?.parse().ok()?;
-            sign * (hours * 3600 + minutes * 60)
-        }
-    };
-    let shifted = if month <= 2 { year - 1 } else { year };
-    let era = shifted.div_euclid(400);
-    let of_era = shifted - era * 400;
-    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
-    let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    let days = era * 146_097 + of_cycle - 719_468;
-    let seconds = days * 86400 + hour * 3600 + minute * 60 + second - offset;
-    u64::try_from(seconds).ok()
+    let instant: Timestamp = text.parse().ok()?;
+    u64::try_from(instant.as_second()).ok()
 }
 
 #[cfg(test)]

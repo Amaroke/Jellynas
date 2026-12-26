@@ -235,21 +235,6 @@ fn incomplete(snapshot: &Snapshot) -> Vec<&Value> {
         })
         .collect()
 }
-
-fn names(targets: &[(u64, String)]) -> String {
-    let shown: Vec<&str> = targets
-        .iter()
-        .take(3)
-        .map(|(_, name)| name.as_str())
-        .collect();
-    let more = targets.len().saturating_sub(3);
-    if more > 0 {
-        format!("{} and {more} more", shown.join(", "))
-    } else {
-        shown.join(", ")
-    }
-}
-
 fn missing_count(snapshot: &Snapshot) -> u64 {
     snapshot.report.fact("missing").map_or(0, |missing| {
         missing["total"]
@@ -287,7 +272,11 @@ fn offers(kind: Kind, snapshot: &Snapshot) -> Vec<Offer> {
     if !targets.is_empty() {
         found.push(Offer {
             id: id.into(),
-            label: format!("Search {} {noun}: {}", targets.len(), names(&targets)),
+            label: format!(
+                "Search {} {noun}: {}",
+                targets.len(),
+                table::names(targets.iter().map(|(_, name)| name))
+            ),
             body: json!({"name": command, key: targets.iter().map(|(id, _)| id).collect::<Vec<_>>()}),
         });
     }
@@ -931,11 +920,5 @@ mod tests {
             "Heat S??E??",
             episode_label(&json!({"series": {"title": "Heat"}}))
         );
-    }
-
-    #[test]
-    fn a_long_list_of_names_is_shortened() {
-        let targets: Vec<(u64, String)> = (1..=5).map(|id| (id, format!("M{id}"))).collect();
-        assert_eq!("M1, M2, M3 and 2 more", names(&targets));
     }
 }
