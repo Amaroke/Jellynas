@@ -8,6 +8,10 @@ use std::path::Path;
 const GOOD_EPISODE: &str = "Existing file meets cutoff";
 const WHOLE_SEASON: &str = "Full season pack";
 const FULL_HD: i64 = 1080;
+const OTHER_CUTS: [&str; 2] = ["extended", "compilation"];
+const CLOSING: [&str; 2] = ["downloadFolderImported", "downloadIgnored"];
+const MOST_GRABS: usize = 3;
+const QUEUE: &str = "/queue?pageSize=1000";
 const IMPORTED: &str = "Episode file already imported";
 const NO_BETTER: [&str; 2] = ["Not a Custom Format upgrade", "Not an upgrade"];
 
@@ -57,20 +61,78 @@ fn below(file: &Value, score: i64) -> bool {
             .is_some_and(|found| found < score)
 }
 
-fn takes(release: &Value, history: &[Value]) -> bool {
-    let had_a_pack = history
+fn words(title: &Value) -> Vec<String> {
+    title
+        .as_str()
+        .unwrap_or_default()
+        .to_lowercase()
+        .split(|letter: char| !letter.is_alphanumeric())
+        .map(str::to_string)
+        .collect()
+}
+
+fn cut_otherwise(release: &Value, show: &Value) -> bool {
+    let show = words(&show["title"]);
+    words(&release["title"])
         .iter()
-        .any(|grab| grab["data"]["releaseType"] == json!("SeasonPack"));
+        .any(|word| OTHER_CUTS.contains(&word.as_str()) && !show.contains(word))
+}
+
+struct Past {
+    events: Vec<Value>,
+    queue: Vec<Value>,
+}
+
+impl Past {
+    fn grabs(&self) -> impl Iterator<Item = &Value> {
+        self.events
+            .iter()
+            .filter(|event| event["eventType"] == json!("grabbed"))
+    }
+
+    fn closed(&self, download: &Value) -> bool {
+        download.is_null()
+            || self
+                .queue
+                .iter()
+                .any(|record| record["downloadId"] == *download)
+            || self.events.iter().any(|event| {
+                event["downloadId"] == *download
+                    && event["eventType"]
+                        .as_str()
+                        .is_some_and(|kind| CLOSING.contains(&kind))
+            })
+    }
+
+    fn spent(&self, title: &Value) -> bool {
+        let mut times: BTreeMap<Option<i64>, usize> = BTreeMap::new();
+        for grab in self.grabs().filter(|grab| grab["sourceTitle"] == *title) {
+            if self.closed(&grab["downloadId"]) {
+                return true;
+            }
+            *times.entry(grab["episodeId"].as_i64()).or_default() += 1;
+        }
+        times.values().any(|count| *count >= MOST_GRABS)
+    }
+
+    fn had_another_pack(&self, title: &Value) -> bool {
+        self.grabs().any(|grab| {
+            grab["data"]["releaseType"] == json!("SeasonPack") && grab["sourceTitle"] != *title
+        })
+    }
+}
+
+fn takes(release: &Value, show: &Value, past: &Past) -> bool {
+    let title = &release["title"];
     let mut refusals = list(release["rejections"].clone())
         .into_iter()
         .filter(|reason| *reason != json!(WHOLE_SEASON))
         .peekable();
     release["fullSeason"] == json!(true)
         && release["quality"]["quality"]["resolution"] == json!(FULL_HD)
-        && !history
-            .iter()
-            .any(|grab| grab["sourceTitle"] == release["title"])
-        && (refusals.peek().is_none() || !had_a_pack)
+        && !cut_otherwise(release, show)
+        && !past.spent(title)
+        && (refusals.peek().is_none() || !past.had_another_pack(title))
         && refusals.all(|reason| {
             reason
                 .as_str()
@@ -134,10 +196,10 @@ impl Show<'_> {
 
     fn pack(&self, season: i64, episode: i64) -> Result<Option<Value>, String> {
         let of = format!("seriesId={}&seasonNumber={season}", self.id);
-        let history = list(
-            self.api
-                .get(&format!("/history/series?{of}&eventType=grabbed"))?,
-        );
+        let past = Past {
+            events: list(self.api.get(&format!("/history/series?{of}"))?),
+            queue: list(self.api.get(QUEUE)?["records"].clone()),
+        };
         let releases = if self.value["seriesType"] == json!("anime") {
             self.api.get(&format!("/release?episodeId={episode}"))?
         } else {
@@ -145,7 +207,7 @@ impl Show<'_> {
         };
         Ok(list(releases)
             .into_iter()
-            .filter(|release| takes(release, &history))
+            .filter(|release| takes(release, &self.value, &past))
             .min_by_key(|release| release["releaseWeight"].as_i64().unwrap_or(i64::MAX)))
     }
 }
@@ -189,7 +251,7 @@ fn imported_as_far_as_useful(record: &Value) -> bool {
 }
 
 pub fn clear(sonarr: &dyn Api) -> Result<usize, String> {
-    let queue = sonarr.get("/queue?pageSize=1000")?;
+    let queue = sonarr.get(QUEUE)?;
     let ids: Vec<i64> = list(queue["records"].clone())
         .iter()
         .filter(|record| imported_as_far_as_useful(record))
@@ -261,6 +323,7 @@ mod tests {
                 ]),
             ),
             ("/series".to_string(), json!(list)),
+            (QUEUE.to_string(), json!({"records": []})),
         ]);
         for (id, _) in shows {
             pages.insert(
@@ -283,7 +346,7 @@ mod tests {
             );
             for season in 1..=2 {
                 let of = format!("seriesId={id}&seasonNumber={season}");
-                pages.insert(format!("/history/series?{of}&eventType=grabbed"), json!([]));
+                pages.insert(format!("/history/series?{of}"), json!([]));
                 pages.insert(format!("/release?{of}"), json!([]));
             }
             pages.insert("/release?episodeId=2".into(), json!([]));
@@ -300,10 +363,7 @@ mod tests {
             "/release?seriesId=1&seasonNumber=1"
         };
         pages.insert(path.into(), releases);
-        pages.insert(
-            "/history/series?seriesId=1&seasonNumber=1&eventType=grabbed".into(),
-            history,
-        );
+        pages.insert("/history/series?seriesId=1&seasonNumber=1".into(), history);
         pages
     }
 
@@ -357,8 +417,9 @@ mod tests {
     #[test]
     fn a_pack_refused_for_one_good_episode_is_grabbed_once() {
         let releases = || json!([release(4, 1080, true, &[MEETS])]);
-        let pack = json!([{"sourceTitle": "Pack 9", "data": {"releaseType": "SeasonPack"}}]);
-        let single = json!([{"sourceTitle": "One", "data": {"releaseType": "SingleEpisode"}}]);
+        let pack = json!([event("grabbed", "Pack 9", "A")]);
+        let mut single = json!([event("grabbed", "One", "A")]);
+        single[0]["data"]["releaseType"] = json!("SingleEpisode");
         assert_eq!(
             Some(json!("guid 4")),
             grabbed(with("standard", releases(), single))
@@ -367,13 +428,96 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_already_grabbed_is_not_taken_again() {
+    fn a_pack_already_imported_is_not_taken_again() {
         let releases = json!([release(4, 1080, true, &[]), release(5, 1080, true, &[])]);
-        let history = json!([{"sourceTitle": "Pack 4", "data": {"releaseType": "SeasonPack"}}]);
+        let history = json!([
+            event("grabbed", "Pack 4", "A"),
+            event("downloadFolderImported", "Episode 1", "A"),
+        ]);
         assert_eq!(
             Some(json!("guid 5")),
             grabbed(with("standard", releases, history))
         );
+    }
+
+    fn event(kind: &str, title: &str, hash: &str) -> Value {
+        json!({"eventType": kind, "sourceTitle": title, "downloadId": hash, "episodeId": 2,
+               "data": {"releaseType": "SeasonPack"}})
+    }
+
+    fn taken_again(history: Value, queue: Value, rejections: &[&str]) -> bool {
+        let releases = json!([release(4, 1080, true, rejections)]);
+        let mut pages = with("standard", releases, history);
+        pages.insert(QUEUE.into(), json!({"records": queue}));
+        grabbed(pages).is_some()
+    }
+
+    #[test]
+    fn a_pack_never_imported_is_taken_again() {
+        let mut history = vec![
+            event("grabbed", "Pack 4", "A"),
+            event("downloadFailed", "Pack 4", "A"),
+            event("grabbed", "Pack 9", "B"),
+            event("downloadFolderImported", "Episode 1", "B"),
+        ];
+        assert!(taken_again(json!(history), json!([]), &[]));
+        for closed in ["downloadFolderImported", "downloadIgnored"] {
+            let mut closing = history.clone();
+            closing.push(event(closed, "Episode 1", "A"));
+            assert!(!taken_again(json!(closing), json!([]), &[]));
+        }
+        history[0]["downloadId"] = json!(null);
+        assert!(!taken_again(json!(history), json!([]), &[]));
+    }
+
+    #[test]
+    fn a_pack_still_in_the_queue_is_not_taken_again() {
+        let history = json!([event("grabbed", "Pack 4", "A")]);
+        let other = json!([{"downloadId": "B"}]);
+        let same = json!([{"downloadId": "B"}, {"downloadId": "A"}]);
+        assert!(taken_again(history.clone(), other, &[]));
+        assert!(!taken_again(history, same, &[]));
+    }
+
+    #[test]
+    fn a_pack_is_taken_three_times_at_most() {
+        let mut history = vec![event("grabbed", "Pack 4", "A"); 2];
+        let mut other = event("grabbed", "Pack 4", "A");
+        other["episodeId"] = json!(3);
+        history.push(other);
+        assert!(taken_again(json!(history), json!([]), &[]));
+        history.push(event("grabbed", "Pack 4", "A"));
+        assert!(!taken_again(json!(history), json!([]), &[]));
+    }
+
+    #[test]
+    fn the_one_pack_of_a_season_with_good_episodes_can_be_taken_again() {
+        let same = json!([event("grabbed", "Pack 4", "A")]);
+        let other = json!([event("grabbed", "Pack 9", "A")]);
+        assert!(taken_again(same, json!([]), &[MEETS]));
+        assert!(!taken_again(other, json!([]), &[MEETS]));
+    }
+
+    #[test]
+    fn a_pack_cut_otherwise_than_the_season_is_left() {
+        let named = |title: &str| {
+            let mut found = release(4, 1080, true, &[]);
+            found["title"] = json!(title);
+            json!([found])
+        };
+        for title in [
+            "Show 1 S1 Extended Edition (2014) VOSTFR 1080p x265-GRP",
+            "Show.1.S01.EXTENDED.1080p.WEB.H264-GRP",
+            "Show 1 S01 Compilation 1080p",
+        ] {
+            assert_eq!(None, grabbed(with("standard", named(title), json!([]))));
+        }
+        for title in ["Show 1 S01 UNCUT 1080p", "Show 1 S01 Uncensored 1080p"] {
+            assert!(grabbed(with("standard", named(title), json!([]))).is_some());
+        }
+        let mut pages = with("standard", named("Extended.Family.S01.1080p"), json!([]));
+        pages.get_mut("/series").unwrap()[0]["title"] = json!("Extended Family");
+        assert!(grabbed(pages).is_some());
     }
 
     #[test]
@@ -448,7 +592,7 @@ mod tests {
         let done = "Episode file already imported at 12/25/2026 18:50:07";
         let kept = "Not a Custom Format upgrade for existing episode file(s). New: [x265] (2805)";
         let fake = Fake::new(BTreeMap::from([(
-            "/queue?pageSize=1000".to_string(),
+            QUEUE.to_string(),
             json!({"records": [
                 queued(1, "a", "importBlocked", &[done, kept]),
                 queued(2, "a", "importBlocked", &[done, kept]),
@@ -468,7 +612,7 @@ mod tests {
     #[test]
     fn an_empty_queue_is_left_alone() {
         let fake = Fake::new(BTreeMap::from([(
-            "/queue?pageSize=1000".to_string(),
+            QUEUE.to_string(),
             json!({"records": []}),
         )]));
         assert_eq!(Ok(0), clear(&fake));
