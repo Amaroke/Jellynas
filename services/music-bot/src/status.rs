@@ -22,7 +22,6 @@ pub fn summary(player: &Player, playing: bool, paused: bool, channel: Option<&st
         "queue": player.queue.len(),
         "shuffle": if player.shuffle { "On" } else { "Off" },
         "channel": channel.unwrap_or("None"),
-        "artwork": null,
     })
 }
 
@@ -128,7 +127,6 @@ mod tests {
                 "queue": 1,
                 "shuffle": "On",
                 "channel": "Lounge",
-                "artwork": null,
             }),
             found
         );
@@ -143,7 +141,6 @@ mod tests {
                 "queue": 0,
                 "shuffle": "Off",
                 "channel": "None",
-                "artwork": null,
             }),
             Status::new().route("/status").1
         );

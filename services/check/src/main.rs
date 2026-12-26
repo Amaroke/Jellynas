@@ -199,7 +199,6 @@ fn check(app: &str) -> Result<(), String> {
         &mut report,
         reach(&format!("{QBITTORRENT}/api/v2/app/version")),
     );
-    upstream::ratio(&mut report, &input);
     upstream::query_limits(&mut report, &input);
     print(report, &input, app)
 }

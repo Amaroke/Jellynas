@@ -4,13 +4,11 @@
       "Bash(ssh jellynas *)",
       "Bash(prek run *)",
       "Bash(npx prettier *)",
-      "Bash(npm run format*)",
       "Bash(cargo fmt *)",
       "Bash(cargo clippy *)",
       "Bash(cargo test *)",
       "PowerShell(prek run *)",
       "PowerShell(npx prettier *)",
-      "PowerShell(npm run format*)",
       "PowerShell(cargo fmt *)",
       "PowerShell(cargo clippy *)",
       "PowerShell(cargo test *)"

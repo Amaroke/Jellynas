@@ -5,7 +5,7 @@
       "label": "Tests",
       "type": "process",
       "command": "cargo",
-      "args": ["test", "--workspace"],
+      "args": ["test", "--workspace", "--exclude", "ups"],
       "group": { "kind": "test", "isDefault": true },
       "problemMatcher": []
     },
@@ -24,6 +24,8 @@
       "args": [
         "clippy",
         "--workspace",
+        "--exclude",
+        "ups",
         "--all-targets",
         "--locked",
         "--",

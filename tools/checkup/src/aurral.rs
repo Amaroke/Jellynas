@@ -66,14 +66,9 @@ fn parse(text: &str) -> Report {
     }
     report
 }
-
-fn count(value: &Value) -> Option<u64> {
-    value.as_u64()
-}
-
 fn leftovers(report: &Report) -> Option<u64> {
     let left = report.fact("slskdLeftovers")?;
-    Some(count(&left["downloads"]["files"])? + count(&left["incomplete"]["files"])?)
+    Some(left["downloads"]["files"].as_u64()? + left["incomplete"]["files"].as_u64()?)
 }
 
 fn offers(report: &Report) -> Vec<Offer> {
@@ -92,14 +87,14 @@ fn offers(report: &Report) -> Vec<Offer> {
     }
     if let Some(failed) = report
         .fact("failed")
-        .and_then(|failed| count(&failed["count"]))
+        .and_then(|failed| failed["count"].as_u64())
         .filter(|failed| *failed > 0)
     {
         found.push(Offer::Missing(failed));
     }
     if let Some(lossy) = report
         .fact("lossy")
-        .and_then(|lossy| count(&lossy["count"]))
+        .and_then(|lossy| lossy["count"].as_u64())
         .filter(|lossy| *lossy > 0)
     {
         found.push(Offer::Upgrades(lossy));

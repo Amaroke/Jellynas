@@ -203,10 +203,7 @@ impl Client {
                 )
             }
             "ups" => parse::ups(&self.fetch("UPS", "/status", &vec![])?),
-            "music-bot" => parse::music_bot(
-                &self.fetch("MUSIC_BOT", "/status", &vec![])?,
-                &self.url("JELLYFIN", "")?,
-            ),
+            "music-bot" => parse::music_bot(&self.fetch("MUSIC_BOT", "/status", &vec![])?),
             "aurral" => {
                 let auth = self.key("AURRAL", "X-Api-Key")?;
                 let total = |kind: &str| {

@@ -30,7 +30,6 @@ struct Heading {
 pub fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(page))
-        .route("/theme.css", get(theme))
         .route("/assets/{file}", get(asset))
         .route("/events", get(events))
         .route("/icons/{file}", get(icon))
@@ -119,14 +118,6 @@ async fn asset(State(app): State<Arc<App>>, Path(file): Path<String>) -> Respons
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
 }
-
-async fn theme(State(app): State<Arc<App>>) -> Response {
-    match fs::read(app.web.join("theme.css")) {
-        Ok(css) => ([(header::CONTENT_TYPE, "text/css")], css).into_response(),
-        Err(error) => failed("read the theme", error),
-    }
-}
-
 fn follow<T: Serialize + Send + Sync + 'static>(
     receiver: watch::Receiver<Arc<T>>,
     name: &'static str,

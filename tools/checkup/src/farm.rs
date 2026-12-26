@@ -91,7 +91,6 @@ fn tracker_rows(trackers: &Value) -> Vec<Vec<String>> {
             vec![
                 table::text(&tracker["displayName"]),
                 table::known(&tracker["accountRatio"]),
-                table::known(&tracker["paused"]),
                 table::known(&tracker["seedCount"]),
                 goal(&tracker["seedingGoal"]),
                 table::known(&tracker["floor"]),
@@ -131,7 +130,7 @@ fn print(report: &Report) {
     println!("Updated: {}", table::known(&report.facts()["updatedAt"]));
     table::print_known(
         "Trackers",
-        &["Tracker", "Ratio", "Paused", "Seeds", "Goal", "Floor"],
+        &["Tracker", "Ratio", "Seeds", "Goal", "Floor"],
         report.fact("trackers").map(tracker_rows),
     );
     table::print_known(
@@ -193,7 +192,7 @@ mod tests {
     #[test]
     fn numbers_show_in_the_tables() {
         let trackers = json!([{
-            "displayName": "Alpha", "accountRatio": 1.5, "paused": false, "seedCount": 12,
+            "displayName": "Alpha", "accountRatio": 1.5, "seedCount": 12,
             "seedingGoal": {"hours": 72, "ratio": null},
             "floor": 2.0
         }]);
@@ -201,7 +200,6 @@ mod tests {
             vec![vec![
                 "Alpha".to_string(),
                 "1.5".into(),
-                "no".into(),
                 "12".into(),
                 "72 h".into(),
                 "2.0".into()

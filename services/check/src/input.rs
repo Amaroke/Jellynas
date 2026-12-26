@@ -27,11 +27,6 @@ pub fn parse(text: &str) -> Input {
             "state" => {
                 input.states.insert(name.into(), value);
             }
-            "mount" => input.mounts.entry(name.into()).or_default().push(value),
-            "indexer" => input.indexers.entry(name.into()).or_default().push(value),
-            "log" => input.logs.entry(name.into()).or_default().push(value),
-            "job" => input.jobs.push(value),
-            "audio" => input.audio.push(value),
             "nas" => input.nas.entry(name.into()).or_default().push(value),
             "definition" => input
                 .definitions
@@ -56,13 +51,10 @@ mod tests {
 
     #[test]
     fn sorts_each_line_by_kind_and_container() {
-        let input = parse(
-            "state|radarr|running healthy\nmount|lazylibrarian|/config\nindexer|radarr|1|2026-11-26 18:29:53Z\nlog|radarr|a|b\ndevice|/mnt/backup|42\nnoise\n",
-        );
+        let input =
+            parse("state|radarr|running healthy\nnas|pool|a|b\ndevice|/mnt/backup|42\nnoise\n");
         assert_eq!(input.states["radarr"], "running healthy");
-        assert_eq!(input.mounts["lazylibrarian"], vec!["/config"]);
-        assert_eq!(input.indexers["radarr"], vec!["1|2026-11-26 18:29:53Z"]);
-        assert_eq!(input.logs["radarr"], vec!["a|b"]);
+        assert_eq!(input.nas["pool"], vec!["a|b"]);
         assert_eq!(input.devices["/mnt/backup"], "42");
     }
 }

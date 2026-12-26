@@ -71,6 +71,16 @@ pub fn cut(text: &str, max: usize) -> String {
     format!("{kept}…")
 }
 
+pub fn names<'a>(names: impl ExactSizeIterator<Item = &'a String>) -> String {
+    let more = names.len().saturating_sub(3);
+    let shown: Vec<&str> = names.take(3).map(String::as_str).collect();
+    if more > 0 {
+        format!("{} and {more} more", shown.join(", "))
+    } else {
+        shown.join(", ")
+    }
+}
+
 pub fn text(value: &Value) -> String {
     match value {
         Value::Null => String::new(),
@@ -113,6 +123,13 @@ mod tests {
     fn a_long_cell_is_cut() {
         assert_eq!("abc…", cut("abcdef", 4));
         assert_eq!("abc", cut("abc", 4));
+    }
+
+    #[test]
+    fn a_list_names_three_items_and_counts_the_rest() {
+        let list: Vec<String> = (1..=5).map(|index| format!("M{index}")).collect();
+        assert_eq!("M1, M2, M3 and 2 more", names(list.iter()));
+        assert_eq!("M1, M2", names(list[..2].iter()));
     }
 
     #[test]

@@ -110,13 +110,6 @@ pub fn flag_health(report: &mut Report, source: &str, health: &Value) {
         );
     }
 }
-
-pub fn ratio(report: &mut Report, input: &Input) {
-    let lines = input.logs.get("ratio").cloned().unwrap_or_default();
-    let last: Vec<&String> = lines.iter().rev().take(15).collect();
-    report.fact("ratio", json!(last.into_iter().rev().collect::<Vec<_>>()));
-}
-
 pub fn query_limits(report: &mut Report, input: &Input) {
     for (source, lines) in &input.logs {
         let hits = lines

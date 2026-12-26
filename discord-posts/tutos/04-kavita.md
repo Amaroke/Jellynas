@@ -9,8 +9,7 @@ dans le navigateur, avec ta progression gardée d'un appareil à l'autre.
 
 ## 📖 Lire
 
-- **Bibliothèques** · Livres et Mangas, plus une bibliothèque à ton nom que toi
-  seul vois
+- **Bibliothèques** · Livres et Mangas
 - **Reprendre** · "On Deck" sur l'accueil rouvre ta lecture en cours
 - **Réglages de lecture** · la roue dentée du lecteur, pour la taille du texte,
   le thème et le sens de lecture des mangas

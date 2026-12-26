@@ -158,7 +158,6 @@ pub fn check(report: &mut Report, api: &impl Api, input: &Input) {
 mod tests {
     use super::*;
     use crate::api::fake::Fake;
-    use crate::input::parse;
 
     fn api(download_dir: &str) -> Fake {
         let mut pages = vec![("cmd=getVersion", json!({"current_version": "1"}))];
@@ -187,9 +186,17 @@ mod tests {
     }
 
     fn input() -> Input {
-        parse(
-            "mount|lazylibrarian|/config\nmount|lazylibrarian|/data/media/books\nmount|lazylibrarian|/data/media/manga\nmount|lazylibrarian|/data/torrents\n",
-        )
+        let mounts = [
+            "/config",
+            "/data/media/books",
+            "/data/media/manga",
+            "/data/torrents",
+        ];
+        let mut input = Input::default();
+        input
+            .mounts
+            .insert("lazylibrarian".into(), mounts.map(String::from).to_vec());
+        input
     }
 
     #[test]

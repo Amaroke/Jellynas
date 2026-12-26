@@ -27,6 +27,8 @@
 6. Its row in the Dashboard.
 7. Its name in [redeploy.md](redeploy.md), with what it needs by hand, if anything.
 8. Its task in [scheduled-tasks.md](scheduled-tasks.md), if it runs on a clock.
+9. Its box in `tools/architecture/draw.js`, then `npm run architecture` to draw
+   `docs/architecture.png` again.
 
 ## Renovate
 
