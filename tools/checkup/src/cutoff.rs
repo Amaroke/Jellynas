@@ -1,9 +1,8 @@
 use crate::nas;
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-const QUIET: SignedDuration = SignedDuration::from_hours(24);
 const PROFILES: &str = "[.[] | {id, upgradeAllowed, cutoffFormatScore}]";
 const MOVIES: &str = "[.[] | select(.monitored and .hasFile) | {id, profile: .qualityProfileId, searched: .lastSearchTime}]";
 const SERIES: &str = "[.[] | select(.monitored and .statistics.episodeFileCount > 0) | {id, profile: .qualityProfileId}]";
@@ -17,7 +16,6 @@ pub struct Cutoff {
     pub vain: usize,
     pub coming: usize,
     pub upgraded: u64,
-    pub last: Option<Timestamp>,
 }
 
 pub fn script(app: &str) -> String {
@@ -89,7 +87,6 @@ pub fn parse(
         vain: 0,
         coming: 0,
         upgraded,
-        last: None,
     };
     for item in nas::list(&items) {
         let Some(profile) = nas::list(&profiles).iter().find(|profile| {
@@ -106,7 +103,6 @@ pub fn parse(
             let searched = time(&file["searched"])
                 .or_else(|| time(&item["searched"]))
                 .filter(|searched| time(&file["added"]).is_none_or(|added| *searched > added));
-            found.last = found.last.max(searched);
             let below = file["short"] == Value::Bool(true)
                 || file["score"].as_i64().is_some_and(|score| score < wanted);
             if !below {
@@ -137,26 +133,6 @@ pub fn line(cutoff: &Cutoff, noun: &str, waiting: Option<usize>) -> String {
     )
 }
 
-pub fn problem(cutoff: &Cutoff, now: Timestamp) -> Option<String> {
-    let left = cutoff.never + cutoff.vain;
-    if left == 0 {
-        return None;
-    }
-    let since = match cutoff.last {
-        None => "never searched".to_string(),
-        Some(last) => {
-            let quiet = now.duration_since(last);
-            if quiet < QUIET {
-                return None;
-            }
-            format!("no search for {} h", quiet.as_hours())
-        }
-    };
-    Some(format!(
-        "[medium] Upgrades: {since}, {left} still below the cutoff"
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,10 +159,6 @@ mod tests {
         parse(&nas::sections(text), &BTreeSet::from([52, 7]))
     }
 
-    fn at(text: &str) -> Timestamp {
-        text.parse().unwrap()
-    }
-
     #[test]
     fn a_file_searched_since_it_came_and_out_of_the_queue_was_searched_in_vain() {
         assert_eq!(
@@ -195,7 +167,6 @@ mod tests {
                 vain: 1,
                 coming: 2,
                 upgraded: 12,
-                last: Some(at("2026-12-23T10:00:00Z")),
             }),
             read(NAS)
         );
@@ -213,36 +184,5 @@ mod tests {
             let text = NAS.replace(&format!("@@ {name}"), "@@ other");
             assert!(read(&text).is_err(), "{name}");
         }
-    }
-
-    #[test]
-    fn a_day_without_a_search_is_a_problem_while_some_are_left() {
-        let cutoff = read(NAS).unwrap();
-        assert_eq!(None, problem(&cutoff, at("2026-12-24T09:00:00Z")));
-        assert_eq!(
-            Some("[medium] Upgrades: no search for 26 h, 3 still below the cutoff".into()),
-            problem(&cutoff, at("2026-12-24T12:00:00Z"))
-        );
-        let done = Cutoff {
-            never: 0,
-            vain: 0,
-            ..cutoff
-        };
-        assert_eq!(None, problem(&done, at("2026-12-24T12:00:00Z")));
-    }
-
-    #[test]
-    fn items_never_searched_are_a_problem() {
-        let cutoff = Cutoff {
-            never: 3,
-            vain: 0,
-            coming: 0,
-            upgraded: 0,
-            last: None,
-        };
-        assert_eq!(
-            Some("[medium] Upgrades: never searched, 3 still below the cutoff".into()),
-            problem(&cutoff, at("2026-12-24T12:00:00Z"))
-        );
     }
 }

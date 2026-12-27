@@ -97,10 +97,9 @@ fn the_table_gives_the_sync_of_the_trash_proposals() {
 }
 
 #[test]
-fn the_table_gives_the_loops_of_the_nyaa_tags_and_the_upgrades() {
+fn the_table_gives_the_loop_of_the_nyaa_tags() {
     let text = read(&root().join("services/policy/src/agenda.rs"));
     assert_eq!(vec![every(&text, "NAMES_EVERY")], times_of("Nyaa tags"));
-    assert_eq!(vec![every(&text, "UPGRADE_EVERY")], times_of("Upgrades"));
 }
 
 #[test]
