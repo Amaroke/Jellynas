@@ -129,9 +129,9 @@ _Avoid_: changelog, release notes
 **Upgrade**:
 A better release of a movie or episodes the Library already holds under the cutoff.
 Radarr and Sonarr grab it when it appears on the RSS of the indexers, up to the cutoff of
-the quality profile. An Upgrade starts at once with its Grab message. Without
-`AUTO_LAUNCH`, one from a private tracker waits stopped until the Admin approves it on
-Discord.
+the quality profile. An Upgrade from a private tracker waits stopped, with its Grab
+message, until the Admin approves it on Discord. `AUTO_LAUNCH` skips the approval. One
+from Nyaa starts at once.
 _Avoid_: replacement, better version
 
 **Grab message**:
