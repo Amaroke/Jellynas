@@ -1,7 +1,7 @@
 ---
 services:
   socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
+    image: lscr.io/linuxserver/socket-proxy:3.4.11-r0-ls111
     container_name: socket-proxy
     restart: unless-stopped
     networks:
@@ -30,7 +30,7 @@ services:
       - 127.0.0.1:2375:2375
 
   check-socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
+    image: lscr.io/linuxserver/socket-proxy:3.4.11-r0-ls111
     container_name: check-socket-proxy
     restart: unless-stopped
     networks:
