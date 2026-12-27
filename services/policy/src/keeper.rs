@@ -2,7 +2,7 @@ use crate::accounts::{self, Account, Directory, PRIVATE_ROOT};
 use crate::agenda::{Agenda, Daily, Often};
 use crate::api::{Api, Http};
 use crate::apps::App;
-use crate::{activity, health, hiding, idle, jellyfin, scene, shelver, trash, upgrades};
+use crate::{activity, health, hiding, idle, jellyfin, names, scene, shelver, trash};
 use common::discord::{self, Channel, Posts};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -12,7 +12,7 @@ use std::path::Path;
 use std::time::Instant;
 
 const IDLE_STATE: &str = "/state/idle.json";
-const UPGRADES_STATE: &str = "/state/upgrades.json";
+const NAMES_STATE: &str = "/state/upgrades.json";
 const AURRAL_DATABASE: &str = "/sources/aurral/aurral.db";
 const AUTHELIA_DATABASE: &str = "/sources/authelia/db.sqlite3";
 const RATIO: &str = "http://ratio:8000";
@@ -100,22 +100,12 @@ fn private_accounts(directory: &Directory) -> Result<Vec<Account>, String> {
     Ok(accounts)
 }
 
-fn arr_of<'a>(apps: &'a [App], name: &str) -> Option<&'a dyn Api> {
-    apps.iter().find_map(|app| match app {
-        App::Arr(arr, api, _) if arr.name == name => Some(api as &dyn Api),
-        _ => None,
-    })
-}
-
-fn keep_nyaa(apps: &[App], nyaa_only: bool) -> bool {
-    let mut kept = true;
+fn keep_nyaa(apps: &[App], nyaa_only: bool) {
     for app in apps {
         if let Err(error) = app.reserve(nyaa_only) {
             eprintln!("Cannot keep the anime of {} to Nyaa: {error}", app.name());
-            kept = false;
         }
     }
-    kept
 }
 
 fn name_files(named: &mut BTreeMap<String, i64>) {
@@ -269,31 +259,13 @@ pub struct Keeper<'a> {
 
 impl Keeper<'_> {
     fn tend_files(&mut self) {
-        let path = Path::new(UPGRADES_STATE);
-        let mut book = upgrades::load(path);
+        let path = Path::new(NAMES_STATE);
+        let mut book = names::load(path);
         name_files(&mut book.named);
-        if let Some(sonarr) = arr_of(self.apps, "Sonarr") {
-            match upgrades::clear(sonarr) {
-                Ok(0) => {}
-                Ok(count) => println!("Took {count} imported episodes off the queue of Sonarr"),
-                Err(error) => eprintln!("Cannot clear the queue of Sonarr: {error}"),
-            }
+        if let Err(error) = names::save(path, &book) {
+            eprintln!("Cannot save the named files: {error}");
         }
-        let reserved = keep_nyaa(self.apps, self.nyaa_only);
-        if let Some(sonarr) = arr_of(self.apps, "Sonarr")
-            && reserved
-            && self.agenda.is_turn(Often::Upgrade, Instant::now())
-        {
-            match upgrades::search(sonarr, &mut book) {
-                Ok(Some(done)) => println!("Upgrade: {done}"),
-                Ok(None) => {}
-                Err(error) => eprintln!("Cannot search an Upgrade: {error}"),
-            }
-            self.agenda.took_turn(Often::Upgrade, Instant::now());
-        }
-        if let Err(error) = upgrades::save(path, &book) {
-            eprintln!("Cannot save the Upgrades: {error}");
-        }
+        keep_nyaa(self.apps, self.nyaa_only);
     }
 
     pub fn pass(&mut self) -> (bool, Option<Vec<Account>>) {

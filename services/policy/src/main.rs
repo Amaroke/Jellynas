@@ -15,13 +15,13 @@ mod kavita;
 mod keeper;
 mod lazylibrarian;
 mod ldap;
+mod names;
 mod nyaa;
 mod proposal;
 mod scene;
 mod seerr;
 mod shelver;
 mod trash;
-mod upgrades;
 mod watching;
 
 use agenda::Agenda;

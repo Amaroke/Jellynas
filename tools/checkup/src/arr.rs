@@ -309,17 +309,6 @@ fn waiting(queue: &Value) -> usize {
         .len()
 }
 
-fn problems(snapshot: &Snapshot, now: Timestamp) -> Vec<String> {
-    let mut found = snapshot.report.problems();
-    found.extend(
-        snapshot
-            .cutoff
-            .as_ref()
-            .and_then(|cutoff| cutoff::problem(cutoff, now)),
-    );
-    found
-}
-
 pub fn show(kind: Kind, text: &str) {
     let snapshot = &parse(kind, text);
     snapshot.report.header(kind.title());
@@ -342,7 +331,7 @@ pub fn show(kind: Kind, text: &str) {
                 cutoff::line(cutoff, noun, snapshot.queue.as_ref().map(waiting))
             })
     );
-    crate::report::show_problems(&problems(snapshot, Timestamp::now()));
+    crate::report::show_problems(&snapshot.report.problems());
 }
 
 fn by_folder<'a>(items: impl Iterator<Item = &'a Value>) -> Vec<Vec<String>> {
@@ -762,21 +751,6 @@ mod tests {
             queue_rows(&queue)
         );
         assert_eq!(1, waiting(&queue));
-    }
-
-    #[test]
-    fn a_blocked_search_of_the_upgrades_is_a_problem() {
-        let mut snapshot = parse(Kind::Radarr, RADARR);
-        let now = "2026-12-24T12:00:00Z".parse().unwrap();
-        assert!(problems(&snapshot, now).is_empty());
-        snapshot.cutoff = Some(Cutoff {
-            never: 1,
-            vain: 0,
-            coming: 0,
-            upgraded: 0,
-            last: None,
-        });
-        assert_eq!(1, problems(&snapshot, now).len());
     }
 
     #[test]
