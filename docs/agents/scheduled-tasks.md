@@ -41,7 +41,6 @@ found. Trickplay comes last.
 | Every 6 hours                  | Prowlarr gives its indexers to the apps   | Pushes each change                                                                  | Its own                                                     |
 | Every 6 hours                  | LazyLibrarian searches the books you want | Searches the indexers                                                               | Its settings                                                |
 | Every 8 hours                  | Credit                                    | Shares the upload, charges the downloads                                            | [`credit.rs`](../../services/ratio/src/credit.rs)           |
-| Every 8 hours                  | Admin bot                                 | Posts the report of the downloads                                                   | [`main.rs`](../../services/admin-bot/src/main.rs)           |
 | Every day, from the last run   | Search of cross-seed                      | Searches your recent torrents again                                                 | [`config.js`](../../services/cross-seed/config.js)          |
 | Every week, from the last run  | Backup of Radarr, Sonarr and Prowlarr     | Each keeps a copy of its database in `appdata`                                      | Their own                                                   |
 

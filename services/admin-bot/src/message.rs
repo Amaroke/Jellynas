@@ -11,7 +11,6 @@ const SECONDARY: u8 = 2;
 const DANGER: u8 = 4;
 const GIGABYTE: f64 = 1e9;
 const TEXT: usize = 1000;
-const SILENT: u64 = 4096;
 const RED: u32 = 0xED4245;
 const GREEN: u32 = 0x57F287;
 const BLUE: u32 = 0x3498DB;
@@ -153,43 +152,6 @@ fn cut(text: &str) -> String {
 
 fn button(id: &str, label: &str, style: u8) -> Value {
     json!({"type": 2, "custom_id": id, "label": label, "style": style})
-}
-
-pub struct Report {
-    pub cutoff: (u64, u64),
-    pub missing: (u64, u64),
-    pub upgrades: (usize, usize),
-    pub arrived: usize,
-    pub waiting: usize,
-}
-
-fn plural(count: usize, word: &str) -> String {
-    let ending = if count > 1 { "s" } else { "" };
-    format!("{count} {word}{ending}")
-}
-
-pub fn report(report: &Report) -> Value {
-    let lines = [
-        format!("🎬 Films sous le cutoff : {}", report.cutoff.0),
-        format!("📺 Épisodes sous le cutoff : {}", report.cutoff.1),
-        format!("🎬 Films manquants : {}", report.missing.0),
-        format!("📺 Épisodes manquants : {}", report.missing.1),
-        format!(
-            "⬆️ Upgrades en 24 h : {}, {}",
-            plural(report.upgrades.0, "film"),
-            plural(report.upgrades.1, "épisode")
-        ),
-        format!("📥 Nouveaux grabs en 24 h : {}", report.arrived),
-        format!("⏳ En attente de validation : {}", report.waiting),
-    ];
-    json!({
-        "embeds": [{
-            "title": "📊 Suivi des téléchargements",
-            "description": lines.join("\n"),
-        }],
-        "flags": SILENT,
-        "allowed_mentions": {"parse": []},
-    })
 }
 
 pub fn body(info: &Info, stage: &Stage) -> Value {

@@ -3,6 +3,7 @@ use common::discord::Posts;
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::fs;
 use std::rc::Rc;
 use tempfile::TempDir;
 
@@ -26,8 +27,6 @@ struct World {
     calls: Vec<String>,
     messages: Vec<Value>,
     edits: Vec<(String, Value)>,
-    wanted: BTreeMap<(&'static str, &'static str), u64>,
-    since: BTreeMap<&'static str, Vec<Value>>,
 }
 
 #[derive(Clone, Default)]
@@ -129,28 +128,6 @@ impl Sources for Fake {
 
     fn ratios(&self) -> Vec<(String, f64)> {
         vec![("Alpha".into(), 2.35)]
-    }
-
-    fn wanted(&self, app: App, list: &str) -> Result<u64, String> {
-        let world = self.0.borrow();
-        Ok(world
-            .wanted
-            .iter()
-            .find(|((found, kind), _)| *found == name(app) && *kind == list)
-            .map(|(_, count)| *count)
-            .unwrap_or_default())
-    }
-
-    fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String> {
-        let world = self.0.borrow();
-        Ok(world
-            .since
-            .get(name(app))
-            .into_iter()
-            .flatten()
-            .filter(|event| event["at"].as_i64().unwrap() >= since)
-            .cloned()
-            .collect())
     }
 }
 
@@ -784,70 +761,28 @@ fn a_stopped_torrent_of_the_queues_has_one_message() {
     assert_eq!(vec!["launch", "refuse"], scene.buttons(0));
 }
 
-const DAY: i64 = 86_400;
-
-fn event(kind: &str, reason: &str, at: i64) -> Value {
-    json!({"eventType": kind, "data": {"reason": reason}, "at": at})
-}
-
-fn library(scene: &Scene) {
-    let mut world = scene.world.0.borrow_mut();
-    world.wanted.insert(("radarr", "cutoff"), 12);
-    world.wanted.insert(("sonarr", "cutoff"), 340);
-    world.wanted.insert(("radarr", "missing"), 3);
-    world.wanted.insert(("sonarr", "missing"), 25);
-    world.since.insert(
-        "radarr",
-        vec![
-            event("movieFileDeleted", "Upgrade", NOW - HOUR),
-            event("movieFileDeleted", "Manual", NOW - HOUR),
-            event("movieFileDeleted", "Upgrade", NOW - 2 * DAY),
-        ],
-    );
-    world.since.insert(
-        "sonarr",
-        vec![
-            event("episodeFileDeleted", "Upgrade", NOW - HOUR),
-            event("episodeFileDeleted", "Upgrade", NOW - 2 * HOUR),
-            event("downloadFolderImported", "", NOW - HOUR),
-        ],
-    );
-}
-
 #[test]
-fn the_report_counts_the_library_in_silence() {
-    let mut scene = Scene::new();
-    library(&scene);
-    scene.queue("radarr", vec![movie(1, "aa", true)]);
-    scene.queue("sonarr", vec![episode(2, "bb", 1, 0)]);
-    scene.refresh(NOW);
-    scene.grabs.report(NOW).unwrap();
-    assert_eq!(3, scene.count());
-    let report = scene.message(2);
-    assert_eq!(json!(4096), report["flags"]);
-    let text = report.to_string();
-    for wanted in [
-        "Films sous le cutoff : 12",
-        "Épisodes sous le cutoff : 340",
-        "Films manquants : 3",
-        "Épisodes manquants : 25",
-        "Upgrades en 24 h : 1 film, 2 épisodes",
-        "Nouveaux grabs en 24 h : 2",
-        "En attente de validation : 1",
-    ] {
-        assert!(text.contains(wanted), "{wanted} in {text}");
-    }
-}
-
-#[test]
-fn the_report_is_posted_every_eight_hours() {
-    let mut scene = Scene::new();
-    library(&scene);
-    scene.grabs.report(NOW).unwrap();
-    scene.grabs.report(NOW + 8 * HOUR - 1).unwrap();
-    assert_eq!(1, scene.count());
-    scene.grabs.report(NOW + 8 * HOUR).unwrap();
-    assert_eq!(2, scene.count());
+fn a_state_saved_with_the_old_report_opens_and_forgets_it() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("state.json");
+    let saved = || -> Value { serde_json::from_slice(&fs::read(&path).unwrap()).unwrap() };
+    let world = Fake::default();
+    let queue = |records| world.0.borrow_mut().queues.insert("radarr", records);
+    queue(vec![movie(1, "aa", true)]);
+    let mut grabs = Grabs::open(world.clone(), world.clone(), path.clone()).unwrap();
+    grabs.refresh(NOW).unwrap();
+    let mut old = saved();
+    old["reported"] = json!(62_500);
+    old["grabs"]["aa"]["arrived"] = json!(NOW);
+    fs::write(&path, old.to_string()).unwrap();
+    let mut grabs = Grabs::open(world.clone(), world.clone(), path.clone()).unwrap();
+    queue(vec![movie(1, "aa", true), movie(2, "bb", true)]);
+    grabs.refresh(NOW + 30).unwrap();
+    let kept = saved();
+    assert_eq!(2, world.0.borrow().messages.len());
+    assert_eq!(2, kept["grabs"].as_object().unwrap().len());
+    assert_eq!(None, kept.get("reported"));
+    assert_eq!(None, kept["grabs"]["aa"].get("arrived"));
 }
 
 #[test]
