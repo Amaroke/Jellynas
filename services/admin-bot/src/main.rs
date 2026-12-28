@@ -57,9 +57,6 @@ fn watch(grabs: &Live, last: &AtomicI64) {
             Ok(()) => last.store(Timestamp::now().as_second(), Ordering::Relaxed),
             Err(error) => println!("Cannot refresh: {error}"),
         }
-        if let Err(error) = live.report(Timestamp::now().as_second()) {
-            println!("Cannot post the report: {error}");
-        }
         drop(live);
         thread::sleep(INTERVAL);
     }

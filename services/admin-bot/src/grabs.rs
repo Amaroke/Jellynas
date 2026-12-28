@@ -1,4 +1,4 @@
-use crate::message::{self, Info, LAUNCH, PAUSE, REFUSE, RESUME, Release, Report, Stage};
+use crate::message::{self, Info, LAUNCH, PAUSE, REFUSE, RESUME, Release, Stage};
 use common::discord::Posts;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -7,8 +7,6 @@ use std::fs;
 use std::path::PathBuf;
 
 const GONE_AFTER: i64 = 3600;
-const DAY: i64 = 86_400;
-const REPORT_EVERY: i64 = 8 * 3600;
 const TRYING: i64 = 900;
 const KEPT: i64 = 30 * 86_400;
 const NYAA: &str = "Nyaa";
@@ -33,8 +31,6 @@ pub trait Sources {
     fn rename(&self, hash: &str, name: &str) -> Result<(), String>;
     fn loose(&self) -> Result<Vec<Value>, String>;
     fn ratios(&self) -> Vec<(String, f64)>;
-    fn wanted(&self, app: App, list: &str) -> Result<u64, String>;
-    fn since(&self, app: App, since: i64) -> Result<Vec<Value>, String>;
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -76,8 +72,6 @@ struct Entry {
     stage: Stage,
     seen: i64,
     #[serde(default)]
-    arrived: i64,
-    #[serde(default)]
     started: i64,
 }
 
@@ -90,8 +84,6 @@ impl Entry {
 #[derive(Serialize, Deserialize, Default)]
 struct State {
     grabs: BTreeMap<String, Entry>,
-    #[serde(default)]
-    reported: i64,
 }
 
 pub struct Grabs<S, P> {
@@ -332,7 +324,6 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
                 info,
                 stage,
                 seen: now,
-                arrived: now,
                 started,
             },
         );
@@ -547,53 +538,4 @@ impl<S: Sources, P: Posts> Grabs<S, P> {
         self.change(&hash, next)?;
         self.save()
     }
-
-    pub fn report(&mut self, now: i64) -> Result<(), String> {
-        let slot = now.div_euclid(REPORT_EVERY);
-        if slot == self.state.reported {
-            return Ok(());
-        }
-        let upgrades = |app| -> Result<usize, String> {
-            Ok(self
-                .sources
-                .since(app, now - DAY)?
-                .iter()
-                .filter(|event| upgrade(event))
-                .count())
-        };
-        let report = Report {
-            cutoff: (
-                self.sources.wanted(App::Radarr, "cutoff")?,
-                self.sources.wanted(App::Sonarr, "cutoff")?,
-            ),
-            missing: (
-                self.sources.wanted(App::Radarr, "missing")?,
-                self.sources.wanted(App::Sonarr, "missing")?,
-            ),
-            upgrades: (upgrades(App::Radarr)?, upgrades(App::Sonarr)?),
-            arrived: self
-                .state
-                .grabs
-                .values()
-                .filter(|entry| now - entry.arrived < DAY)
-                .count(),
-            waiting: self
-                .state
-                .grabs
-                .values()
-                .filter(|entry| entry.stage == Stage::Waiting)
-                .count(),
-        };
-        self.posts.post(&message::report(&report))?;
-        println!("Posted the report");
-        self.state.reported = slot;
-        self.save()
-    }
-}
-
-fn upgrade(event: &Value) -> bool {
-    event["eventType"]
-        .as_str()
-        .is_some_and(|kind| kind.ends_with("FileDeleted"))
-        && event["data"]["reason"] == "Upgrade"
 }
