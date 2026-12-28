@@ -50,9 +50,9 @@ fn backup_mounts_no_data() {
 }
 
 #[test]
-fn backup_runs_every_night() {
+fn backup_runs_every_week() {
     let cron = backup_setting("BACKUP_CRON_EXPRESSION").unwrap();
-    assert!(re(r"^\d+ \d+ \* \* \*$").is_match(&cron), "{cron}");
+    assert!(re(r"^\d+ \d+ \* \* [0-6]$").is_match(&cron), "{cron}");
 }
 
 #[test]

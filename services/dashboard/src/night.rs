@@ -159,7 +159,12 @@ const TASKS: [Task; 32] = [
         "SmartLists backup of Jellyfin",
         Probe::Jellyfin("SmartListsBackup"),
     ),
-    task((3, 30), Days::Every, "Backup", Probe::Backup),
+    task(
+        (3, 30),
+        Days::On(Weekday::Wednesday),
+        "Backup",
+        Probe::Backup,
+    ),
     task(
         (3, 45),
         Days::Every,
@@ -645,6 +650,7 @@ mod tests {
     }
 
     const MORNING: &str = "2026-12-10T08:00:00+01:00[Europe/Paris]";
+    const WEDNESDAY: &str = "2026-12-09T08:00:00+01:00[Europe/Paris]";
 
     #[test]
     fn before_one_oclock_the_night_shown_is_the_one_before() {
@@ -679,8 +685,8 @@ mod tests {
     #[test]
     fn a_backup_with_its_archive_took_until_the_archive_was_written() {
         let mut sources = nothing();
-        sources.archives = vec![second("2026-12-10T03:38:21+01:00[Europe/Paris]")];
-        let found = view(&sources, &at(MORNING));
+        sources.archives = vec![second("2026-12-09T03:38:21+01:00[Europe/Paris]")];
+        let found = view(&sources, &at(WEDNESDAY));
         let backup = line(&found, "Backup");
         assert_eq!("ok", backup.state);
         assert_eq!(Some(501), backup.seconds);
@@ -690,10 +696,24 @@ mod tests {
     fn a_backup_without_an_archive_is_missed_once_its_time_is_past() {
         assert_eq!(
             "missed",
-            line(&view(&nothing(), &at(MORNING)), "Backup").state
+            line(&view(&nothing(), &at(WEDNESDAY)), "Backup").state
         );
-        let early = view(&nothing(), &at("2026-12-10T03:40:00+01:00[Europe/Paris]"));
+        let early = view(&nothing(), &at("2026-12-09T03:40:00+01:00[Europe/Paris]"));
         assert_eq!("pending", line(&early, "Backup").state);
+    }
+
+    #[test]
+    fn the_backup_is_expected_on_wednesday_only() {
+        let expected: Vec<i8> = (7..14)
+            .filter(|day| {
+                let morning = format!("2026-12-{day:02}T08:00:00+01:00[Europe/Paris]");
+                view(&nothing(), &at(&morning))
+                    .lines
+                    .iter()
+                    .any(|line| line.task == "Backup")
+            })
+            .collect();
+        assert_eq!(vec![9], expected);
     }
 
     #[test]

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::net::IpAddr;
 
 const LATE: i64 = 26 * 60 * 60;
+const LATE_BACKUP: i64 = (7 * 24 + 2) * 60 * 60;
 const FULL: u64 = 80;
 const KAVITA_BACKUPS: usize = 3;
 
@@ -154,7 +155,7 @@ fn backup(input: &Input, now: i64) -> Row {
         return row(Status::Problem, ITEM, "no archive found");
     };
     let since = now - last.at;
-    let status = if since > LATE {
+    let status = if since > LATE_BACKUP {
         Status::Problem
     } else {
         Status::Ok
@@ -291,7 +292,7 @@ fn sized(lines: &[String]) -> Vec<Leftover> {
 fn backups(input: &Input, now: i64) -> Vec<Leftover> {
     let archives = newest_first(values(input, "archive"));
     let mut spare: Vec<File> = match archives.as_slice() {
-        [last, before, older @ ..] if now - last.at <= LATE => {
+        [last, before, older @ ..] if now - last.at <= LATE_BACKUP => {
             let usual = last.bytes.max(before.bytes);
             older
                 .iter()
@@ -429,12 +430,20 @@ mod tests {
     #[test]
     fn a_late_or_missing_snapshot_or_backup_is_a_problem() {
         let fresh = (NOW - 3600).to_string();
-        let late = (NOW - LATE - 1).to_string();
         let facts = sound();
         let none = facts.replace(&format!("tank/data|{fresh}"), "tank/data|none");
         assert_eq!("snapshot tank/data", first(&none).0);
-        let old = facts.replace(&format!("archive|{fresh}"), &format!("archive|{late}"));
-        assert_eq!(("backup".into(), "problem".into()), first(&old));
+        let archive = |ago: i64| {
+            facts.replace(
+                &format!("archive|{fresh}"),
+                &format!("archive|{}", NOW - ago),
+            )
+        };
+        assert_eq!("ok", first(&archive(7 * 86_400)).1);
+        assert_eq!(
+            ("backup".into(), "problem".into()),
+            first(&archive(LATE_BACKUP + 1))
+        );
     }
 
     #[test]
@@ -499,10 +508,10 @@ mod tests {
         let day = 86_400;
         let facts = format!(
             "nas|archive|{}|3|/b/new\nnas|archive|{}|4|/b/before\nnas|archive|{}|9|/b/big\nnas|archive|{}|2|/b/old\n",
-            NOW - 3600,
-            NOW - day,
-            NOW - 2 * day,
-            NOW - 3 * day,
+            NOW - 6 * day,
+            NOW - 13 * day,
+            NOW - 20 * day,
+            NOW - 27 * day,
         );
         assert_eq!(vec!["/b/big"], paths(&facts, "backups"));
     }
@@ -512,9 +521,9 @@ mod tests {
         let day = 86_400;
         let facts = format!(
             "nas|archive|{}|3|/b/a\nnas|archive|{}|3|/b/b\nnas|archive|{}|9|/b/big\n",
-            NOW - 2 * day,
-            NOW - 3 * day,
-            NOW - 4 * day,
+            NOW - 9 * day,
+            NOW - 16 * day,
+            NOW - 23 * day,
         );
         assert!(paths(&facts, "backups").is_empty());
     }

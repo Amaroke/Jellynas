@@ -30,6 +30,21 @@ fn daily(cron: &str) -> String {
     format!("{}:{:0>2}", &found[2], &found[1])
 }
 
+fn weekly(cron: &str) -> String {
+    let (time, day) = cron.rsplit_once(' ').unwrap();
+    let days = [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+    ];
+    let day = days[day.parse::<usize>().unwrap()];
+    format!("{day} at {}", daily(&format!("{time} *")))
+}
+
 fn clock(source: &str, pattern: &str) -> String {
     let found = re(pattern).captures(source).unwrap();
     format!("{}:{:0>2}", &found[1], &found[2])
@@ -38,7 +53,7 @@ fn clock(source: &str, pattern: &str) -> String {
 #[test]
 fn the_table_gives_the_time_of_the_backup() {
     let cron = backup_setting("BACKUP_CRON_EXPRESSION").unwrap();
-    assert_eq!(vec![daily(&cron)], times_of("Backup of appdata"));
+    assert_eq!(vec![weekly(&cron)], times_of("Backup of appdata"));
 }
 
 #[test]

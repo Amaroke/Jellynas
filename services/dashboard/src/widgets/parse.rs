@@ -290,7 +290,7 @@ fn logfmt<'a>(line: &'a str, key: &str) -> Option<&'a str> {
 }
 
 const RUNNING: u64 = 3 * 3600;
-const NIGHTLY: u64 = 27 * 3600;
+const WEEKLY: u64 = (7 * 24 + 3) * 3600;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Archive {
@@ -322,7 +322,7 @@ pub fn backup(logs: &str, archives: &[Archive], now: u64) -> Parsed {
     }
     let newest = archives.iter().map(|archive| archive.at).max();
     let last = stored.max(newest);
-    let missed = newest.is_some_and(|at| now.saturating_sub(at) > NIGHTLY);
+    let missed = newest.is_some_and(|at| now.saturating_sub(at) > WEEKLY);
     let result = if error.is_some() {
         "Failed"
     } else if stored.is_some() && run == started && !missed {
@@ -355,7 +355,7 @@ pub fn backup(logs: &str, archives: &[Archive], now: u64) -> Parsed {
     found.rows = error.into_iter().collect();
     if result == "Missed" {
         found.rows.push(failure(
-            "The nightly backup left no archive",
+            "The weekly backup left no archive",
             &format!(
                 "Last archive {}",
                 last.map_or_else(String::new, |at| ago(now, at))
@@ -2044,13 +2044,14 @@ time=2026-11-22T03:30:05.000+01:00 level=ERROR msg="Fatal error running command:
             ],
             figures(&backup(restarted, &[older, ARCHIVE], NOW).unwrap())
         );
-        let two_days = NOW + 2 * 86_400;
-        let missed = backup(restarted, &[ARCHIVE], two_days).unwrap();
+        let six_days = backup(restarted, &[ARCHIVE], NOW + 6 * 86_400).unwrap();
+        assert_eq!(("Result", "Success"), figures(&six_days)[2]);
+        let missed = backup(restarted, &[ARCHIVE], NOW + 7 * 86_400).unwrap();
         assert_eq!(("Result", "Missed"), figures(&missed)[2]);
         assert_eq!(
             vec![failure(
-                "The nightly backup left no archive",
-                "Last archive 2d 9h ago"
+                "The weekly backup left no archive",
+                "Last archive 7d 9h ago"
             )],
             missed.rows
         );

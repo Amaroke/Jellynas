@@ -18,15 +18,15 @@ The pictures use made-up data.
 | One Account for all | lldap and Authelia                                         |
 | Hear the news       | discord-posts: links, tutos, Patch notes, the new Arrivals |
 
-| Behind the scenes | Apps                                                                  |
-| ----------------- | --------------------------------------------------------------------- |
-| Find and sort     | Radarr, Sonarr, Prowlarr, FlareSolverr, Recyclarr                     |
-| Download          | qBittorrent, locked inside Gluetun with a kill switch                 |
-| Private trackers  | ratio and cross-seed keep every torrent seeding and every ratio up    |
-| One door          | Caddy, wildcard certificates through OVH, `.lan` names for the Admin  |
-| Watch over        | Beszel, Uptime Kuma and AutoKuma, Dozzle, alerts on Discord           |
-| Keep it alive     | a nightly backup, a UPS that shuts down cleanly, doco-cd that deploys |
-| Keep it tidy      | policy, which puts every setting of every app back each night         |
+| Behind the scenes | Apps                                                                 |
+| ----------------- | -------------------------------------------------------------------- |
+| Find and sort     | Radarr, Sonarr, Prowlarr, FlareSolverr, Recyclarr                    |
+| Download          | qBittorrent, locked inside Gluetun with a kill switch                |
+| Private trackers  | ratio and cross-seed keep every torrent seeding and every ratio up   |
+| One door          | Caddy, wildcard certificates through OVH, `.lan` names for the Admin |
+| Watch over        | Beszel, Uptime Kuma and AutoKuma, Dozzle, alerts on Discord          |
+| Keep it alive     | a weekly backup, a UPS that shuts down cleanly, doco-cd that deploys |
+| Keep it tidy      | policy, which puts every setting of every app back each night        |
 
 ![Five views of the NAS: reaching the apps and signing in, from a Request to the Library, watching over, the Farm, and deploying, backing up and posting](docs/architecture.png)
 
