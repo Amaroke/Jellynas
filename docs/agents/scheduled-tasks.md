@@ -7,8 +7,8 @@ night, so change them in its code. "Its own" means the app decides. The tests of
 `tests/repo` compare a few of these times with the code.
 
 From 1:00 to about 6:00 the heavy tasks follow each other so that no two read the
-disks at once. At 3:30 the backup stops most services, and what reads them comes
-after. Jellyfin scans first, then Intro Skipper, the chapters and Seerr read what it
+disks at once. On Wednesday at 3:30 the backup stops most services, and what reads them
+comes after. Jellyfin scans first, then Intro Skipper, the chapters and Seerr read what it
 found. Trickplay comes last.
 
 ## Through the day
@@ -64,7 +64,7 @@ found. Trickplay comes last.
 | Monday at 1:50                             | People of Jellyfin                                         | Refreshes the actors                                                            | `policy`                                              |
 | 3:00                                       | Snapshots of `data` and `appdata`                          | See the runbook                                                                 | TrueNAS                                               |
 | 3:20                                       | Backup of SmartLists                                       | Keeps the smart lists of Jellyfin, if you use that plugin                       | `policy`                                              |
-| 3:30                                       | Backup of appdata                                          | Archives `appdata`, with most services stopped                                  | [Compose file](../../services/backup/compose.yaml)    |
+| Wednesday at 3:30                          | Backup of appdata                                          | Archives `appdata`, with most services stopped                                  | [Compose file](../../services/backup/compose.yaml)    |
 | 3:45                                       | Scrub of the boot pool                                     | Once every 7 days                                                               | TrueNAS                                               |
 | 3:50                                       | Scan of Kavita                                             | Finds the new books                                                             | `policy`                                              |
 | 4:05                                       | Scan of Jellyfin                                           | Finds the new and changed files                                                 | `policy`                                              |

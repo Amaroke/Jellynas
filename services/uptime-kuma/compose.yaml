@@ -34,8 +34,11 @@ services:
     security_opt:
       - no-new-privileges
     depends_on:
-      - uptime-kuma
-      - socket-proxy
+      uptime-kuma:
+        condition: service_started
+        restart: true
+      socket-proxy:
+        condition: service_started
     environment:
       AUTOKUMA__KUMA__URL: http://uptime-kuma:3001
       AUTOKUMA__KUMA__USERNAME: ${UPTIME_KUMA_USERNAME}
@@ -63,6 +66,7 @@ services:
         "https://discord.com/api/webhooks/${DISCORD_ALERTS_WEBHOOK_ID}/${DISCORD_ALERTS_WEBHOOK_TOKEN}",
         "discordUsername": "Uptime Kuma", "discordSuppressNotifications": false,
         "applyExisting": false}
+      docker-volume-backup.stop-during-backup: "true"
       kuma.autokuma.docker.name: AutoKuma
       dashboard.name: AutoKuma
       dashboard.section: Observation

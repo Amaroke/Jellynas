@@ -2,14 +2,7 @@ use crate::compose::{all_services, doco_cd, label, re, service_blocks, set, text
 use serde_json::Value;
 
 const STOP_LABEL: &str = "docker-volume-backup.stop-during-backup";
-const KEEP_RUNNING: [&str; 6] = [
-    "backup",
-    "caddy",
-    "gluetun",
-    "dozzle",
-    "autokuma",
-    "dashboard",
-];
+const KEEP_RUNNING: [&str; 5] = ["backup", "caddy", "gluetun", "dozzle", "dashboard"];
 
 fn backup() -> Value {
     all_services().remove("backup").unwrap()
@@ -50,9 +43,9 @@ fn backup_mounts_no_data() {
 }
 
 #[test]
-fn backup_runs_every_night() {
+fn backup_runs_every_week() {
     let cron = backup_setting("BACKUP_CRON_EXPRESSION").unwrap();
-    assert!(re(r"^\d+ \d+ \* \* \*$").is_match(&cron), "{cron}");
+    assert!(re(r"^\d+ \d+ \* \* [0-6]$").is_match(&cron), "{cron}");
 }
 
 #[test]
@@ -114,6 +107,14 @@ fn only_services_with_appdata_stop() {
 fn uptime_kuma_stops_with_the_services_it_watches() {
     let uptime_kuma = all_services().remove("uptime-kuma").unwrap();
     assert_eq!(Some("true".to_string()), label(&uptime_kuma, STOP_LABEL));
+}
+
+#[test]
+fn autokuma_restarts_with_uptime_kuma() {
+    let autokuma = all_services().remove("autokuma").unwrap();
+    assert_eq!(Some("true".to_string()), label(&autokuma, STOP_LABEL));
+    let uptime_kuma = &autokuma["depends_on"]["uptime-kuma"];
+    assert_eq!(Some(true), uptime_kuma["restart"].as_bool());
 }
 
 #[test]
