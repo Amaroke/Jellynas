@@ -1,4 +1,4 @@
-FROM rust:1.100.1-alpine3.24 AS builder
+FROM rust:1.101.0-alpine3.24 AS builder
 # renovate: datasource=repology depName=alpine_3_24/cmake versioning=loose
 ARG CMAKE_VERSION=4.2.3-r0
 # renovate: datasource=repology depName=alpine_3_24/make versioning=loose
