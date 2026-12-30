@@ -2,8 +2,9 @@ use crate::clients::Account;
 use crate::farm::{DAY, Torrents, on_site, origin_of};
 use crate::ledger::{gigabytes, timestamp_text};
 use crate::sources::{Accounts, Member, Requesters};
-use crate::state::{Settings, Snapshot, State};
+use crate::state::{Settings, State};
 use crate::trackers::Site;
+use crate::viewing::{Hours, Viewing};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -11,7 +12,9 @@ use std::collections::BTreeMap;
 pub const PERIOD: f64 = 8.0 * 3600.0;
 const KEPT: f64 = 2.0 * DAY;
 const LEFT_OUT: &str = "test";
-const DEFAULT_WEIGHT: f64 = 1.0;
+const UNREAD_WEIGHT: f64 = 1.0;
+const HOURS_PER_WEIGHT: f64 = 10.0;
+const MOST_WEIGHT: f64 = 2.0;
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
@@ -39,19 +42,21 @@ pub struct Credit {
     pub passes: Vec<Pass>,
     pub admin_credit: f64,
     pub handed: BTreeMap<String, f64>,
+    pub hours: Option<Hours>,
 }
 
 pub struct Sources<'a> {
     pub accounts: &'a dyn Accounts,
     pub requesters: &'a dyn Requesters,
+    pub viewing: &'a dyn Viewing,
 }
 
-pub fn weight(controls: &Snapshot, account: &str) -> f64 {
-    controls
-        .weights
-        .get(account)
-        .copied()
-        .unwrap_or(DEFAULT_WEIGHT)
+fn weight(hours: Option<&Hours>, account: &str) -> f64 {
+    let Some(hours) = hours else {
+        return UNREAD_WEIGHT;
+    };
+    let watched = hours.get(account).copied().unwrap_or_default();
+    (watched / HOURS_PER_WEIGHT).min(MOST_WEIGHT)
 }
 
 fn admin_share(ratio: f64, floor: f64) -> f64 {
@@ -77,7 +82,6 @@ pub fn pass(
     state: &mut State,
     sources: &Sources,
     settings: &Settings,
-    controls: &Snapshot,
     torrents: &Torrents,
     accounts: &[Option<Account>],
     now: f64,
@@ -123,7 +127,11 @@ pub fn pass(
     }
     let credit = &mut state.credit;
     enrol(credit, &members);
-    share(credit, &settings.sites, accounts, controls, &mut done);
+    match sources.viewing.hours(now) {
+        Ok(hours) => credit.hours = Some(hours),
+        Err(error) => println!("Credit: the Weights stay as they were: {error}"),
+    }
+    share(credit, &settings.sites, accounts, &mut done);
     credit.next_at = at + PERIOD;
     credit.passes.push(done);
     credit.passes.retain(|pass| pass.at > at - KEPT);
@@ -165,13 +173,7 @@ fn enrol(credit: &mut Credit, members: &[Member]) {
     }
 }
 
-fn share(
-    credit: &mut Credit,
-    sites: &[Site],
-    accounts: &[Option<Account>],
-    controls: &Snapshot,
-    done: &mut Pass,
-) {
+fn share(credit: &mut Credit, sites: &[Site], accounts: &[Option<Account>], done: &mut Pass) {
     let (mut pool, mut grown) = (0.0, 0.0);
     for (site, account) in sites.iter().zip(accounts) {
         let Some(account) = account else {
@@ -197,7 +199,7 @@ fn share(
     let weights: BTreeMap<String, f64> = credit
         .members
         .keys()
-        .map(|id| (id.clone(), weight(controls, id)))
+        .map(|id| (id.clone(), weight(credit.hours.as_ref(), id)))
         .collect();
     let total: f64 = weights.values().sum();
     if pool <= 0.0 || total <= 0.0 {
@@ -290,7 +292,7 @@ fn charge(credit: &mut Credit, sources: &Sources, members: &[Member], done: &mut
     }
 }
 
-pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
+pub fn board(credit: &Credit) -> Value {
     let Some(last) = credit.passes.last() else {
         return Value::Null;
     };
@@ -301,21 +303,23 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
         .collect();
     let over = |figure: &dyn Fn(&Pass) -> f64| gigabytes(day.iter().map(|pass| figure(pass)).sum());
     let of = |found: &BTreeMap<String, f64>, id: &str| found.get(id).copied().unwrap_or_default();
-    let total: f64 = credit.members.keys().map(|id| weight(controls, id)).sum();
+    let hours = credit.hours.as_ref();
+    let total: f64 = credit.members.keys().map(|id| weight(hours, id)).sum();
     let sum = |figure: fn(&Pass) -> f64| day.iter().map(|pass| figure(pass)).sum::<f64>();
     let (kept, shared) = (sum(|pass| pass.kept), sum(|pass| pass.shared));
     let admin_part =
         (kept + shared > 0.0).then(|| (1000.0 * kept / (kept + shared)).round() / 1000.0);
-    let mut lines: Vec<(f64, Value)> = credit
+    let mut lines: Vec<(f64, f64, Value)> = credit
         .members
         .iter()
         .map(|(id, name)| {
-            let weight = weight(controls, id);
+            let weight = weight(hours, id);
             let held = of(&credit.credits, id);
             let spent = of(&credit.spent, id);
             let line = json!({
                 "account": id,
                 "name": name,
+                "hours": hours.map(|hours| (of(hours, id) * 10.0).round() / 10.0),
                 "weight": weight,
                 "part": if total > 0.0 { weight / total } else { 0.0 },
                 "credit_gb": gigabytes(held),
@@ -324,10 +328,11 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
                 "earned_day_gb": over(&|pass| of(&pass.earned, id)),
                 "spent_day_gb": over(&|pass| of(&pass.spent, id)),
             });
-            (held, line)
+            let watched = hours.map_or(0.0, |hours| of(hours, id));
+            (watched, held, line)
         })
         .collect();
-    lines.sort_by(|a, b| b.0.total_cmp(&a.0));
+    lines.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
     json!({
         "passed_at": timestamp_text(last.at),
         "next_at": timestamp_text(credit.next_at),
@@ -339,7 +344,7 @@ pub fn board(credit: &Credit, controls: &Snapshot) -> Value {
             "earned_day_gb": over(&|pass| pass.kept),
             "credit_gb": gigabytes(credit.admin_credit),
         },
-        "accounts": lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>(),
+        "accounts": lines.into_iter().map(|(_, _, line)| line).collect::<Vec<_>>(),
     })
 }
 
@@ -352,6 +357,7 @@ mod tests {
     use crate::sources::Grab;
     use crate::sources::fakes::{FakeAccounts, FakeRequesters};
     use crate::state::{Controls, GB};
+    use crate::viewing::fakes::FakeViewing;
 
     const START: f64 = 1_800_000_000.0;
 
@@ -359,6 +365,7 @@ mod tests {
         qbt: FakeQbt,
         accounts: FakeAccounts,
         requesters: FakeRequesters,
+        viewing: FakeViewing,
         controls: Controls,
         state: State,
         _folder: tempfile::TempDir,
@@ -371,6 +378,7 @@ mod tests {
                 qbt: FakeQbt::default(),
                 accounts: FakeAccounts::new(ids),
                 requesters: FakeRequesters::default(),
+                viewing: FakeViewing::default(),
                 controls: Controls::load(&folder.path().join("controls.json"), &settings()),
                 state: State::default(),
                 _folder: folder,
@@ -396,6 +404,7 @@ mod tests {
                 Some(&Sources {
                     accounts: &self.accounts,
                     requesters: &self.requesters,
+                    viewing: &self.viewing,
                 }),
                 &settings,
                 &self.controls.snapshot(),
@@ -455,8 +464,8 @@ mod tests {
     #[test]
     fn each_pass_shares_the_growth_by_the_weights_every_8_hours() {
         let mut nas = Nas::new(&["boss", "otto", "renee", "a", "test"]);
-        nas.controls.change("weight:otto", &json!(1.5)).unwrap();
-        nas.controls.change("weight:renee", &json!(2)).unwrap();
+        nas.viewing
+            .set(&[("otto", 15.0), ("renee", 44.7), ("a", 10.0)]);
         nas.run(0.0, Some((0.0, 100.0)));
         assert_eq!(0.0, held(&nas.run(7.9, Some((200.0, 100.0))), "a"));
         let board = nas.run(8.1, Some((290.0, 100.0)));
@@ -474,9 +483,44 @@ mod tests {
     }
 
     #[test]
-    fn every_account_weighs_one_until_a_weight_is_chosen() {
-        let controls = Nas::new(&[]).controls.snapshot();
-        assert_eq!(1.0, weight(&controls, "renee"));
+    fn a_weight_follows_the_hours_watched_up_to_two() {
+        let hours: Hours = [("a", 5.0), ("b", 20.0), ("c", 44.7), ("d", 0.0)]
+            .map(|(id, hours)| (id.to_string(), hours))
+            .into();
+        let of = |id| weight(Some(&hours), id);
+        assert_eq!([0.5, 2.0, 2.0, 0.0], ["a", "b", "c", "d"].map(of));
+        assert_eq!(0.0, of("newcomer"));
+        assert_eq!(1.0, weight(None, "a"));
+    }
+
+    #[test]
+    fn the_board_goes_from_the_most_hours_to_the_least_then_by_credit() {
+        let mut nas = Nas::new(&["boss", "a", "b", "c", "d"]);
+        nas.viewing.set(&[("a", 1.0), ("b", 44.7), ("c", 23.6)]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        nas.state.credit.credits.insert("a".into(), 900.0 * GB);
+        let order = |nas: &Nas| -> Vec<String> {
+            let board = board(&nas.state.credit);
+            let lines = board["accounts"].as_array().unwrap().iter();
+            lines
+                .map(|line| line["account"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(vec!["b", "c", "a", "d"], order(&nas));
+        nas.state.credit.hours = None;
+        assert_eq!("a", order(&nas)[0]);
+    }
+
+    #[test]
+    fn the_last_hours_stay_while_jellyfin_is_down() {
+        let mut nas = Nas::new(&["boss", "a", "b"]);
+        nas.viewing.set(&[("a", 12.34)]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        *nas.viewing.0.borrow_mut() = None;
+        let board = nas.run(8.0, Some((220.0, 100.0)));
+        assert_eq!(110.0, held(&board, "a"));
+        assert_eq!(0.0, held(&board, "b"));
+        assert_eq!(12.3, line(&board, "a")["hours"]);
     }
 
     #[test]
@@ -504,11 +548,13 @@ mod tests {
     }
 
     #[test]
-    fn a_new_weight_applies_from_the_next_pass_only() {
+    fn new_hours_apply_from_the_next_pass_only() {
         let mut nas = Nas::new(&["boss", "a", "b"]);
         nas.run(0.0, Some((200.0, 100.0)));
-        nas.controls.change("weight:a", &json!(3)).unwrap();
-        assert_eq!(50.0, held(&nas.run(1.0, Some((200.0, 100.0))), "a"));
+        nas.viewing.set(&[("a", 15.0), ("b", 5.0)]);
+        let board = nas.run(1.0, Some((200.0, 100.0)));
+        assert_eq!(50.0, held(&board, "a"));
+        assert_eq!(Value::Null, line(&board, "a")["hours"]);
         let board = nas.run(8.0, Some((216.0, 100.0)));
         assert_eq!(56.0, held(&board, "a"));
         assert_eq!(52.0, held(&board, "b"));
@@ -659,17 +705,10 @@ mod tests {
             })
         };
         let sites = ["alpha", "beta", "gamma"].map(crate::state::fakes::site);
-        let controls = Nas::new(&[]).controls.snapshot();
         let mut credit = Credit::default();
         credit.members.insert("a".into(), "A".into());
         let mut pass = |accounts: &[Option<Account>]| {
-            share(
-                &mut credit,
-                &sites,
-                accounts,
-                &controls,
-                &mut Pass::default(),
-            );
+            share(&mut credit, &sites, accounts, &mut Pass::default());
             gigabytes(credit.credits["a"])
         };
         let first = [gb(200.0, 100.0), gb(50.0, 100.0), None];

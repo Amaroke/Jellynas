@@ -9,12 +9,13 @@ mod sources;
 mod state;
 mod trackers;
 mod unblock;
+mod viewing;
 
 use clients::{Indexers, Profile, Prowlarr, Qbt, Tracker};
 use common::qbittorrent::Client;
 use credit::Sources;
 use farm::Torrents;
-use links::{Disk, Links, TORRENTS};
+use links::{Disk, Links, RECYCLE_BINS, TORRENTS};
 use serde_json::{Value, json};
 use sources::{Library, Lldap};
 use state::{Controls, Settings, Snapshot, State, of_tracker};
@@ -25,6 +26,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use unblock::{Apps, PROWLARR_URL, Servarr};
+use viewing::Jellyfin;
 
 const STATE: &str = "/state/state.json";
 const CONTROLS: &str = "/state/controls.json";
@@ -71,7 +73,7 @@ fn settings_from_env() -> Settings {
     }
 }
 
-fn credit_clients() -> Option<(Lldap, Library)> {
+fn credit_clients() -> Option<(Lldap, Library, Jellyfin)> {
     let (password, seerr) = (read("LLDAP_RATIO_PASSWORD"), read("SEERR_API_KEY"));
     if password.is_empty() || seerr.is_empty() {
         return None;
@@ -81,7 +83,12 @@ fn credit_clients() -> Option<(Lldap, Library)> {
         (SONARR_URL, &read("SONARR_API_KEY")),
         (&read("SEERR_URL"), &seerr),
     );
-    Some((Lldap::new("http://lldap:17170", &password), library))
+    let jellyfin = Jellyfin::new(&read("JELLYFIN_URL"), &read("JELLYFIN_API_KEY"));
+    Some((
+        Lldap::new("http://lldap:17170", &password),
+        library,
+        jellyfin,
+    ))
 }
 
 fn listed(qbt: &dyn Qbt) -> Result<Torrents, String> {
@@ -139,9 +146,7 @@ fn run_once(
         standing.shown_account = account.clone();
     }
     if let Some(sources) = sources {
-        credit::pass(
-            state, sources, settings, controls, &torrents, &accounts, now,
-        );
+        credit::pass(state, sources, settings, &torrents, &accounts, now);
     }
     for (site, account) in settings.sites.iter().zip(&accounts) {
         let answers = account.is_some() && !site.by_hand();
@@ -345,10 +350,13 @@ fn main() {
     if credit.is_none() {
         println!("No LLDAP_RATIO_PASSWORD or SEERR_API_KEY in .env, the Credit stays off");
     }
-    let sources = credit.as_ref().map(|(accounts, requesters)| Sources {
-        accounts,
-        requesters,
-    });
+    let sources = credit
+        .as_ref()
+        .map(|(accounts, requesters, viewing)| Sources {
+            accounts,
+            requesters,
+            viewing,
+        });
     let mut state = state::load_state(Path::new(STATE)).unwrap_or_else(|error| {
         eprintln!("{error}");
         std::process::exit(1);
@@ -383,7 +391,7 @@ fn main() {
             &prowlarr,
             &apps,
             &trackers,
-            &Links::new(TORRENTS),
+            &Links::new(TORRENTS, &RECYCLE_BINS),
             sources.as_ref(),
             &settings,
             &snapshot,

@@ -8,8 +8,8 @@ use std::path::PathBuf;
 
 const RENEWED: u64 = 48 * 3600;
 const LONGEST_NAME: usize = 16;
-const LONGEST_LIST: usize = 1500;
-const RULES: &str = "Ce que le serveur permet de télécharger sur les différentes sources est partagé entre tous les comptes. Chaque film ou série demandé sur Seerr retire sa taille du quota de la personne. Rien n'est bloqué à zéro, c'est juste pour éviter qu'une seule personne prenne tout.";
+const LONGEST_LIST: usize = 1400;
+const RULES: &str = "Ce que le serveur permet de télécharger sur les différentes sources est partagé entre tous les comptes selon leurs heures de visionnage des 30 derniers jours, avec un maximum à partir de 20 h. Chaque film ou série demandé sur Seerr retire sa taille du quota de la personne. Rien n'est bloqué à zéro, c'est juste pour éviter qu'une seule personne prenne tout.";
 
 #[derive(Clone, Deserialize, Serialize)]
 struct Last {
@@ -102,6 +102,13 @@ fn name(account: &Value) -> String {
     escaped
 }
 
+fn watched(account: &Value) -> String {
+    let hours = account["hours"].as_f64();
+    hours.map_or(String::new(), |hours| {
+        format!(" ({} h)", figure(Some(hours), 1))
+    })
+}
+
 fn amounts(credit: f64, earned: f64, spent: f64) -> String {
     let size = |value: f64| figure(Some(value), 1);
     let spent = if spent >= 0.05 {
@@ -118,7 +125,12 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
     for account in credit["accounts"].as_array().into_iter().flatten() {
         let [left, earned, spent] = ["credit_gb", "earned_gb", "spent_gb"]
             .map(|key| account[key].as_f64().unwrap_or_default());
-        let line = format!("{} : {}\n", name(account), amounts(left, earned, spent));
+        let line = format!(
+            "{}{} :\n\u{2003}{}\n",
+            name(account),
+            watched(account),
+            amounts(left, earned, spent)
+        );
         if hidden > 0 || list.chars().count() + line.chars().count() > LONGEST_LIST {
             hidden += 1;
         } else {
@@ -129,7 +141,7 @@ fn content(credit: &Value, passed: u64, next: u64) -> String {
         list.push_str(&format!("et {hidden} autres\n"));
     }
     format!(
-        "{RULES}\n\n{list}\n-# Entre parenthèses : total gagné / total dépensé\n-# Calculé <t:{passed}:R>, prochain calcul <t:{next}:t>"
+        "{RULES}\n\n{list}\n-# Entre parenthèses : heures sur 30 jours, puis total gagné / total dépensé\n-# Calculé <t:{passed}:R>, prochain calcul <t:{next}:t>"
     )
 }
 
@@ -144,8 +156,8 @@ mod tests {
             "next_at": "2026-12-05T16:00:00+00:00",
             "admin": {"name": "Amaroke", "earned_gb": 12.34},
             "accounts": [
-                {"account": "otto", "name": "Otto", "weight": 2.0, "part": 0.571, "credit_gb": 1042.5, "earned_gb": 7.05, "spent_gb": 0.0},
-                {"account": "renee", "name": "Renée", "weight": 1.5, "part": 0.429, "credit_gb": -3.2, "earned_gb": 5.29, "spent_gb": 8.5},
+                {"account": "otto", "name": "Otto", "hours": 44.7, "weight": 2.0, "part": 0.571, "credit_gb": 1042.5, "earned_gb": 7.05, "spent_gb": 0.0},
+                {"account": "renee", "name": "Renée", "hours": 0.0, "weight": 0.0, "part": 0.429, "credit_gb": -3.2, "earned_gb": 5.29, "spent_gb": 8.5},
             ],
         })
     }
@@ -155,17 +167,19 @@ mod tests {
     }
 
     #[test]
-    fn each_account_has_its_line_without_the_admin() {
+    fn each_account_has_its_hours_then_its_credit_without_the_admin() {
         let mut credit = at(5, 8);
         credit["accounts"][0]["name"] = json!("Lena_t");
         let text = content(&credit, 1, 2);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             vec![
-                "Lena\\_t : **1 042,5 Go** (+7,0)",
-                "Renée : **-3,2 Go** (+5,3 / -8,5)",
+                "Lena\\_t (44,7 h) :",
+                "\u{2003}**1 042,5 Go** (+7,0)",
+                "Renée (0,0 h) :",
+                "\u{2003}**-3,2 Go** (+5,3 / -8,5)",
             ],
-            lines[2..4]
+            lines[2..6]
         );
         assert!(!text.contains("Amaroke"));
         assert!(text.ends_with("-# Calculé <t:1:R>, prochain calcul <t:2:t>"));
@@ -177,6 +191,13 @@ mod tests {
         credit["admin"]["credit_gb"] = json!(30.4);
         let text = content(&credit, 1, 2);
         assert!(!text.contains("Amaroke"));
+    }
+
+    #[test]
+    fn hours_never_read_are_left_out() {
+        let mut credit = at(5, 8);
+        credit["accounts"][0]["hours"] = Value::Null;
+        assert!(content(&credit, 1, 2).contains("\nOtto :\n"));
     }
 
     #[test]

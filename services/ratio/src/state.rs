@@ -133,7 +133,6 @@ impl Settings {
 pub struct Snapshot {
     pub switches: BTreeMap<String, bool>,
     pub totals: BTreeMap<String, Totals>,
-    pub weights: BTreeMap<String, f64>,
 }
 
 impl Snapshot {
@@ -147,8 +146,6 @@ struct Chosen {
     switches: Map<String, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     totals: BTreeMap<String, Totals>,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    weights: BTreeMap<String, f64>,
 }
 
 pub struct Controls {
@@ -185,7 +182,6 @@ impl Controls {
                 known.switches.iter().map(|(name, _)| name),
             ),
             totals: kept(&saved, "totals", known.totals.iter()),
-            weights: BTreeMap::deserialize(&saved["weights"]).unwrap_or_default(),
         };
         let controls = Controls {
             path: path.into(),
@@ -219,7 +215,6 @@ impl Controls {
         Snapshot {
             switches,
             totals: self.chosen.totals.clone(),
-            weights: self.chosen.weights.clone(),
         }
     }
 
@@ -235,12 +230,6 @@ impl Controls {
                 format!("{name} takes uploaded_gb and downloaded_gb, from 0 to {MOST_GB}")
             })?;
             chosen.totals.insert(name.into(), totals);
-        } else if let Some(account) = name.strip_prefix("weight:").filter(|id| !id.is_empty()) {
-            let weight = value
-                .as_f64()
-                .filter(|weight| *weight >= 0.0)
-                .ok_or_else(|| format!("{name} takes a number from 0 up"))?;
-            chosen.weights.insert(account.into(), weight);
         } else {
             return Err(format!("{name} is not a control"));
         }
@@ -392,19 +381,16 @@ mod tests {
     }
 
     #[test]
-    fn a_weight_takes_a_number_from_zero_up_and_survives_a_restart() {
+    fn the_weights_once_set_by_hand_leave_the_controls() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("controls.json");
+        let old = json!({"switches": {"clean_public": false}, "weights": {"renee": 2.0}});
+        fs::write(&path, old.to_string()).unwrap();
         let mut controls = Controls::load(&path, &settings());
-        for refused in [json!(-0.1), json!("2"), json!(true), Value::Null] {
-            assert!(controls.change("weight:renee", &refused).is_err());
-        }
-        assert!(controls.change("weight:", &json!(1)).is_err());
-        controls.change("weight:renee", &json!(0)).unwrap();
-        controls.change("weight:otto", &json!(2.5)).unwrap();
-        let weights = Controls::load(&path, &settings()).snapshot().weights;
-        assert_eq!(0.0, weights["renee"]);
-        assert_eq!(2.5, weights["otto"]);
+        assert!(!controls.snapshot().on("clean_public"));
+        assert!(controls.change("weight:renee", &json!(1)).is_err());
+        let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(json!({"switches": {"clean_public": false}}), saved);
     }
 
     #[test]

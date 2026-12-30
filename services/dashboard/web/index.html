@@ -1000,7 +1000,7 @@
       const answers = new Map();
       const switching = new Map();
       const opened = new Set(["qbittorrent speeds"]);
-      const folded = new Set(["farm"]);
+      const folded = new Set();
       const UNFOLDED = "dashboard.unfolded";
       const unfolded = new Set(remembered());
       const busy = new Set();
@@ -1025,7 +1025,6 @@
         unknown: "stopped",
         failing: "unhealthy",
       };
-      const NATIVE = new Set(["farm"]);
       const ARTWORK = new Set(["jellyfin", "music-bot"]);
 
       function powerGlyph() {
@@ -2140,6 +2139,7 @@
                     : []),
                 ];
               }),
+              ...rowsExtra(section.slug),
             ),
           );
         }
@@ -2249,12 +2249,12 @@
       function natives() {
         const shown = [
           { slug: "night", title: "Last night", accent: "status" },
-        ].concat(sections.filter((section) => NATIVE.has(section.slug)));
+        ];
         return shown.flatMap((section) => {
           const extra = native(section.slug);
           if (!extra) return [];
           const node = element("section", {
-            style: `--accent: var(--${section.accent || section.slug})`,
+            style: `--accent: var(--${section.accent})`,
             "data-slug": section.slug,
             class: folded.has(section.slug) ? "folded" : "",
           });
@@ -2326,6 +2326,11 @@
         { passive: false },
       );
 
+      function filling() {
+        const active = document.activeElement;
+        return active?.tagName === "INPUT" && Boolean(active.closest(".table"));
+      }
+
       function refresh() {
         const focused =
           document.activeElement && document.activeElement.dataset
@@ -2333,16 +2338,12 @@
             : null;
         const restoreShelves = shelfScroll();
         document.getElementById("status")?.replaceWith(status());
-        main.querySelector(".table")?.replaceWith(table(current));
+        if (!filling())
+          main.querySelector(".table")?.replaceWith(table(current));
         main.querySelector(".rail")?.replaceWith(rail(current));
         restoreShelves();
         tick();
         for (const block of main.querySelectorAll(".native")) {
-          const typing =
-            document.activeElement &&
-            document.activeElement.tagName === "INPUT" &&
-            block.contains(document.activeElement);
-          if (typing) continue;
           const fresh = native(block.parentElement.dataset.slug);
           if (!fresh) continue;
           block.replaceWith(fresh);
@@ -2360,28 +2361,15 @@
 
       function render(services) {
         current = services;
+        if (filling()) return;
         const fresh = [
           ...alerts(services),
           status(),
           element("div", { class: "room" }, table(services), rail(services)),
           ...natives(),
         ];
-        const active = document.activeElement;
-        const typing =
-          active && active.tagName === "INPUT" && active.closest("section");
-        const place = typing
-          ? fresh.findIndex((node) => node.dataset.slug === typing.dataset.slug)
-          : -1;
-        const kept = place < 0 ? null : typing;
         const restoreShelves = shelfScroll();
-        for (const node of [...main.children]) {
-          if (node === kept) continue;
-          node.remove();
-        }
-        if (kept) {
-          kept.before(...fresh.slice(0, place));
-          kept.after(...fresh.slice(place + 1));
-        } else main.append(...fresh);
+        main.replaceChildren(...fresh);
         restoreShelves();
         tick();
       }

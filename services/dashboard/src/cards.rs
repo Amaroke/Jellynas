@@ -12,7 +12,6 @@ pub enum Section {
     Discord,
     Observation,
     Hosting,
-    Farm,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -31,7 +30,7 @@ pub struct Card {
 }
 
 impl Section {
-    pub const ALL: [Section; 8] = [
+    pub const ALL: [Section; 7] = [
         Section::Status,
         Section::Watch,
         Section::Downloads,
@@ -39,7 +38,6 @@ impl Section {
         Section::Discord,
         Section::Observation,
         Section::Hosting,
-        Section::Farm,
     ];
 
     pub fn title(self) -> &'static str {
@@ -47,7 +45,6 @@ impl Section {
             Section::Status => "Status",
             Section::Watch => "Watch",
             Section::Downloads => "Downloads",
-            Section::Farm => "Farm",
             Section::Automation => "Automation",
             Section::Discord => "Discord",
             Section::Observation => "Observation",
@@ -298,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn the_sections_end_with_the_farm_and_leave_out_the_pull_requests() {
+    fn the_sections_leave_out_the_farm_and_the_pull_requests() {
         let titles: Vec<&str> = Section::ALL.iter().map(|section| section.title()).collect();
         assert_eq!(
             vec![
@@ -309,10 +306,10 @@ mod tests {
                 "Discord",
                 "Observation",
                 "Hosting",
-                "Farm",
             ],
             titles
         );
+        assert_eq!(None, Section::parse("Farm"));
         assert_eq!(None, Section::parse("Pull requests"));
     }
 
