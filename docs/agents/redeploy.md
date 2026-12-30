@@ -208,7 +208,8 @@ In lldap, as `admin` with `LLDAP_ADMIN_PASSWORD`. Emails end in `jellynas.invali
   indexer gets `vpn`, plus `flaresolverr` behind Cloudflare, and no seed ratio nor seed
   time. Nyaa keeps "Nyaa" at the start of its name, priority 1, without `vpn`. Anime
   only come from Nyaa, unless `NYAA_ONLY` is `false` in
-  `services/policy/compose.yaml`.
+  `services/policy/compose.yaml`. The tag `upgrade`, set by hand in Radarr or Sonarr,
+  opens every indexer to one anime until it is removed.
 
 ## 8. Radarr, Sonarr, Recyclarr, Seerr
 

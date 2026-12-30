@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 const TAG: &str = "nyaa-only";
 pub const PRIVATE: &str = "private";
+const UPGRADE: &str = "upgrade";
 const PUBLIC: &str = "Nyaa";
 const PREFIX: &str = "Nyaa only: no ";
 
@@ -12,9 +13,11 @@ pub fn reserve(arr: &Arr, api: &impl Api, only: bool) -> Result<usize, String> {
     let tags = api.get("/tag")?;
     let (list, _, _) = arr.rename;
     let items = api.get(list)?.as_array().cloned().unwrap_or_default();
+    let upgrade = tag_id(&tags, UPGRADE);
+    let upgraded = |item: &Value| upgrade.as_ref().is_some_and(|tag| has(item, tag));
     let anime: Vec<Value> = items
         .iter()
-        .filter(|item| only && has(item, &anime))
+        .filter(|item| only && has(item, &anime) && !upgraded(item))
         .map(|item| item["id"].clone())
         .collect();
     changed += open_private(arr, api, &tags, &items, &anime)?;
@@ -315,6 +318,39 @@ mod tests {
         assert_eq!(
             json!({"movieIds": [1], "tags": [9], "applyTags": "add"}),
             fake.body(0)
+        );
+    }
+
+    #[test]
+    fn an_anime_tagged_upgrade_opens_to_the_private_trackers_until_the_tag_goes() {
+        let page = |tags: Value| {
+            let mut pages = pages(
+                "/series",
+                json!([series(1, "anime", tags), series(2, "anime", json!([4, 9]))]),
+            );
+            let labels = pages.get_mut("/tag").unwrap().as_array_mut().unwrap();
+            labels.push(json!({"id": 10, "label": "upgrade"}));
+            Fake::new(pages)
+        };
+        let tagged = page(json!([4, 9, 10]));
+        assert_eq!(Ok(2), reserve(&sonarr(), &tagged, true));
+        assert_eq!(
+            json!({"seriesIds": [1], "tags": [8], "applyTags": "add"}),
+            tagged.body(0)
+        );
+        assert_eq!(
+            json!({"seriesIds": [1], "tags": [9], "applyTags": "remove"}),
+            tagged.body(1)
+        );
+        let untagged = page(json!([4, 8]));
+        assert_eq!(Ok(2), reserve(&sonarr(), &untagged, true));
+        assert_eq!(
+            json!({"seriesIds": [1], "tags": [8], "applyTags": "remove"}),
+            untagged.body(0)
+        );
+        assert_eq!(
+            json!({"seriesIds": [1], "tags": [9], "applyTags": "add"}),
+            untagged.body(1)
         );
     }
 
