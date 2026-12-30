@@ -20,13 +20,14 @@
   min-width: 0;
   align-content: start;
 }
-.panel figcaption {
+.panel summary {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
+  cursor: pointer;
 }
-.panel figcaption[title] {
-  cursor: help;
+.panel[open] summary {
+  margin-bottom: 8px;
 }
 .switches {
   display: flex;
@@ -113,6 +114,7 @@ form.number .save {
   white-space: nowrap;
 }
 .group > .panel {
+  display: block;
   border-width: 1px 0 0;
   border-radius: 0;
   box-shadow: none;

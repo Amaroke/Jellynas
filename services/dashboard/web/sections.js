@@ -13,6 +13,7 @@ const WORDS = {
 };
 const unsaved = new Map();
 const drafts = new Map();
+const unfoldedTotals = new Set();
 
 function tag(tagName, attributes, ...children) {
   return element(
@@ -122,12 +123,13 @@ function totals(tracker) {
     }
     farmControl(save, name, value);
   };
-  return tag(
-    "figure",
+  const panel = tag(
+    "details",
     { class: "panel" },
     tag(
-      "figcaption",
+      "summary",
       {
+        "data-focus": `${name} fold`,
         title:
           "Copy them from your profile on the site, 1 TB is 1024 GB. What qBittorrent transfers from then on is added.",
       },
@@ -135,6 +137,12 @@ function totals(tracker) {
     ),
     form,
   );
+  panel.open = unfoldedTotals.has(name);
+  panel.ontoggle = () => {
+    if (panel.open) unfoldedTotals.add(name);
+    else unfoldedTotals.delete(name);
+  };
+  return panel;
 }
 
 function farmSwitches(board) {
