@@ -14,7 +14,7 @@ use clients::{Indexers, Profile, Prowlarr, Qbt, Tracker};
 use common::qbittorrent::Client;
 use credit::Sources;
 use farm::Torrents;
-use links::{Disk, Links, TORRENTS};
+use links::{Disk, Links, RECYCLE_BINS, TORRENTS};
 use serde_json::{Value, json};
 use sources::{Library, Lldap};
 use state::{Controls, Settings, Snapshot, State, of_tracker};
@@ -383,7 +383,7 @@ fn main() {
             &prowlarr,
             &apps,
             &trackers,
-            &Links::new(TORRENTS),
+            &Links::new(TORRENTS, &RECYCLE_BINS),
             sources.as_ref(),
             &settings,
             &snapshot,

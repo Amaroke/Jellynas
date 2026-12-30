@@ -18,7 +18,14 @@ const DATA: &[(&str, &[&str])] = &[
     ("policy", &["media/books", "media/manga", "media/private"]),
     ("qbittorrent", &["torrents"]),
     ("radarr", &["/"]),
-    ("ratio", &["torrents:ro"]),
+    (
+        "ratio",
+        &[
+            "media/movies/.recycle:ro",
+            "media/shows/.recycle:ro",
+            "torrents:ro",
+        ],
+    ),
     ("repair", &["media/aurral", "torrents/soulseek"]),
     ("slskd", &["media/aurral:ro", "torrents/soulseek"]),
     ("sonarr", &["/"]),

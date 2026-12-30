@@ -41,3 +41,5 @@ services:
     volumes:
       - ${APPDATA_ROOT}/ratio:/state
       - ${DATA_ROOT}/torrents:/data/torrents:ro
+      - ${DATA_ROOT}/media/movies/.recycle:/data/media/movies/.recycle:ro
+      - ${DATA_ROOT}/media/shows/.recycle:/data/media/shows/.recycle:ro

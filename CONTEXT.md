@@ -172,8 +172,8 @@ _Avoid_: seed limit, share limit
 **Farm**:
 The torrents of a Tracker the NAS keeps only for the Account ratio they earn
 there: the cross-seeds, and each Tracker torrent of the Library once the Library
-no
-longer holds its files as hardlinks. It never lets a torrent go.
+no longer holds its files as hardlinks. The recycle bins of Radarr and Sonarr do
+not count as the Library. It never lets a torrent go.
 _Avoid_: ratio, ratio folder, ratio torrents, cross-seed torrents, Zen reserve
 
 **Switch**:

@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub const TORRENTS: &str = "/data/torrents";
+pub const RECYCLE_BINS: [&str; 2] = ["/data/media/movies/.recycle", "/data/media/shows/.recycle"];
 
 pub trait Disk {
     fn in_library(&self, paths: &[String]) -> Option<bool>;
@@ -18,13 +19,15 @@ pub struct DiskFile {
 
 pub struct Links {
     root: PathBuf,
+    bins: Vec<PathBuf>,
     counts: OnceCell<Option<HashMap<Inode, u64>>>,
 }
 
 impl Links {
-    pub fn new(root: &str) -> Links {
+    pub fn new(root: &str, bins: &[&str]) -> Links {
         Links {
             root: root.into(),
+            bins: bins.iter().map(PathBuf::from).collect(),
             counts: OnceCell::new(),
         }
     }
@@ -33,13 +36,16 @@ impl Links {
         self.counts
             .get_or_init(|| {
                 let mut counts = HashMap::new();
-                match walk(&self.root, &mut counts) {
-                    Ok(()) => Some(counts),
-                    Err(error) => {
-                        println!("Cannot read {}: {error}", self.root.display());
-                        None
+                if let Err(error) = walk(&self.root, &mut counts) {
+                    println!("Cannot read {}: {error}", self.root.display());
+                    return None;
+                }
+                for bin in &self.bins {
+                    if let Err(error) = walk(bin, &mut counts) {
+                        println!("Cannot read {}: {error}", bin.display());
                     }
                 }
+                Some(counts)
             })
             .as_ref()
     }
@@ -112,7 +118,7 @@ mod tests {
         fs::write(&deleted, "b").unwrap();
         fs::hard_link(&imported, media.join("imported.mkv")).unwrap();
         fs::hard_link(&deleted, torrents.join("cross-seed/Alpha/deleted.mkv")).unwrap();
-        let links = Links::new(torrents.to_str().unwrap());
+        let links = Links::new(torrents.to_str().unwrap(), &[]);
         let text = |path: &Path| path.to_str().unwrap().to_string();
         assert_eq!(Some(true), links.in_library(&[text(&imported)]));
         assert_eq!(Some(false), links.in_library(&[text(&deleted)]));
@@ -124,5 +130,28 @@ mod tests {
             None,
             links.in_library(&[text(&torrents.join("shows/missing.mkv"))])
         );
+    }
+
+    #[test]
+    fn a_file_only_the_recycle_bin_keeps_has_left_the_library() {
+        let folder = tempfile::tempdir().unwrap();
+        let torrents = folder.path().join("torrents");
+        let media = folder.path().join("media");
+        let bin = media.join(".recycle");
+        fs::create_dir_all(&torrents).unwrap();
+        fs::create_dir_all(bin.join("Show/Season 2")).unwrap();
+        let recycled = torrents.join("recycled.mkv");
+        let both = torrents.join("both.mkv");
+        fs::write(&recycled, "a").unwrap();
+        fs::write(&both, "b").unwrap();
+        fs::hard_link(&recycled, bin.join("Show/Season 2/recycled.mkv")).unwrap();
+        fs::hard_link(&both, bin.join("Show/both.mkv")).unwrap();
+        fs::hard_link(&both, media.join("both.mkv")).unwrap();
+        let text = |path: &Path| path.to_str().unwrap().to_string();
+        let links = Links::new(&text(&torrents), &[&text(&bin)]);
+        assert_eq!(Some(false), links.in_library(&[text(&recycled)]));
+        assert_eq!(Some(true), links.in_library(&[text(&both)]));
+        let blind = Links::new(&text(&torrents), &[&text(&media.join("missing"))]);
+        assert_eq!(Some(true), blind.in_library(&[text(&recycled)]));
     }
 }
