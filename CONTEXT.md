@@ -243,8 +243,9 @@ at or above.
 _Avoid_: tax, cut
 
 **Weight**:
-How much an Account counts in the split of the Credit, 1 unless the Admin sets
-another one. 0 leaves the Account out.
+How much an Account counts in the split of the Credit: the hours it played in
+Jellyfin over the last 30 days divided by 10, 2 at most. An Account that played
+nothing gets no share.
 _Avoid_: coefficient, priority
 
 ### Hosting

@@ -296,7 +296,7 @@ pub fn board_of(
         "updated_at": read.map(|(_, now)| timestamp_text(now)),
         "trackers": trackers,
         "controls": controls,
-        "credit": credit::board(&state.credit, controls),
+        "credit": credit::board(&state.credit),
     })
 }
 
@@ -451,7 +451,6 @@ mod tests {
         let snapshot = Snapshot {
             switches: BTreeMap::new(),
             totals: BTreeMap::new(),
-            weights: BTreeMap::new(),
         };
         let board = board_of(&state, &settings(), &snapshot, Some((&torrents, 0.0)));
         assert!(board.get("farm").is_none());

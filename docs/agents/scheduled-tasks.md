@@ -40,7 +40,7 @@ found. Trickplay comes last.
 | Every hour                     | Aurral searches the missing tracks        | Also looks for better versions                                                      | Its own                                                     |
 | Every 6 hours                  | Prowlarr gives its indexers to the apps   | Pushes each change                                                                  | Its own                                                     |
 | Every 6 hours                  | LazyLibrarian searches the books you want | Searches the indexers                                                               | Its settings                                                |
-| Every 8 hours                  | Credit                                    | Shares the upload, charges the downloads                                            | [`credit.rs`](../../services/ratio/src/credit.rs)           |
+| Every 8 hours                  | Credit                                    | Shares the upload by the hours watched, charges the downloads                       | [`credit.rs`](../../services/ratio/src/credit.rs)           |
 | Every day, from the last run   | Search of cross-seed                      | Searches your recent torrents again                                                 | [`config.js`](../../services/cross-seed/config.js)          |
 | Every week, from the last run  | Backup of Radarr, Sonarr and Prowlarr     | Each keeps a copy of its database in `appdata`                                      | Their own                                                   |
 
