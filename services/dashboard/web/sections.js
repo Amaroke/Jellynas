@@ -1,14 +1,10 @@
 const BEHAVIOURS = ["clean_public"];
-const NUMBERS = {
-  weight: { step: "any", min: 0, max: 1000 },
-};
 const WORDS = {
   switches: {
     clean_public: "Clean Public torrents",
   },
   numbers: {
     totals: "Account totals",
-    weight: "Weight",
   },
   explainSwitches: {
     clean_public:
@@ -89,41 +85,6 @@ function toggle(name, on) {
   return button;
 }
 
-function numberForm(
-  name,
-  value,
-  save = tag("button", { type: "submit", class: "save" }, "Save"),
-) {
-  const limits = NUMBERS[baseOf(name)];
-  const input = tag("input", {
-    type: "number",
-    step: limits.step,
-    min: String(limits.min),
-    max: String(limits.max),
-    required: "",
-    value: String(value),
-    "aria-label": WORDS.numbers[baseOf(name)],
-  });
-  const form = tag("form", { class: "number" }, input, save);
-  input.oninput = () => input.setCustomValidity("");
-  form.onsubmit = (event) => {
-    event.preventDefault();
-    const parsed = Number(input.value);
-    if (
-      !Number.isFinite(parsed) ||
-      parsed < limits.min ||
-      parsed > limits.max
-    ) {
-      input.setCustomValidity(`Between ${limits.min} and ${limits.max}`);
-      input.reportValidity();
-      return;
-    }
-    if (save) input.blur();
-    farmControl(save || input, name, parsed);
-  };
-  return form;
-}
-
 function totals(tracker) {
   if (!tracker.by_hand) return null;
   const name = `totals:${tracker.name}`;
@@ -194,90 +155,20 @@ function headerExtra(slug) {
   return farmSwitches(board.farm && board.farm.reading);
 }
 
-function weights(board) {
-  const credit = board.credit;
-  if (!credit || !credit.accounts.length) return null;
-  const saved = (board.controls || {}).weights || {};
-  const lines = credit.accounts.map((line) => {
-    const name = `weight:${line.account}`;
-    const draft = `${name} value`;
-    const stored = String(saved[line.account] ?? line.weight);
-    const save = tag(
-      "button",
-      {
-        type: "submit",
-        class: "save",
-        "aria-label": `Save the Weight of ${line.name}`,
-        title: "Save",
-      },
-      "✓",
-    );
-    const form = numberForm(name, drafts.get(draft) ?? stored, save);
-    const input = form.querySelector("input");
-    input.setAttribute("aria-label", `Weight of ${line.name}`);
-    input.dataset.focus = draft;
-    const mark = () => form.classList.toggle("dirty", input.value !== stored);
-    input.addEventListener("input", () => {
-      drafts.set(draft, input.value);
-      mark();
-    });
-    mark();
-    return tag(
-      "div",
-      { class: "weight" },
-      tag("span", { class: "who", title: line.name }, line.name),
-      form,
-    );
-  });
-  return tag(
-    "figure",
-    { class: "panel" },
-    tag(
-      "figcaption",
-      {
-        title: `A new Weight applies at the next pass, ${clock(Date.parse(credit.next_at) / 1000)}.`,
-      },
-      "Weights",
-    ),
-    tag("div", { class: "weights" }, ...lines),
-  );
-}
-
 function failures() {
   return [...unsaved.values()].map((text) =>
     tag("p", { class: "note failed" }, text),
   );
 }
 
-function farmBlock(panel) {
-  const board = panel && panel.reading;
-  if (!board)
-    return tag(
-      "div",
-      { class: "native" },
-      note(panel)[0] ||
-        tag("p", { class: "empty" }, "Waiting for the Farm board"),
-    );
-  const none = (board.trackers || []).length
-    ? null
-    : tag("p", { class: "empty" }, "No private tracker is set in .env.");
-  return tag(
-    "div",
-    { class: "native farm" },
-    ...note(panel),
-    ...failures(),
-    none,
-    tag(
-      "div",
-      { class: "settings" },
-      ...(board.trackers || []).map(totals),
-      weights(board),
-    ),
-  );
+function rowsExtra(slug) {
+  if (slug !== "downloads") return [];
+  const reading = board.farm && board.farm.reading;
+  const forms = ((reading && reading.trackers) || []).map(totals);
+  return [...failures(), ...forms.filter(Boolean)];
 }
 
 function native(slug) {
-  if (slug === "farm") return farmBlock(board.farm);
   if (slug === "night") return nightBlock(board.night);
   return null;
 }
