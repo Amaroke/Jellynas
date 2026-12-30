@@ -309,7 +309,7 @@ pub fn board(credit: &Credit) -> Value {
     let (kept, shared) = (sum(|pass| pass.kept), sum(|pass| pass.shared));
     let admin_part =
         (kept + shared > 0.0).then(|| (1000.0 * kept / (kept + shared)).round() / 1000.0);
-    let mut lines: Vec<(f64, Value)> = credit
+    let mut lines: Vec<(f64, f64, Value)> = credit
         .members
         .iter()
         .map(|(id, name)| {
@@ -328,10 +328,11 @@ pub fn board(credit: &Credit) -> Value {
                 "earned_day_gb": over(&|pass| of(&pass.earned, id)),
                 "spent_day_gb": over(&|pass| of(&pass.spent, id)),
             });
-            (held, line)
+            let watched = hours.map_or(0.0, |hours| of(hours, id));
+            (watched, held, line)
         })
         .collect();
-    lines.sort_by(|a, b| b.0.total_cmp(&a.0));
+    lines.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
     json!({
         "passed_at": timestamp_text(last.at),
         "next_at": timestamp_text(credit.next_at),
@@ -343,7 +344,7 @@ pub fn board(credit: &Credit) -> Value {
             "earned_day_gb": over(&|pass| pass.kept),
             "credit_gb": gigabytes(credit.admin_credit),
         },
-        "accounts": lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>(),
+        "accounts": lines.into_iter().map(|(_, _, line)| line).collect::<Vec<_>>(),
     })
 }
 
@@ -490,6 +491,24 @@ mod tests {
         assert_eq!([0.5, 2.0, 2.0, 0.0], ["a", "b", "c", "d"].map(of));
         assert_eq!(0.0, of("newcomer"));
         assert_eq!(1.0, weight(None, "a"));
+    }
+
+    #[test]
+    fn the_board_goes_from_the_most_hours_to_the_least_then_by_credit() {
+        let mut nas = Nas::new(&["boss", "a", "b", "c", "d"]);
+        nas.viewing.set(&[("a", 1.0), ("b", 44.7), ("c", 23.6)]);
+        nas.run(0.0, Some((200.0, 100.0)));
+        nas.state.credit.credits.insert("a".into(), 900.0 * GB);
+        let order = |nas: &Nas| -> Vec<String> {
+            let board = board(&nas.state.credit);
+            let lines = board["accounts"].as_array().unwrap().iter();
+            lines
+                .map(|line| line["account"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(vec!["b", "c", "a", "d"], order(&nas));
+        nas.state.credit.hours = None;
+        assert_eq!("a", order(&nas)[0]);
     }
 
     #[test]
